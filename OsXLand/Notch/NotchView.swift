@@ -10,6 +10,7 @@ final class NotchViewModel: ObservableObject {
     @Published var agenda: NotchAgenda?
     @Published var hud: NotchHUD?
     @Published var notice: NotchNotice?
+    @Published var notification: AppNotification?
     @Published var showsMedia = true
     @Published var showsCalendar = true
     var onMediaCommand: (MediaCommand) -> Void = { _ in }
@@ -117,7 +118,14 @@ struct NotchView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.presentation == .notice, let notice = model.notice {
+        if model.presentation == .notice, let note = model.notification {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: layout.geometry.rest.height)
+                NotchNotificationRow(note: note)
+                    .id(note.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        } else if model.presentation == .notice, let notice = model.notice {
             VStack(spacing: 0) {
                 Color.clear.frame(height: layout.geometry.rest.height)
                 NotchNoticeRow(notice: notice)

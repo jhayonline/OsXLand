@@ -178,6 +178,26 @@ All in `OsXLand/Notch/`.
 - A notice stays 8 s (info 1.6 s), waits while the pointer is on it, and a
   click dismisses it. It takes over the open notch or a screenshot card.
 
+## App notifications
+
+- macOS has no public API for other apps' notifications. `NotificationWatcher`
+  reads usernoted's database,
+  `~/Library/Group Containers/group.com.apple.usernoted/db2/db`, read-only,
+  once a second: rows of `record` after the newest one seen at start, joined
+  to `app` for the bundle id. Each row's `data` is a binary plist; `req`
+  holds `titl`, `subt` and `body`.
+- The database needs Full Disk Access. Without it the notch says so once per
+  launch and the watcher retries every 10 s.
+- A notification shows in the notice space for 6 s with the app's icon; a
+  click opens the app. Then `NotificationBanner` finds macOS's banner through
+  Accessibility (subrole `AXNotificationCenterBanner` or `…Alert` in
+  `com.apple.notificationcenterui`) and performs its Close action, so only the
+  notch shows it. Closing may also clear it from Notification Center.
+- If a query fails, the table layout is logged once; if no banner is found,
+  the Accessibility tree is logged. Message text is never logged.
+- Records older than 30 s are skipped, so nothing is replayed after sleep.
+- `notch: { notifications: false }` turns it off.
+
 ## Window rules
 
 - The panel is fixed-size, large enough for the expanded switcher, and never
