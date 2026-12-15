@@ -100,7 +100,7 @@ each launch.
 
 ```bash
 /usr/bin/python3 feed/serve.py &              # 127.0.0.1:18765
-defaults write com.zachgray.HyprMac.debug updateIdleInstallSeconds 20
+defaults write com.jhayonline.HyprMac.debug updateIdleInstallSeconds 20
 /usr/bin/open 'old/HyprMac Debug.app'
 ```
 
@@ -112,12 +112,12 @@ answers it.
   menu bar shows the dot, and the install runs once the Mac has been idle
   for 20 seconds. The file log has `update:` and `relaunch handoff` lines.
   The bottom of the Settings sidebar shows "Restart to Update".
-- `defaults write com.zachgray.HyprMac.debug SUAutomaticallyUpdate -bool false`
+- `defaults write com.jhayonline.HyprMac.debug SUAutomaticallyUpdate -bool false`
   gives the window path instead. `serve.py --appcast-delay 8` makes the
   launch check finish late, so the find takes the scheduled path: a dot and
   no window. The Settings sidebar shows "Show Update".
 - A `DEBUG` build runs the menu's update row on the distributed
-  notification `com.zachgray.HyprMac.test.activateUpdate`, for driving it
+  notification `com.jhayonline.HyprMac.test.activateUpdate`, for driving it
   over SSH.
 
 Afterwards delete the test folders and the `SU*` and
@@ -139,7 +139,7 @@ versions as `release.sh` does:
   Copy it over `appcast.xml` to publish the final.
 
 Turn off automatic installs first
-(`defaults write com.zachgray.HyprMac.debug SUAutomaticallyUpdate -bool false`),
+(`defaults write com.jhayonline.HyprMac.debug SUAutomaticallyUpdate -bool false`),
 so a find shows Sparkle's window and installs nothing. Each check logs
 `update: found <version> (<build>) on <channel>, beta updates on|off` or
 `update: none found`. The switch is `HyprMacBetaUpdates` in the debug domain;

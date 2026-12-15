@@ -1052,7 +1052,7 @@ Legacy keys, read for a one-time migration and never written:
 ### Per-Mac preferences
 
 Per-Mac options that are not in either file live in HyprMac's preferences
-(`com.zachgray.HyprMac`), never synced. iCloud sync and the update switches
+(`com.jhayonline.HyprMac`), never synced. iCloud sync and the update switches
 live there too.
 
 | Key | Type | Range | Default | Changed in Settings |

@@ -183,12 +183,12 @@ measurements show retile-time jank that matters.
 
 ```bash
 # 1. tap timeouts — was 15/day pre-fix; target 0
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.zachgray.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
   | grep -c "event tap disabled (timeout)"
 # 2. WindowServer CPU-limit diagnostics — should stop appearing
 ls -lat /Library/Logs/DiagnosticReports/ | grep -i windowserver | head -5
 # 3. AX read failures + focus churn volume (context, not pass/fail)
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.zachgray.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
   | grep -cE "AX window-list read FAILED|activate dropped"
 ```
 
@@ -200,7 +200,7 @@ switch is in flight, and whether other apps still hitch during idle.
 Tap timeouts are directly countable — the before/after metric:
 
 ```bash
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.zachgray.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
   | grep -c "event tap disabled (timeout)"
 ```
 

@@ -418,13 +418,13 @@ If something else updates your copy, such as `brew upgrade --greedy`, an MDM, or
 folder, turn off the in-app updater and quit and reopen HyprMac:
 
 ```bash
-defaults write com.zachgray.HyprMac HyprMacUpdatesManagedExternally -bool true
+defaults write com.jhayonline.HyprMac HyprMacUpdatesManagedExternally -bool true
 ```
 
 The menu and Settings → General → Updates then show "Updates are managed by your package
 manager", and the sidebar's "Check for Updates" button goes away. The Updates panel shows the
 command that turns the updater back on, with a "Copy command" button:
-`defaults delete com.zachgray.HyprMac HyprMacUpdatesManagedExternally`, then quit and reopen
+`defaults delete com.jhayonline.HyprMac HyprMacUpdatesManagedExternally`, then quit and reopen
 HyprMac.
 
 </details>

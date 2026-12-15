@@ -1,8 +1,8 @@
 # Debugging
 
 HyprMac logs through `os.Logger`. The subsystem is the running app's
-bundle id: `com.zachgray.HyprMac` for release and
-`com.zachgray.HyprMac.debug` for the Debug app. The recipes below use
+bundle id: `com.jhayonline.HyprMac` for release and
+`com.jhayonline.HyprMac.debug` for the Debug app. The recipes below use
 the release id; swap in the debug id when reading the Debug app. This
 document covers how to read the logs, how to enable verbose logging in
 Release builds for support sessions, and the smaller knobs available
@@ -14,7 +14,7 @@ Quick rules:
   especially over SSH.
 - Only `.notice` and above persist. `.debug` lines show up only in a
   live stream started before the repro:
-  `/usr/bin/log stream --level debug --predicate 'subsystem == "com.zachgray.HyprMac.debug"'`.
+  `/usr/bin/log stream --level debug --predicate 'subsystem == "com.jhayonline.HyprMac.debug"'`.
 - Debug builds also keep a file log at
   `~/Library/Logs/HyprMac/<bundle id>.log` (see below).
 - The running build's source is `HyprMacSourceRevision` in the app's
@@ -75,7 +75,7 @@ these filters via Action → Search.
 ### Everything HyprMac
 
 ```
-subsystem:com.zachgray.HyprMac
+subsystem:com.jhayonline.HyprMac
 ```
 
 ### One category
@@ -83,13 +83,13 @@ subsystem:com.zachgray.HyprMac
 Replace `tiling` with the category you want.
 
 ```
-subsystem:com.zachgray.HyprMac category:tiling
+subsystem:com.jhayonline.HyprMac category:tiling
 ```
 
 ### Errors and warnings only
 
 ```
-subsystem:com.zachgray.HyprMac category:any messageType:error,fault,default
+subsystem:com.jhayonline.HyprMac category:any messageType:error,fault,default
 ```
 
 (`messageType:default` covers `.notice`. `messageType:debug` covers both
@@ -100,27 +100,27 @@ Save the filter via Action → Save Search so it lands in the sidebar.
 ## Streaming to a file
 
 ```
-/usr/bin/log stream --level info --predicate 'subsystem == "com.zachgray.HyprMac"'
+/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.HyprMac"'
 ```
 
 Use `--level debug` for trace logs (DEBUG builds, or Release with the
 verbose toggle below). Pipe through `tee` to keep a copy:
 
 ```
-/usr/bin/log stream --level info --predicate 'subsystem == "com.zachgray.HyprMac"' | tee hyprmac.log
+/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.HyprMac"' | tee hyprmac.log
 ```
 
 Predicate variants:
 
 ```
 # one category
---predicate 'subsystem == "com.zachgray.HyprMac" && category == "tiling"'
+--predicate 'subsystem == "com.jhayonline.HyprMac" && category == "tiling"'
 
 # multiple categories
---predicate 'subsystem == "com.zachgray.HyprMac" && (category == "tiling" || category == "discovery")'
+--predicate 'subsystem == "com.jhayonline.HyprMac" && (category == "tiling" || category == "discovery")'
 
 # warnings and above only
---predicate 'subsystem == "com.zachgray.HyprMac" && (messageType == error || messageType == fault)'
+--predicate 'subsystem == "com.jhayonline.HyprMac" && (messageType == error || messageType == fault)'
 ```
 
 ## Debug builds keep a file log
@@ -134,7 +134,7 @@ Path (one file per bundle id, so the debug app and a release build
 never share):
 
 ```
-~/Library/Logs/HyprMac/com.zachgray.HyprMac.debug.log
+~/Library/Logs/HyprMac/com.jhayonline.HyprMac.debug.log
 ```
 
 One line per call, format stable:
@@ -154,14 +154,14 @@ So the log costs at most ~40 MB on disk.
 Tail it from another machine:
 
 ```bash
-tail -f ~/Library/Logs/HyprMac/com.zachgray.HyprMac.debug.log
+tail -f ~/Library/Logs/HyprMac/com.jhayonline.HyprMac.debug.log
 ```
 
 `WindowManager.start()` logs the exact path at `.notice`, so
 `log show` tells you which file the running instance is writing to:
 
 ```bash
-/usr/bin/log show --predicate 'subsystem BEGINSWITH "com.zachgray.HyprMac"' --last 5m | rg 'file log:'
+/usr/bin/log show --predicate 'subsystem BEGINSWITH "com.jhayonline.HyprMac"' --last 5m | rg 'file log:'
 ```
 
 The switch is `LogConfig.persistentFileLog` in `Shared/Log.swift`. It
@@ -1015,7 +1015,7 @@ Release builds. To enable for a support session, turn on Settings →
 Advanced → "Detailed logging", or from a shell:
 
 ```
-defaults write com.zachgray.HyprMac HyprMacVerboseLogging -bool YES
+defaults write com.jhayonline.HyprMac HyprMacVerboseLogging -bool YES
 ```
 
 After the shell command, relaunch HyprMac. The `LogConfig.verboseInRelease` getter reads the
@@ -1025,10 +1025,10 @@ the next emission — no further configuration needed.
 To turn it back off:
 
 ```
-defaults write com.zachgray.HyprMac HyprMacVerboseLogging -bool NO
+defaults write com.jhayonline.HyprMac HyprMacVerboseLogging -bool NO
 ```
 
-(or `defaults delete com.zachgray.HyprMac HyprMacVerboseLogging` to
+(or `defaults delete com.jhayonline.HyprMac HyprMacVerboseLogging` to
 remove the key entirely.)
 
 ## DEBUG-only knobs
@@ -1050,7 +1050,7 @@ a noisy bug.
 ### "Why did focus end up there?"
 
 ```
-subsystem:com.zachgray.HyprMac category:focus
+subsystem:com.jhayonline.HyprMac category:focus
 ```
 
 Every `FocusStateController.recordFocus` call logs the `from → to`
@@ -1389,8 +1389,8 @@ those 7 are hand-offs), and the floater stayed visible either way. Switch off, t
 before. Debug builds can keep them on to compare:
 
 ```bash
-defaults write com.zachgray.HyprMac.debug floaterStandInKeepRepairs -bool YES
-defaults delete com.zachgray.HyprMac.debug floaterStandInKeepRepairs
+defaults write com.jhayonline.HyprMac.debug floaterStandInKeepRepairs -bool YES
+defaults delete com.jhayonline.HyprMac.debug floaterStandInKeepRepairs
 ```
 
 The panel sets `ignoresMouseEvents = false` outright when shown. A clear window otherwise
@@ -1452,8 +1452,8 @@ Debug builds only, to see each state on a Mac that granted it (the stand-in stil
 the real answer):
 
 ```bash
-defaults write com.zachgray.HyprMac.debug screenRecordingPretend notGranted   # or needsReopen, granted
-defaults delete com.zachgray.HyprMac.debug screenRecordingPretend
+defaults write com.jhayonline.HyprMac.debug screenRecordingPretend notGranted   # or needsReopen, granted
+defaults delete com.jhayonline.HyprMac.debug screenRecordingPretend
 ```
 
 macOS answers Screen Recording for the responsible process. A binary started from a
@@ -1473,8 +1473,8 @@ looks empty and practice could take one the user's windows come back to.
 Debug builds only, to see the card on a Mac that granted Screen Recording:
 
 ```bash
-defaults write com.zachgray.HyprMac.debug floaterStandInLook card
-defaults delete com.zachgray.HyprMac.debug floaterStandInLook
+defaults write com.jhayonline.HyprMac.debug floaterStandInLook card
+defaults delete com.jhayonline.HyprMac.debug floaterStandInLook
 ```
 
 Log lines, all `.notice` in the `floating` category:
@@ -1500,7 +1500,7 @@ stand-in hand-off wid=1234 real window up after 60 ms; click passed on to wid=12
 
 ```bash
 /usr/bin/log show --last 10m --info --predicate \
-  'subsystem BEGINSWITH "com.zachgray.HyprMac" AND eventMessage CONTAINS "stand-in"'
+  'subsystem BEGINSWITH "com.jhayonline.HyprMac" AND eventMessage CONTAINS "stand-in"'
 ```
 
 How it was measured (hub, 2026-11-24): `~/Scratch/hyprmac-floaters-on-top/standin/measure.sh`
@@ -1739,7 +1739,7 @@ Failure logs and cache invalidation stay immediate.
 ### "Why didn't a swap take effect?"
 
 ```
-subsystem:com.zachgray.HyprMac (category:tiling || category:orchestration)
+subsystem:com.jhayonline.HyprMac (category:tiling || category:orchestration)
 ```
 
 Both refusals log under `category: orchestration` at `.debug`, so the file
@@ -1757,7 +1757,7 @@ this revalidation scope only through their matching final application.
 ### "Why is dimming wrong?"
 
 ```
-subsystem:com.zachgray.HyprMac (category:focus || category:lifecycle)
+subsystem:com.jhayonline.HyprMac (category:focus || category:lifecycle)
 ```
 
 The dim mask reacts to focus changes; mismatches usually trace back
@@ -1776,7 +1776,7 @@ stays wrong until the next focus change or poll.
 ### "Why did discovery think this was a new window?"
 
 ```
-subsystem:com.zachgray.HyprMac category:discovery
+subsystem:com.jhayonline.HyprMac category:discovery
 ```
 
 `window returned`, `new window`, `window hidden`, and `window
@@ -1802,7 +1802,7 @@ looked", which only the file log keeps:
 ### A new window took seconds to tile
 
 ```
-subsystem:com.zachgray.HyprMac category:discovery
+subsystem:com.jhayonline.HyprMac category:discovery
 ```
 
 The create-to-admission chain logs at `[notice] [discovery]`, so a Release
@@ -2411,7 +2411,7 @@ To learn what a preview reports on a new macOS, open one and read the file
 log:
 
 ```bash
-grep -E 'AX filter dropped|quick look' ~/Library/Logs/HyprMac/com.zachgray.HyprMac.debug.log
+grep -E 'AX filter dropped|quick look' ~/Library/Logs/HyprMac/com.jhayonline.HyprMac.debug.log
 ```
 
 If the panel shows up as `AX filter dropped` with some other subrole, the
@@ -2450,7 +2450,7 @@ The keyboard access check is ListenEvent, shown in System Settings as Input
 Monitoring. macOS answers it from Accessibility: HyprMac never asks for it
 and needs no entry in the Input Monitoring list. Confirmed on macOS 27.2.1
 with the Debug app. After `tccutil reset ListenEvent
-com.zachgray.HyprMac.debug` the check still said granted and the monitor
+com.jhayonline.HyprMac.debug` the check still said granted and the monitor
 started. With Accessibility turned off it said denied.
 
 `IOHIDCheckAccess` answers for the calling process, so ask the app, not a
@@ -2561,7 +2561,7 @@ types on. HyprMac then logs `debug: stand-in physical Caps Lock down`:
 
 ```bash
 # Swift: DistributedNotificationCenter.default().postNotificationName(
-#   .init("com.zachgray.HyprMac.debug.capsLockPressed"), object: nil, userInfo: nil, deliverImmediately: true)
+#   .init("com.jhayonline.HyprMac.debug.capsLockPressed"), object: nil, userInfo: nil, deliverImmediately: true)
 ```
 
 ### Keys go nowhere after Universal Control
@@ -2641,7 +2641,7 @@ notifyutil -g user.uid.$(id -u).com.apple.universalcontrol.inputstate   # read-o
 ```
 
 Debug builds take a stand-in for live checks on a Mac with no iPad. Post the
-distributed notification `com.zachgray.HyprMac.debug.universalControlStandIn`
+distributed notification `com.jhayonline.HyprMac.debug.universalControlStandIn`
 with userInfo `bundleID` (an app that plays Universal Control as the front
 app; empty ends it) and `inputStateName` (a notify key read in place of
 Universal Control's; empty puts its own back). Then drive the test key with
@@ -2673,7 +2673,7 @@ A copy that starts while another is running quits before it starts anything,
 with exit code 0 and one `.notice` under `lifecycle`:
 
 ```
-HyprMac is already running (com.zachgray.HyprMac, pid 4321); this copy (com.zachgray.HyprMac.debug) is quitting
+HyprMac is already running (com.jhayonline.HyprMac, pid 4321); this copy (com.jhayonline.HyprMac.debug) is quitting
 ```
 
 The release and the Debug app count as the same app here, so a Debug launch
@@ -2683,7 +2683,7 @@ check the log, or that the new pid is still there after 3 s:
 
 ```sh
 /usr/bin/log show --last 1m --predicate \
-  'subsystem BEGINSWITH "com.zachgray.HyprMac" AND eventMessage CONTAINS "already running"'
+  'subsystem BEGINSWITH "com.jhayonline.HyprMac" AND eventMessage CONTAINS "already running"'
 ```
 
 It first waits up to 3 s for the other copy to finish quitting, so the process
@@ -2730,7 +2730,7 @@ window(s)`, see "A window vanished for a poll"). Notice-tier evidence chain (all
 Pull with:
 
 ```bash
-/usr/bin/log show --predicate 'subsystem == "com.zachgray.HyprMac" AND category == "discovery"' --last 10m --info
+/usr/bin/log show --predicate 'subsystem == "com.jhayonline.HyprMac" AND category == "discovery"' --last 10m --info
 ```
 
 ## Where the logs come from

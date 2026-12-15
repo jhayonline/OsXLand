@@ -13,10 +13,10 @@ enum Practice {
     /// DistributedNotificationCenter name. userInfo: "focused" (Int, 0 for
     /// none), "order" ([Int], left to right, then top to bottom), "open"
     /// ([Int], every window not closed, wherever it is).
-    static let stateNotification = Notification.Name("com.zachgray.HyprMac.practice.state")
+    static let stateNotification = Notification.Name("com.jhayonline.HyprMac.practice.state")
     /// From HyprMac. userInfo: "open" (Int), a window number to open, or
     /// "close" (Int), one to close.
-    static let commandNotification = Notification.Name("com.zachgray.HyprMac.practice.command")
+    static let commandNotification = Notification.Name("com.jhayonline.HyprMac.practice.command")
 
     static func argument(_ name: String) -> Int? {
         let args = CommandLine.arguments

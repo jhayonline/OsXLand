@@ -1345,7 +1345,7 @@ class WindowManager {
         // its own back). debug builds only
         if debugUniversalControlObserver == nil {
             debugUniversalControlObserver = DistributedNotificationCenter.default().addObserver(
-                forName: Notification.Name("com.zachgray.HyprMac.debug.universalControlStandIn"), object: nil,
+                forName: Notification.Name("com.jhayonline.HyprMac.debug.universalControlStandIn"), object: nil,
                 queue: .main
             ) { [weak self] note in
                 guard let self else { return }

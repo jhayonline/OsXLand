@@ -40,7 +40,7 @@ final class DebugLogFile {
     let isAvailable: Bool
 
     private let maxBytes: UInt64
-    private let queue = DispatchQueue(label: "com.zachgray.HyprMac.debuglogfile")
+    private let queue = DispatchQueue(label: "com.jhayonline.HyprMac.debuglogfile")
     private let stamp: DateFormatter
 
     // queue-confined
@@ -50,7 +50,7 @@ final class DebugLogFile {
     /// Default location: `~/Library/Logs/HyprMac/<bundle id>.log`.
     /// Falls back to the release bundle id when there is none (tests).
     convenience init() {
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.zachgray.HyprMac"
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.jhayonline.HyprMac"
         let directory = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent("Library/Logs/HyprMac", isDirectory: true)
         self.init(directory: directory, fileName: "\(bundleID).log")
@@ -81,7 +81,7 @@ final class DebugLogFile {
         bytesWritten = ((try? opened?.seekToEnd()) ?? nil) ?? 0
 
         if !isAvailable {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.zachgray.HyprMac",
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.jhayonline.HyprMac",
                    category: LogCategory.lifecycle.rawValue)
                 .notice("file log unavailable at \(self.fileURL.path, privacy: .public)")
         }

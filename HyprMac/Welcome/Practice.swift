@@ -195,9 +195,9 @@ final class PracticeSession: ObservableObject {
     static let switchRefused = "Practice couldn't move to an empty workspace just now. Wait a moment, then try again."
     static let needsSecondEmptyWorkspace = "This lesson needs a second empty workspace. Move the windows off one, then try again."
 
-    static let stateNotification = Notification.Name("com.zachgray.HyprMac.practice.state")
-    static let commandNotification = Notification.Name("com.zachgray.HyprMac.practice.command")
-    static let helperBundleID = "com.zachgray.HyprMac.practice"
+    static let stateNotification = Notification.Name("com.jhayonline.HyprMac.practice.state")
+    static let commandNotification = Notification.Name("com.jhayonline.HyprMac.practice.command")
+    static let helperBundleID = "com.jhayonline.HyprMac.practice"
 
     private let host: PracticeHost?
     private var startWorkspace: Int?

@@ -313,7 +313,7 @@ class HotkeyManager {
         // live checks on a Mac nobody types on: stands in for the keyboard
         // reader's Caps Lock down. debug builds only
         debugPressObserver = DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.zachgray.HyprMac.debug.capsLockPressed"), object: nil, queue: .main
+            forName: Notification.Name("com.jhayonline.HyprMac.debug.capsLockPressed"), object: nil, queue: .main
         ) { [weak self] _ in
             hyprLog(.notice, .hotkey, "debug: stand-in physical Caps Lock down")
             self?.physicalCapsLockPressed()

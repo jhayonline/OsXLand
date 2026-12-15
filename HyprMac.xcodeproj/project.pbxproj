@@ -2244,7 +2244,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.30.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac.practice;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac.practice;
 				PRODUCT_NAME = "HyprMac Practice";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -2266,7 +2266,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMacTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMacTests;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "HyprMac/PrivateAPI/HyprMac-Bridging-Header.h";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HyprMac.app/Contents/MacOS/HyprMac";
@@ -2353,7 +2353,7 @@
 					"-framework",
 					SkyLight,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac.debug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac.debug;
 				PRODUCT_MODULE_NAME = HyprMac;
 				PRODUCT_NAME = "HyprMac Debug";
 				SDKROOT = macosx;
@@ -2439,7 +2439,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMacTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMacTests;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "HyprMac/PrivateAPI/HyprMac-Bridging-Header.h";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HyprMac.app/Contents/MacOS/HyprMac";
@@ -2468,7 +2468,7 @@
 					"-framework",
 					SkyLight,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -2496,7 +2496,7 @@
 					"-framework",
 					SkyLight,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac.debug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac.debug;
 				PRODUCT_MODULE_NAME = HyprMac;
 				PRODUCT_NAME = "HyprMac Debug";
 				SDKROOT = macosx;
@@ -2522,7 +2522,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.30.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac.practice;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac.practice;
 				PRODUCT_NAME = "HyprMac Practice";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -2552,7 +2552,7 @@
 					"-framework",
 					SkyLight,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.zachgray.HyprMac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jhayonline.HyprMac;
 				SDKROOT = macosx;
 			};
 			name = Debug;

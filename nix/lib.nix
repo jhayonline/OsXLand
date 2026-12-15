@@ -200,7 +200,7 @@ let
         type = types.nullOr types.bool;
         default = null;
         description = ''
-          Whether to show HyprMac in the macOS Dock (`com.zachgray.HyprMac`
+          Whether to show HyprMac in the macOS Dock (`com.jhayonline.HyprMac`
           `showDockIcon` preference). `null` leaves the preference unmanaged.
         '';
       };
@@ -215,7 +215,7 @@ let
         );
         default = null;
         description = ''
-          HyprMac's menu bar item (`com.zachgray.HyprMac` `menuBarStyle`
+          HyprMac's menu bar item (`com.jhayonline.HyprMac` `menuBarStyle`
           preference): `"full"`, `"compact"` or `"hidden"`. `null` leaves the
           preference unmanaged.
         '';
@@ -226,7 +226,7 @@ let
         default = null;
         description = ''
           Turn off HyprMac's in-app updater for a copy something else updates,
-          such as Homebrew with `package = null` (`com.zachgray.HyprMac`
+          such as Homebrew with `package = null` (`com.jhayonline.HyprMac`
           `HyprMacUpdatesManagedExternally` preference). A copy installed from
           the Nix store already has it off. Quit and reopen HyprMac after a
           switch that changes it. `null` leaves the preference unmanaged.

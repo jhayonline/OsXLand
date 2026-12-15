@@ -591,7 +591,7 @@ enum MenuBarPresentation {
     /// The command that clears the defaults key. nil for a Nix install,
     /// where the key doesn't decide anything.
     static func updaterBackOnCommand(nixInstall: Bool) -> String? {
-        nixInstall ? nil : "defaults delete com.zachgray.HyprMac \(RuntimeVariant.updatesManagedExternallyKey)"
+        nixInstall ? nil : "defaults delete com.jhayonline.HyprMac \(RuntimeVariant.updatesManagedExternallyKey)"
     }
 
     /// Tooltip for the menu bar item's update dot.

@@ -376,7 +376,7 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(MenuBarPresentation.managedUpdatesHint(nixInstall: false),
                        "To turn the in-app updater back on, run this in Terminal, then quit and reopen HyprMac.")
         XCTAssertEqual(MenuBarPresentation.updaterBackOnCommand(nixInstall: false),
-                       "defaults delete com.zachgray.HyprMac HyprMacUpdatesManagedExternally")
+                       "defaults delete com.jhayonline.HyprMac HyprMacUpdatesManagedExternally")
     }
 
     func testTheMenuBarDotSaysWhatIsPending() {

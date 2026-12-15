@@ -121,7 +121,7 @@ in
       );
     };
 
-    targets.darwin.defaults."com.zachgray.HyprMac" = mkIf (userDefaults != { }) userDefaults;
+    targets.darwin.defaults."com.jhayonline.HyprMac" = mkIf (userDefaults != { }) userDefaults;
 
     launchd.agents.hyprmac = mkIf (cfg.launchd.enable && cfg.package != null) {
       enable = true;

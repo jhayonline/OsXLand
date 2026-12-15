@@ -8,7 +8,7 @@ enum WelcomeMode {
 }
 
 enum RuntimeVariant {
-    static let releaseBundleIdentifier = "com.zachgray.HyprMac"
+    static let releaseBundleIdentifier = "com.jhayonline.HyprMac"
 
     #if HYPRMAC_DEBUG_VARIANT
     static let isDebugApp = true
@@ -34,7 +34,7 @@ enum RuntimeVariant {
     /// Sparkle would replace a bundle Nix owns, so it stays off.
     static let updatesManagedByNix = isNixInstall(bundlePath: Bundle.main.bundlePath)
 
-    /// Set with `defaults write com.zachgray.HyprMac HyprMacUpdatesManagedExternally -bool true`
+    /// Set with `defaults write com.jhayonline.HyprMac HyprMacUpdatesManagedExternally -bool true`
     /// when something outside HyprMac updates a copy Nix detection can't see,
     /// such as `brew upgrade --greedy` or an MDM. Read once at launch.
     static let updatesManagedExternallyKey = "HyprMacUpdatesManagedExternally"

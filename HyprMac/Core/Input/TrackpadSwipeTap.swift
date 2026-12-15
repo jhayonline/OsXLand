@@ -138,7 +138,7 @@ final class TrackpadSwipeTap {
         // userInfo event is open, select, commit, flick or cancel; steps is
         // the picker's (positive is fingers left). debug builds only
         debugEventObserver = DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.zachgray.HyprMac.debug.swipeEvent"), object: nil, queue: .main
+            forName: Notification.Name("com.jhayonline.HyprMac.debug.swipeEvent"), object: nil, queue: .main
         ) { [weak self] note in
             let steps = (note.userInfo?["steps"] as? NSNumber)?.intValue
                 ?? Int(note.userInfo?["steps"] as? String ?? "") ?? 0

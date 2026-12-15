@@ -1115,13 +1115,13 @@ newest template.
    and time. If `mkdir` fails, someone else holds it: wait and retry. Never remove a lock you did
    not take. Never chain the lock with `;`.
 2. **Back up.** `tar` the real `~/Library/Application Support/HyprMac/`. Save
-   `hidutil property --get UserKeyMapping`. `defaults export com.zachgray.HyprMac.debug` and
-   `com.zachgray.HyprMac` to files (note if one is missing). Copy the iCloud `config.json` and its
+   `hidutil property --get UserKeyMapping`. `defaults export com.jhayonline.HyprMac.debug` and
+   `com.jhayonline.HyprMac` to files (note if one is missing). Copy the iCloud `config.json` and its
    mtime. `winsnap save`.
 3. **Scratch home `H`.** Create `$H/Library/Application Support/HyprMac`,
    `$H/Library/Mobile Documents/com~apple~CloudDocs/HyprMac`, `$H/Library/Logs/HyprMac`. Copy
    `config.json` to both config spots. Edit it: `windowRules = []`, and `excludedBundleIDs` plus every
-   running foreground bundle except `com.zachgray.hmtest`.
+   running foreground bundle except `com.jhayonline.hmtest`.
 4. **External control.** Copy `monitor-config.json` into `$H/Library/Application Support/HyprMac/` with
    `"externalControlEnabled": true`. Without it every link is ignored.
 5. **Instance lock holder.** `python3 hold-lock.py "$HOME/Library/Application Support/HyprMac/instance.lock" &`,
@@ -1129,7 +1129,7 @@ newest template.
 6. **One HyprMac at a time.** `pgrep -xl "HyprMac Debug"; pgrep -xl HyprMac` must be empty before
    launch.
 7. **Launch.** `CFFIXED_USER_HOME=$H nohup "$APP/Contents/MacOS/HyprMac Debug" >> out/stdout.log 2>&1 &`.
-   Wait for `first poll` in `$H/Library/Logs/HyprMac/com.zachgray.HyprMac.debug.log`.
+   Wait for `first poll` in `$H/Library/Logs/HyprMac/com.jhayonline.HyprMac.debug.log`.
 8. **Drive by links only.** `open -g -a "$APP" "hyprmac://action/<name>"`. Use ws4 and ws5. Never
    switch to ws1 before quitting: it focuses Messages.
 9. **Quit.** `open -a Finder` first. Quit test apps. `kill -TERM <exact HyprMac pid>`. Never
@@ -1161,8 +1161,8 @@ newest template.
        "workspaces": [
          { "workspace": 4,
            "root": { "split": { "ratio": 0.5, "userSet": false,
-                                "left":  { "leaf": { "bundleID": "com.zachgray.hmtest", "title": "A" } },
-                                "right": { "leaf": { "bundleID": "com.zachgray.hmtest", "title": "B" } } } } }
+                                "left":  { "leaf": { "bundleID": "com.jhayonline.hmtest", "title": "A" } },
+                                "right": { "leaf": { "bundleID": "com.jhayonline.hmtest", "title": "B" } } } } }
        ]
      }
    }
@@ -1197,7 +1197,7 @@ newest template.
   After a move out of the hide-corner sliver it either puts its old size back (revert, H2) or applies
   the new size late (defer, H1). It must not use a temporary `minSize`, which would show in the
   declared limits.
-- Steps: harness as above, plus `defaults write com.zachgray.HyprMac.debug HyprMacFrameWriteTrace -bool YES`
+- Steps: harness as above, plus `defaults write com.jhayonline.HyprMac.debug HyprMacFrameWriteTrace -bool YES`
   (export before, import after). Open two `SizeHold` windows on ws4, stacked. `switchWorkspace?n=5`. Make
   the next reveal narrower: `restoreLayout` with a side-by-side snapshot, or move a third window to
   ws4. `switchWorkspace?n=4`.

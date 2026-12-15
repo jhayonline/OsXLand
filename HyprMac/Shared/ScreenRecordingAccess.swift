@@ -50,7 +50,7 @@ final class ScreenRecordingAccess: ObservableObject {
 
     /// Debug app only, to see each state on a Mac that granted it (the
     /// stand-in itself still reads the real answer):
-    /// `defaults write com.zachgray.HyprMac.debug screenRecordingPretend notGranted|needsReopen|granted`
+    /// `defaults write com.jhayonline.HyprMac.debug screenRecordingPretend notGranted|needsReopen|granted`
     static func pretended(_ defaults: UserDefaults = .standard) -> State? {
         #if HYPRMAC_DEBUG_VARIANT
         switch defaults.string(forKey: "screenRecordingPretend") {

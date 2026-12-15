@@ -103,7 +103,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     #if DEBUG
-    static let testActivateNotification = Notification.Name("com.zachgray.HyprMac.test.activateUpdate")
+    static let testActivateNotification = Notification.Name("com.jhayonline.HyprMac.test.activateUpdate")
     @objc private func activateFromTest() { activate() }
     #endif
 

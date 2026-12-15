@@ -8,7 +8,7 @@ only runs the signed Debug app for live-behavior tests.
 `./scripts/build-debug.sh [Sparkle.xcframework]` builds the signed, universal
 `HyprMac Debug.app` into `build/debug-canonical.noindex/Build/Products/Debug/`.
 
-- Bundle id `com.zachgray.HyprMac.debug`, product `HyprMac Debug`, no Sparkle.
+- Bundle id `com.jhayonline.HyprMac.debug`, product `HyprMac Debug`, no Sparkle.
 - Info.plist `HyprMacSourceRevision` is `<sha12>+<content hash>` of the tree.
   The hash includes absolute paths, so a different worktree gives a different
   hash for the same source.

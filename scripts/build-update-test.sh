@@ -108,7 +108,7 @@ build_app() {
     codesign --force --sign "$SIGN_ID" --options runtime \
         --entitlements "$ROOT/HyprMac/HyprMac-Release.entitlements" "$dest"
     codesign --verify --deep --strict "$dest"
-    test "$(plutil -extract CFBundleIdentifier raw "$plist")" = 'com.zachgray.HyprMac.debug'
+    test "$(plutil -extract CFBundleIdentifier raw "$plist")" = 'com.jhayonline.HyprMac.debug'
     test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
     test -d "$dest/Contents/Frameworks/Sparkle.framework"
 }

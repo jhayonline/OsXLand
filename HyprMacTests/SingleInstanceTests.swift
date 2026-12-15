@@ -61,28 +61,28 @@ final class SingleInstanceTests: XCTestCase {
         guard case let .held(descriptor) = keep(SingleInstance.tryClaim(at: lockURL)) else {
             return XCTFail("expected the lock")
         }
-        let release = SingleInstance.Owner(bundleID: "com.zachgray.HyprMac", pid: 4321)
+        let release = SingleInstance.Owner(bundleID: "com.jhayonline.HyprMac", pid: 4321)
         SingleInstance.writeOwner(release, to: descriptor)
 
         XCTAssertEqual(SingleInstance.tryClaim(at: lockURL), .taken)
         XCTAssertEqual(SingleInstance.readOwner(at: lockURL), release)
         XCTAssertEqual(
-            SingleInstance.takenMessage(owner: release, bundleID: "com.zachgray.HyprMac.debug"),
-            "HyprMac is already running (com.zachgray.HyprMac, pid 4321); "
-                + "this copy (com.zachgray.HyprMac.debug) is quitting")
+            SingleInstance.takenMessage(owner: release, bundleID: "com.jhayonline.HyprMac.debug"),
+            "HyprMac is already running (com.jhayonline.HyprMac, pid 4321); "
+                + "this copy (com.jhayonline.HyprMac.debug) is quitting")
     }
 
     // the next holder's shorter name must not keep the tail of the last one
     func testNewHolderReplacesTheLastHoldersName() {
         let debug = SingleInstance.tryClaim(at: lockURL)
         guard case let .held(first) = debug else { return XCTFail("expected the lock") }
-        SingleInstance.writeOwner(.init(bundleID: "com.zachgray.HyprMac.debug", pid: 98765), to: first)
+        SingleInstance.writeOwner(.init(bundleID: "com.jhayonline.HyprMac.debug", pid: 98765), to: first)
         SingleInstance.release(debug)
 
         guard case let .held(second) = keep(SingleInstance.tryClaim(at: lockURL)) else {
             return XCTFail("expected the lock")
         }
-        let release = SingleInstance.Owner(bundleID: "com.zachgray.HyprMac", pid: 12)
+        let release = SingleInstance.Owner(bundleID: "com.jhayonline.HyprMac", pid: 12)
         SingleInstance.writeOwner(release, to: second)
         XCTAssertEqual(SingleInstance.readOwner(at: lockURL), release)
     }
@@ -91,12 +91,12 @@ final class SingleInstanceTests: XCTestCase {
         keep(SingleInstance.tryClaim(at: lockURL))
         XCTAssertEqual(SingleInstance.tryClaim(at: lockURL), .taken)
         XCTAssertNil(SingleInstance.readOwner(at: lockURL))
-        XCTAssertEqual(SingleInstance.takenMessage(owner: nil, bundleID: "com.zachgray.HyprMac"),
-                       "another copy of HyprMac is running; this copy (com.zachgray.HyprMac) is quitting")
+        XCTAssertEqual(SingleInstance.takenMessage(owner: nil, bundleID: "com.jhayonline.HyprMac"),
+                       "another copy of HyprMac is running; this copy (com.jhayonline.HyprMac) is quitting")
     }
 
     func testUnreadableOwnerTextIsIgnored() throws {
-        for text in ["", "com.zachgray.HyprMac", "com.zachgray.HyprMac notapid", "a b c"] {
+        for text in ["", "com.jhayonline.HyprMac", "com.jhayonline.HyprMac notapid", "a b c"] {
             try Data(text.utf8).write(to: lockURL)
             XCTAssertNil(SingleInstance.readOwner(at: lockURL), text)
         }

@@ -857,7 +857,7 @@ Two-tier `os.Logger`-backed logging in `Shared/Log.swift`:
 - **Diagnostic** (`.notice` / `.warning` / `.error` / `.fault`) —
   always emits via `os.Logger`. Visible in Console.app filtered by
   subsystem and any of the categories in `LogCategory`. The subsystem is the
-  bundle id: `com.zachgray.HyprMac`, or `com.zachgray.HyprMac.debug` for the
+  bundle id: `com.jhayonline.HyprMac`, or `com.jhayonline.HyprMac.debug` for the
   Debug app.
 
 Debug builds, and Release with `HyprMacVerboseLogging` set, also write every
@@ -1727,7 +1727,7 @@ start a second process instead:
   Manager module's does (`docs/nix.md`), while a login item or a hand
   launch has already started the app
 - a copy at another path with the same bundle id
-- the Debug app (`com.zachgray.HyprMac.debug`) beside the release
+- the Debug app (`com.jhayonline.HyprMac.debug`) beside the release
 - `open -n`, or the binary run from a shell
 
 `LSMultipleInstancesProhibited` does not stop a directly run binary, so
@@ -1745,7 +1745,7 @@ label; the lock is the `flock`. A copy that can't get the lock reads the
 label, logs one `.notice` under `lifecycle` and calls `exit(0)`:
 
 ```
-HyprMac is already running (com.zachgray.HyprMac, pid 4321); this copy (com.zachgray.HyprMac.debug) is quitting
+HyprMac is already running (com.jhayonline.HyprMac, pid 4321); this copy (com.jhayonline.HyprMac.debug) is quitting
 ```
 
 Nothing is shown, and the running copy is not told. A Debug build also

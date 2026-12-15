@@ -756,7 +756,7 @@ private final class ConfigWatch {
     private let paths: [(file: String, folder: String)]
     private let interval: TimeInterval
     private let opener: ConfigStore.WatchOpener
-    private let queue = DispatchQueue(label: "com.zachgray.HyprMac.config-watch", qos: .utility)
+    private let queue = DispatchQueue(label: "com.jhayonline.HyprMac.config-watch", qos: .utility)
 
     private struct Leaf {
         let device: dev_t

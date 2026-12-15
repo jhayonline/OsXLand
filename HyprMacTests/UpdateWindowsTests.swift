@@ -9,7 +9,7 @@ final class UpdateWindowsTests: XCTestCase {
 
     // stands in for Bundle(for:): only the updater's controller is Sparkle's
     private let bundleID: (AnyClass) -> String? = { cls in
-        cls == UpdaterAlertController.self ? UpdateWindows.sparkleBundleID : "com.zachgray.HyprMac"
+        cls == UpdaterAlertController.self ? UpdateWindows.sparkleBundleID : "com.jhayonline.HyprMac"
     }
 
     private func window() -> NSWindow {
@@ -66,7 +66,7 @@ final class UpdateWindowsTests: XCTestCase {
     // with Show in Dock on HyprMac is a regular app. discovery must still
     // skip it, or a normal-level updater window is tiled like any other
     func testDiscoveryNeverWalksHyprMacItself() {
-        XCTAssertFalse(AccessibilityManager.isWalked(policy: .regular, pid: 42, bundleID: "com.zachgray.HyprMac",
+        XCTAssertFalse(AccessibilityManager.isWalked(policy: .regular, pid: 42, bundleID: "com.jhayonline.HyprMac",
                                                      excludedBundleIDs: [], ownPID: 42))
         XCTAssertTrue(AccessibilityManager.isWalked(policy: .regular, pid: 43, bundleID: "com.apple.Terminal",
                                                     excludedBundleIDs: [], ownPID: 42))
