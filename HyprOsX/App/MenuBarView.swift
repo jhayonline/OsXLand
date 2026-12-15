@@ -181,6 +181,11 @@ struct MenuBarView: View {
                 .fill(Color.hyprSeparator)
                 .frame(height: 0.5)
                 .padding(.vertical, HyprSpacing.xs)
+            // quit and open again, windows kept on their workspaces: picks
+            // up a new build in place, permissions and all
+            MenuBarRow("Restart HyprOsX", icon: "arrow.clockwise") {
+                appDelegate.reopen()
+            }
             MenuBarRow("Quit HyprOsX", icon: "power", destructive: true) {
                 NSApp.terminate(nil)
             }
