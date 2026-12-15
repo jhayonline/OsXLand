@@ -3,6 +3,23 @@
 How to build the signed Debug app and install it for live-behavior tests, on
 this Mac or on a second test Mac.
 
+## Quick local build, no Apple account
+
+`./scripts/build-local.sh` builds the plain Debug `HyprOsX.app` into
+`build/local/Build/Products/Debug/`, signed with a self-signed "HyprOsX Local"
+certificate. The script makes that certificate in the login keychain the
+first time. Because every build carries the same certificate, macOS keeps the
+Accessibility permission across rebuilds; an ad hoc build (`CODE_SIGN_IDENTITY=-`)
+looks like a new app each time and has to be granted again.
+
+- The build runs only on the Mac that made it. Use the build below or
+  `release.sh` for one to share.
+- After switching an existing install from ad hoc to this certificate, grant
+  Accessibility once more: `tccutil reset Accessibility com.jhayonline.HyprOsX`,
+  then open the app.
+- If `build/local` still holds an ad hoc build, the first run can fail with
+  "Embedded binary is not signed with the same certificate". Run it again.
+
 ## Build
 
 `./scripts/build-debug.sh [Sparkle.xcframework]` builds the signed, universal
