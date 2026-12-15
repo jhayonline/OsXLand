@@ -2,7 +2,6 @@ import AppKit
 
 final class NotchController {
     var contentSource: () -> (snapshot: StatusSnapshot, screens: [NSScreen])? = { nil }
-    var onSelectWorkspace: (Int) -> Void = { _ in }
     var opensOnHover = true {
         didSet { for surface in surfaces.values { surface.opensOnHover = opensOnHover } }
     }
@@ -17,6 +16,7 @@ final class NotchController {
 
     private let screenshots = ScreenshotWatcher()
     private let received = AirDropReceiveWatcher()
+    private let nowPlaying = NowPlayingService()
 
     private var surfaces: [CGDirectDisplayID: NotchSurface] = [:]
     private var monitors: [Any] = []
@@ -37,6 +37,11 @@ final class NotchController {
         }
         screenshots.onCapture = { [weak self] url in self?.captureArrived(url, origin: .screenshot) }
         received.onReceive = { [weak self] url in self?.captureArrived(url, origin: .airDrop) }
+        nowPlaying.onChange = { [weak self] track, artwork in
+            guard let self else { return }
+            for surface in self.surfaces.values { surface.update(media: track, artwork: artwork) }
+        }
+        nowPlaying.start()
         updateScreenshotWatcher()
         updateReceiveWatcher()
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
@@ -48,6 +53,7 @@ final class NotchController {
         isRunning = false
         screenshots.stop()
         received.stop()
+        nowPlaying.stop()
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -124,9 +130,10 @@ final class NotchController {
                 surface.update(geometry: geometry)
             } else {
                 let surface = NotchSurface(displayID: id, geometry: geometry,
-                                           airDropEnabled: { [weak self] in self?.airDropEnabled() ?? false }) { [weak self] workspace in
-                    self?.onSelectWorkspace(workspace)
+                                           airDropEnabled: { [weak self] in self?.airDropEnabled() ?? false }) { [weak self] command in
+                    self?.nowPlaying.send(command)
                 }
+                surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
                 surface.opensOnHover = opensOnHover
                 surfaces[id] = surface
                 hyprLog(.notice, .notch, "notch surface for display \(id): \(geometry.kind) at \(geometry.rest)")

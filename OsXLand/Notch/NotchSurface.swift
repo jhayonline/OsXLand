@@ -139,7 +139,7 @@ final class NotchSurface: NotchDropHandler {
     static let dropReleaseGrace: TimeInterval = 0.5
 
     init(displayID: CGDirectDisplayID, geometry: NotchGeometry, airDropEnabled: @escaping () -> Bool,
-         onSelectWorkspace: @escaping (Int) -> Void) {
+         onMediaCommand: @escaping (MediaCommand) -> Void) {
         self.displayID = displayID
         self.airDropEnabled = airDropEnabled
         let layout = NotchLayout(geometry: geometry)
@@ -147,10 +147,7 @@ final class NotchSurface: NotchDropHandler {
         panel = NotchPanel(frame: layout.panelFrame())
         catcher = NotchPanel(frame: Self.catcherFrame(layout))
         catcher.ignoresMouseEvents = false
-        model.onSelectWorkspace = { [weak self] workspace in
-            onSelectWorkspace(workspace)
-            self?.refreshPresentation()
-        }
+        model.onMediaCommand = onMediaCommand
         model.onCaptureAction = { [weak self] action, capture in
             self?.handleCapture(action, on: capture)
         }
@@ -239,6 +236,11 @@ final class NotchSurface: NotchDropHandler {
         panel.setFrame(model.layout.panelFrame(), display: true)
         catcher.setFrame(Self.catcherFrame(model.layout), display: true)
         catcher.backgroundColor = Self.catcherColor(geometry.kind)
+    }
+
+    func update(media: NowPlaying?, artwork: NSImage?) {
+        if model.media != media { model.media = media }
+        if model.artwork !== artwork { model.artwork = artwork }
     }
 
     func update(content: NotchContent?) {

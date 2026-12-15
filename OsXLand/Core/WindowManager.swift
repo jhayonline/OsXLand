@@ -743,7 +743,6 @@ class WindowManager {
             guard let self, self.isRunning else { return nil }
             return (self.statusPresenter.statusSnapshot(), self.workspaceManager.enabledScreensLeftToRight())
         }
-        notch.onSelectWorkspace = { [weak self] workspace in self?.handleAction(.switchWorkspace(workspace)) }
         notch.opensOnHover = config.notchOpensOnHover
         notch.showsScreenshots = config.notchShowsScreenshots
         notch.airDropEnabled = { [weak self] in self?.config.xenithSettings?.notchAirDrop ?? true }

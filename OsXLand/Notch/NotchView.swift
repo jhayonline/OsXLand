@@ -5,7 +5,9 @@ final class NotchViewModel: ObservableObject {
     @Published var layout: NotchLayout
     @Published var presentation: NotchPresentation = .rest
     @Published var content: NotchContent?
-    var onSelectWorkspace: (Int) -> Void = { _ in }
+    @Published var media: NowPlaying?
+    @Published var artwork: NSImage?
+    var onMediaCommand: (MediaCommand) -> Void = { _ in }
 
     struct Countdown: Equatable {
         var start: Date
@@ -134,7 +136,7 @@ struct NotchView: View {
                         .frame(height: NotchLayout.peekStripHeight)
                         .transition(.opacity)
                 case .expanded:
-                    WorkspaceSwitcher(content: content, onSelect: model.onSelectWorkspace)
+                    NotchMediaPanel(track: model.media, artwork: model.artwork, onCommand: model.onMediaCommand)
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                 case .rest, .compact, .capture, .drop:
                     EmptyView()
@@ -168,10 +170,20 @@ struct NotchView: View {
         .padding(.horizontal, 12)
     }
 
+    private var mediaPlaying: Bool { model.media?.isPlaying == true }
+
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {
-            WorkspaceBadge(content: content)
-                .frame(width: layout.earWidth)
+            Group {
+                if mediaPlaying {
+                    ArtworkTile(artwork: model.artwork, appBundleID: nil, size: 18)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    WorkspaceBadge(content: content)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .frame(width: layout.earWidth)
             if isPill {
                 Text(content.workspaceName ?? content.focusedApp?.name ?? "")
                     .font(.system(size: 11, weight: .medium))
@@ -181,9 +193,18 @@ struct NotchView: View {
             } else {
                 Spacer(minLength: layout.geometry.rest.width)
             }
-            AppBadge(app: content.focusedApp, windowCount: content.windowCount)
-                .frame(width: layout.earWidth)
+            Group {
+                if mediaPlaying {
+                    MediaWave(playing: true, tint: NotchArtworkTint.color(for: model.artwork))
+                        .frame(width: 16, height: 12)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    AppBadge(app: content.focusedApp, windowCount: content.windowCount)
+                }
+            }
+            .frame(width: layout.earWidth)
         }
+        .animation(NotchView.morph, value: mediaPlaying)
     }
 }
 
@@ -246,73 +267,6 @@ private struct WorkspaceStrip: View {
     }
 }
 
-private struct WorkspaceSwitcher: View {
-    let content: NotchContent
-    let onSelect: (Int) -> Void
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 6) {
-                ForEach(content.slots) { slot in
-                    WorkspaceButton(slot: slot) { onSelect(slot.id) }
-                }
-            }
-            Text(summary)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .padding(.horizontal, 16)
-        }
-        .padding(.top, 10)
-    }
-
-    private var summary: String {
-        var parts = ["Workspace \(content.workspace)"]
-        if let name = content.workspaceName { parts[0] += " · \(name)" }
-        switch content.windowCount {
-        case 0: parts.append("empty")
-        case 1: parts.append("1 window")
-        default: parts.append("\(content.windowCount) windows")
-        }
-        if let app = content.focusedApp { parts.append(app.name) }
-        return parts.joined(separator: "  —  ")
-    }
-}
-
-private struct WorkspaceButton: View {
-    let slot: NotchContent.Slot
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Text(String(slot.id))
-                    .font(.system(size: 12, weight: slot.isHere ? .bold : .medium, design: .rounded))
-                    .monospacedDigit()
-                Circle()
-                    .frame(width: 3, height: 3)
-                    .opacity(slot.isOccupied ? 1 : 0)
-            }
-            .foregroundStyle(slot.isHere ? Color.black : Color.white.opacity(slot.isOccupied || slot.isElsewhere ? 0.9 : 0.4))
-            .frame(width: 30, height: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(slot.isHere ? Color.white : Color.white.opacity(hovering ? 0.16 : 0.07))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color.white.opacity(slot.isElsewhere ? 0.55 : 0), lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help(slot.name.map { "Workspace \(slot.id): \($0)" } ?? "Workspace \(slot.id)")
-    }
-}
-
 enum NotchAppIcons {
     private static var cache: [String: NSImage] = [:]
     private static var missing: Set<String> = []
@@ -329,5 +283,10 @@ enum NotchAppIcons {
         icon.size = NSSize(width: 32, height: 32)
         cache[bundleID] = icon
         return icon
+    }
+
+    static func name(for bundleID: String) -> String? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 }
