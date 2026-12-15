@@ -92,4 +92,5 @@ All in `HyprOsX/Notch/`.
   that if it matters.
 - No media, HUDs or other activities yet besides screenshots.
 - The screenshot card shows live on a notched MacBook (checked 2026-12-15).
-  Dragging a print out and each action are not confirmed yet.
+  Dragging the thumbnail into another app works too. Copy, Edit, Show and
+  Delete are not confirmed yet.
