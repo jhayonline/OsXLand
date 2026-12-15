@@ -162,6 +162,9 @@ private struct AppBadge: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 16, height: 16)
+                // a soft tile behind it, so a dark icon still reads on black
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.16)))
                 .transition(.scale.combined(with: .opacity))
         } else if windowCount > 0 {
             Text(String(windowCount))
