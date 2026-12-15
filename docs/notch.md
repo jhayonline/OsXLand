@@ -3,13 +3,13 @@
 OsXLand draws a live surface at the top of every enabled screen. On a MacBook
 it grows out of the camera housing; on any other display it is a small pill in
 the middle of the menu bar. It shows the workspace that screen is on and the
-focused app, peeks a strip of workspace marks after a switch, and opens into a
-workspace switcher on hover or click. A new screenshot drops down from it
-with Copy, Edit, Show and Delete.
+focused app (or, while something plays, its artwork and moving bars), and peeks
+a strip of workspace marks after a switch. On hover or click it opens into a
+media player beside the week and today's events. Volume, brightness and
+battery changes show in its ears. A new screenshot drops down from it with
+Copy, Edit, Show and Delete.
 
-Settings → Appearance → Notch turns it off (`showNotch`), makes it open on
-click only (`notchOpensOnHover`), or turns the screenshot preview off
-(`notchShowsScreenshots`). All three are in `config.json`.
+The config's `notch` section turns each part on or off; see `docs/config.md`.
 
 The notch is written for OsXLand from scratch. It is not derived from
 DynamicNotch's code; see `notes/study-notch-window.md` for how that project
@@ -38,6 +38,17 @@ All in `OsXLand/Notch/`.
 - `ScreenshotWatcher.swift`: finds new screenshots, loads them, and carries
   out the card's actions. The folder scan and save-folder lookup are pure and
   tested.
+- `NowPlaying.swift`: the now-playing model, the helper's JSON lines, and the
+  service that runs the helper. The model and parser are pure, tested.
+- `NotchMediaView.swift`: the player: artwork, wave bars, scrubber, controls.
+- `NotchCalendar.swift` and `NotchCalendarView.swift`: EventKit and the week
+  strip. The strip and event choice are pure, tested.
+- `SystemLevels.swift`: volume (CoreAudio), brightness (DisplayServices),
+  battery (IOKit power sources), the level steps and battery events. The last
+  two are pure, tested.
+- `NotchLevelView.swift`: the level and battery row shown in the ears.
+- `../Core/Input/MediaKeyTap.swift`: takes the volume and brightness keys.
+- `helpers/media/OsXLandMedia.m`: the now-playing helper library (see Media).
 - `NotchSurface.swift`: one screen's panel, model and timers.
 - `NotchController.swift`: one surface per display, rebuilt on
   `didChangeScreenParametersNotification`, mouse monitors, change coalescing.
@@ -51,8 +62,6 @@ All in `OsXLand/Notch/`.
 - Screens map to the snapshot's monitors by position: both come from
   `WorkspaceManager.enabledScreensLeftToRight()`. A disabled screen gets no
   content: the housing stays bare and a pill hides.
-- Workspace buttons call `WindowManager.handleAction(.switchWorkspace(n))`,
-  the same path as a keybind.
 - The notch starts with tiling and stops with it, so pausing OsXLand clears it.
 
 ## Screenshots
@@ -105,6 +114,55 @@ All in `OsXLand/Notch/`.
 - `notch: { airdrop: false }` in the config turns off the button, the drop
   target and the received card.
 
+## Media
+
+- macOS 15.4 and later answer MediaRemote only for Apple-signed processes, so
+  OsXLand can't read what is playing itself. `/usr/bin/perl` is Apple-signed:
+  OsXLand runs it with a short script that loads
+  `Contents/Resources/libOsXLandMedia.dylib` (built from `helpers/media/` by
+  the `OsXLandMedia` target) and calls `osxland_media_run`. The library
+  writes one JSON line per change to stdout and reads `toggle`, `next`,
+  `previous`, `seek <seconds>` and `refresh` from stdin. It exits when
+  OsXLand closes the pipe. If it dies, OsXLand restarts it after 2 s, backing
+  off to 60 s.
+- Doing the work in a library constructor deadlocks under the loader lock;
+  that's why the script calls an exported function after loading.
+- Anything that reports to Now Playing shows: Music, Spotify, Safari and
+  Chrome tabs (YouTube, YouTube Music), QuickTime, VLC. A web player reports
+  as `com.apple.WebKit.GPU`; its parent (Safari) is used for the badge.
+- The reported position is stale between events, so the shown position is
+  elapsed + (now − timestamp) × rate.
+- Seeking sends command 24 with `kMRMediaRemoteOptionPlaybackPosition`.
+  `MRMediaRemoteSetElapsedTime` was ignored by Safari.
+- When nothing is playing any more, the last track stays, paused ("last
+  played"). Before anything plays the player says "Nothing playing".
+- The wave bars are animated, not driven by the audio.
+
+## Calendar
+
+- EventKit full access is asked for the first time the notch opens, not at
+  launch. Denied access shows a link to the Calendars privacy settings.
+- Release builds need `com.apple.security.personal-information.calendars`
+  (hardened runtime) and the `NSCalendars*UsageDescription` keys; both are in.
+- The strip is today ± 2 days with a dot on days that have events; below it
+  the next two of today's timed events that haven't ended, then all-day ones.
+
+## Volume, brightness and battery
+
+- A session event tap takes NX_SYSDEFINED media keys (subtype 8): volume up,
+  down, mute and brightness up, down. OsXLand sets the level itself, in 1/16
+  steps (1/64 with Option+Shift), and shows it in the ears for 1.6 s; macOS's
+  own HUD doesn't appear because the key never reaches it.
+- Keys pass through to macOS when OsXLand can't handle them: an output whose
+  volume can't be set (some HDMI and USB devices), no built-in display
+  (brightness), or Option alone (which opens Sound or Displays settings).
+  The log says which keys the notch handles.
+- Brightness uses the private `DisplayServicesSetBrightness` on the built-in
+  display only. External displays keep macOS's behaviour.
+- Battery: plugging in shows "Charging" with the percentage, reaching full
+  charge shows "Charged", and on battery crossing 20, 10 or 5 % shows "Low
+  battery", each for 3.5 s. Unplugging is quiet.
+
 ## Window rules
 
 - The panel is fixed-size, large enough for the expanded switcher, and never
@@ -127,7 +185,9 @@ All in `OsXLand/Notch/`.
 - Over a fullscreen app on a display without a housing the pill may not show,
   since `statusBar + 1` can sit below a fullscreen Space. SkyLight would fix
   that if it matters.
-- No media, HUDs or other activities yet besides screenshots and AirDrop.
+- The player, calendar and level indicators were built 2026-12-15 and only
+  the helper start-up was seen live; the controls, the key takeover and the
+  battery events still need a check on the MacBook.
 - AirDrop: sending from the notch and the received card were both seen
   working with a real transfer (2026-12-15).
 - The screenshot card shows live on a notched MacBook (checked 2026-12-15).
