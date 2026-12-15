@@ -70,8 +70,8 @@ struct NotchLayout: Equatable {
     static let captureMinWidth: CGFloat = 480
     static let dropExtraHeight: CGFloat = 104
     static let dropMinWidth: CGFloat = 400
-    static let noticeExtraHeight: CGFloat = 76
-    static let noticeMinWidth: CGFloat = 560
+    static let noticeExtraHeight: CGFloat = 84
+    static let noticeMinWidth: CGFloat = 660
 
     var hudEarWidth: CGFloat { geometry.kind == .hardware ? 112 : 84 }
 

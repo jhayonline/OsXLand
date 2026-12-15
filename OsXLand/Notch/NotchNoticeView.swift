@@ -37,27 +37,27 @@ struct NotchNoticeRow: View {
     @State private var pulse = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: notice.symbol)
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(notice.tint)
-                .shadow(color: notice.tint.opacity(pulse ? 0.8 : 0.2), radius: pulse ? 10 : 3)
-                .scaleEffect(pulse ? 1.08 : 1)
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 7) {
+                Image(systemName: notice.symbol)
+                    .font(.system(size: 13, weight: .bold))
+                    .shadow(color: notice.tint.opacity(pulse ? 0.9 : 0), radius: pulse ? 8 : 0)
+                    .scaleEffect(pulse ? 1.15 : 1)
                 Text(notice.title)
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .foregroundStyle(notice.tint.opacity(0.75))
-                Text(notice.text)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(notice.tint)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
             }
-            Spacer(minLength: 0)
+            .foregroundStyle(notice.tint)
+            Text(notice.text)
+                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(notice.tint)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 28)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             guard notice.kind != .info else { return }
             withAnimation(.easeInOut(duration: 0.45).repeatCount(3, autoreverses: true)) { pulse = true }
@@ -111,8 +111,9 @@ struct NotchNotificationRow: View {
                 }
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 
