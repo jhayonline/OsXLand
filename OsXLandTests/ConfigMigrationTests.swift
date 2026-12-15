@@ -10,10 +10,10 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertTrue(UserConfigDefaults.dimInactiveWindows)
         XCTAssertEqual(UserConfigDefaults.dimIntensity, 0.135, accuracy: 0.0001)
         XCTAssertEqual(UserConfigDefaults.chromeFadeDurationSec, 0.13, accuracy: 0.0001)
-        XCTAssertEqual(UserConfigDefaults.focusBracketStyle, .rounded)
+        XCTAssertEqual(UserConfigDefaults.focusBracketStyle, .lens)
         XCTAssertEqual(UserConfigDefaults.focusBracketRadius, 20)
         XCTAssertEqual(UserConfigDefaults.focusBracketThickness, 4.5)
-        XCTAssertEqual(SavedConfig.empty.focusBracketStyle, .rounded)
+        XCTAssertEqual(SavedConfig.empty.focusBracketStyle, .lens)
         XCTAssertEqual(SavedConfig.empty.focusBracketLength, 15)
         XCTAssertEqual(UserConfigDefaults.focusBracketColor, NSColor.black)
         XCTAssertNil(SavedConfig.empty.focusBracketColorHex)
@@ -113,7 +113,7 @@ final class ConfigMigrationTests: XCTestCase {
 
         let saved = try JSONDecoder().decode(SavedConfig.self, from: data)
 
-        XCTAssertEqual(saved.focusBracketStyle, .rounded)
+        XCTAssertEqual(saved.focusBracketStyle, .lens)
         XCTAssertNil(ConfigMigration.resolveFocusBracketColor(saved: saved))
         XCTAssertEqual(saved.dimIntensity, 0.17)
     }

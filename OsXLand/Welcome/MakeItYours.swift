@@ -16,16 +16,18 @@ enum FocusIndicatorChoice: CaseIterable {
     var hasBorder: Bool { self == .border || self == .cornersAndBorders }
 
     init(bracketStyle: FocusBracketStyle, showBorder: Bool) {
-        switch (bracketStyle, showBorder) {
-        case (.rounded, false): self = .corners
-        case (.off, true): self = .border
-        case (.rounded, true): self = .cornersAndBorders
-        case (.off, false): self = .none
+        switch (bracketStyle != .off, showBorder) {
+        case (true, false): self = .corners
+        case (false, true): self = .border
+        case (true, true): self = .cornersAndBorders
+        case (false, false): self = .none
         }
     }
 
     func apply(to config: UserConfig) {
-        config.focusBracketStyle = hasCorners ? .rounded : .off
+        config.focusBracketStyle = hasCorners
+            ? (config.focusBracketStyle == .off ? UserConfigDefaults.focusBracketStyle : config.focusBracketStyle)
+            : .off
         config.showFocusBorder = hasBorder
     }
 }

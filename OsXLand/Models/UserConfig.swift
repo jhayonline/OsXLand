@@ -665,7 +665,9 @@ class UserConfig: ObservableObject {
 
     func setFocusIndicators(showCorners: Bool, showBorders: Bool) {
         isReloading = true
-        focusBracketStyle = showCorners ? .rounded : .off
+        focusBracketStyle = showCorners
+            ? (focusBracketStyle == .off ? UserConfigDefaults.focusBracketStyle : focusBracketStyle)
+            : .off
         showFocusBorder = showBorders
         isReloading = false
         save()

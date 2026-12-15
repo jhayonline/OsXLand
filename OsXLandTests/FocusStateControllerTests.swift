@@ -241,6 +241,66 @@ final class FocusBorderCornerRadiusTests: XCTestCase {
     }
 }
 
+final class FocusLensTests: XCTestCase {
+    override func setUpWithError() throws {
+        if ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1" {
+            throw XCTSkip("hostless run excludes tests that create AppKit panels")
+        }
+    }
+
+    private func lens(color: NSColor = .black) -> FocusBrackets {
+        let lens = FocusBrackets()
+        lens.primaryScreenHeight = 1080
+        lens.applyAppearance(style: .lens, color: color.cgColor, radius: 14, thickness: 3, length: 14)
+        return lens
+    }
+
+    func testThePanelLeavesRoomForTheShadowAroundTheWindow() throws {
+        let lens = lens()
+        lens.show(around: CGRect(x: 100, y: 100, width: 400, height: 300), windowID: 42)
+        let m = LensTuning.margin
+        let panel = try XCTUnwrap(lens.currentPanelFrame())
+        XCTAssertEqual(panel.minX, 100 - m)
+        XCTAssertEqual(panel.size, NSSize(width: 400 + 2 * m, height: 300 + 2 * m))
+    }
+
+    func testTheLinesSitOnTheWindowEdgeDarkInsideLightOutside() throws {
+        let lens = lens()
+        lens.show(around: CGRect(x: 100, y: 100, width: 400, height: 300), windowID: 42)
+        let drawn = try XCTUnwrap(lens.currentLens())
+        let m = LensTuning.margin
+        let window = CGRect(x: m, y: m, width: 400, height: 300)
+        XCTAssertEqual(drawn.inner, window.insetBy(dx: -LensTuning.innerOutset, dy: -LensTuning.innerOutset))
+        XCTAssertEqual(drawn.outer, window.insetBy(dx: -LensTuning.outerOutset, dy: -LensTuning.outerOutset))
+        XCTAssertTrue(drawn.shown)
+        XCTAssertEqual(drawn.innerColor, NSColor.black.cgColor)
+        let outer = try XCTUnwrap(drawn.outerColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) })
+        XCTAssertEqual(outer.redComponent + outer.greenComponent + outer.blueComponent, 3, accuracy: 0.01)
+        XCTAssertEqual(outer.alphaComponent, LensTuning.outerAlpha, accuracy: 0.01)
+    }
+
+    func testItFollowsTheWindowAndComesBackAfterHiding() throws {
+        let lens = lens()
+        lens.show(around: CGRect(x: 100, y: 100, width: 400, height: 300), windowID: 42)
+        lens.updatePosition(CGRect(x: 300, y: 200, width: 500, height: 250))
+        let m = LensTuning.margin
+        XCTAssertEqual(try XCTUnwrap(lens.currentPanelFrame()).size, NSSize(width: 500 + 2 * m, height: 250 + 2 * m))
+        lens.hide(fade: false)
+        XCTAssertNil(lens.frame)
+        lens.show(around: CGRect(x: 0, y: 0, width: 200, height: 200), windowID: 7)
+        XCTAssertEqual(lens.trackedWindowID, 7)
+        XCTAssertTrue(try XCTUnwrap(lens.currentLens()).shown)
+    }
+
+    func testSwitchingBackToCornersHidesTheLens() throws {
+        let marks = lens()
+        marks.show(around: CGRect(x: 100, y: 100, width: 400, height: 300), windowID: 42)
+        marks.applyAppearance(style: .rounded, color: NSColor.black.cgColor, radius: 14, thickness: 3, length: 14)
+        XCTAssertEqual(marks.currentPathCount(), 4)
+        XCTAssertFalse(try XCTUnwrap(marks.currentLens()).shown)
+    }
+}
+
 final class FocusBracketAppearanceTests: XCTestCase {
     override func setUpWithError() throws {
         if ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1" {

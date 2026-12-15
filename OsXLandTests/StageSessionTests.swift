@@ -147,7 +147,7 @@ final class StageSessionTests: XCTestCase {
                                                 showBorder: config.showFocusBorder), choice)
         }
         FocusIndicatorChoice.cornersAndBorders.apply(to: config)
-        XCTAssertEqual(config.focusBracketStyle, .rounded)
+        XCTAssertEqual(config.focusBracketStyle, .lens)
         XCTAssertTrue(config.showFocusBorder)
     }
 }

@@ -1,6 +1,7 @@
 import Cocoa
 
 enum FocusBracketStyle: String, Codable {
+    case lens
     case rounded
     case off
 }
@@ -42,7 +43,7 @@ enum UserConfigDefaults {
     static let showNotch: Bool = true
     static let notchOpensOnHover: Bool = true
     static let notchShowsScreenshots: Bool = true
-    static let focusBracketStyle: FocusBracketStyle = .rounded
+    static let focusBracketStyle: FocusBracketStyle = .lens
     static let focusBracketColor: NSColor = .black
     static let focusBracketRadius: CGFloat = 20
     static let focusBracketThickness: CGFloat = 4.5

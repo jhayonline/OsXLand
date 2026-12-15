@@ -648,7 +648,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(config.resolvedFocusBracketLength, 15)
         XCTAssertNil(config.focusBracketLengthOverride)
         XCTAssertEqual(config.resolvedFocusBracketRadius, 20)
-        XCTAssertEqual(config.focusBracketStyle, .rounded)
+        XCTAssertEqual(config.focusBracketStyle, .lens)
         XCTAssertFalse(config.showFocusBorder)
         XCTAssertTrue(config.focusBorderFlash)
         XCTAssertTrue(config.dimInactiveWindows)
@@ -840,7 +840,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
             try FileManager.default.removeItem(at: ConfigStore.configPath)
         }
         let config = UserConfig()
-        XCTAssertEqual(config.focusBracketStyle, .rounded)
+        XCTAssertEqual(config.focusBracketStyle, .lens)
         XCTAssertFalse(config.showFocusBorder)
         XCTAssertEqual(config.resolvedFocusBracketRadius, 20)
         XCTAssertEqual(config.resolvedFocusBracketThickness, 4.5)
