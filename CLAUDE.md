@@ -1,17 +1,13 @@
 # HyprOsX
 
+Fork of [HyprMac](https://github.com/zacharytgray/HyprMac) (MIT), growing into a full desktop
+environment: Hyprland-style tiling plus a dynamic notch. `upstream` is the HyprMac remote for pulling fixes.
+
 Tiling window manager for macOS, inspired by Hyprland. It is an unsandboxed Swift/SwiftUI menu
 bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The Hypr key is
 Caps Lock by default (remapped to F18 through `hidutil`). It has BSP dwindle tiling, 10
 workspaces with home monitors, scratchpad layers (a main one and custom ones with their own key),
 and multi-monitor support.
-
-## Where work runs
-
-- All repository work runs on the Mac mini hub (`zacharys-mac-mini`): edits, tests, builds,
-  releases.
-- The MacBook (`zachbook-pro`) only runs the signed Debug app for live-behavior tests. Build on
-  the hub and copy the app over.
 
 ## Hard rules
 
@@ -53,7 +49,13 @@ The class argument must be a bare class name. A `HyprOsXTests/` prefix runs 0 te
 the analyzer are in `docs/testing.md`. `swiftlint` is not installed; do not claim a lint pass.
 Tests do not prove window behavior; say so if you did not check it live.
 
-`xcodegen` and `gh` are in `/usr/local/bin` on the hub.
+`xcodegen` (Homebrew) is required: `scripts/test-isolated.sh` regenerates the project from
+`project.yml`.
+
+Known failures, inherited from upstream and unrelated to the rename (they also fail on an
+unmodified HyprMac checkout on this machine): `ForceInsertWindowFallbackTests.
+testARefusedSlotMovesTheWindowToTheNextOne` (2 assertions) and `MoveAroundLessonTests.
+testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
 
 ## Doc map
 
