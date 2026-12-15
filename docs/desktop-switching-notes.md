@@ -1,8 +1,8 @@
 # Why workspaces are virtual
 
 CGS private APIs do not work for cross-display moves without disabling SIP,
-and yabai's approach needs SIP disabled for Dock.app injection. OsXLand uses
-AeroSpace's model instead: workspaces live entirely in userspace, and hidden
+and driving Spaces through the Dock needs SIP disabled to inject into Dock.app. OsXLand
+keeps workspaces entirely in userspace instead, and hidden
 windows park off to one side. `docs/architecture.md` "Workspaces" describes how.
 
 ## Why not CGS private APIs

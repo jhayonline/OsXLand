@@ -3,7 +3,7 @@
 Status: Phases 0 and 1 shipped in July 2026. The event tap runs on its own thread. Citations are against that code.
 
 2026-07-08. Five-agent audit (input path, polling/discovery, layout/overlays,
-runtime logs, external research on yabai/AeroSpace/JankyBorders). Root cause
+runtime logs, external research on other macOS window managers). Root cause
 is **confirmed by logs**, not hypothesized.
 
 ## Symptom
@@ -75,25 +75,24 @@ controls none of: the 1 Hz discovery poll, the readback sleep loop, the
 notification extra-polls, or any AX enumeration. All of those are hardcoded.
 The slider structurally cannot touch the problem.
 
-## What yabai/AeroSpace do (all SIP-on compatible)
+## Known SIP-on techniques
 
-- AeroSpace v0.18 fixed this exact symptom ("single-threaded + blocking AX API
-  → one unresponsive app blocks the entire system", nikitabobko/AeroSpace#131)
-  with **one dedicated thread per app** for all AX work, cancellable/coalesced
-  jobs.
-- Both set `AXUIElementSetMessagingTimeout(systemWideElement, 1.0)`
-  (yabai `window_manager.c:2712`).
-- yabai's tap callback does zero work: `CFRetain(event)` → queue → return
-  (koekeishiya/yabai#1061). Its FFM latches per window-entry and hit-tests via
-  SkyLight (`SLSFindWindowAndOwner`), never AX.
-- Neither polls: per-app `AXObserver` (windowCreated/moved/resized/destroyed/
+- The fix for this exact symptom (single-threaded, blocking AX: one
+  unresponsive app blocks the whole system) is **one dedicated thread per
+  app** for all AX work, with cancellable, coalesced jobs.
+- Set `AXUIElementSetMessagingTimeout(systemWideElement, 1.0)`.
+- The event tap callback does zero work: `CFRetain(event)` → queue → return.
+  Focus follows mouse latches per window entry and hit-tests via SkyLight
+  (`SLSFindWindowAndOwner`), never AX.
+- No polling: per-app `AXObserver` (windowCreated/moved/resized/destroyed/
   miniaturized, focusedWindowChanged) + SkyLight connection notifications.
-- yabai removed borders from core after overlay compositing caused stutter
-  (#478); JankyBorders draws shaped SLS windows (region-shaped, not
-  full-screen), redrawn only on geometry notifications, updates batched in
+- Borders drawn as full-screen overlays cause compositing stutter. Shaped SLS
+  windows (region-shaped, not full-screen) avoid it, redrawn only on geometry
+  notifications, with updates batched in
   `SLSDisableUpdate`/`SLSReenableUpdate`.
 - Explicitly unavailable with SIP on: moving *other apps'* windows via SLS
-  transactions/proxy windows (yabai's `--load-sa` path). Per-window AX sets
+  transactions/proxy windows (that needs a scripting addition loaded into the
+  Dock). Per-window AX sets
   remain the only SIP-on move mechanism — so per-window cost stays; the win is
   keeping it off the input-critical thread.
 
@@ -153,12 +152,12 @@ The slider structurally cannot touch the problem.
    hidden-workspace windows (needs a hidden-window cache that doesn't exist;
    staleness risk in gone-detection — revisit only if measurements say the
    per-event walks still hurt).
-7. **AX off the main thread**: serial AX work queue or AeroSpace-style
-   thread-per-app with cancellable jobs. Most invasive (the codebase is
+7. **AX off the main thread**: serial AX work queue or a
+   thread per app with cancellable jobs. Most invasive (the codebase is
    main-thread-only by design) — do it after 1–6, only if needed; measure first.
 8. **Overlay diet**: shape the dim panels to the dimmed regions
    (`SLSSetWindowShape`-style or per-window shaped panels) instead of
-   full-screen transparent panels; JankyBorders-style SLS drawing for
+   full-screen transparent panels; shaped SLS window drawing for
    FocusBorder if WindowServer load persists.
 
 ### Measurement-gated (re-scoped 2026-07-08 after Phases 0–1 landed)

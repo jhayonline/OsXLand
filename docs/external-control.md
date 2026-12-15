@@ -2,7 +2,7 @@
 
 Other apps can run OsXLand actions by opening a `osxland://action/…` link.
 Anything that can run a shell command works: BetterTouchTool, LeaderKey,
-Raycast, Karabiner-Elements, skhd, a script.
+Raycast, Karabiner-Elements, a hotkey daemon, a script.
 
 ```sh
 open -g 'osxland://action/cycleWorkspace?delta=1'

@@ -221,7 +221,7 @@ Alternatives considered and cut:
   still a frame or two behind, keeps all the carve machinery. Fallback only.
 - **Drop scrim during member drag**: simplest patch, reads as intentional,
   but the backdrop flashing bright mid-drag is its own jank.
-- **SLSOrderWindow relative ordering** (JankyBorders trick): same result as
+- **SLSOrderWindow relative ordering**: same result as
   stack-once but via private API. Unnecessary — quasimodality gives us the
   ordering guarantee for free.
 - **Scratchpad as a real workspace visit** (park the tiles, wallpaper

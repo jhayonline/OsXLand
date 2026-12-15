@@ -332,8 +332,7 @@ These types decompose what would otherwise be a monolithic
   second per pass, not five full timeouts. A pass stops at the first add
   the app leaves unanswered; the names it did not ask keep their tries, and
   polls leave that app alone for a second. Retries ask in
-  `appNotifications` order, window-created first (#119). Same
-  architecture as yabai / AeroSpace.
+  `appNotifications` order, window-created first (#119).
 - **`WindowDiscoveryService`** runs the diff between the previous and
   current AX snapshot. Owns the lifecycle/classification cache
   mutations on the discovery path; surfaces the rest in a

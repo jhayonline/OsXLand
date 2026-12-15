@@ -7,7 +7,7 @@
 
 // get CGWindowID from AXUIElement — deterministic, no position guessing.
 // returns kAXErrorSuccess on success and writes the window id into *wid.
-// same private SPI used by yabai, AeroSpace, Amethyst, etc.
+// a long-standing private SPI, widely used by macOS window managers.
 extern AXError _AXUIElementGetWindow(AXUIElementRef _Nonnull element, uint32_t * _Nonnull wid);
 
 #endif

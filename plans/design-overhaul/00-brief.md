@@ -12,8 +12,8 @@ The signature interaction is the **Hypr key**: Caps Lock, remapped at the driver
 to act as a dedicated modifier. Hold Caps Lock + press something = do a window thing.
 "One key unlocks everything."
 
-It's in the same category as yabai, AeroSpace, and Amethyst, but leans into a
-Hyprland-style, keyboard-first, no-SIP-required workflow. Distributed via DMG,
+It's a macOS tiling window manager that leans into a Hyprland-style,
+keyboard-first, no-SIP-required workflow. Distributed via DMG,
 Homebrew cask, and Sparkle auto-update. Not sandboxed, not on the App Store (uses
 private APIs).
 
