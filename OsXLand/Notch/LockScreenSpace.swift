@@ -1,16 +1,14 @@
 import AppKit
 
-/// A window-server space above the lock screen. Windows moved into it stay visible while the
-/// screen is locked. macOS has no public API for this, so it goes through SkyLight; if any call
-/// is missing the notch keeps its ordinary space and hides with the rest of the desktop.
 enum LockScreenSpace {
     static let absoluteLevel: Int32 = 100
+    static let moveAndRemove: Int32 = 7
 
     private typealias MainConnectionID = @convention(c) () -> Int32
-    private typealias SpaceCreate = @convention(c) (Int32, Int32, Int32) -> Int32
-    private typealias SpaceSetAbsoluteLevel = @convention(c) (Int32, Int32, Int32) -> Int32
+    private typealias SpaceCreate = @convention(c) (Int32, Int32, UnsafeRawPointer?) -> UInt64
+    private typealias SpaceSetAbsoluteLevel = @convention(c) (Int32, UInt64, Int32) -> Int32
     private typealias ShowSpaces = @convention(c) (Int32, CFArray) -> Int32
-    private typealias AddWindows = @convention(c) (Int32, Int32, CFArray, Int32) -> Int32
+    private typealias AddWindows = @convention(c) (Int32, UInt64, CFArray, Int32) -> Int32
 
     private struct Calls {
         let main: MainConnectionID
@@ -37,24 +35,29 @@ enum LockScreenSpace {
                      add: unsafeBitCast(add, to: AddWindows.self))
     }()
 
-    private static let space: Int32? = {
+    private static let space: UInt64? = {
         guard let calls else { return nil }
         let connection = calls.main()
-        let space = calls.create(connection, 1, 0)
+        let space = calls.create(connection, 1, nil)
         guard space != 0 else {
             hyprLog(.notice, .notch, "lock screen space could not be created")
             return nil
         }
-        _ = calls.setLevel(connection, space, absoluteLevel)
-        _ = calls.show(connection, [space] as CFArray)
-        hyprLog(.notice, .notch, "lock screen space \(space) at level \(absoluteLevel)")
+        let level = calls.setLevel(connection, space, absoluteLevel)
+        let shown = calls.show(connection, [NSNumber(value: space)] as CFArray)
+        hyprLog(.notice, .notch, "lock screen space \(space) at level \(absoluteLevel) (level \(level), show \(shown))")
         return space
     }()
 
-    /// Moves the window into the space. Call once per window, after it has a window number.
+    private static var reported: Set<Int> = []
+
     static func adopt(_ window: NSWindow) {
         mainThreadOnly()
         guard let calls, let space, window.windowNumber > 0 else { return }
-        _ = calls.add(calls.main(), space, [window.windowNumber] as CFArray, 7)
+        let result = calls.add(calls.main(), space, [NSNumber(value: window.windowNumber)] as CFArray, moveAndRemove)
+        if result != 0 || !reported.contains(window.windowNumber) {
+            reported.insert(window.windowNumber)
+            hyprLog(.notice, .notch, "window \(window.windowNumber) \(result == 0 ? "moved" : "not moved (\(result))") to the lock screen space")
+        }
     }
 }

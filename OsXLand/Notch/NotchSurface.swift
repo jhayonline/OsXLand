@@ -163,8 +163,6 @@ final class NotchSurface: NotchDropHandler {
         catchView.registerForDraggedTypes([.fileURL])
         catcher.contentView = catchView
         catcher.backgroundColor = Self.catcherColor(geometry.kind)
-        LockScreenSpace.adopt(panel)
-        LockScreenSpace.adopt(catcher)
     }
 
     static func catcherFrame(_ layout: NotchLayout) -> CGRect {
@@ -222,6 +220,7 @@ final class NotchSurface: NotchDropHandler {
 
     func show() {
         panel.orderFrontRegardless()
+        LockScreenSpace.adopt(panel)
     }
 
     func close() {
@@ -444,10 +443,14 @@ final class NotchSurface: NotchDropHandler {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()
+            LockScreenSpace.adopt(panel)
         }
         let catches = airDropEnabled() && (geometry.kind == .hardware || model.content != nil)
         if catches, panel.isVisible {
-            if !catcher.isVisible { catcher.order(.below, relativeTo: panel.windowNumber) }
+            if !catcher.isVisible {
+                catcher.order(.below, relativeTo: panel.windowNumber)
+                LockScreenSpace.adopt(catcher)
+            }
         } else if catcher.isVisible, next != .drop {
             catcher.orderOut(nil)
         }
