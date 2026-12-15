@@ -63,7 +63,7 @@ struct NotchGeometry: Equatable {
     }
 }
 
-/// The four ways the surface can look.
+/// The ways the surface can look.
 enum NotchPresentation: Equatable {
     /// the bare housing, or nothing on a pill screen
     case rest
@@ -73,6 +73,8 @@ enum NotchPresentation: Equatable {
     case peek
     /// the workspace switcher
     case expanded
+    /// a new screenshot with its actions
+    case capture
 }
 
 /// Body sizes and corner shapes for each presentation. The body is the part
@@ -88,6 +90,8 @@ struct NotchLayout: Equatable {
     static let peekStripHeight: CGFloat = 26
     static let expandedExtraHeight: CGFloat = 96
     static let expandedMinWidth: CGFloat = 420
+    static let captureExtraHeight: CGFloat = 132
+    static let captureMinWidth: CGFloat = 480
 
     func bodySize(_ presentation: NotchPresentation) -> CGSize {
         let rest = geometry.rest.size
@@ -102,6 +106,9 @@ struct NotchLayout: Equatable {
         case .expanded:
             return CGSize(width: max(rest.width + 240, Self.expandedMinWidth),
                           height: rest.height + Self.expandedExtraHeight)
+        case .capture:
+            return CGSize(width: max(rest.width + 300, Self.captureMinWidth),
+                          height: rest.height + Self.captureExtraHeight)
         }
     }
 
@@ -109,9 +116,11 @@ struct NotchLayout: Equatable {
         let size = bodySize(presentation)
         switch geometry.kind {
         case .hardware:
-            return presentation == .rest || presentation == .compact ? min(10, size.height / 3) : 22
+            return presentation == .rest || presentation == .compact ? min(10, size.height / 3)
+                : presentation == .capture ? 26 : 22
         case .pill:
-            return presentation == .rest || presentation == .compact ? size.height / 2 : 18
+            return presentation == .rest || presentation == .compact ? size.height / 2
+                : presentation == .capture ? 22 : 18
         }
     }
 
@@ -127,10 +136,10 @@ struct NotchLayout: Equatable {
     /// The panel: big enough for the largest presentation plus room for its
     /// shadow, so it never resizes while the shape animates.
     func panelFrame() -> CGRect {
-        let largest = shapeFrame(.expanded)
+        let open = [shapeFrame(.expanded), shapeFrame(.capture)]
         let margin: CGFloat = 24
-        let width = largest.width + 2 * margin
-        let height = largest.height + margin
+        let width = open.map(\.width).max()! + 2 * margin
+        let height = open.map(\.height).max()! + margin
         return CGRect(x: geometry.rest.midX - width / 2, y: geometry.topY - height,
                       width: width, height: geometry.kind == .hardware ? height : height + NotchGeometry.pillInset)
     }

@@ -13,6 +13,8 @@ struct NotchInteraction: Equatable {
         case peeking
         /// the workspace switcher is open
         case expanded
+        /// a new screenshot is showing
+        case capturing
     }
 
     enum Timer: Equatable, Hashable {
@@ -22,6 +24,8 @@ struct NotchInteraction: Equatable {
         case peekEnd
         /// a short grace after the pointer leaves before the switcher closes
         case exitGrace
+        /// puts a screenshot away; paused while the pointer is on it
+        case captureEnd
     }
 
     enum Event: Equatable {
@@ -36,6 +40,10 @@ struct NotchInteraction: Equatable {
         case timerFired(Timer)
         /// the surface lost its content (tiling paused, screen disabled)
         case contentCleared
+        /// a new screenshot arrived on this screen
+        case captureArrived
+        /// the screenshot was closed, deleted or opened
+        case captureDismissed
     }
 
     enum Effect: Equatable {
@@ -46,6 +54,10 @@ struct NotchInteraction: Equatable {
     static let hoverDwell: TimeInterval = 0.12
     static let peekDuration: TimeInterval = 1.2
     static let exitGrace: TimeInterval = 0.3
+    /// how long a screenshot shows when nobody touches it
+    static let captureDuration: TimeInterval = 6
+    /// how long it stays after the pointer leaves it
+    static let captureLinger: TimeInterval = 2.5
 
     private(set) var phase: Phase = .resting
     private(set) var pointerInside = false
@@ -60,19 +72,25 @@ struct NotchInteraction: Equatable {
             switch phase {
             case .expanded:
                 return [.cancel(.exitGrace)]
+            case .capturing:
+                return [.cancel(.captureEnd)]
             case .resting, .peeking:
                 return opensOnHover ? [.start(.hoverDwell, after: Self.hoverDwell)] : []
             }
 
         case .pointerExited:
             pointerInside = false
+            if phase == .capturing {
+                return [.start(.captureEnd, after: Self.captureLinger)]
+            }
             if phase == .expanded {
                 return [.cancel(.hoverDwell), .start(.exitGrace, after: Self.exitGrace)]
             }
             return [.cancel(.hoverDwell)]
 
         case .clicked:
-            guard phase != .expanded else { return [] }
+            // a screenshot's own buttons handle clicks on it
+            guard phase != .expanded, phase != .capturing else { return [] }
             return expand()
 
         case .clickedOutside:
@@ -82,8 +100,9 @@ struct NotchInteraction: Equatable {
 
         case .workspaceChanged:
             switch phase {
-            case .expanded:
-                // the switcher already shows the new workspace
+            case .expanded, .capturing:
+                // the switcher already shows the new workspace; a
+                // screenshot keeps the stage
                 return []
             case .resting, .peeking:
                 phase = .peeking
@@ -91,7 +110,7 @@ struct NotchInteraction: Equatable {
             }
 
         case .timerFired(.hoverDwell):
-            guard pointerInside, phase != .expanded else { return [] }
+            guard pointerInside, phase != .expanded, phase != .capturing else { return [] }
             return expand()
 
         case .timerFired(.peekEnd):
@@ -104,8 +123,26 @@ struct NotchInteraction: Equatable {
             return []
 
         case .contentCleared:
-            phase = .resting
+            // a screenshot needs no workspace content: it stays
+            if phase != .capturing { phase = .resting }
             return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace)]
+
+        case .captureArrived:
+            phase = .capturing
+            let countdown: Effect = pointerInside
+                ? .cancel(.captureEnd)
+                : .start(.captureEnd, after: Self.captureDuration)
+            return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), countdown]
+
+        case .timerFired(.captureEnd):
+            guard phase == .capturing, !pointerInside else { return [] }
+            phase = .resting
+            return []
+
+        case .captureDismissed:
+            guard phase == .capturing else { return [] }
+            phase = .resting
+            return [.cancel(.captureEnd)]
         }
     }
 
@@ -116,11 +153,13 @@ struct NotchInteraction: Equatable {
 
     /// What to draw for this phase.
     func presentation(hasContent: Bool) -> NotchPresentation {
+        if phase == .capturing { return .capture }
         guard hasContent else { return .rest }
         switch phase {
         case .resting: return .compact
         case .peeking: return .peek
         case .expanded: return .expanded
+        case .capturing: return .capture
         }
     }
 }
