@@ -20,6 +20,7 @@ class WindowManager {
     let mouseTracker = MouseTrackingManager()
     let keybindOverlay = KeybindOverlayController()
     let workspaceOverview = WorkspaceOverviewController()
+    let workspaceSlide = WorkspaceSlide()
     let notch = NotchController()
 
     private let statusExporter: StatusExporter = {
@@ -615,6 +616,11 @@ class WindowManager {
         actionDispatcher.updateFocusBorder = { [weak self] w in self?.updateFocusBorder(for: w) }
         actionDispatcher.updatePositionCache = { [weak self] in self?.updatePositionCache() }
         actionDispatcher.screenUnderCursor = { [weak self] in self?.displayManager.screenUnderCursor() }
+        actionDispatcher.slideSwitch = { [weak self] target, forward, perform in
+            guard let self else { perform(); return }
+            self.workspaceSlide.run(plan: { [weak self] in self?.slidePlan(to: target, forward: forward) },
+                                    perform: perform)
+        }
         actionDispatcher.applyForgottenIDCleanup = { [weak self] id in self?.applyForgottenIDExternalCleanup(id) }
         actionDispatcher.retile = { [weak self] windows in
             self?.retile(windows: windows) ?? []
@@ -1946,6 +1952,18 @@ class WindowManager {
         case .dispatch:
             actionDispatcher.dispatch(action)
         }
+    }
+
+    private func slidePlan(to target: Int, forward: Bool?) -> WorkspaceSlidePlan? {
+        guard isRunning, let seconds = config.xenithSettings?.workspaceSlideSeconds,
+              !scratchpad.isVisible, !workspaceManager.isWorkspaceVisible(target),
+              let screen = displayManager.screenUnderCursor() else { return nil }
+        let home = workspaceManager.homeScreenForWorkspace(target) ?? screen
+        guard workspaceManager.screenID(for: home) == workspaceManager.screenID(for: screen) else { return nil }
+        let current = workspaceManager.workspaceForScreen(screen)
+        return WorkspaceSlidePlan(screen: screen,
+                                  forward: WorkspaceSlidePlan.forward(from: current, to: target, hint: forward),
+                                  duration: seconds)
     }
 
     private func armFocusGlide(for action: Action) -> Bool {

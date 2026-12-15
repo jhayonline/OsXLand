@@ -136,6 +136,7 @@ final class ActionDispatcher {
     var saveLayout: () -> Void = {}
     var restoreLayout: () -> Void = {}
     var retileAll: () -> Void = {}
+    var slideSwitch: (_ target: Int, _ forward: Bool?, _ perform: @escaping () -> Void) -> Void = { _, _, perform in perform() }
     var showWindowRules: () -> Void = {}
     var followPinnedWindow: (CGWindowID, Int) -> Void = { _, _ in }
     var exemptFromDrift: (CGWindowID) -> Void = { _ in }
@@ -452,7 +453,7 @@ final class ActionDispatcher {
         case .swapDirection(let dir):
             swapInDirection(dir)
         case .switchWorkspace(let num):
-            workspaceOrchestrator.switchWorkspace(num)
+            slideSwitch(num, nil) { [weak self] in self?.workspaceOrchestrator.switchWorkspace(num) }
         case .moveToWorkspace(let num):
             workspaceOrchestrator.moveToWorkspace(num)
         case .moveToWorkspaceAndFollow(let num):
@@ -1097,7 +1098,7 @@ final class ActionDispatcher {
 
         if let target = Self.cycleTarget(from: current, delta: delta, occupied: occupied,
                                          total: Constants.workspaceCount) {
-            workspaceOrchestrator.switchWorkspace(target)
+            slideSwitch(target, delta > 0) { [weak self] in self?.workspaceOrchestrator.switchWorkspace(target) }
         }
     }
 

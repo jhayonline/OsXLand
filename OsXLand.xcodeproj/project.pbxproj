@@ -231,6 +231,7 @@
 		6E30FC0B8CF5894183B1CD6F /* SwapStartLatencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5EEA1EFC11ED11ED2EE03E /* SwapStartLatencyTests.swift */; };
 		6EBF89543F99E6F8BC5F3A24 /* XenithConfigLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2A858B8207EC9BCB734A2F /* XenithConfigLoader.swift */; };
 		6F13D69E76E44606D26C759E /* TiledDragHandlerInsertionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70231C69AFA842BB840758FF /* TiledDragHandlerInsertionTests.swift */; };
+		6F2406E450CD578D2E94DE17 /* WorkspaceSlide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D6F2A35DFFD28F7C4FB83BF /* WorkspaceSlide.swift */; };
 		705A2236B7294B6604FAB662 /* FocusPollGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 431224A8A95A9C8ED8D5828D /* FocusPollGate.swift */; };
 		70D849B65EEAA0D0ED8E98F6 /* TiledDragFeedbackReconciler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF47C3FA9A1408767EF951FF /* TiledDragFeedbackReconciler.swift */; };
 		716CBB09E163F7039E6E4225 /* StatusExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C695D06A64501A839004FB /* StatusExport.swift */; };
@@ -309,6 +310,7 @@
 		996950E9F55CEC8001F624A3 /* ConfigMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D948D92B0B9EF7C7C714246A /* ConfigMigration.swift */; };
 		9984388C5B625376A19F8135 /* WorkspaceSwitchAnnouncementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 803ADCA97F574A35FBDAC1A3 /* WorkspaceSwitchAnnouncementTests.swift */; };
 		999A1D84ECDAD8C584C5FC2A /* StatusExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C695D06A64501A839004FB /* StatusExport.swift */; };
+		99F62D89E4C5CE6EC0C680A0 /* WorkspaceSlide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D6F2A35DFFD28F7C4FB83BF /* WorkspaceSlide.swift */; };
 		9A8EE2D3A5452EA034736B2A /* KeybindOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC0944118C37EA3B81EC3D2 /* KeybindOverlayController.swift */; };
 		9B8230AFA9355D8FDCF5BF02 /* TiledDriftMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13A0863FADE33F0C2D894823 /* TiledDriftMonitor.swift */; };
 		9C1B0179165F7F45FE341D0C /* ConfigStoreSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A043E62370AF4ED1DF8B67C /* ConfigStoreSafetyTests.swift */; };
@@ -436,6 +438,7 @@
 		E49FE97A7630508008A85EE3 /* ScratchpadKeyPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BB5FCFCE565559CB192691 /* ScratchpadKeyPlan.swift */; };
 		E558FDE623812F937A27A204 /* TabSwitchPairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7134318044AEE562F88B267 /* TabSwitchPairing.swift */; };
 		E6DB2D63162A3D01FCFCBAC1 /* ScratchpadIDUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA22156D0E06804A9F7F228 /* ScratchpadIDUsageTests.swift */; };
+		E72ECDBB5D6DFD390074C7CE /* WorkspaceSlidePlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 885EC7920A7C7196ADEE2589 /* WorkspaceSlidePlanTests.swift */; };
 		E75145E992750234B6845E5F /* LayoutTreeRebuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5933224A275C8C2ACC13BC7 /* LayoutTreeRebuildTests.swift */; };
 		E75E2A671C12C1A1013EBCA7 /* TilingConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690051F81C9D22A53D4A5ADB /* TilingConfig.swift */; };
 		E86EB88AFDE2FAFF66268A30 /* FrameSizingConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B112C2F4BECDCA73D99226 /* FrameSizingConfiguration.swift */; };
@@ -571,6 +574,7 @@
 		367A4909931A40E262AF1CAA /* LogFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFile.swift; sourceTree = "<group>"; };
 		38E04D58289C9FC02A2A677A /* TilingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilingEngine.swift; sourceTree = "<group>"; };
 		3CFB35D811D3F8DCFDABC011 /* TiledDriftMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiledDriftMonitorTests.swift; sourceTree = "<group>"; };
+		3D6F2A35DFFD28F7C4FB83BF /* WorkspaceSlide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceSlide.swift; sourceTree = "<group>"; };
 		3DBFBE3C136B6027F2536176 /* BSPTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BSPTestSupport.swift; sourceTree = "<group>"; };
 		3E4F337B7D573171BA9C99D9 /* DeclaredSizeLimitsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeclaredSizeLimitsTests.swift; sourceTree = "<group>"; };
 		3EA3D125EC8899AAF6050B20 /* SplitFocusedTileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitFocusedTileTests.swift; sourceTree = "<group>"; };
@@ -676,6 +680,7 @@
 		8702320A599089D1649DCF7B /* OsXLand-Release.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "OsXLand-Release.entitlements"; sourceTree = "<group>"; };
 		87A81F701B69B52999EC4F31 /* ParkAttempt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkAttempt.swift; sourceTree = "<group>"; };
 		884C73A5C63A2093FBEDDFB4 /* HandleDisplayChangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandleDisplayChangeTests.swift; sourceTree = "<group>"; };
+		885EC7920A7C7196ADEE2589 /* WorkspaceSlidePlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceSlidePlanTests.swift; sourceTree = "<group>"; };
 		886991C2D6F0364E91F6D812 /* WorkspaceMonitorMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceMonitorMappingTests.swift; sourceTree = "<group>"; };
 		88A31FA2E48792FCD1E6E2B4 /* FullscreenWorkspaceTransferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenWorkspaceTransferTests.swift; sourceTree = "<group>"; };
 		88EFA39CDF3642D06C413EEC /* osxland */ = {isa = PBXFileReference; lastKnownFileType = folder; name = osxland; path = xenith/osxland; sourceTree = SOURCE_ROOT; };
@@ -1078,6 +1083,7 @@
 				F9880E01101BAF9B18F66380 /* WorkspaceOrchestratorMoveTests.swift */,
 				6B3EC8A572CA7A20A9F34083 /* WorkspaceOverviewPresentationTests.swift */,
 				606D30E3A314E9D22BD52605 /* WorkspaceRevealRepairTests.swift */,
+				885EC7920A7C7196ADEE2589 /* WorkspaceSlidePlanTests.swift */,
 				803ADCA97F574A35FBDAC1A3 /* WorkspaceSwitchAnnouncementTests.swift */,
 				C81C7F866385F6B264F28682 /* XenithConfigLoaderTests.swift */,
 				B98D875F9B3D745B740F9718 /* XenithConfigTests.swift */,
@@ -1180,6 +1186,7 @@
 				66FBFC27426AC8819BF744BF /* TiledDropPreviewPanel.swift */,
 				9E32F836629667E4C4977CB9 /* WindowCornerRadius.swift */,
 				F7079A26141FD5F28C0DCF63 /* WorkspaceOverviewController.swift */,
+				3D6F2A35DFFD28F7C4FB83BF /* WorkspaceSlide.swift */,
 			);
 			path = Chrome;
 			sourceTree = "<group>";
@@ -1631,6 +1638,7 @@
 				B55F86DF141CD561144BAF0F /* WorkspaceOrchestratorMoveTests.swift in Sources */,
 				4197D2DD430170FE0D230021 /* WorkspaceOverviewPresentationTests.swift in Sources */,
 				EE0AB1093A82A9B2A653E745 /* WorkspaceRevealRepairTests.swift in Sources */,
+				E72ECDBB5D6DFD390074C7CE /* WorkspaceSlidePlanTests.swift in Sources */,
 				9984388C5B625376A19F8135 /* WorkspaceSwitchAnnouncementTests.swift in Sources */,
 				2FBCE0EFCB15A23CDC1E7EF0 /* XenithConfigLoaderTests.swift in Sources */,
 				9E2A30FD1B3E90EE3489EF98 /* XenithConfigTests.swift in Sources */,
@@ -1798,6 +1806,7 @@
 				92902DDF357353FDFACC2993 /* WorkspaceManager.swift in Sources */,
 				7592B3774E0262EFD31F6684 /* WorkspaceOrchestrator.swift in Sources */,
 				C6E2A380B150286B28480DFB /* WorkspaceOverviewController.swift in Sources */,
+				99F62D89E4C5CE6EC0C680A0 /* WorkspaceSlide.swift in Sources */,
 				FF101FE27CD57D8EDF5C6663 /* WorkspaceStatusPresenter.swift in Sources */,
 				1C911B5F84582606D55B39E1 /* XenithConfigCoordinator.swift in Sources */,
 				3A6714ED421158A2D2B4B4D0 /* XenithConfigDocument.swift in Sources */,
@@ -1967,6 +1976,7 @@
 				0214F89DE6882B109E8D1519 /* WorkspaceManager.swift in Sources */,
 				12BE93392D95DFB81F0EBCF6 /* WorkspaceOrchestrator.swift in Sources */,
 				B88B79AD3C5F3741D2DE5DBC /* WorkspaceOverviewController.swift in Sources */,
+				6F2406E450CD578D2E94DE17 /* WorkspaceSlide.swift in Sources */,
 				299CAAF0DBE9E34709A90460 /* WorkspaceStatusPresenter.swift in Sources */,
 				57028C8D47EFC626FE8219B9 /* XenithConfigCoordinator.swift in Sources */,
 				74B3411BC48F48E774F4EC00 /* XenithConfigDocument.swift in Sources */,
