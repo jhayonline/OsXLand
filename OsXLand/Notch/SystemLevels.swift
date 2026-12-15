@@ -9,11 +9,9 @@ struct NotchFeatures: Equatable {
     var volume = true
     var brightness = true
     var battery = true
-    var notifications = true
 
     var summary: String {
-        [("media", media), ("calendar", calendar), ("volume", volume), ("brightness", brightness), ("battery", battery),
-         ("notifications", notifications)]
+        [("media", media), ("calendar", calendar), ("volume", volume), ("brightness", brightness), ("battery", battery)]
             .map { "\($0.0) \($0.1 ? "on" : "off")" }.joined(separator: ", ")
     }
 }

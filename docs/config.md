@@ -93,7 +93,7 @@ gives every field a default.
  "decoration":{"focus":"Lens","focus_color":"#000000","floating_color":"#888888","rounding":12,
                "border":false,"border_color":"#ffffff","flash_on_focus":true,"animate":true,
                "dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
- "notch":{"enabled":true,"open_on_hover":true,"screenshots":true,"airdrop":true,"media":true,"calendar":true,"volume":true,"brightness":true,"battery":true,"notifications":true},
+ "notch":{"enabled":true,"open_on_hover":true,"screenshots":true,"airdrop":true,"media":true,"calendar":true,"volume":true,"brightness":true,"battery":true},
  "binds":[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}},
           {"mods":["Super"],"key":"Return","action":{"App":"Ghostty"}},
           {"mods":["Super"],"key":"F","action":"Maximize"},
@@ -118,8 +118,7 @@ gives every field a default.
   `docs/architecture.md` has how it works.
 - `notch.media` and `notch.calendar` choose what the open notch shows; with both off it doesn't
   open. `notch.volume` and `notch.brightness` let the notch take those keys and show the level
-  in place of macOS's HUD. `notch.battery` shows charging, charged and low battery. `notch.notifications` shows other apps'
-  notifications (it needs Full Disk Access). All default
+  in place of macOS's HUD. `notch.battery` shows charging, charged and low battery. All default
   to `true`, and an older config without them gets them. `docs/notch.md` has the details.
 - A schema newer than `XenithConfigDocument.supportedSchema` is refused, and the last good config stays.
 

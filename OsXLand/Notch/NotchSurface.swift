@@ -259,27 +259,9 @@ final class NotchSurface: NotchDropHandler {
         refreshPresentation()
     }
 
-    static let notificationLifetime: TimeInterval = 6
-
-    static func openApp(_ bundleID: String) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-    }
-
-    func showNotification(_ note: AppNotification) -> Bool {
-        let effects = interaction.handle(.noticeShown(Self.notificationLifetime))
-        guard interaction.phase == .noticing else { return false }
-        model.notice = nil
-        model.notification = note
-        apply(effects)
-        refreshPresentation()
-        return true
-    }
-
     func showNotice(_ notice: NotchNotice) -> Bool {
         let effects = interaction.handle(.noticeShown(notice.lifetime))
         guard interaction.phase == .noticing else { return false }
-        model.notification = nil
         model.notice = notice
         apply(effects)
         refreshPresentation()
@@ -325,10 +307,7 @@ final class NotchSurface: NotchDropHandler {
     func mouseDown(at point: CGPoint) {
         guard isLive else { return }
         let inside = model.layout.hitFrame(model.presentation).contains(point)
-        if inside, model.presentation == .notice, let note = model.notification {
-            NotchSurface.openApp(note.bundleID)
-        }
-        if inside && !canOpen && model.presentation != .notice { return }
+        if inside && !canOpen { return }
         apply(interaction.handle(inside ? .clicked : .clickedOutside))
         refreshPresentation()
     }

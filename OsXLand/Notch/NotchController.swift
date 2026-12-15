@@ -22,8 +22,6 @@ final class NotchController {
     private let volume = VolumeControl()
     private let battery = BatteryMonitor()
     private let keys = MediaKeyTap()
-    private let notifications = NotificationWatcher()
-    private var toldAboutAccess = false
     private var features: NotchFeatures?
     private var keyHandles: MediaKeyTap.Handles?
 
@@ -59,12 +57,6 @@ final class NotchController {
             self?.showHUD(.battery(event, percent: state.percent))
         }
         keys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) }
-        notifications.onNotification = { [weak self] note in self?.notificationArrived(note) }
-        notifications.onAccessChange = { [weak self] access in
-            guard let self, access == .denied, !self.toldAboutAccess else { return }
-            self.toldAboutAccess = true
-            _ = self.showNotice(.warning, "Notifications in the notch need Full Disk Access: System Settings › Privacy & Security › Full Disk Access, add OsXLand")
-        }
         applyFeatures()
         updateScreenshotWatcher()
         updateReceiveWatcher()
@@ -82,7 +74,6 @@ final class NotchController {
         volume.stop()
         battery.stop()
         keys.stop()
-        notifications.stop()
         features = nil
         keyHandles = nil
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
@@ -124,7 +115,6 @@ final class NotchController {
         if next.battery { battery.start() } else { battery.stop() }
         if next.volume { volume.start() } else { volume.stop() }
         if next.volume || next.brightness { keys.start() } else { keys.stop() }
-        if next.notifications { notifications.start() } else { notifications.stop() }
         updateKeyHandles()
         for surface in surfaces.values { surface.update(panels: next.media, calendar: next.calendar) }
         hyprLog(.notice, .notch, "notch features: \(next.summary)")
@@ -169,13 +159,6 @@ final class NotchController {
         let shown = surface.showNotice(NotchNotice(kind: kind, text: text))
         hyprLog(.notice, .notch, "\(kind) \(shown ? "shown in the notch" : "left to the banner"): \(text)")
         return shown
-    }
-
-    private func notificationArrived(_ note: AppNotification) {
-        guard isRunning, let surface = surfaceUnderPointer() else { return }
-        let shown = surface.showNotification(note)
-        hyprLog(.notice, .notch, "notification from \(note.bundleID) \(shown ? "shown in the notch" : "not shown")")
-        if shown { NotificationBanner.closeVisible() }
     }
 
     private func showHUD(_ hud: NotchHUD) {
