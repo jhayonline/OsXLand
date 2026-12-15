@@ -8,6 +8,9 @@ final class NotchViewModel: ObservableObject {
     @Published var media: NowPlaying?
     @Published var artwork: NSImage?
     @Published var agenda: NotchAgenda?
+    @Published var hud: NotchHUD?
+    @Published var showsMedia = true
+    @Published var showsCalendar = true
     var onMediaCommand: (MediaCommand) -> Void = { _ in }
 
     struct Countdown: Equatable {
@@ -113,7 +116,11 @@ struct NotchView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.presentation == .drop {
+        if model.presentation == .hud, let hud = model.hud {
+            NotchLevelRow(hud: hud, earWidth: layout.hudEarWidth, middle: layout.geometry.rest.width)
+                .frame(height: layout.geometry.rest.height)
+                .transition(.opacity)
+        } else if model.presentation == .drop {
             VStack(spacing: 0) {
                 Color.clear.frame(height: layout.geometry.rest.height)
                 NotchAirDropTarget(count: model.dropCount, targeted: model.dropTargeted)
@@ -138,16 +145,23 @@ struct NotchView: View {
                         .transition(.opacity)
                 case .expanded:
                     HStack(spacing: 0) {
-                        NotchMediaPanel(track: model.media, artwork: model.artwork, onCommand: model.onMediaCommand)
-                        Rectangle()
-                            .fill(Color.white.opacity(0.08))
-                            .frame(width: 1)
-                            .padding(.vertical, 16)
-                            .padding(.trailing, 18)
-                        NotchCalendarPanel(agenda: model.agenda)
+                        if model.showsMedia {
+                            NotchMediaPanel(track: model.media, artwork: model.artwork, onCommand: model.onMediaCommand)
+                        }
+                        if model.showsMedia && model.showsCalendar {
+                            Rectangle()
+                                .fill(Color.white.opacity(0.08))
+                                .frame(width: 1)
+                                .padding(.vertical, 16)
+                                .padding(.trailing, 18)
+                        }
+                        if model.showsCalendar {
+                            NotchCalendarPanel(agenda: model.agenda)
+                                .padding(.leading, model.showsMedia ? 0 : 22)
+                        }
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                case .rest, .compact, .capture, .drop:
+                case .rest, .compact, .capture, .drop, .hud:
                     EmptyView()
                 }
                 Spacer(minLength: 0)
@@ -179,7 +193,7 @@ struct NotchView: View {
         .padding(.horizontal, 12)
     }
 
-    private var mediaPlaying: Bool { model.media?.isPlaying == true }
+    private var mediaPlaying: Bool { model.showsMedia && model.media?.isPlaying == true }
 
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {

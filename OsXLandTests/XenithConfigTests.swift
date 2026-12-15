@@ -102,6 +102,14 @@ final class XenithConfigTests: XCTestCase {
         XCTAssertFalse(try translate(off).0.notchAirDrop)
     }
 
+    func testNotchPanelsAndIndicatorsAreOnUnlessTheConfigTurnsThemOff() throws {
+        XCTAssertEqual(try translate(document()).0.notchFeatures, NotchFeatures())
+        let off = document().replacingOccurrences(of: #""screenshots":true}"#,
+                                                  with: #""screenshots":true,"calendar":false,"volume":false}"#)
+        XCTAssertEqual(try translate(off).0.notchFeatures,
+                       NotchFeatures(media: true, calendar: false, volume: false, brightness: true, battery: true))
+    }
+
     func testFinderIsFoundByName() {
         XCTAssertEqual(InstalledApps.bundleID(for: "Finder"), "com.apple.finder")
     }

@@ -11,6 +11,7 @@ final class NotchController {
     }
 
     var airDropEnabled: () -> Bool = { true }
+    var featureSource: () -> NotchFeatures = { NotchFeatures() }
 
     static let coalesceDelay: TimeInterval = 0.03
 
@@ -18,6 +19,11 @@ final class NotchController {
     private let received = AirDropReceiveWatcher()
     private let nowPlaying = NowPlayingService()
     private let calendar = NotchCalendar()
+    private let volume = VolumeControl()
+    private let battery = BatteryMonitor()
+    private let keys = MediaKeyTap()
+    private var features: NotchFeatures?
+    private var keyHandles: MediaKeyTap.Handles?
 
     private var surfaces: [CGDirectDisplayID: NotchSurface] = [:]
     private var monitors: [Any] = []
@@ -42,12 +48,16 @@ final class NotchController {
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(media: track, artwork: artwork) }
         }
-        nowPlaying.start()
         calendar.onChange = { [weak self] agenda in
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(agenda: agenda) }
         }
-        calendar.start()
+        volume.onDeviceChange = { [weak self] in self?.updateKeyHandles() }
+        battery.onEvent = { [weak self] event, state in
+            self?.showHUD(.battery(event, percent: state.percent))
+        }
+        keys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) }
+        applyFeatures()
         updateScreenshotWatcher()
         updateReceiveWatcher()
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
@@ -61,6 +71,11 @@ final class NotchController {
         received.stop()
         nowPlaying.stop()
         calendar.stop()
+        volume.stop()
+        battery.stop()
+        keys.stop()
+        features = nil
+        keyHandles = nil
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -73,6 +88,7 @@ final class NotchController {
     func noteChange() {
         guard isRunning else { return }
         updateReceiveWatcher()
+        applyFeatures()
         guard !refreshPending else { return }
         refreshPending = true
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.coalesceDelay) { [weak self] in
@@ -88,6 +104,54 @@ final class NotchController {
         } else {
             screenshots.stop()
         }
+    }
+
+    private func applyFeatures() {
+        let next = featureSource()
+        guard next != features else { return }
+        features = next
+        if next.media { nowPlaying.start() } else { nowPlaying.stop() }
+        if next.calendar { calendar.start() } else { calendar.stop() }
+        if next.battery { battery.start() } else { battery.stop() }
+        if next.volume { volume.start() } else { volume.stop() }
+        if next.volume || next.brightness { keys.start() } else { keys.stop() }
+        updateKeyHandles()
+        for surface in surfaces.values { surface.update(panels: next.media, calendar: next.calendar) }
+        hyprLog(.notice, .notch, "notch features: \(next.summary)")
+    }
+
+    private func updateKeyHandles() {
+        let f = features ?? NotchFeatures()
+        let next = MediaKeyTap.Handles(volume: f.volume && volume.canSet,
+                                       brightness: f.brightness && BrightnessControl.level() != nil)
+        guard next != keyHandles else { return }
+        keyHandles = next
+        keys.update(next)
+        hyprLog(.notice, .notch, "notch handles volume keys: \(next.volume), brightness keys: \(next.brightness)")
+    }
+
+    private func pressed(_ key: MediaKey, fine: Bool) {
+        switch key {
+        case .volumeUp, .volumeDown:
+            let up = key == .volumeUp
+            if up, volume.muted { volume.set(muted: false) }
+            volume.set(level: LevelStep.step(volume.level, up: up, fine: fine))
+            showHUD(.volume(level: volume.level, muted: volume.muted))
+        case .mute:
+            volume.set(muted: !volume.muted)
+            showHUD(.volume(level: volume.level, muted: volume.muted))
+        case .brightnessUp, .brightnessDown:
+            guard let level = BrightnessControl.level() else { return }
+            _ = BrightnessControl.set(LevelStep.step(level, up: key == .brightnessUp, fine: fine))
+            showHUD(.brightness(level: BrightnessControl.level() ?? level))
+        }
+    }
+
+    private func showHUD(_ hud: NotchHUD) {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+        let target = screen.flatMap(Self.displayID(of:)).flatMap { surfaces[$0] } ?? surfaces.values.first
+        target?.showHUD(hud)
     }
 
     private func updateReceiveWatcher() {
@@ -142,6 +206,7 @@ final class NotchController {
                 }
                 surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
                 surface.update(agenda: calendar.agenda)
+                if let features { surface.update(panels: features.media, calendar: features.calendar) }
                 surface.onOpened = { [weak self] in self?.calendar.noteOpened() }
                 surface.opensOnHover = opensOnHover
                 surfaces[id] = surface
@@ -153,6 +218,7 @@ final class NotchController {
             surfaces.removeValue(forKey: id)
         }
         refreshContent()
+        updateKeyHandles()
     }
 
     private func refreshContent() {

@@ -29,6 +29,7 @@ struct XenithSettings: Equatable {
     var notchOpensOnHover: Bool
     var notchShowsScreenshots: Bool
     var notchAirDrop: Bool = true
+    var notchFeatures = NotchFeatures()
     var windowRules: [WindowRule]
     var floatingRules: [FloatingRule]
     var excludedBundleIDs: Set<String>
@@ -174,6 +175,7 @@ enum XenithTranslation {
             notchOpensOnHover: doc.notch.openOnHover,
             notchShowsScreenshots: doc.notch.screenshots,
             notchAirDrop: doc.notch.airdrop,
+            notchFeatures: doc.notch.features,
             windowRules: rules,
             floatingRules: floating,
             excludedBundleIDs: neverTile,

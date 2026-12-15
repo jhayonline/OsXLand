@@ -7,6 +7,7 @@ struct NotchInteraction: Equatable {
         case expanded
         case capturing
         case dropping
+        case showingLevel
     }
 
     enum Timer: Equatable, Hashable {
@@ -14,6 +15,7 @@ struct NotchInteraction: Equatable {
         case peekEnd
         case exitGrace
         case captureEnd
+        case hudEnd
     }
 
     enum Event: Equatable {
@@ -28,6 +30,7 @@ struct NotchInteraction: Equatable {
         case captureDismissed
         case fileDragEntered
         case fileDragLeft
+        case hudShown(TimeInterval)
     }
 
     enum Effect: Equatable {
@@ -58,7 +61,7 @@ struct NotchInteraction: Equatable {
                 return [.cancel(.exitGrace)]
             case .capturing:
                 return [.cancel(.captureEnd)]
-            case .resting, .peeking:
+            case .resting, .peeking, .showingLevel:
                 return opensOnHover ? [.start(.hoverDwell, after: Self.hoverDwell)] : []
             }
 
@@ -84,7 +87,7 @@ struct NotchInteraction: Equatable {
 
         case .workspaceChanged:
             switch phase {
-            case .expanded, .capturing, .dropping:
+            case .expanded, .capturing, .dropping, .showingLevel:
                 return []
             case .resting, .peeking:
                 phase = .peeking
@@ -92,7 +95,7 @@ struct NotchInteraction: Equatable {
             }
 
         case .timerFired(.hoverDwell):
-            guard pointerInside, phase == .resting || phase == .peeking else { return [] }
+            guard pointerInside, phase == .resting || phase == .peeking || phase == .showingLevel else { return [] }
             return expand()
 
         case .timerFired(.peekEnd):
@@ -131,6 +134,19 @@ struct NotchInteraction: Equatable {
             phase = .dropping
             return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), .cancel(.captureEnd)]
 
+        case .hudShown(let duration):
+            switch phase {
+            case .resting, .peeking, .showingLevel:
+                phase = .showingLevel
+                return [.cancel(.peekEnd), .start(.hudEnd, after: duration)]
+            case .expanded, .capturing, .dropping:
+                return []
+            }
+
+        case .timerFired(.hudEnd):
+            if phase == .showingLevel { phase = .resting }
+            return []
+
         case .fileDragLeft:
             guard phase == .dropping else { return [] }
             if resumesCapture {
@@ -150,6 +166,7 @@ struct NotchInteraction: Equatable {
 
     func presentation(hasContent: Bool) -> NotchPresentation {
         if phase == .dropping { return .drop }
+        if phase == .showingLevel { return .hud }
         if phase == .capturing { return .capture }
         guard hasContent else { return .rest }
         switch phase {
@@ -158,6 +175,7 @@ struct NotchInteraction: Equatable {
         case .expanded: return .expanded
         case .capturing: return .capture
         case .dropping: return .drop
+        case .showingLevel: return .hud
         }
     }
 }

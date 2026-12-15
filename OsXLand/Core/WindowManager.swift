@@ -746,6 +746,7 @@ class WindowManager {
         notch.opensOnHover = config.notchOpensOnHover
         notch.showsScreenshots = config.notchShowsScreenshots
         notch.airDropEnabled = { [weak self] in self?.config.xenithSettings?.notchAirDrop ?? true }
+        notch.featureSource = { [weak self] in self?.config.xenithSettings?.notchFeatures ?? NotchFeatures() }
         notchConfigObservations = [
             config.$showNotch.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] on in
                 guard let self, self.isRunning else { return }

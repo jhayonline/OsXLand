@@ -54,6 +54,7 @@ enum NotchPresentation: Equatable {
     case expanded
     case capture
     case drop
+    case hud
 }
 
 struct NotchLayout: Equatable {
@@ -68,6 +69,8 @@ struct NotchLayout: Equatable {
     static let captureMinWidth: CGFloat = 480
     static let dropExtraHeight: CGFloat = 104
     static let dropMinWidth: CGFloat = 400
+
+    var hudEarWidth: CGFloat { geometry.kind == .hardware ? 112 : 84 }
 
     func bodySize(_ presentation: NotchPresentation) -> CGSize {
         let rest = geometry.rest.size
@@ -88,6 +91,8 @@ struct NotchLayout: Equatable {
         case .drop:
             return CGSize(width: max(rest.width + 220, Self.dropMinWidth),
                           height: rest.height + Self.dropExtraHeight)
+        case .hud:
+            return CGSize(width: rest.width + 2 * hudEarWidth, height: rest.height)
         }
     }
 
@@ -95,10 +100,10 @@ struct NotchLayout: Equatable {
         let size = bodySize(presentation)
         switch geometry.kind {
         case .hardware:
-            return presentation == .rest || presentation == .compact ? min(10, size.height / 3)
+            return presentation == .rest || presentation == .compact || presentation == .hud ? min(10, size.height / 3)
                 : presentation == .capture || presentation == .drop ? 26 : 22
         case .pill:
-            return presentation == .rest || presentation == .compact ? size.height / 2
+            return presentation == .rest || presentation == .compact || presentation == .hud ? size.height / 2
                 : presentation == .capture || presentation == .drop ? 22 : 18
         }
     }

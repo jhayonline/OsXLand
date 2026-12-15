@@ -176,8 +176,11 @@ final class NotchSurface: NotchDropHandler {
     var geometry: NotchGeometry { model.layout.geometry }
     var isExpanded: Bool { interaction.phase == .expanded }
     var opensOnHover: Bool {
-        get { interaction.opensOnHover }
-        set { interaction.opensOnHover = newValue }
+        get { opensOnHoverSetting }
+        set {
+            opensOnHoverSetting = newValue
+            interaction.opensOnHover = newValue && canOpen
+        }
     }
 
     static let captureStackLimit = 3
@@ -239,6 +242,22 @@ final class NotchSurface: NotchDropHandler {
     }
 
     var onOpened: () -> Void = {}
+    var canOpen = true {
+        didSet { interaction.opensOnHover = opensOnHoverSetting && canOpen }
+    }
+    private var opensOnHoverSetting = true
+
+    func update(panels media: Bool, calendar: Bool) {
+        if model.showsMedia != media { model.showsMedia = media }
+        if model.showsCalendar != calendar { model.showsCalendar = calendar }
+        canOpen = media || calendar
+    }
+
+    func showHUD(_ hud: NotchHUD) {
+        model.hud = hud
+        apply(interaction.handle(.hudShown(hud.duration)))
+        refreshPresentation()
+    }
 
     func update(agenda: NotchAgenda) {
         if model.agenda != agenda { model.agenda = agenda }
@@ -273,11 +292,14 @@ final class NotchSurface: NotchDropHandler {
     func mouseDown(at point: CGPoint) {
         guard isLive else { return }
         let inside = model.layout.hitFrame(model.presentation).contains(point)
+        if inside && !canOpen { return }
         apply(interaction.handle(inside ? .clicked : .clickedOutside))
         refreshPresentation()
     }
 
-    private var isLive: Bool { model.content != nil || model.presentation == .capture || model.presentation == .drop }
+    private var isLive: Bool {
+        model.content != nil || model.presentation == .capture || model.presentation == .drop || model.presentation == .hud
+    }
 
     func dragOver(_ info: NSDraggingInfo) -> NSDragOperation {
         guard airDropEnabled(), info.draggingSource == nil else { return [] }
@@ -401,7 +423,7 @@ final class NotchSurface: NotchDropHandler {
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
-        if geometry.kind == .pill, model.content == nil, next != .capture, next != .drop {
+        if geometry.kind == .pill, model.content == nil, next != .capture, next != .drop, next != .hud {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()

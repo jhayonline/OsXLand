@@ -42,8 +42,11 @@ struct XenithConfigDocument: Decodable, Equatable {
         var openOnHover: Bool
         var screenshots: Bool
         var airdrop: Bool
+        var features: NotchFeatures
 
-        private enum Keys: String, CodingKey { case enabled, openOnHover, screenshots, airdrop }
+        private enum Keys: String, CodingKey {
+            case enabled, openOnHover, screenshots, airdrop, media, calendar, volume, brightness, battery
+        }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -51,6 +54,12 @@ struct XenithConfigDocument: Decodable, Equatable {
             openOnHover = try c.decode(Bool.self, forKey: .openOnHover)
             screenshots = try c.decode(Bool.self, forKey: .screenshots)
             airdrop = try c.decodeIfPresent(Bool.self, forKey: .airdrop) ?? true
+            features = NotchFeatures(
+                media: try c.decodeIfPresent(Bool.self, forKey: .media) ?? true,
+                calendar: try c.decodeIfPresent(Bool.self, forKey: .calendar) ?? true,
+                volume: try c.decodeIfPresent(Bool.self, forKey: .volume) ?? true,
+                brightness: try c.decodeIfPresent(Bool.self, forKey: .brightness) ?? true,
+                battery: try c.decodeIfPresent(Bool.self, forKey: .battery) ?? true)
         }
     }
 

@@ -174,6 +174,7 @@
 		5014D3AABB3EC4B8F8140846 /* KeyConflict.swift in Sources */ = {isa = PBXBuildFile; fileRef = D04477EAAAAD96671C493042 /* KeyConflict.swift */; };
 		502009FC419F611AB0D70D7C /* AccessibilityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D6877FF253FD39DB533444D /* AccessibilityManager.swift */; };
 		50CBE0BF71DC1BADC43B3946 /* FocusResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98A1ACB8AFE03FF8CF94B022 /* FocusResolver.swift */; };
+		50F43F3EA38C037C1C45A8DD /* NotchLevelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81BBEFC5DA874A126F3FE8B2 /* NotchLevelsTests.swift */; };
 		5138FA7E49D3EA63029AC6DC /* MessagePillLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C01494470A0F79C5EB27665 /* MessagePillLayoutTests.swift */; };
 		5224D4329D37EAD753ADD1C6 /* RelaunchHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F7E53EA9D5A1655C9004679 /* RelaunchHandoff.swift */; };
 		526E354D64C91C5E7DC45F11 /* NotchMediaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD20F4EEE6392DDCEBA2000C /* NotchMediaView.swift */; };
@@ -283,6 +284,7 @@
 		881AC77BA596AFB32571A253 /* WindowPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D7903C24A716D2A97536C8 /* WindowPlacement.swift */; };
 		8951086CD9634857D228B228 /* FrameSizingTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA99A91F66E9D6A709978417 /* FrameSizingTransaction.swift */; };
 		8971616AAB8B81A111CF56D3 /* LayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E5B3D1D242256B5D63CCC8F /* LayoutEngine.swift */; };
+		89F851123DEBFBD3DE27403F /* NotchLevelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5DD5FC0CDB7725CAC67BB0 /* NotchLevelView.swift */; };
 		8A46489B447B7E9FB817FD5A /* RunCommandKeybindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB89F62A493BFAE37B15E972 /* RunCommandKeybindTests.swift */; };
 		8A9246D0B24939FF1AC5AC81 /* WindowStateCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25370A648DA33B9C6A36FD51 /* WindowStateCacheTests.swift */; };
 		8AAA1282FAA882B99DD5BA4E /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B819CBFDA42F574B7E12A9BC /* WindowManager.swift */; };
@@ -346,6 +348,7 @@
 		A77C3BC28230C2A7F5FB59F6 /* FocusGlide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A908652BB70F4D13BE5A937 /* FocusGlide.swift */; };
 		A7B8B02F0BD524B3F3B7E495 /* OsXLandMedia.dylib in Resources */ = {isa = PBXBuildFile; fileRef = 457A2239B95194BC53EE0669 /* OsXLandMedia.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A7FEEEEEF71DF323254C85DB /* OverlayPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD3D2F367B2A03026E37026 /* OverlayPreview.swift */; };
+		A85998A67631F64BA8B813B1 /* NotchLevelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5DD5FC0CDB7725CAC67BB0 /* NotchLevelView.swift */; };
 		A8FD14475AADBA949FEA2D03 /* ScratchpadControllerIDTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AA6360F8B8C85D4A369E633 /* ScratchpadControllerIDTests.swift */; };
 		A94BE847FD6969B35DFF5968 /* ScratchpadInvariantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E01ABD7D93E85FFA4480B0 /* ScratchpadInvariantTests.swift */; };
 		AA34B2C0D7106FFD4AFAB178 /* FocusPollGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA1FD3C8D97276A48A3D56D /* FocusPollGateTests.swift */; };
@@ -373,6 +376,7 @@
 		B9C988DCB4E6B85C131F8771 /* XenithTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01605E7E37F823B596538CA /* XenithTranslation.swift */; };
 		BA5A9DA35A50F2061C9F6C16 /* WindowRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796B0BF6F43B492FE8AC74CA /* WindowRuleTests.swift */; };
 		BBD581B0A5B1B85F262DA86B /* FloaterStandInPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11242E2F7959A505F97E8206 /* FloaterStandInPlan.swift */; };
+		BC54E376D220B315AE3CA943 /* MediaKeyTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E10B99BF2762D6341DF1A5 /* MediaKeyTap.swift */; };
 		BD236BD7B7738526D29096D0 /* PhysicalCapsLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2E0E90D912E438A23B1C5F /* PhysicalCapsLockTests.swift */; };
 		BF12012F1608EA450A010576 /* HandleDisplayChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 884C73A5C63A2093FBEDDFB4 /* HandleDisplayChangeTests.swift */; };
 		BF3330126CE2419C404A3AEE /* NotchSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85886589D70F7A4C9625CCE6 /* NotchSurface.swift */; };
@@ -390,7 +394,9 @@
 		C13DA0A5838CBD9BC49C0924 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4335DAAB2F0072322A906B7F /* DesignSystem.swift */; };
 		C1A97B5ED365C45546E91A5B /* TrackpadGestureSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E96B2337FF21B6E5C89499 /* TrackpadGestureSettingsTests.swift */; };
 		C24F69A7CEF08670420AD8A3 /* FocusPollGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 431224A8A95A9C8ED8D5828D /* FocusPollGate.swift */; };
+		C2C2D062853740AB8B7BDD34 /* SystemLevels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1460B163DBAC8489ADC0AF97 /* SystemLevels.swift */; };
 		C39AE630D1C462F3C4485C04 /* BundleIDUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 496A5DD69D6CDAEE146F3EE0 /* BundleIDUtils.swift */; };
+		C3B68253ABE9A68729176763 /* MediaKeyTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E10B99BF2762D6341DF1A5 /* MediaKeyTap.swift */; };
 		C4517E817E20F048263B66B1 /* DirectionalFocusGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7ACF32EA5DBB48F12BC9136 /* DirectionalFocusGeometryTests.swift */; };
 		C504614C4A548C7A460DEBB8 /* SystemShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0247EE78D8C66A0ED9A9D5EA /* SystemShortcuts.swift */; };
 		C50649263AF27AF4C9A5BEAB /* GeometryLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B219E2548063D8DA4FF7E684 /* GeometryLedger.swift */; };
@@ -454,6 +460,7 @@
 		E4050B33D953D9CDFEAFC736 /* AXFault.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0EEAF3682ED3BE46BC8A238 /* AXFault.swift */; };
 		E49FE97A7630508008A85EE3 /* ScratchpadKeyPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BB5FCFCE565559CB192691 /* ScratchpadKeyPlan.swift */; };
 		E558FDE623812F937A27A204 /* TabSwitchPairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7134318044AEE562F88B267 /* TabSwitchPairing.swift */; };
+		E57E52F37D2DE85C0FADA3B6 /* SystemLevels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1460B163DBAC8489ADC0AF97 /* SystemLevels.swift */; };
 		E6DB2D63162A3D01FCFCBAC1 /* ScratchpadIDUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA22156D0E06804A9F7F228 /* ScratchpadIDUsageTests.swift */; };
 		E72ECDBB5D6DFD390074C7CE /* WorkspaceSlidePlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 885EC7920A7C7196ADEE2589 /* WorkspaceSlidePlanTests.swift */; };
 		E75145E992750234B6845E5F /* LayoutTreeRebuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5933224A275C8C2ACC13BC7 /* LayoutTreeRebuildTests.swift */; };
@@ -569,6 +576,7 @@
 		139C652EB7356D1644992E62 /* DoubleTapDefaultTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleTapDefaultTests.swift; sourceTree = "<group>"; };
 		13A0863FADE33F0C2D894823 /* TiledDriftMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiledDriftMonitor.swift; sourceTree = "<group>"; };
 		13D3936CFE5643B1046FFFF9 /* ScratchpadSurfaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadSurfaceTests.swift; sourceTree = "<group>"; };
+		1460B163DBAC8489ADC0AF97 /* SystemLevels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemLevels.swift; sourceTree = "<group>"; };
 		158BEB15799002D01D3A443A /* SuperKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperKey.swift; sourceTree = "<group>"; };
 		16992CAC75FF560D8444CA42 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		17C85D0A45DDCC0AE87C874B /* FrameReadbackPoller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameReadbackPoller.swift; sourceTree = "<group>"; };
@@ -641,6 +649,7 @@
 		4AE8E68DB9CB29F448B15035 /* KeyBadgeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyBadgeViews.swift; sourceTree = "<group>"; };
 		4B393C891943D6092C47B389 /* ResizeDirectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResizeDirectionTests.swift; sourceTree = "<group>"; };
 		4CAE088BD6192E40C377B2E0 /* ScratchpadConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadConfigTests.swift; sourceTree = "<group>"; };
+		4D5DD5FC0CDB7725CAC67BB0 /* NotchLevelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchLevelView.swift; sourceTree = "<group>"; };
 		4D67796F8CCE516B4E139F1F /* CommandRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandRunnerTests.swift; sourceTree = "<group>"; };
 		4DA22156D0E06804A9F7F228 /* ScratchpadIDUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadIDUsageTests.swift; sourceTree = "<group>"; };
 		4E5F0489898D45A2B243FA32 /* OsXLandTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OsXLandTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -649,6 +658,7 @@
 		50F9C8DB0E3EF89E3E7CC513 /* OverlayPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPreviewTests.swift; sourceTree = "<group>"; };
 		5146D55EA3E1D3D4BE82FDA9 /* CrossDisplayFocusMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrossDisplayFocusMemoryTests.swift; sourceTree = "<group>"; };
 		5181C6FF8102530AF6C911F3 /* OsXLandMedia.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OsXLandMedia.m; sourceTree = "<group>"; };
+		52E10B99BF2762D6341DF1A5 /* MediaKeyTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKeyTap.swift; sourceTree = "<group>"; };
 		5380DFC304A0A7F16D0EDC45 /* FloatingRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingRule.swift; sourceTree = "<group>"; };
 		53A3F345B6CAA55F9BA168C0 /* SuppressionRegistryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuppressionRegistryTests.swift; sourceTree = "<group>"; };
 		53B8DAD8FAB0400E35950B62 /* ClickThroughPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickThroughPanelTests.swift; sourceTree = "<group>"; };
@@ -708,6 +718,7 @@
 		803ADCA97F574A35FBDAC1A3 /* WorkspaceSwitchAnnouncementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceSwitchAnnouncementTests.swift; sourceTree = "<group>"; };
 		804FD098C06C9CC59CDA7201 /* ForceInsertWindowFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForceInsertWindowFallbackTests.swift; sourceTree = "<group>"; };
 		8079CFAEE341D1EDDD2018FA /* HyprMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HyprMark.swift; sourceTree = "<group>"; };
+		81BBEFC5DA874A126F3FE8B2 /* NotchLevelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchLevelsTests.swift; sourceTree = "<group>"; };
 		81D7B2E965A724DE30457FE8 /* WindowRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowRule.swift; sourceTree = "<group>"; };
 		828030C9F63B578E85499045 /* ScratchpadIDTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadIDTests.swift; sourceTree = "<group>"; };
 		82C1D4D03C289F094AA64FCC /* LayoutFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutFit.swift; sourceTree = "<group>"; };
@@ -910,11 +921,13 @@
 				860360D675B9432A649456A9 /* NotchDropView.swift */,
 				EF531F33AC70D221F40FAF1D /* NotchGeometry.swift */,
 				2ECCFBA573FE74725F49B03B /* NotchInteraction.swift */,
+				4D5DD5FC0CDB7725CAC67BB0 /* NotchLevelView.swift */,
 				FD20F4EEE6392DDCEBA2000C /* NotchMediaView.swift */,
 				85886589D70F7A4C9625CCE6 /* NotchSurface.swift */,
 				1C785EE617A77027ED6231A7 /* NotchView.swift */,
 				1BECD0FBA535FB91057FC02D /* NowPlaying.swift */,
 				E57BA0D21892BBABA431BC6C /* ScreenshotWatcher.swift */,
+				1460B163DBAC8489ADC0AF97 /* SystemLevels.swift */,
 			);
 			path = Notch;
 			sourceTree = "<group>";
@@ -954,6 +967,7 @@
 				9374B525FF25C46C975987EA /* FloatingDimDragTracker.swift */,
 				782A27F9BE1500DC956E0DC7 /* HotkeyManager.swift */,
 				F59CE96DC5FE9F1DF3E0E89C /* KeyRemapper.swift */,
+				52E10B99BF2762D6341DF1A5 /* MediaKeyTap.swift */,
 				BF6FD235EEE709089B2C5589 /* MouseTrackingManager.swift */,
 				45E1894218307FD60BB1A172 /* PhysicalKeyMonitor.swift */,
 				CD5C70D6537B15BA69782D1C /* StandInPressTap.swift */,
@@ -1072,6 +1086,7 @@
 				E1C5DE99D2B08F92B77998AC /* NotchContentTests.swift */,
 				834951A8E08E1A0A6640FF93 /* NotchGeometryTests.swift */,
 				FB38356E3FBCD5F690329C81 /* NotchInteractionTests.swift */,
+				81BBEFC5DA874A126F3FE8B2 /* NotchLevelsTests.swift */,
 				B508F9D934212699146BE97A /* NowPlayingTests.swift */,
 				306AD40F4C865800A6FA0784 /* OuterPaddingOverrideTests.swift */,
 				A05B025F123CE22873BEE954 /* OverlayGlassTests.swift */,
@@ -1655,6 +1670,7 @@
 				F2BD7F94EDD7F2E713DBE65F /* NotchContentTests.swift in Sources */,
 				9842EFAD9482D3FE3F800652 /* NotchGeometryTests.swift in Sources */,
 				3AA0F349E71CD9B958A39D1D /* NotchInteractionTests.swift in Sources */,
+				50F43F3EA38C037C1C45A8DD /* NotchLevelsTests.swift in Sources */,
 				19CB0B1502B06457D4F11E70 /* NowPlayingTests.swift in Sources */,
 				91912024A6F9D45CF4B710A0 /* OuterPaddingOverrideTests.swift in Sources */,
 				C923A8895DD301906027B7DD /* OverlayGlassTests.swift in Sources */,
@@ -1828,6 +1844,7 @@
 				5B7FB493006FBA34E01FD7F7 /* LegacyDataMigration.swift in Sources */,
 				078FFD0469F82E4CB5210B45 /* Log.swift in Sources */,
 				D6F80F17EF5A6BC1BA96580F /* LogFile.swift in Sources */,
+				C3B68253ABE9A68729176763 /* MediaKeyTap.swift in Sources */,
 				3B1C5E1CA44172CF8ECA7955 /* MinSizeMemory.swift in Sources */,
 				41EF9F7EB2C892CEB8005B55 /* MinimaRevalidation.swift in Sources */,
 				DA5ECD69226A7C7D74A2C0D1 /* MouseTrackingManager.swift in Sources */,
@@ -1841,6 +1858,7 @@
 				1195B52ACCAFB16684A589BA /* NotchDropView.swift in Sources */,
 				02FA10B7B8E58278FA5CDFD2 /* NotchGeometry.swift in Sources */,
 				74DBD8C350EAF66AF996F15A /* NotchInteraction.swift in Sources */,
+				89F851123DEBFBD3DE27403F /* NotchLevelView.swift in Sources */,
 				526E354D64C91C5E7DC45F11 /* NotchMediaView.swift in Sources */,
 				AB32434B3A6E87EC0B476530 /* NotchSurface.swift in Sources */,
 				28F6358772FA20EA3E93A135 /* NotchView.swift in Sources */,
@@ -1881,6 +1899,7 @@
 				A1E9B8BF30A932948FF7BC58 /* SwipePicker.swift in Sources */,
 				4EADF94AEE5E5AAFF141932E /* SwitchCoalescer.swift in Sources */,
 				B424FD3114B1ABAC6DB5649F /* SwitchHoldAdmission.swift in Sources */,
+				C2C2D062853740AB8B7BDD34 /* SystemLevels.swift in Sources */,
 				8E5C5CD242C4B8FC93A74D7B /* SystemShortcuts.swift in Sources */,
 				F276F69AB2954A9235BEC19C /* TabSwitchPairing.swift in Sources */,
 				91A891F3A8B9B09F177D7BA3 /* ThreadAssertions.swift in Sources */,
@@ -2005,6 +2024,7 @@
 				FE3BD1C8CF78CE95AA837A5C /* LegacyDataMigration.swift in Sources */,
 				4CE9927DEF5A42C42DEB2C19 /* Log.swift in Sources */,
 				5C056FB4480B28D050F6475D /* LogFile.swift in Sources */,
+				BC54E376D220B315AE3CA943 /* MediaKeyTap.swift in Sources */,
 				FDF4B5DB3773538C0BB80DE2 /* MinSizeMemory.swift in Sources */,
 				FE55BF8DA6CFC3331338FD04 /* MinimaRevalidation.swift in Sources */,
 				4650172D584110E9A84E4771 /* MouseTrackingManager.swift in Sources */,
@@ -2018,6 +2038,7 @@
 				52E20546EEA3322831BA2EB6 /* NotchDropView.swift in Sources */,
 				6D391D058CB9978D50287A5B /* NotchGeometry.swift in Sources */,
 				644F16320DE05C83F8F1051B /* NotchInteraction.swift in Sources */,
+				A85998A67631F64BA8B813B1 /* NotchLevelView.swift in Sources */,
 				4F0199E135A3802A5C844BAE /* NotchMediaView.swift in Sources */,
 				BF3330126CE2419C404A3AEE /* NotchSurface.swift in Sources */,
 				6D38FFB697B398C612F66628 /* NotchView.swift in Sources */,
@@ -2058,6 +2079,7 @@
 				2B6857955FCB41854C7C510D /* SwipePicker.swift in Sources */,
 				0BD3D9A6ED99A280C3786A09 /* SwitchCoalescer.swift in Sources */,
 				4CDB5BB5090B346B02357277 /* SwitchHoldAdmission.swift in Sources */,
+				E57E52F37D2DE85C0FADA3B6 /* SystemLevels.swift in Sources */,
 				C504614C4A548C7A460DEBB8 /* SystemShortcuts.swift in Sources */,
 				E558FDE623812F937A27A204 /* TabSwitchPairing.swift in Sources */,
 				3C3F24C12466E57E38BE3183 /* ThreadAssertions.swift in Sources */,
