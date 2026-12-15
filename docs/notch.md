@@ -91,5 +91,5 @@ All in `HyprOsX/Notch/`.
   since `statusBar + 1` can sit below a fullscreen Space. SkyLight would fix
   that if it matters.
 - No media, HUDs or other activities yet besides screenshots.
-- The screenshot card has not been checked live yet: animations, dragging a
-  print out, and the actions.
+- The screenshot card shows live on a notched MacBook (checked 2026-12-15).
+  Dragging a print out and each action are not confirmed yet.
