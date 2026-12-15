@@ -374,6 +374,7 @@
 		B62CFF0343889941F667A34E /* NewcomerRefusal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C62859053A910D3264303C3E /* NewcomerRefusal.swift */; };
 		B7D6FC9B7C9C8378246A19D9 /* ScratchpadDefinition.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7285B9C81B5EE8F4BFC04F8 /* ScratchpadDefinition.swift */; };
 		B820A818FA5AF4759D3E4693 /* LayoutPersistencePerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31FF2B927350C39F3948F896 /* LayoutPersistencePerformanceTests.swift */; };
+		B85F920BBDE049634973484C /* AspectFitReadbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCAA0FAB2A51D8FEA7843A71 /* AspectFitReadbackTests.swift */; };
 		B88B79AD3C5F3741D2DE5DBC /* WorkspaceOverviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7079A26141FD5F28C0DCF63 /* WorkspaceOverviewController.swift */; };
 		B9420AD10E6D039CBA107571 /* NotchAirDrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33382B6AA609D33251F818E9 /* NotchAirDrop.swift */; };
 		B99EBF15D0A0449C41B358B7 /* WorkspaceFollowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F930A2866828A9B9086AB6EF /* WorkspaceFollowTests.swift */; };
@@ -846,6 +847,7 @@
 		D9DDF63249008959D58E4F17 /* AirDropArrivalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirDropArrivalTests.swift; sourceTree = "<group>"; };
 		DAE12823EA4A2D7949414E3F /* TiledDragController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiledDragController.swift; sourceTree = "<group>"; };
 		DB89F62A493BFAE37B15E972 /* RunCommandKeybindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunCommandKeybindTests.swift; sourceTree = "<group>"; };
+		DCAA0FAB2A51D8FEA7843A71 /* AspectFitReadbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectFitReadbackTests.swift; sourceTree = "<group>"; };
 		DDAC6F9D7BC31984FE5941A8 /* FloaterMarksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloaterMarksTests.swift; sourceTree = "<group>"; };
 		DE772074C2C854686C9A439E /* DockAffordance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockAffordance.swift; sourceTree = "<group>"; };
 		DEB660BF275651341D7A36E8 /* ConfigStoreWatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigStoreWatcherTests.swift; sourceTree = "<group>"; };
@@ -1022,6 +1024,7 @@
 				FF0AD62EB7BA18A51EFF7026 /* AdjustedPassKnownFloorTests.swift */,
 				1177431A0C1D0BDBA530A3F6 /* AdmissionRecoveryTests.swift */,
 				D9DDF63249008959D58E4F17 /* AirDropArrivalTests.swift */,
+				DCAA0FAB2A51D8FEA7843A71 /* AspectFitReadbackTests.swift */,
 				6BC0A9B2A68390EDC2F3B8A1 /* AXErrorDeciderTests.swift */,
 				0290C31D753A25E02D6D7846 /* AXFaultTests.swift */,
 				32891ABE3F8D42BBAB6F23CE /* AXFrameWriteBatchTests.swift */,
@@ -1610,6 +1613,7 @@
 				EB4011A671F7C297226B92E7 /* AdjustedPassKnownFloorTests.swift in Sources */,
 				638D7B94D5EB50040E2FAB69 /* AdmissionRecoveryTests.swift in Sources */,
 				F5C28DD63B324D8D2E0483B9 /* AirDropArrivalTests.swift in Sources */,
+				B85F920BBDE049634973484C /* AspectFitReadbackTests.swift in Sources */,
 				B0279FB7EE271CDD1F8AFDE5 /* BSPNodeTests.swift in Sources */,
 				3531F939B2A96B878FAC97A3 /* BSPTargetInsertionTests.swift in Sources */,
 				163D7FD3E8DD32B645405FA3 /* BSPTestSupport.swift in Sources */,

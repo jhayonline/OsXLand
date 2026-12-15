@@ -278,7 +278,7 @@ struct FrameSizingAttempt {
                             + "\(traced(frame.height - target.frame.height))) "
                             + "dx=\(traced(frame.minX - target.frame.minX)),"
                             + "dy=\(traced(frame.minY - target.frame.minY)) "
-                            + "onTarget=\(matches(frame, target.frame)) "
+                            + "onTarget=\(matches(frame, target.frame, aspectFit: false)) "
                             + "at=\(Self.ms(io.now() - started))")
                 }
                 if let anchor = stableAnchors[target.windowID], stable(frame, anchor) {
@@ -293,7 +293,7 @@ struct FrameSizingAttempt {
                 let now = io.now()
                 let judged = targets.allSatisfy { target in
                     guard let frame = actualFrames[target.windowID] else { return false }
-                    return matches(frame, target.frame)
+                    return matches(frame, target.frame, aspectFit: false)
                         || now - (settleStarts[target.windowID] ?? started)
                             >= mismatchSettle(for: target.windowID, progress)
                 }
@@ -687,8 +687,8 @@ struct FrameSizingAttempt {
             let sizeRefused = progress.refusedSizes.contains(id)
             let positionRefused = progress.refusedPositions.contains(id)
             guard sizeRefused || positionRefused, let frame = actualFrames[id] else { continue }
-            let sizeOff = sizeRefused && !(matchesSize(frame.width, target.frame.width)
-                                           && matchesSize(frame.height, target.frame.height))
+            let sizeOff = sizeRefused && !(matchesSize(frame.width, target.frame.width, aspectFit: false)
+                                           && matchesSize(frame.height, target.frame.height, aspectFit: false))
             let positionOff = positionRefused
                 && !(abs(frame.minX - target.frame.minX) <= configuration.positionTolerance
                      && abs(frame.minY - target.frame.minY) <= configuration.positionTolerance)
@@ -791,11 +791,11 @@ struct FrameSizingAttempt {
             && abs(actual.height - target.height) <= configuration.sizeTolerance
     }
 
-    private func matches(_ actual: CGRect, _ target: CGRect) -> Bool {
+    private func matches(_ actual: CGRect, _ target: CGRect, aspectFit: Bool) -> Bool {
         abs(actual.minX - target.minX) <= configuration.positionTolerance
             && abs(actual.minY - target.minY) <= configuration.positionTolerance
-            && matchesSize(actual.width, target.width)
-            && matchesSize(actual.height, target.height)
+            && matchesSize(actual.width, target.width, aspectFit: aspectFit)
+            && matchesSize(actual.height, target.height, aspectFit: aspectFit)
     }
 
     private func contained(_ actual: CGRect, in usableFrame: CGRect) -> Bool {
@@ -805,9 +805,9 @@ struct FrameSizingAttempt {
             && actual.maxY <= usableFrame.maxY + configuration.aggregateSafetySlack
     }
 
-    private func matchesSize(_ actual: CGFloat, _ target: CGFloat) -> Bool {
+    private func matchesSize(_ actual: CGFloat, _ target: CGFloat, aspectFit: Bool) -> Bool {
         actual - target <= configuration.sizeOvershootTolerance
-            && target - actual <= configuration.sizeUndershootTolerance
+            && (aspectFit || target - actual <= configuration.sizeUndershootTolerance)
     }
 
     func validateFrames(targets: [Target], actualFrames: [CGWindowID: CGRect],
@@ -821,7 +821,8 @@ struct FrameSizingAttempt {
             guard contained(actual, in: usableFrame) else {
                 return Result(verdict: .rejected(.outsideUsableFrame(target.windowID)), actualFrames: actualFrames)
             }
-            if !matches(actual, target.frame) {
+            if !matches(actual, target.frame,
+                       aspectFit: configuration.aspectFitWindowIDs.contains(target.windowID)) {
                 return Result(verdict: .rejected(.geometryMismatch(target.windowID)), actualFrames: actualFrames)
             }
         }

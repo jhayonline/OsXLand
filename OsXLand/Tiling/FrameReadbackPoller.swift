@@ -153,8 +153,12 @@ struct FrameReadbackPoller {
                 baseConfiguration.positionSettleWindowIDs.contains($0)
                     && baseConfiguration.stagingOrigins[$0] != nil
             }.count
-        let configuration = Self.scaled(baseConfiguration, for: layouts.count,
+        var configuration = Self.scaled(baseConfiguration, for: layouts.count,
                                         positionFirst: positionFirst)
+        if phase != .restoration {
+            configuration.aspectFitWindowIDs.formUnion(
+                layouts.map(\.0).filter(\.keepsAspectRatio).map(\.windowID))
+        }
         let unstarted = FrameSizingAttempt.Progress(phase: phase, generation: requestedGeneration,
                                                     targetIDs: ids)
         guard generation() == requestedGeneration else {

@@ -7,6 +7,7 @@ struct FrameSizingConfiguration {
         strict.sizeUndershootTolerance = sizeTolerance
         strict.aggregateSafetySlack = sizeTolerance
         strict.correspondenceOnly = true
+        strict.aspectFitWindowIDs = []
         return strict
     }
 
@@ -29,6 +30,7 @@ struct FrameSizingConfiguration {
     var crossingSizes: [CGWindowID: CGSize] = [:]
     var inPlaceStagingOrigins: [CGWindowID: CGPoint] = [:]
     var correspondenceOnly = false
+    var aspectFitWindowIDs: Set<CGWindowID> = []
     var scaleChangeDeadline: TimeInterval = 1.0
 
     var positionSettleBudget: TimeInterval { positionSettleBudgetOverride ?? deadline / 3 }
