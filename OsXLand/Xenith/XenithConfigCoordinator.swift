@@ -28,26 +28,6 @@ final class XenithConfigCoordinator {
         reload()
     }
 
-    var hasConfig: Bool { loader.hasConfig }
-
-    var mainFile: URL { loader.configDirectory.appendingPathComponent("src/main.xen") }
-
-    func createStarter() {
-        mainThreadOnly()
-        guard let config else { return }
-        do {
-            try XenithStarter.create(from: config, loader: loader)
-            NSWorkspace.shared.activateFileViewerSelecting([mainFile])
-        } catch {
-            notice.show(.error, "Couldn't create \(loader.configDirectory.path): \(error.localizedDescription)")
-        }
-        reload()
-    }
-
-    func revealConfig() {
-        NSWorkspace.shared.activateFileViewerSelecting([mainFile])
-    }
-
     func reload() {
         mainThreadOnly()
         guard !running else { pending = true; return }
@@ -65,6 +45,7 @@ final class XenithConfigCoordinator {
         switch outcome {
         case .absent:
             if config?.xenithSettings != nil { config?.applyXenith(nil) }
+            notice.show(.warning, Self.absentMessage(loader.configDirectory))
         case .xenithMissing:
             notice.show(.error, "OsXLand's config needs Xenith. Install it: brew install jhayonline/xenith/xenith")
         case .failed(let message):
@@ -109,6 +90,11 @@ final class XenithConfigCoordinator {
         FSEventStreamSetDispatchQueue(stream, .main)
         FSEventStreamStart(stream)
         self.stream = stream
+    }
+
+    static func absentMessage(_ directory: URL) -> String {
+        let path = (directory.path as NSString).abbreviatingWithTildeInPath
+        return "No config, so no keybinds. Write \(path)/src/main.xen (see docs/config.md)"
     }
 
     func matters(_ path: String) -> Bool {
