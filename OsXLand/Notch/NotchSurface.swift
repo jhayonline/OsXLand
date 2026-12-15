@@ -27,7 +27,37 @@ final class NotchPanel: NSPanel {
 
 private final class NotchHostingView: NSHostingView<NotchView> {
     var onPointerMove: () -> Void = {}
+    var acceptsDrop: () -> Bool = { false }
+    var onDropTargeted: (Bool) -> Void = { _ in }
+    var onDrop: ([URL]) -> Bool = { _ in false }
     private var tracking: NSTrackingArea?
+
+    func listenForFileDrops() {
+        registerForDraggedTypes([.fileURL])
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let ok = acceptsDrop() && !NotchAirDrop.fileURLs(on: sender.draggingPasteboard).isEmpty
+        onDropTargeted(ok)
+        return ok ? .copy : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        onDropTargeted(false)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        acceptsDrop()
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onDropTargeted(false)
+        return onDrop(NotchAirDrop.fileURLs(on: sender.draggingPasteboard))
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -60,8 +90,12 @@ final class NotchSurface {
     private var timers: [NotchInteraction.Timer: DispatchWorkItem] = [:]
     private var pointerInside = false
 
-    init(displayID: CGDirectDisplayID, geometry: NotchGeometry, onSelectWorkspace: @escaping (Int) -> Void) {
+    private let airDropEnabled: () -> Bool
+
+    init(displayID: CGDirectDisplayID, geometry: NotchGeometry, airDropEnabled: @escaping () -> Bool,
+         onSelectWorkspace: @escaping (Int) -> Void) {
         self.displayID = displayID
+        self.airDropEnabled = airDropEnabled
         let layout = NotchLayout(geometry: geometry)
         model = NotchViewModel(layout: layout)
         panel = NotchPanel(frame: layout.panelFrame())
@@ -75,6 +109,13 @@ final class NotchSurface {
         let host = NotchHostingView(rootView: NotchView(model: model))
         panel.contentView = host
         host.onPointerMove = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
+        host.acceptsDrop = { [weak self] in self?.interaction.phase == .dropping }
+        host.onDropTargeted = { [weak self] on in
+            guard let self, self.model.dropTargeted != on else { return }
+            self.model.dropTargeted = on
+        }
+        host.onDrop = { [weak self] urls in self?.receiveDrop(urls) ?? false }
+        host.listenForFileDrops()
     }
 
     var geometry: NotchGeometry { model.layout.geometry }
@@ -87,6 +128,7 @@ final class NotchSurface {
     static let captureStackLimit = 3
 
     func showCapture(_ capture: NotchCapture) {
+        model.showsAirDrop = airDropEnabled()
         model.captures.insert(capture, at: 0)
         if model.captures.count > Self.captureStackLimit {
             model.captures.removeLast(model.captures.count - Self.captureStackLimit)
@@ -102,6 +144,9 @@ final class NotchSurface {
         switch action {
         case .copy:
             break
+        case .airDrop:
+            NotchAirDrop.shared.send([capture.url])
+            dismissCapture()
         case .delete:
             model.captures.removeAll { $0.id == capture.id }
             if model.captures.isEmpty { dismissCapture() }
@@ -161,7 +206,48 @@ final class NotchSurface {
         refreshPresentation()
     }
 
-    private var isLive: Bool { model.content != nil || model.presentation == .capture }
+    private var isLive: Bool { model.content != nil || model.presentation == .capture || model.presentation == .drop }
+
+    func contains(_ point: CGPoint) -> Bool {
+        isLive && model.layout.hitFrame(model.presentation).contains(point)
+    }
+
+    func fileDrag(at point: CGPoint?, count: Int) {
+        guard let point else {
+            endFileDrag(reason: "drag ended")
+            return
+        }
+        let presentation = interaction.phase == .dropping ? NotchPresentation.drop : model.presentation
+        let zone = model.layout.hitFrame(presentation).union(model.layout.hitFrame(.compact))
+        let inside = zone.contains(point)
+        if inside, interaction.phase != .dropping {
+            model.dropCount = count
+            hyprLog(.notice, .notch, "file drag of \(count) reached the notch on display \(displayID)")
+            apply(interaction.handle(.fileDragEntered))
+            panel.ignoresMouseEvents = false
+            pointerInside = true
+            refreshPresentation()
+        } else if !inside, interaction.phase == .dropping {
+            endFileDrag(reason: "drag left the notch")
+        }
+    }
+
+    private func endFileDrag(reason: String) {
+        guard interaction.phase == .dropping else { return }
+        hyprLog(.debug, .notch, "notch drop target closed: \(reason)")
+        model.dropTargeted = false
+        apply(interaction.handle(.fileDragLeft))
+        pointerInside = false
+        refreshPresentation()
+        pointerMoved(to: NSEvent.mouseLocation)
+    }
+
+    private func receiveDrop(_ urls: [URL]) -> Bool {
+        guard interaction.phase == .dropping, !urls.isEmpty else { return false }
+        let sent = NotchAirDrop.shared.send(urls)
+        endFileDrag(reason: "dropped \(urls.count) file(s)")
+        return sent
+    }
 
     private func apply(_ effects: [NotchInteraction.Effect]) {
         for effect in effects {
@@ -191,19 +277,19 @@ final class NotchSurface {
         if model.presentation != next {
             model.presentation = next
         }
-        if next != .capture, !model.captures.isEmpty {
+        if next != .capture, next != .drop, !model.captures.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                guard let self, self.model.presentation != .capture else { return }
+                guard let self, self.model.presentation != .capture, self.model.presentation != .drop else { return }
                 self.model.captures.removeAll()
                 self.model.captureCountdown = nil
             }
         }
-        if next == .expanded || next == .capture {
+        if next == .expanded || next == .capture || next == .drop {
             OwnPanelTracker.shared.track(panel)
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
-        if geometry.kind == .pill, model.content == nil, next != .capture {
+        if geometry.kind == .pill, model.content == nil, next != .capture, next != .drop {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()

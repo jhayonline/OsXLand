@@ -4,6 +4,7 @@ import SwiftUI
 struct NotchCaptureCard: View {
     let captures: [NotchCapture]
     let countdown: NotchViewModel.Countdown?
+    let showsAirDrop: Bool
     let onAction: (NotchCaptureAction, NotchCapture) -> Void
 
     @State private var trashing: UUID?
@@ -32,7 +33,13 @@ struct NotchCaptureCard: View {
                             ActionPill(symbol: "folder", title: "Show", order: 2) {
                                 onAction(.reveal, front)
                             }
-                            ActionPill(symbol: "trash", title: nil, tint: .red, order: 3) {
+                            if showsAirDrop {
+                                ActionPill(symbol: NotchAirDropTarget.symbol, title: nil, order: 3) {
+                                    onAction(.airDrop, front)
+                                }
+                                .help("Send with AirDrop")
+                            }
+                            ActionPill(symbol: "trash", title: nil, tint: .red, order: 4) {
                                 trash(front)
                             }
                             .help("Move to the Trash")

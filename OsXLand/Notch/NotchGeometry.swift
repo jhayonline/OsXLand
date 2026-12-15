@@ -53,6 +53,7 @@ enum NotchPresentation: Equatable {
     case peek
     case expanded
     case capture
+    case drop
 }
 
 struct NotchLayout: Equatable {
@@ -65,6 +66,8 @@ struct NotchLayout: Equatable {
     static let expandedMinWidth: CGFloat = 420
     static let captureExtraHeight: CGFloat = 132
     static let captureMinWidth: CGFloat = 480
+    static let dropExtraHeight: CGFloat = 104
+    static let dropMinWidth: CGFloat = 400
 
     func bodySize(_ presentation: NotchPresentation) -> CGSize {
         let rest = geometry.rest.size
@@ -82,6 +85,9 @@ struct NotchLayout: Equatable {
         case .capture:
             return CGSize(width: max(rest.width + 300, Self.captureMinWidth),
                           height: rest.height + Self.captureExtraHeight)
+        case .drop:
+            return CGSize(width: max(rest.width + 220, Self.dropMinWidth),
+                          height: rest.height + Self.dropExtraHeight)
         }
     }
 
@@ -90,10 +96,10 @@ struct NotchLayout: Equatable {
         switch geometry.kind {
         case .hardware:
             return presentation == .rest || presentation == .compact ? min(10, size.height / 3)
-                : presentation == .capture ? 26 : 22
+                : presentation == .capture || presentation == .drop ? 26 : 22
         case .pill:
             return presentation == .rest || presentation == .compact ? size.height / 2
-                : presentation == .capture ? 22 : 18
+                : presentation == .capture || presentation == .drop ? 22 : 18
         }
     }
 
@@ -105,7 +111,7 @@ struct NotchLayout: Equatable {
     }
 
     func panelFrame() -> CGRect {
-        let open = [shapeFrame(.expanded), shapeFrame(.capture)]
+        let open = [shapeFrame(.expanded), shapeFrame(.capture), shapeFrame(.drop)]
         let margin: CGFloat = 24
         let width = open.map(\.width).max()! + 2 * margin
         let height = open.map(\.height).max()! + margin

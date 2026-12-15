@@ -91,4 +91,46 @@ final class NotchInteractionTests: XCTestCase {
         XCTAssertEqual(n.presentation(hasContent: true), .expanded)
         XCTAssertEqual(n.presentation(hasContent: false), .rest)
     }
+
+    func testAFileDragOpensTheDropTargetAndLeavingClosesIt() {
+        var n = NotchInteraction()
+        n.handle(.fileDragEntered)
+        XCTAssertEqual(n.phase, .dropping)
+        XCTAssertEqual(n.presentation(hasContent: true), .drop)
+        XCTAssertEqual(n.presentation(hasContent: false), .drop, "shows even with no workspace content")
+        n.handle(.fileDragLeft)
+        XCTAssertEqual(n.phase, .resting)
+    }
+
+    func testPointerAndTimersLeaveTheDropTargetAlone() {
+        var n = NotchInteraction()
+        n.handle(.fileDragEntered)
+        XCTAssertEqual(n.handle(.pointerEntered), [])
+        XCTAssertEqual(n.handle(.pointerExited), [])
+        n.handle(.clicked)
+        n.handle(.workspaceChanged)
+        n.handle(.timerFired(.hoverDwell))
+        n.handle(.contentCleared)
+        XCTAssertEqual(n.phase, .dropping)
+    }
+
+    func testADragOverAScreenshotReturnsToItAfterwards() {
+        var n = NotchInteraction()
+        n.handle(.captureArrived)
+        XCTAssertEqual(n.handle(.fileDragEntered),
+                       [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), .cancel(.captureEnd)])
+        XCTAssertEqual(n.handle(.fileDragLeft), [.start(.captureEnd, after: NotchInteraction.captureLinger)])
+        XCTAssertEqual(n.phase, .capturing)
+        n.handle(.fileDragEntered)
+        n.handle(.fileDragLeft)
+        XCTAssertEqual(n.phase, .capturing)
+    }
+
+    func testADragOverTheOpenSwitcherClosesToRest() {
+        var n = NotchInteraction()
+        n.handle(.clicked)
+        n.handle(.fileDragEntered)
+        n.handle(.fileDragLeft)
+        XCTAssertEqual(n.phase, .resting)
+    }
 }

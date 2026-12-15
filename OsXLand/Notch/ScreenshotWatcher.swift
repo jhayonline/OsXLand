@@ -166,7 +166,7 @@ struct NotchCapture: Identifiable, Equatable {
 }
 
 enum NotchCaptureAction: Equatable {
-    case copy, open, reveal, delete, close
+    case copy, open, reveal, delete, close, airDrop
 
     static func perform(_ action: NotchCaptureAction, on capture: NotchCapture) {
         switch action {
@@ -193,7 +193,7 @@ enum NotchCaptureAction: Equatable {
                     hyprLog(.notice, .notch, "moving \(capture.url.lastPathComponent) to the Trash failed: \(error.localizedDescription)")
                 }
             }
-        case .close:
+        case .close, .airDrop:
             break
         }
     }

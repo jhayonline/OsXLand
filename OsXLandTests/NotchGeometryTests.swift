@@ -65,7 +65,7 @@ final class NotchGeometryTests: XCTestCase {
 
     func testTheShapeHangsFromTheTopCentredOnTheHousing() {
         let layout = NotchLayout(geometry: .measure(macBook))
-        for presentation in [NotchPresentation.rest, .compact, .peek, .expanded, .capture] {
+        for presentation in [NotchPresentation.rest, .compact, .peek, .expanded, .capture, .drop] {
             let frame = layout.shapeFrame(presentation)
             XCTAssertEqual(frame.maxY, 982, "\(presentation)")
             XCTAssertEqual(frame.midX, 663.5 + 92.5, accuracy: 0.001, "\(presentation)")
@@ -77,7 +77,7 @@ final class NotchGeometryTests: XCTestCase {
         for screen in [macBook, external] {
             let layout = NotchLayout(geometry: .measure(screen))
             let panel = layout.panelFrame()
-            for presentation in [NotchPresentation.rest, .compact, .peek, .expanded, .capture] {
+            for presentation in [NotchPresentation.rest, .compact, .peek, .expanded, .capture, .drop] {
                 XCTAssertTrue(panel.contains(layout.shapeFrame(presentation)), "\(presentation)")
             }
             XCTAssertEqual(panel.maxY, screen.frame.maxY, accuracy: 0.001)

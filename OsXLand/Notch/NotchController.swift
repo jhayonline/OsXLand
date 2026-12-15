@@ -11,6 +11,12 @@ final class NotchController {
         didSet { updateScreenshotWatcher() }
     }
 
+    var airDropEnabled: () -> Bool = { true }
+
+    private var dragChangeCount = NSPasteboard(name: .drag).changeCount
+    private var dragFromNotch = false
+    private var fileDragCount: Int?
+
     static let coalesceDelay: TimeInterval = 0.03
 
     private let screenshots = ScreenshotWatcher()
@@ -106,7 +112,8 @@ final class NotchController {
             if let surface = surfaces[id] {
                 surface.update(geometry: geometry)
             } else {
-                let surface = NotchSurface(displayID: id, geometry: geometry) { [weak self] workspace in
+                let surface = NotchSurface(displayID: id, geometry: geometry,
+                                           airDropEnabled: { [weak self] in self?.airDropEnabled() ?? false }) { [weak self] workspace in
                     self?.onSelectWorkspace(workspace)
                 }
                 surface.opensOnHover = opensOnHover
@@ -158,16 +165,54 @@ final class NotchController {
         }) {
             monitors.append(m)
         }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] _ in self?.endFileDrag() }) {
+            monitors.append(m)
+        }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] event in
+            self?.endFileDrag()
+            return event
+        }) {
+            monitors.append(m)
+        }
     }
 
     private func pointerMoved() {
         let point = NSEvent.mouseLocation
+        trackFileDrag(at: point)
         for surface in surfaces.values { surface.pointerMoved(to: point) }
     }
 
     private func mouseDown() {
         let point = NSEvent.mouseLocation
+        dragChangeCount = NSPasteboard(name: .drag).changeCount
+        dragFromNotch = surfaces.values.contains { $0.contains(point) }
+        endFileDrag()
         for surface in surfaces.values { surface.mouseDown(at: point) }
+    }
+
+    private func trackFileDrag(at point: CGPoint) {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else {
+            endFileDrag()
+            return
+        }
+        if fileDragCount == nil {
+            guard !dragFromNotch, airDropEnabled() else { return }
+            let pasteboard = NSPasteboard(name: .drag)
+            guard pasteboard.changeCount != dragChangeCount else { return }
+            dragChangeCount = pasteboard.changeCount
+            let urls = NotchAirDrop.fileURLs(on: pasteboard)
+            guard !urls.isEmpty else { return }
+            fileDragCount = urls.count
+            hyprLog(.debug, .notch, "file drag of \(urls.count) started")
+        }
+        guard let count = fileDragCount else { return }
+        for surface in surfaces.values { surface.fileDrag(at: point, count: count) }
+    }
+
+    private func endFileDrag() {
+        guard fileDragCount != nil else { return }
+        fileDragCount = nil
+        for surface in surfaces.values { surface.fileDrag(at: nil, count: 0) }
     }
 
     static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {

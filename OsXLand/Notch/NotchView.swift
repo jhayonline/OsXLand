@@ -15,6 +15,9 @@ final class NotchViewModel: ObservableObject {
     @Published var captures: [NotchCapture] = []
     @Published var captureCountdown: Countdown?
     @Published var flash = 0
+    @Published var showsAirDrop = true
+    @Published var dropCount = 0
+    @Published var dropTargeted = false
     var onCaptureAction: (NotchCaptureAction, NotchCapture) -> Void = { _, _ in }
 
     init(layout: NotchLayout) {
@@ -91,7 +94,8 @@ struct NotchView: View {
         .frame(width: shape.width, height: shape.height, alignment: .top)
         .position(x: shape.midX - panel.minX, y: panel.maxY - shape.midY)
         .frame(width: panel.width, height: panel.height)
-        .animation(model.presentation == .capture ? Self.drop : Self.morph, value: model.presentation)
+        .animation(model.presentation == .capture || model.presentation == .drop ? Self.drop : Self.morph,
+                   value: model.presentation)
         .animation(Self.morph, value: model.content)
         .environment(\.colorScheme, .dark)
         .onChange(of: model.flash) { _ in
@@ -100,16 +104,24 @@ struct NotchView: View {
         }
     }
 
-    private var isOpen: Bool { model.presentation == .expanded || model.presentation == .capture }
+    private var isOpen: Bool {
+        model.presentation == .expanded || model.presentation == .capture || model.presentation == .drop
+    }
 
     @ViewBuilder
     private var content: some View {
-        if model.presentation == .capture, !model.captures.isEmpty {
+        if model.presentation == .drop {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: layout.geometry.rest.height)
+                NotchAirDropTarget(count: model.dropCount, targeted: model.dropTargeted)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+            }
+        } else if model.presentation == .capture, !model.captures.isEmpty {
             VStack(spacing: 0) {
                 captureRow
                     .frame(height: layout.geometry.rest.height)
                 NotchCaptureCard(captures: model.captures, countdown: model.captureCountdown,
-                                 onAction: model.onCaptureAction)
+                                 showsAirDrop: model.showsAirDrop, onAction: model.onCaptureAction)
                     .transition(.opacity)
             }
         } else if let content = model.content, model.presentation != .rest {
@@ -124,7 +136,7 @@ struct NotchView: View {
                 case .expanded:
                     WorkspaceSwitcher(content: content, onSelect: model.onSelectWorkspace)
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                case .rest, .compact, .capture:
+                case .rest, .compact, .capture, .drop:
                     EmptyView()
                 }
                 Spacer(minLength: 0)

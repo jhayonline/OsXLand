@@ -6,6 +6,7 @@ struct NotchInteraction: Equatable {
         case peeking
         case expanded
         case capturing
+        case dropping
     }
 
     enum Timer: Equatable, Hashable {
@@ -25,6 +26,8 @@ struct NotchInteraction: Equatable {
         case contentCleared
         case captureArrived
         case captureDismissed
+        case fileDragEntered
+        case fileDragLeft
     }
 
     enum Effect: Equatable {
@@ -40,6 +43,7 @@ struct NotchInteraction: Equatable {
 
     private(set) var phase: Phase = .resting
     private(set) var pointerInside = false
+    private(set) var resumesCapture = false
     var opensOnHover = true
 
     @discardableResult
@@ -48,6 +52,8 @@ struct NotchInteraction: Equatable {
         case .pointerEntered:
             pointerInside = true
             switch phase {
+            case .dropping:
+                return []
             case .expanded:
                 return [.cancel(.exitGrace)]
             case .capturing:
@@ -58,6 +64,7 @@ struct NotchInteraction: Equatable {
 
         case .pointerExited:
             pointerInside = false
+            if phase == .dropping { return [] }
             if phase == .capturing {
                 return [.start(.captureEnd, after: Self.captureLinger)]
             }
@@ -67,7 +74,7 @@ struct NotchInteraction: Equatable {
             return [.cancel(.hoverDwell)]
 
         case .clicked:
-            guard phase != .expanded, phase != .capturing else { return [] }
+            guard phase != .expanded, phase != .capturing, phase != .dropping else { return [] }
             return expand()
 
         case .clickedOutside:
@@ -77,7 +84,7 @@ struct NotchInteraction: Equatable {
 
         case .workspaceChanged:
             switch phase {
-            case .expanded, .capturing:
+            case .expanded, .capturing, .dropping:
                 return []
             case .resting, .peeking:
                 phase = .peeking
@@ -85,7 +92,7 @@ struct NotchInteraction: Equatable {
             }
 
         case .timerFired(.hoverDwell):
-            guard pointerInside, phase != .expanded, phase != .capturing else { return [] }
+            guard pointerInside, phase == .resting || phase == .peeking else { return [] }
             return expand()
 
         case .timerFired(.peekEnd):
@@ -98,7 +105,7 @@ struct NotchInteraction: Equatable {
             return []
 
         case .contentCleared:
-            if phase != .capturing { phase = .resting }
+            if phase != .capturing, phase != .dropping { phase = .resting }
             return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace)]
 
         case .captureArrived:
@@ -117,6 +124,22 @@ struct NotchInteraction: Equatable {
             guard phase == .capturing else { return [] }
             phase = .resting
             return [.cancel(.captureEnd)]
+
+        case .fileDragEntered:
+            guard phase != .dropping else { return [] }
+            resumesCapture = phase == .capturing
+            phase = .dropping
+            return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), .cancel(.captureEnd)]
+
+        case .fileDragLeft:
+            guard phase == .dropping else { return [] }
+            if resumesCapture {
+                resumesCapture = false
+                phase = .capturing
+                return [.start(.captureEnd, after: Self.captureLinger)]
+            }
+            phase = .resting
+            return []
         }
     }
 
@@ -126,6 +149,7 @@ struct NotchInteraction: Equatable {
     }
 
     func presentation(hasContent: Bool) -> NotchPresentation {
+        if phase == .dropping { return .drop }
         if phase == .capturing { return .capture }
         guard hasContent else { return .rest }
         switch phase {
@@ -133,6 +157,7 @@ struct NotchInteraction: Equatable {
         case .peeking: return .peek
         case .expanded: return .expanded
         case .capturing: return .capture
+        case .dropping: return .drop
         }
     }
 }
