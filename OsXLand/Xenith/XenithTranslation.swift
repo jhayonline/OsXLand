@@ -316,7 +316,8 @@ enum InstalledApps {
     static func bundleID(for name: String) -> String? {
         let fm = FileManager.default
         let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
-                       "/Applications/Utilities", (NSHomeDirectory() as NSString).appendingPathComponent("Applications")]
+                       "/Applications/Utilities", "/System/Library/CoreServices",
+                       (NSHomeDirectory() as NSString).appendingPathComponent("Applications")]
         for folder in folders {
             let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).app")
             if fm.fileExists(atPath: url.path), let id = Bundle(url: url)?.bundleIdentifier { return id }

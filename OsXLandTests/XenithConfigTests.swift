@@ -57,6 +57,10 @@ final class XenithConfigTests: XCTestCase {
         XCTAssertEqual(try translate(off).0.launchAtLogin, false)
     }
 
+    func testFinderIsFoundByName() {
+        XCTAssertEqual(InstalledApps.bundleID(for: "Finder"), "com.apple.finder")
+    }
+
     func testModsAsAListBecomeModifierFlags() throws {
         let binds = #"[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}}]"#
         let (s, problems) = try translate(document(binds: binds))
