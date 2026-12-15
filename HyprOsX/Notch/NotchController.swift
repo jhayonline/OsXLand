@@ -18,7 +18,14 @@ final class NotchController {
         didSet { for surface in surfaces.values { surface.opensOnHover = opensOnHover } }
     }
 
+    /// New screenshots drop down from the notch.
+    var showsScreenshots = true {
+        didSet { updateScreenshotWatcher() }
+    }
+
     static let coalesceDelay: TimeInterval = 0.03
+
+    private let screenshots = ScreenshotWatcher()
 
     private var surfaces: [CGDirectDisplayID: NotchSurface] = [:]
     private var monitors: [Any] = []
@@ -37,6 +44,8 @@ final class NotchController {
         ) { [weak self] _ in
             self?.rebuildSurfaces()
         }
+        screenshots.onCapture = { [weak self] url in self?.captureArrived(url) }
+        updateScreenshotWatcher()
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
     }
 
@@ -44,6 +53,7 @@ final class NotchController {
         mainThreadOnly()
         guard isRunning else { return }
         isRunning = false
+        screenshots.stop()
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -63,6 +73,47 @@ final class NotchController {
             self.refreshPending = false
             self.refreshContent()
         }
+    }
+
+    // MARK: - screenshots
+
+    private func updateScreenshotWatcher() {
+        if isRunning && showsScreenshots {
+            screenshots.start()
+        } else {
+            screenshots.stop()
+        }
+    }
+
+    private func captureArrived(_ url: URL) {
+        // reading a big HEIC takes a moment: off the main thread. A file
+        // still being finished gets one more try.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var capture = NotchCapture.load(url)
+            if capture == nil {
+                Thread.sleep(forTimeInterval: 0.3)
+                capture = NotchCapture.load(url)
+            }
+            DispatchQueue.main.async {
+                guard let self, self.isRunning, self.showsScreenshots else { return }
+                guard let capture else {
+                    hyprLog(.notice, .notch, "screenshot \(url.lastPathComponent) could not be read")
+                    return
+                }
+                self.surfaceUnderPointer()?.showCapture(capture)
+            }
+        }
+    }
+
+    /// The surface on the screen the pointer is on: where the user just
+    /// took the screenshot. The main screen's when the pointer is lost.
+    private func surfaceUnderPointer() -> NotchSurface? {
+        let point = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
+        if let screen, let id = Self.displayID(of: screen), let surface = surfaces[id] {
+            return surface
+        }
+        return surfaces.values.first
     }
 
     // MARK: - screens

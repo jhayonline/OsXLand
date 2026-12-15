@@ -958,6 +958,7 @@ class WindowManager {
         }
         notch.onSelectWorkspace = { [weak self] workspace in self?.handleAction(.switchWorkspace(workspace)) }
         notch.opensOnHover = config.notchOpensOnHover
+        notch.showsScreenshots = config.notchShowsScreenshots
         // the switches in Settings → Appearance take effect at once
         notchConfigObservations = [
             config.$showNotch.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] on in
@@ -966,6 +967,9 @@ class WindowManager {
             },
             config.$notchOpensOnHover.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in
                 self?.notch.opensOnHover = on
+            },
+            config.$notchShowsScreenshots.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in
+                self?.notch.showsScreenshots = on
             },
         ]
         focusController.onChange = { [weak self] in

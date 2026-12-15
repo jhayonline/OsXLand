@@ -12,6 +12,20 @@ final class NotchViewModel: ObservableObject {
     /// a workspace button in the switcher was pressed
     var onSelectWorkspace: (Int) -> Void = { _ in }
 
+    /// When the screenshot card started counting down, and for how long.
+    struct Countdown: Equatable {
+        var start: Date
+        var duration: TimeInterval
+    }
+
+    /// screenshots on show, newest first
+    @Published var captures: [NotchCapture] = []
+    /// nil while the pointer holds the card open
+    @Published var captureCountdown: Countdown?
+    /// goes up once per screenshot, to fire the shutter flash
+    @Published var flash = 0
+    var onCaptureAction: (NotchCaptureAction, NotchCapture) -> Void = { _, _ in }
+
     init(layout: NotchLayout) {
         self.layout = layout
     }
@@ -61,6 +75,10 @@ struct NotchView: View {
     @ObservedObject var model: NotchViewModel
 
     static let morph = Animation.spring(response: 0.36, dampingFraction: 0.82)
+    /// a screenshot drops open with a little bounce
+    static let drop = Animation.spring(response: 0.48, dampingFraction: 0.68)
+
+    @State private var shutter: Double = 0
 
     private var layout: NotchLayout { model.layout }
     private var isPill: Bool { layout.geometry.kind == .pill }
@@ -73,8 +91,14 @@ struct NotchView: View {
         ZStack(alignment: .top) {
             NotchShape(flare: layout.topFlare, bottomRadius: layout.bottomRadius(model.presentation), isPill: isPill)
                 .fill(Color.black)
-                .shadow(color: .black.opacity(model.presentation == .expanded ? 0.35 : 0), radius: 14, y: 6)
+                .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 14, y: 6)
                 .frame(width: shape.width, height: shape.height)
+            // the shutter: a white flash across the whole shape
+            NotchShape(flare: layout.topFlare, bottomRadius: layout.bottomRadius(model.presentation), isPill: isPill)
+                .fill(Color.white)
+                .opacity(shutter)
+                .frame(width: shape.width, height: shape.height)
+                .allowsHitTesting(false)
 
             content
                 .frame(width: body.width, height: body.height, alignment: .top)
@@ -84,14 +108,28 @@ struct NotchView: View {
         // panel space: y grows down from the panel's top edge
         .position(x: shape.midX - panel.minX, y: panel.maxY - shape.midY)
         .frame(width: panel.width, height: panel.height)
-        .animation(Self.morph, value: model.presentation)
+        .animation(model.presentation == .capture ? Self.drop : Self.morph, value: model.presentation)
         .animation(Self.morph, value: model.content)
         .environment(\.colorScheme, .dark)
+        .onChange(of: model.flash) { _ in
+            shutter = 0.85
+            withAnimation(.easeOut(duration: 0.5)) { shutter = 0 }
+        }
     }
+
+    private var isOpen: Bool { model.presentation == .expanded || model.presentation == .capture }
 
     @ViewBuilder
     private var content: some View {
-        if let content = model.content, model.presentation != .rest {
+        if model.presentation == .capture, !model.captures.isEmpty {
+            VStack(spacing: 0) {
+                captureRow
+                    .frame(height: layout.geometry.rest.height)
+                NotchCaptureCard(captures: model.captures, countdown: model.captureCountdown,
+                                 onAction: model.onCaptureAction)
+                    .transition(.opacity)
+            }
+        } else if let content = model.content, model.presentation != .rest {
             VStack(spacing: 0) {
                 topRow(content)
                     .frame(height: layout.geometry.rest.height)
@@ -103,12 +141,38 @@ struct NotchView: View {
                 case .expanded:
                     WorkspaceSwitcher(content: content, onSelect: model.onSelectWorkspace)
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                case .rest, .compact:
+                case .rest, .compact, .capture:
                     EmptyView()
                 }
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// The row level with the housing while a screenshot shows: a viewfinder
+    /// on the left, how many are stacked on the right.
+    private var captureRow: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "camera.viewfinder")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: layout.earWidth + 14)
+            if isPill {
+                Text("Screenshot")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(maxWidth: .infinity)
+            } else {
+                Spacer(minLength: layout.geometry.rest.width)
+            }
+            Text(model.captures.count > 1 ? "\(model.captures.count)" : "")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.7))
+                .contentTransition(.numericText())
+                .frame(width: layout.earWidth + 14)
+        }
+        .padding(.horizontal, 12)
     }
 
     /// The row level with the housing: the workspace on the left, the app on

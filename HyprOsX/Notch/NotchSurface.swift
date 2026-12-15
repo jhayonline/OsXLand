@@ -86,6 +86,9 @@ final class NotchSurface {
             // workspace shows in it at once
             self?.refreshPresentation()
         }
+        model.onCaptureAction = { [weak self] action, capture in
+            self?.handleCapture(action, on: capture)
+        }
         let host = NotchHostingView(rootView: NotchView(model: model))
         panel.contentView = host
         host.onPointerMove = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
@@ -96,6 +99,40 @@ final class NotchSurface {
     var opensOnHover: Bool {
         get { interaction.opensOnHover }
         set { interaction.opensOnHover = newValue }
+    }
+
+    /// Most screenshots kept at once; the older ones stack behind the newest.
+    static let captureStackLimit = 3
+
+    /// A new screenshot was taken on this screen.
+    func showCapture(_ capture: NotchCapture) {
+        model.captures.insert(capture, at: 0)
+        if model.captures.count > Self.captureStackLimit {
+            model.captures.removeLast(model.captures.count - Self.captureStackLimit)
+        }
+        model.flash += 1
+        apply(interaction.handle(.captureArrived))
+        refreshPresentation()
+        // the card grows under a pointer that may already be there
+        pointerMoved(to: NSEvent.mouseLocation)
+    }
+
+    private func handleCapture(_ action: NotchCaptureAction, on capture: NotchCapture) {
+        NotchCaptureAction.perform(action, on: capture)
+        switch action {
+        case .copy:
+            break
+        case .delete:
+            model.captures.removeAll { $0.id == capture.id }
+            if model.captures.isEmpty { dismissCapture() }
+        case .open, .reveal, .close:
+            dismissCapture()
+        }
+    }
+
+    private func dismissCapture() {
+        apply(interaction.handle(.captureDismissed))
+        refreshPresentation()
     }
 
     func show() {
@@ -131,7 +168,7 @@ final class NotchSurface {
 
     /// The pointer moved; `point` is in screen coordinates.
     func pointerMoved(to point: CGPoint) {
-        let inside = model.content != nil && model.layout.hitFrame(model.presentation).contains(point)
+        let inside = isLive && model.layout.hitFrame(model.presentation).contains(point)
         guard inside != pointerInside else { return }
         pointerInside = inside
         hyprLog(.debug, .notch, "pointer \(inside ? "entered" : "left") notch on display \(displayID)")
@@ -144,7 +181,7 @@ final class NotchSurface {
 
     /// A mouse button went down anywhere; `point` is in screen coordinates.
     func mouseDown(at point: CGPoint) {
-        guard model.content != nil else { return }
+        guard isLive else { return }
         let inside = model.layout.hitFrame(model.presentation).contains(point)
         apply(interaction.handle(inside ? .clicked : .clickedOutside))
         refreshPresentation()
@@ -152,13 +189,20 @@ final class NotchSurface {
 
     // MARK: - state
 
+    /// Something is drawn that the pointer can reach.
+    private var isLive: Bool { model.content != nil || model.presentation == .capture }
+
     private func apply(_ effects: [NotchInteraction.Effect]) {
         for effect in effects {
             switch effect {
             case .cancel(let timer):
                 timers.removeValue(forKey: timer)?.cancel()
+                if timer == .captureEnd { model.captureCountdown = nil }
             case .start(let timer, let delay):
                 timers.removeValue(forKey: timer)?.cancel()
+                if timer == .captureEnd {
+                    model.captureCountdown = NotchViewModel.Countdown(start: Date(), duration: delay)
+                }
                 let work = DispatchWorkItem { [weak self] in
                     guard let self else { return }
                     self.timers.removeValue(forKey: timer)
@@ -176,15 +220,23 @@ final class NotchSurface {
         if model.presentation != next {
             model.presentation = next
         }
+        // once the card has folded away, forget its screenshots
+        if next != .capture, !model.captures.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self, self.model.presentation != .capture else { return }
+                self.model.captures.removeAll()
+                self.model.captureCountdown = nil
+            }
+        }
         // while open the switcher counts as one of HyprOsX's panels, which
         // pauses hover focus so moving across it can't focus a window under it
-        if next == .expanded {
+        if next == .expanded || next == .capture {
             OwnPanelTracker.shared.track(panel)
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
         // a bare pill would be a black blob in an empty menu bar: hide it
-        if geometry.kind == .pill, model.content == nil {
+        if geometry.kind == .pill, model.content == nil, next != .capture {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()
