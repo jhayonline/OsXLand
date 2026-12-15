@@ -208,7 +208,7 @@ enum XenithAction: Equatable, Decodable {
 
     static let plainNames: Set<String> = [
         "MoveToEmptyWorkspace", "ToggleFloating", "ToggleSplit", "Maximize", "Close", "FocusFloating",
-        "FocusMenuBar", "Scratchpad", "MoveToScratchpad", "ShowKeybinds", "Overview",
+        "FocusMenuBar", "Scratchpad", "MoveToScratchpad", "ShowKeybinds", "Overview", "ToggleNotch",
         "PauseTiling", "SaveLayout", "RestoreLayout", "RetileAll",
     ]
 

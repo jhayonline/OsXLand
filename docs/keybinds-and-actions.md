@@ -19,6 +19,7 @@ enum Action: Equatable {
     case toggleSplit
     case showKeybinds
     case showWorkspaceOverview
+    case toggleNotch
     case launchApp(bundleID: String)
     case focusMenuBar
     case focusFloating

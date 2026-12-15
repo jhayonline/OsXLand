@@ -32,6 +32,7 @@ final class ActionWireKeyTests: XCTestCase {
         case .restoreLayout: "restoreLayout"
         case .retileAll: "retileAll"
         case .showWindowRules: "showWindowRules"
+        case .toggleNotch: "toggleNotch"
         }
     }
 
@@ -46,6 +47,7 @@ final class ActionWireKeyTests: XCTestCase {
         (.toggleSplit, #"{"toggleSplit":{}}"#),
         (.showKeybinds, #"{"showKeybinds":{}}"#),
         (.showWorkspaceOverview, #"{"showWorkspaceOverview":{}}"#),
+        (.toggleNotch, #"{"toggleNotch":{}}"#),
         (.launchApp(bundleID: "com.example.app"), #"{"launchApp":{"bundleID":"com.example.app"}}"#),
         (.focusMenuBar, #"{"focusMenuBar":{}}"#),
         (.focusFloating, #"{"focusFloating":{}}"#),
@@ -68,7 +70,7 @@ final class ActionWireKeyTests: XCTestCase {
 
     func testTableCoversEveryKeyOnce() {
         XCTAssertEqual(Set(Self.table.map { Self.wireKey($0.action) }).count, Self.table.count)
-        XCTAssertEqual(Self.table.count, 28)
+        XCTAssertEqual(Self.table.count, 29)
     }
 
     func testEveryActionEncodesToItsFrozenJSON() throws {

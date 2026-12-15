@@ -33,6 +33,7 @@ enum Action: Equatable {
     case restoreLayout
     case retileAll
     case showWindowRules
+    case toggleNotch
 }
 
 extension Action: Codable {
@@ -47,6 +48,7 @@ extension Action: Codable {
         case toggleSplit
         case showKeybinds
         case showWorkspaceOverview
+        case toggleNotch
         case launchApp
         case focusMenuBar
         case focusFloating
@@ -123,6 +125,7 @@ extension Action: Codable {
         case .toggleSplit:    self = .toggleSplit
         case .showKeybinds:   self = .showKeybinds
         case .showWorkspaceOverview: self = .showWorkspaceOverview
+        case .toggleNotch: self = .toggleNotch
         case .focusMenuBar:   self = .focusMenuBar
         case .focusFloating:  self = .focusFloating
         case .moveToNextEmptyWorkspace: self = .moveToNextEmptyWorkspace
@@ -199,6 +202,8 @@ extension Action: Codable {
             _ = c.nestedContainer(keyedBy: PayloadKey.self, forKey: .showKeybinds)
         case .showWorkspaceOverview:
             _ = c.nestedContainer(keyedBy: PayloadKey.self, forKey: .showWorkspaceOverview)
+        case .toggleNotch:
+            _ = c.nestedContainer(keyedBy: PayloadKey.self, forKey: .toggleNotch)
         case .focusMenuBar:
             _ = c.nestedContainer(keyedBy: PayloadKey.self, forKey: .focusMenuBar)
         case .focusFloating:

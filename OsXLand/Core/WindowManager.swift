@@ -616,6 +616,7 @@ class WindowManager {
         actionDispatcher.updateFocusBorder = { [weak self] w in self?.updateFocusBorder(for: w) }
         actionDispatcher.updatePositionCache = { [weak self] in self?.updatePositionCache() }
         actionDispatcher.screenUnderCursor = { [weak self] in self?.displayManager.screenUnderCursor() }
+        actionDispatcher.toggleNotch = { [weak self] in self?.notch.toggleOpen() }
         actionDispatcher.slideSwitch = { [weak self] target, forward, perform in
             guard let self else { perform(); return }
             self.workspaceSlide.run(plan: { [weak self] in self?.slidePlan(to: target, forward: forward) },

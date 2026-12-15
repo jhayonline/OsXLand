@@ -138,6 +138,7 @@ final class ActionDispatcher {
     var retileAll: () -> Void = {}
     var slideSwitch: (_ target: Int, _ forward: Bool?, _ perform: @escaping () -> Void) -> Void = { _, _, perform in perform() }
     var showWindowRules: () -> Void = {}
+    var toggleNotch: () -> Void = {}
     var followPinnedWindow: (CGWindowID, Int) -> Void = { _, _ in }
     var exemptFromDrift: (CGWindowID) -> Void = { _ in }
     var endDriftExemption: (CGWindowID) -> Void = { _ in }
@@ -468,6 +469,8 @@ final class ActionDispatcher {
             keybindOverlay.toggle(keybinds: config.keybinds)
         case .showWorkspaceOverview:
             break
+        case .toggleNotch:
+            toggleNotch()
         case .launchApp(let bundleID):
             appLauncher.launchOrFocus(bundleID: bundleID)
         case .focusMenuBar:
@@ -528,6 +531,7 @@ final class ActionDispatcher {
         case .toggleSplit:         return "toggleSplit"
         case .showKeybinds:        return "showKeybinds"
         case .showWorkspaceOverview: return "showWorkspaceOverview"
+        case .toggleNotch:           return "toggleNotch"
         case .launchApp:           return "launchApp"
         case .focusMenuBar:        return "focusMenuBar"
         case .focusFloating:       return "focusFloating"

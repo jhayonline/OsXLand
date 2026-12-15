@@ -147,12 +147,17 @@ final class NotchController {
         }
     }
 
-    private func showHUD(_ hud: NotchHUD) {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
-        let target = screen.flatMap(Self.displayID(of:)).flatMap { surfaces[$0] } ?? surfaces.values.first
-        target?.showHUD(hud)
+    func toggleOpen() {
+        guard isRunning else { return }
+        let surface = surfaceUnderPointer()
+        hyprLog(.notice, .notch, "notch toggled by key on \(surface == nil ? "no screen" : "the pointer's screen")")
+        surface?.toggleOpen()
     }
+
+    private func showHUD(_ hud: NotchHUD) {
+        surfaceUnderPointer()?.showHUD(hud)
+    }
+
 
     private func updateReceiveWatcher() {
         if isRunning && airDropEnabled() {

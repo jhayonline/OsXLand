@@ -134,6 +134,7 @@ gives every field a default.
 | `FocusFloating`, `FocusMenuBar` | `focusFloating`, `focusMenuBar` |
 | `Scratchpad`, `MoveToScratchpad`, `CustomScratchpad(n)` | `toggleScratchpad`, `moveToScratchpad`, `toggleCustomScratchpad` |
 | `ShowKeybinds`, `Overview` | `showKeybinds`, `showWorkspaceOverview` |
+| `ToggleNotch` | `toggleNotch`: opens the notch on the pointer's screen, or closes it |
 | `PauseTiling`, `SaveLayout`, `RestoreLayout`, `RetileAll` | `toggleTiling`, `saveLayout`, `restoreLayout`, `retileAll` |
 | `App(name)` | `launchApp(bundleID:)` |
 | `Exec({ run, label })` | `runCommand(label:command:)`, no shell, as in `CommandRunner` |

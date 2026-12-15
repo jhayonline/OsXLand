@@ -10,6 +10,9 @@ battery changes show in its ears. A new screenshot drops down from it with
 Copy, Edit, Show and Delete.
 
 The config's `notch` section turns each part on or off; see `docs/config.md`.
+A `ToggleNotch` keybind opens it on the pointer's screen without hovering;
+opened that way it stays open until the key again or a click outside. While
+open, the ears are blank: the player already shows the artwork and bars.
 
 The notch is written for OsXLand from scratch. It is not derived from
 DynamicNotch's code; see `notes/study-notch-window.md` for how that project

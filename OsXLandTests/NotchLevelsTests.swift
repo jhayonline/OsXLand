@@ -51,6 +51,25 @@ final class NotchLevelsTests: XCTestCase {
         XCTAssertEqual(n.presentation(hasContent: true), before)
     }
 
+    func testTheKeyOpensAndClosesTheNotch() {
+        var n = NotchInteraction()
+        _ = n.handle(.toggled)
+        XCTAssertEqual(n.presentation(hasContent: true), .expanded)
+        _ = n.handle(.toggled)
+        XCTAssertEqual(n.presentation(hasContent: true), .compact)
+        _ = n.handle(.hudShown(1.6))
+        XCTAssertEqual(n.handle(.toggled), [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), .cancel(.hudEnd)])
+        XCTAssertEqual(n.presentation(hasContent: true), .expanded)
+    }
+
+    func testAKeyOpenedNotchStaysOpenUntilClosed() {
+        var n = NotchInteraction()
+        let effects = n.handle(.toggled)
+        XCTAssertFalse(effects.contains { if case .start = $0 { return true }; return false }, "no timer closes it")
+        _ = n.handle(.clickedOutside)
+        XCTAssertEqual(n.presentation(hasContent: true), .compact)
+    }
+
     func testALevelNeverCoversTheOpenNotch() {
         var n = NotchInteraction()
         _ = n.handle(.clicked)

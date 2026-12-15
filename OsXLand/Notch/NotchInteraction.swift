@@ -31,6 +31,7 @@ struct NotchInteraction: Equatable {
         case fileDragEntered
         case fileDragLeft
         case hudShown(TimeInterval)
+        case toggled
     }
 
     enum Effect: Equatable {
@@ -79,6 +80,19 @@ struct NotchInteraction: Equatable {
         case .clicked:
             guard phase != .expanded, phase != .capturing, phase != .dropping else { return [] }
             return expand()
+
+        case .toggled:
+            switch phase {
+            case .expanded:
+                phase = .resting
+                return [.cancel(.exitGrace), .cancel(.hoverDwell)]
+            case .dropping:
+                return []
+            case .capturing:
+                return expand() + [.cancel(.captureEnd)]
+            case .resting, .peeking, .showingLevel:
+                return expand() + [.cancel(.hudEnd)]
+            }
 
         case .clickedOutside:
             guard phase == .expanded else { return [] }

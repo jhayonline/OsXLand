@@ -253,6 +253,12 @@ final class NotchSurface: NotchDropHandler {
         canOpen = media || calendar
     }
 
+    func toggleOpen() {
+        guard canOpen, model.content != nil else { return }
+        apply(interaction.handle(.toggled))
+        refreshPresentation()
+    }
+
     func showHUD(_ hud: NotchHUD) {
         model.hud = hud
         apply(interaction.handle(.hudShown(hud.duration)))

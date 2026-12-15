@@ -67,6 +67,8 @@ extension Keybind {
             return "keyboard"
         case .showWorkspaceOverview:
             return "rectangle.grid.3x2"
+        case .toggleNotch:
+            return "music.note"
         case .launchApp:
             return "app"
         case .focusMenuBar:
@@ -130,6 +132,7 @@ extension Keybind {
         case .toggleSplit:                  return "Toggle Split Direction"
         case .showKeybinds:                 return "Show Keybind Overlay"
         case .showWorkspaceOverview:        return "Show Workspace Overview"
+        case .toggleNotch:                  return "Open or Close the Notch"
         case .launchApp(let b):             return "Launch \(appDisplayName(for: b))"
         case .focusMenuBar:                 return "Focus Menu Bar"
         case .focusFloating:                return "Cycle Floating Windows"
