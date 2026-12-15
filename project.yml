@@ -47,6 +47,9 @@ targets:
         buildPhase: resources
     dependencies:
       - package: Sparkle
+      - target: OsXLandMedia
+        embed: true
+        link: false
     settings:
       base:
         INFOPLIST_FILE: OsXLand/Info.plist
@@ -71,6 +74,10 @@ targets:
       - path: xenith/osxland
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: OsXLandMedia
+        embed: true
+        link: false
     settings:
       base:
         INFOPLIST_FILE: OsXLand/Info.plist
@@ -90,6 +97,20 @@ targets:
           - "-F/System/Library/PrivateFrameworks"
           - "-framework"
           - "SkyLight"
+
+  OsXLandMedia:
+    type: library.dynamic
+    platform: macOS
+    sources:
+      - helpers/media
+    settings:
+      base:
+        PRODUCT_NAME: OsXLandMedia
+        EXECUTABLE_PREFIX: lib
+        CLANG_ENABLE_OBJC_ARC: YES
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: false
 
   OsXLandTests:
     type: bundle.unit-test
