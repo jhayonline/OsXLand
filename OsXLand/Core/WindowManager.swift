@@ -617,6 +617,10 @@ class WindowManager {
         actionDispatcher.updatePositionCache = { [weak self] in self?.updatePositionCache() }
         actionDispatcher.screenUnderCursor = { [weak self] in self?.displayManager.screenUnderCursor() }
         actionDispatcher.toggleNotch = { [weak self] in self?.notch.toggleOpen() }
+        actionDispatcher.commandWillRun = { [weak self] in
+            self?.suppressions.suppress(.activationSwitch, for: SuppressionDelay.commandActivation)
+            hyprLog(.notice, .lifecycle, "exec bind: an app activating in the next \(SuppressionDelay.commandActivation)s stays on this workspace")
+        }
         ConfigNoticeController.presenter = { [weak self] kind, text in self?.notch.showNotice(kind, text) ?? false }
         actionDispatcher.slideSwitch = { [weak self] target, forward, perform in
             guard let self else { perform(); return }

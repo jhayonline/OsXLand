@@ -3,6 +3,17 @@ import XCTest
 @testable import OsXLand
 
 final class ResumeFromPauseTests: XCTestCase {
+    func testAnExecBindWarnsBeforeItRunsSoItsAppStaysOnThisWorkspace() {
+        let h = ResumeHarness()
+        var warned = 0
+        h.dispatcher.commandWillRun = { warned += 1 }
+        h.dispatcher.dispatch(.runCommand(label: "nothing", command: "/usr/bin/true"))
+        XCTAssertEqual(warned, 1)
+        h.dispatcher.dispatch(.toggleFloating)
+        XCTAssertEqual(warned, 1, "only commands warn")
+        XCTAssertGreaterThan(SuppressionDelay.commandActivation, 1, "osascript takes a few hundred ms to activate an app")
+    }
+
     func testResumeKeepsEveryWorkspaceAssignment() {
         let h = ResumeHarness()
         let before = h.workspaces.allWindowWorkspaces()

@@ -139,6 +139,7 @@ final class ActionDispatcher {
     var slideSwitch: (_ target: Int, _ forward: Bool?, _ perform: @escaping () -> Void) -> Void = { _, _, perform in perform() }
     var showWindowRules: () -> Void = {}
     var toggleNotch: () -> Void = {}
+    var commandWillRun: () -> Void = {}
     var followPinnedWindow: (CGWindowID, Int) -> Void = { _, _ in }
     var exemptFromDrift: (CGWindowID) -> Void = { _ in }
     var endDriftExemption: (CGWindowID) -> Void = { _ in }
@@ -503,6 +504,7 @@ final class ActionDispatcher {
         case .toggleTiling:
             break
         case .runCommand(_, let command):
+            commandWillRun()
             commandRunner.run(command: command)
         case .saveLayout:
             saveLayout()

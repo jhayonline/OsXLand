@@ -13,6 +13,7 @@ enum SuppressionSource {
 
 enum SuppressionDelay {
     static let activationSwitch: TimeInterval = 0.5
+    static let commandActivation: TimeInterval = 2.0
     static let mouseFocus: TimeInterval = 0.15
     static let transition: TimeInterval = 1.5
     static let displaySettle: TimeInterval = 3.0
