@@ -83,7 +83,7 @@ enum FloatingAdmissionPolicy {
     static let modalTileMessage = "A modal dialog stays floating until it closes"
     static let raisedTileMessage = "This panel stays above other windows, so it stays floating"
 
-    /// Why Hypr+T refuses a floater before anything moves, or nil to try.
+    /// Why SUPER+T refuses a floater before anything moves, or nil to try.
     /// A size AX can't set never takes a slot: the size write fails, and
     /// the attempt only moves the window and its neighbours for nothing.
     /// An unreadable answer still tries. A modal pop-up or a palette sits
@@ -180,12 +180,12 @@ extension HyprWindow {
     }
 }
 
-/// What goes off the screen before a floater's Hypr+T attempt. The attempt
+/// What goes off the screen before a floater's SUPER+T attempt. The attempt
 /// moves the floater and the tiles around it on the main thread, where
 /// nothing can redraw, so every mark drawn on those frames would sit on the
 /// old spots until it ends: the floater's outline, the border or brackets
 /// on it, and the dim, whose layers follow each tile and carve each
-/// floater. A red flash still up from the last refused Hypr+T on the same
+/// floater. A red flash still up from the last refused SUPER+T on the same
 /// window goes too: the next press can come before it ends. The scratchpad
 /// scrim covers whole screens with no carves, so it stays.
 struct TileAttemptChrome: Equatable {
@@ -204,7 +204,7 @@ struct TileAttemptChrome: Equatable {
 
 struct FloatToTileRejectionMessage {
     /// `toggleChord` is the user's Toggle Floating bind in words, like
-    /// "Hypr+T", or nil when no key is bound to it.
+    /// "SUPER+T", or nil when no key is bound to it.
     static func text(for failure: TilingEngine.ForceInsertFailure, toggleChord: String? = nil) -> String {
         switch failure {
         case .noFittingSlot:
@@ -215,7 +215,7 @@ struct FloatToTileRejectionMessage {
             return "Could not apply the tiled layout"
         case let .keepsFixedSize(fixed):
             let kept = "It keeps its \(fixed.axis.rawValue) at \(Int(fixed.length))"
-            // the live bind, not a fixed Hypr+T
+            // the live bind, not a fixed SUPER+T
             guard let toggleChord else { return "\(kept). No key set for Toggle Floating" }
             return "\(kept). \(toggleChord) again to try anyway"
         }
@@ -375,7 +375,7 @@ final class FloatingWindowController {
     var onMaximizeEnded: (NSScreen) -> Void = { _ in }
     /// The rules the open windows were last brought in line with.
     private var appliedRuleBook: FloatingRuleBook?
-    /// When Hypr+T last refused a window for a length it keeps, so a second
+    /// When SUPER+T last refused a window for a length it keeps, so a second
     /// ask within `tryAnywayWindow` tries for real.
     private var fixedSizeRefusals: [CGWindowID: TimeInterval] = [:]
     static let tryAnywayWindow: TimeInterval = 5
@@ -1068,7 +1068,7 @@ final class FloatingWindowController {
     // MARK: - manual choices
 
     /// The user floated (`true`) or tiled (`false`) this window directly:
-    /// Hypr+T, the rules overlay's one-off, the scratchpad, the dedicated
+    /// SUPER+T, the rules overlay's one-off, the scratchpad, the dedicated
     /// workspace move. Rules leave it alone from now on.
     func noteManualChoice(_ id: CGWindowID, floating: Bool) {
         if manualChoices[id] != floating {
@@ -1255,7 +1255,7 @@ final class FloatingWindowController {
         // floated by hand it goes back to tiling, as Retile All always did
         let tiledByHand = manualChoices[window.windowID] == false
         let rule = tiledByHand ? nil : window.floatingVerdict(book)
-        // marked at first sight; Hypr+T on one keeps it tiled
+        // marked at first sight; SUPER+T on one keeps it tiled
         let filePanel = !tiledByHand && stateCache.filePanelWindowIDs.contains(window.windowID)
         // a pop-up tiled by hand stays tiled, like any hand choice
         return FloatingAdmissionPolicy.reason(

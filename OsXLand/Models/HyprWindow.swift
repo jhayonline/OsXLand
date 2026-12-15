@@ -312,7 +312,7 @@ class HyprWindow: Equatable, Hashable {
     /// Whether OsXLand can give this window another size: AX lets the
     /// size be set, and the app did not declare one fixed size
     /// (`DeclaredSizeLimits.isFixedSize`). nil when AX could not answer.
-    /// Admission, Hypr+T, rules and maximize all ask this one.
+    /// Admission, SUPER+T, rules and maximize all ask this one.
     var isResizable: Bool? {
         Self.isResizable(sizeSettable: isSizeSettable, declared: { DeclaredSizeLimits.read(windowID) })
     }
@@ -764,7 +764,7 @@ class HyprWindow: Equatable, Hashable {
     /// title bar — the one thing observed to reliably move keyboard focus on Tahoe.
     /// Title-bar coordinate (`midX`, `minY + 4`) avoids window controls and any
     /// in-content button. A bare down+up does not start a drag.
-    /// the last synthetic focus click, for the missed-Hypr line. main thread
+    /// the last synthetic focus click, for the missed-SUPER line. main thread
     static var lastSyntheticClick: (at: TimeInterval, windowID: CGWindowID, pid: pid_t)?
 
     func focusViaSyntheticClick() {

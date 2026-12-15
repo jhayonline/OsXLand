@@ -58,24 +58,24 @@ enum WhatsNewFeatures {
         WhatsNewFeature(
             icon: "rectangle.2.swap",
             title: "Better Switching",
-            description: "Coming back to a workspace focuses the window you left there. At a screen's edge, Hypr+Shift+arrow swaps with the nearest window on the next monitor.",
+            description: "Coming back to a workspace focuses the window you left there. At a screen's edge, SUPER+Shift+arrow swaps with the nearest window on the next monitor.",
             credit: "nasrullo-m and gtkatakura"
         ),
         WhatsNewFeature(
             icon: "arrow.clockwise",
             title: "Focus Next and Previous",
-            description: "Hypr+] and Hypr+[ move focus clockwise or back through the tiles on a workspace. A default key you delete now stays deleted, and Restore Default Keys in Settings → Keys brings it back."
+            description: "SUPER+] and SUPER+[ move focus clockwise or back through the tiles on a workspace. A default key you delete now stays deleted, and Restore Default Keys in Settings → Keys brings it back."
         ),
         WhatsNewFeature(
             icon: "menubar.rectangle",
             title: "Menu Bar Numbers",
-            description: "The Full style shows plain numbers, and an S in a square marks the scratchpad. Floating windows have no marks. Window rules moved to Hypr+I.",
+            description: "The Full style shows plain numbers, and an S in a square marks the scratchpad. Floating windows have no marks. Window rules moved to SUPER+I.",
             credit: "nasrullo-m"
         ),
         WhatsNewFeature(
             icon: "wrench.and.screwdriver",
             title: "Fixes",
-            description: "The color swatches open the color picker again, broken since 0.28.0. The Hypr corner brackets leave the old window at once. A launching app no longer freezes OsXLand. Open and Save panels float where the app puts them, so the tiles stay put. Dialogs, alerts, palettes and About This Mac float in front of the tiles too.",
+            description: "The color swatches open the color picker again, broken since 0.28.0. The SUPER corner brackets leave the old window at once. A launching app no longer freezes OsXLand. Open and Save panels float where the app puts them, so the tiles stay put. Dialogs, alerts, palettes and About This Mac float in front of the tiles too.",
             credit: "Amin-El-Sayed"
         ),
     ]

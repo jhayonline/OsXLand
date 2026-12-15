@@ -186,7 +186,7 @@ struct OverlayPalette {
 enum OverlayGlassTint {
     // the switch, fullscreen and status HUDs: small, mostly one number
     static let hud: Double = 0.18
-    // Hypr+K and the overview: lots of small text over whatever is behind
+    // SUPER+K and the overview: lots of small text over whatever is behind
     static let card: Double = 0.28
 }
 

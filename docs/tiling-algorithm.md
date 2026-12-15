@@ -141,7 +141,7 @@ produce the characteristic dwindle spiral on wide monitors:
    +----+----+
 ```
 
-`togglesplit` (`Hypr+J`) overrides the dwindle direction on the
+`togglesplit` (`SUPER+J`) overrides the dwindle direction on the
 focused leaf's parent via `splitOverride`. The override survives
 until the next sibling restructure (insert / remove on that node).
 
@@ -192,14 +192,14 @@ workspace has its own red shake and is unchanged.
 
 With no tile beyond the focused one on its own screen, the keyboard swap
 continues past the monitor edge (#105): it swaps with the nearest tile on
-the nearest enabled monitor that way, the one `Hypr+Ctrl+arrow` would move
+the nearest enabled monitor that way, the one `SUPER+Ctrl+arrow` would move
 to. Each window takes the other's leaf and workspace, and both trees keep
 their shape. The fit check judges both screens, both are laid out in one
 generation, and a refusal on either restores both trees and puts both
 windows back, with the shake rule above. With no monitor that way, no tiled
 window on its visible workspace, or the scratchpad layer up, the key does
 nothing, as before. The target is picked only from that screen's tree, so a
-window not admitted yet is never picked. Each arriving window ends a Hypr+F
+window not admitted yet is never picked. Each arriving window ends a SUPER+F
 maximize on its new screen, as a newcomer does; a refusal that restores the
 trees brings the maximize back. It has no setting; 0.30 betas had it behind
 the Experimental switch "Swap across monitors", and the
@@ -216,18 +216,18 @@ screens that is before both passes. The readback and rollback still decide
 what lands. The pick used to walk every app, and the first
 swap after an app went idle waited out its AX timeout (about 300 ms; across
 screens the first screen's whole pass came before the glide too).
-`Hypr+Ctrl+arrow` and the other moves to a workspace retile with the windows
+`SUPER+Ctrl+arrow` and the other moves to a workspace retile with the windows
 already known (the last snapshot, less what the window list no longer shows
 on screen and what is held) instead of a walk. Discovery admits anything
 new on its own schedule.
 
 The swap and the window moves fire once per press. Held past the first
-key repeat (about 270 ms), one Hypr+Shift+arrow used to swap twice: the
+key repeat (about 270 ms), one SUPER+Shift+arrow used to swap twice: the
 second swap took the window on past the monitor edge while its app was
 still applying the first, the app timed out, and the swap was undone
 (swap-retry.log). Presses never overlap: each runs on the main thread after
 the one before it returns. A timeout on a window arriving from another
-screen (a cross-screen swap, `Hypr+Ctrl+arrow`) gets its retry before any
+screen (a cross-screen swap, `SUPER+Ctrl+arrow`) gets its retry before any
 rollback: the pass waits 150 ms and writes the same frames again on the
 timeout recovery's budget, as a tiled drag does. Other passes keep the
 rollback-first recovery (`verified layout AX timeout recovery`).
@@ -1772,7 +1772,7 @@ pass ignores it — it is a preference, not a refusal.
 
 ## Swap
 
-Direction swap (`Hypr+Shift+Arrow`) goes through
+Direction swap (`SUPER+Shift+Arrow`) goes through
 `canSwapWindows` first. The check:
 
 1. Snapshot the tree.
@@ -1810,7 +1810,7 @@ starts an edge resize a few points outside the window, which is the gap
 between tiles. Floating and scratchpad presses do not start tiled insertion.
 
 The mouse-up event supplies the release point. The mouse lifecycle latches the
-logical Hypr key when it is held at press, pressed during the drag, or still
+logical SUPER key when it is held at press, pressed during the drag, or still
 held at release. After the 100 ms settle delay, a bounded read of the captured dragged window
 separates manual resizing from movement (`TiledDragSnapshot.gesture`). The
 window is unmoved when its position and size are each within a point of the
@@ -1844,7 +1844,7 @@ there, a change over 20 points as before.
 
 An ordinary move chooses a target from the release point within the source
 workspace and physical display. The nearest normalized target edge selects
-left, right, top, or bottom insertion; ties use that order. A latched Hypr
+left, right, top, or bottom insertion; ties use that order. A latched SUPER
 gesture requests a same-tree swap instead. A release on
 the source display without a target restores and verifies the captured
 frames, silently: nothing was written before the refusal, the window goes
@@ -1858,7 +1858,7 @@ splits the target on the selected side. Horizontal splits create columns;
 vertical splits create rows. The candidate preserves unrelated node state
 and exact membership. Every leaf must satisfy Max Splits before candidate
 writes. Restoration writes remain available when a candidate fails preflight.
-This hard limit also applies to Hypr swaps and manual resize candidates;
+This hard limit also applies to SUPER swaps and manual resize candidates;
 an existing tree deeper than a newly lowered limit is restored rather than
 applied. Keyboard swapping retains its existing path.
 
@@ -1867,7 +1867,7 @@ minimum still overflows its slot by more than 20 points
 (`TilingConfig.frameToleranceXPx`), the drop is refused (`noRoom`) before
 any candidate write, and the captured frames are restored. Two windows with
 a 446 pt minimum height cannot stack in an 835 pt column, for example. This
-covers inserts, Hypr swaps and manual resizes. The cross-monitor drop uses
+covers inserts, SUPER swaps and manual resizes. The cross-monitor drop uses
 the same check (`crowded`).
 
 The engine applies the candidate through the verified sizing transaction
@@ -1900,7 +1900,7 @@ drop places the window the way a same-tree drop does:
   edge, with the same edge rule and the same split.
 - In a gap or the padding, the nearest tile takes it, the lower id on a tie.
   The edge is measured from the point clamped into that tile.
-- A latched Hypr gesture swaps it with that tile. The
+- A latched SUPER gesture swaps it with that tile. The
   two windows trade leaves, trees and workspaces. Both topologies stay as
   they were. Ratios move only for a known-minimum conflict, as on any drop.
 - A workspace with no tiles takes the window as its tree root, swap or not.
@@ -1987,7 +1987,7 @@ What it shows:
 - **Plain insert, on either monitor:** the rect the dragged window would get.
   That is its slot in the candidate tree the drop would build, with the same
   known-minimum adjustment.
-- **Swap (Hypr latched or held):** the whole target tile.
+- **Swap (SUPER latched or held):** the whole target tile.
 - **An empty workspace on another monitor:** that screen's tiling rect, inside
   the outer padding.
 - **Nothing** wherever the drop would restore: a gap on the source, a disabled
@@ -2014,14 +2014,14 @@ the press (which supersedes the drop) shows through at the next update. A
 workspace change or a hotkey action also asks again straight away. Updates come at most 60
 times a second. A move inside that interval is held and applied when it ends,
 so the last position always shows. The panel redraws only when the rect
-changes. A Hypr press asks again at the last point. The
+changes. A SUPER press asks again at the last point. The
 highlight hides at mouse-up, on a stop, and when there is nowhere to land.
 Nothing keeps running after the drag: one held update at most, and it does
 nothing once the drag has ended.
 
 ## Maximize
 
-`toggleMaximize` (Hypr+F) fills the display with one window over its workspace.
+`toggleMaximize` (SUPER+F) fills the display with one window over its workspace.
 It is not native fullscreen, which would open a new Space. The window gets the
 frame it would have alone in the tree: the tiling rect inset by the outer
 padding, with the menu bar still showing.

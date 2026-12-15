@@ -45,7 +45,7 @@ struct MakeItYoursView: View {
     @ObservedObject var config: UserConfig = .shared
     @AppStorage(UserConfig.menuBarStyleKey) private var menuBarStyle: MenuBarStyle = .full
     @StateObject private var loginItem = LoginItemController()
-    var completed: Set<OnboardingStep> = [.access, .hyprKey]
+    var completed: Set<OnboardingStep> = [.access, .superKey]
     /// the session's pick, written to the config when the step ends
     var keepFloatersInFront: Binding<Bool> = .constant(true)
     /// nil when there's no step to go back to
@@ -58,7 +58,7 @@ struct MakeItYoursView: View {
             step: OnboardingStep.makeItYours,
             completed: completed,
             counter: OnboardingStep.makeItYours.counterLabel,
-            note: "Later: menu bar → Tutorial, \(config.hyprKey.displayName)+K, or Settings → General",
+            note: "Later: menu bar → Tutorial, \(config.superKey.displayName)+K, or Settings → General",
             canContinue: true,
             exit: onBack.map { StageAction(title: "Back", action: $0) },
             secondary: StageAction(title: "Skip for Now", action: onSkipTutorial),
@@ -145,7 +145,7 @@ struct MakeItYoursView: View {
                               selection: menuBarStyle) { menuBarStyle = $0 }
                     if menuBarStyle == .hidden {
                         // what the app really offers with no menu bar item
-                        Label("Without it, open OsXLand again from Spotlight or Applications to get Settings. \(config.hyprKey.displayName)+K has the tutorial.",
+                        Label("Without it, open OsXLand again from Spotlight or Applications to get Settings. \(config.superKey.displayName)+K has the tutorial.",
                               systemImage: "info.circle")
                             .font(.system(size: 11))
                             .foregroundStyle(TutorialStageColor.cyan)
@@ -253,7 +253,7 @@ struct MakeItYoursView: View {
 /// without it keeps the switch on, with the icon-and-title card.
 struct ScreenRecordingStepView: View {
     @ObservedObject var access: ScreenRecordingAccess
-    var completed: Set<OnboardingStep> = [.access, .hyprKey]
+    var completed: Set<OnboardingStep> = [.access, .superKey]
     let takeTutorial: Bool
     let onBack: () -> Void
     let onContinue: () -> Void
@@ -535,7 +535,7 @@ struct MiniDesktopPreview: View {
     }
 }
 
-/// The Hypr-key focus marks, built by the same `CornerMarkGeometry` the
+/// The SUPER-key focus marks, built by the same `CornerMarkGeometry` the
 /// real marks use. Its corners are symmetric, so the y flip between AppKit
 /// and SwiftUI only swaps which path is which.
 struct FocusMarksShape: Shape {

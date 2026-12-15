@@ -272,6 +272,6 @@ notarization.
 
 As a separate acceptance gate before running this publishing script, install a
 signed candidate built from the same commit on the target macOS version. Check
-normal drag insertion, Hypr-held drag swapping,
-directional focus and swap, workspace switching and moves, HYPR+T float
+normal drag insertion, SUPER-held drag swapping,
+directional focus and swap, workspace switching and moves, SUPER+T float
 toggling, app quit/reopen, and the post-update What's New panel.

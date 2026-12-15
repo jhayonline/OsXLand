@@ -13,9 +13,9 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(binds.count, 1)
         let bind = try XCTUnwrap(binds.first)
         XCTAssertEqual(bind.keyCode, UInt16(kVK_ANSI_T))
-        XCTAssertEqual(bind.modifiers, .hypr)
+        XCTAssertEqual(bind.modifiers, .superKey)
         XCTAssertFalse(bind.modifiers.contains(.shift))
-        XCTAssertEqual(bind.badgeLabels(), ["HYPR", "T"])
+        XCTAssertEqual(bind.badgeLabels(), ["SUPER", "T"])
         XCTAssertEqual(Keybind.defaults.filter { $0.id == bind.id }, [bind])
     }
 
@@ -26,9 +26,9 @@ final class DefaultKeybindsTests: XCTestCase {
         dispatched.expectedFulfillmentCount = 2
         var actions: [Action] = []
         manager.onAction = { actions.append($0); dispatched.fulfill() }
-        let hypr = CGEvent(keyboardEventSource: nil,
-                           virtualKey: CGKeyCode(HyprKey.capsLock.keyCode), keyDown: true)!
-        XCTAssertNil(manager.handleEvent(.keyDown, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil,
+                           virtualKey: CGKeyCode(SuperKey.capsLock.keyCode), keyDown: true)!
+        XCTAssertNil(manager.handleEvent(.keyDown, superEvent))
         let shifted = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_T), keyDown: true)!
         shifted.flags = .maskShift
         XCTAssertNil(manager.handleEvent(.keyDown, shifted))
@@ -45,8 +45,8 @@ final class DefaultKeybindsTests: XCTestCase {
             $0.action == .toggleMaximize
         })
         XCTAssertEqual(empty.keyCode, UInt16(kVK_ANSI_F))
-        XCTAssertEqual(empty.modifiers, .hypr)
-        XCTAssertEqual(empty.badgeLabels(), ["HYPR", "F"])
+        XCTAssertEqual(empty.modifiers, .superKey)
+        XCTAssertEqual(empty.badgeLabels(), ["SUPER", "F"])
         XCTAssertEqual(empty.actionDescription, "Maximize window")
         XCTAssertEqual(KeybindCategory.from(empty.action), .windowManagement)
         XCTAssertFalse(empty.showsFloatingMarker(scratchpadTilesSentWindows: true))
@@ -54,8 +54,8 @@ final class DefaultKeybindsTests: XCTestCase {
 
         let floating = try XCTUnwrap(Keybind.defaults.first { $0.action == .focusFloating })
         XCTAssertEqual(floating.keyCode, UInt16(kVK_ANSI_T))
-        XCTAssertEqual(floating.modifiers, [.hypr, .shift])
-        XCTAssertEqual(floating.badgeLabels(), ["HYPR", "⇧", "T"])
+        XCTAssertEqual(floating.modifiers, [.superKey, .shift])
+        XCTAssertEqual(floating.badgeLabels(), ["SUPER", "⇧", "T"])
     }
 
     func testEmptyWorkspaceAndFloatingFocusDispatchOnDistinctChords() {
@@ -66,9 +66,9 @@ final class DefaultKeybindsTests: XCTestCase {
         var actions: [Action] = []
         manager.onAction = { actions.append($0); dispatched.fulfill() }
 
-        let hypr = CGEvent(keyboardEventSource: nil,
-                           virtualKey: CGKeyCode(HyprKey.capsLock.keyCode), keyDown: true)!
-        XCTAssertNil(manager.handleEvent(.keyDown, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil,
+                           virtualKey: CGKeyCode(SuperKey.capsLock.keyCode), keyDown: true)!
+        XCTAssertNil(manager.handleEvent(.keyDown, superEvent))
         let empty = CGEvent(keyboardEventSource: nil,
                             virtualKey: CGKeyCode(kVK_ANSI_F), keyDown: true)!
         XCTAssertNil(manager.handleEvent(.keyDown, empty))
@@ -83,8 +83,8 @@ final class DefaultKeybindsTests: XCTestCase {
 
     func testBadgeFormatterPreservesModifierOrder() {
         let bind = Keybind(keyCode: UInt16(kVK_ANSI_T),
-                          modifiers: [.hypr, .control, .option, .shift, .command], action: .toggleFloating)
-        XCTAssertEqual(bind.badgeLabels(), ["HYPR", "⌃", "⌥", "⇧", "⌘", "T"])
+                          modifiers: [.superKey, .control, .option, .shift, .command], action: .toggleFloating)
+        XCTAssertEqual(bind.badgeLabels(), ["SUPER", "⌃", "⌥", "⇧", "⌘", "T"])
     }
 
     func testEveryDefaultRoundTripsThroughCodable() throws {
@@ -111,7 +111,7 @@ final class DefaultKeybindsTests: XCTestCase {
     }
 
     func testDefaultsCoverEachWorkspaceNumber() {
-        // Hypr+1..0 → switchWorkspace(1...10), shifted → moveToWorkspace(1...10).
+        // SUPER+1..0 → switchWorkspace(1...10), shifted → moveToWorkspace(1...10).
         var switchN: Set<Int> = []
         var moveN: Set<Int> = []
         for kb in Keybind.defaults {
@@ -124,18 +124,18 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(switchN, Set(1...10))
         XCTAssertEqual(moveN, Set(1...10))
         XCTAssertTrue(Keybind.defaults.contains {
-            $0.keyCode == UInt16(kVK_ANSI_0) && $0.modifiers == .hypr
+            $0.keyCode == UInt16(kVK_ANSI_0) && $0.modifiers == .superKey
                 && $0.action == .switchWorkspace(10)
         })
         XCTAssertTrue(Keybind.defaults.contains {
-            $0.keyCode == UInt16(kVK_ANSI_0) && $0.modifiers == [.hypr, .shift]
+            $0.keyCode == UInt16(kVK_ANSI_0) && $0.modifiers == [.superKey, .shift]
                 && $0.action == .moveToWorkspace(10)
         })
     }
 
-    // Hypr+Ctrl+Shift+1..9 and +0 move the window and follow it. Ctrl+Shift
+    // SUPER+Ctrl+Shift+1..9 and +0 move the window and follow it. Ctrl+Shift
     // on a digit was free: that modifier pair only ever went with the arrows.
-    func testMoveAndFollowDefaultsUseHyprControlShiftDigits() throws {
+    func testMoveAndFollowDefaultsUseSuperControlShiftDigits() throws {
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                       kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9, kVK_ANSI_0].map { UInt16($0) }
         for (index, key) in digits.enumerated() {
@@ -144,7 +144,7 @@ final class DefaultKeybindsTests: XCTestCase {
             XCTAssertEqual(binds.count, 1, "workspace \(n)")
             let bind = try XCTUnwrap(binds.first)
             XCTAssertEqual(bind.keyCode, key, "workspace \(n)")
-            XCTAssertEqual(bind.modifiers, [.hypr, .control, .shift], "workspace \(n)")
+            XCTAssertEqual(bind.modifiers, [.superKey, .control, .shift], "workspace \(n)")
         }
         let followers = Keybind.defaults.filter {
             if case .moveToWorkspaceAndFollow = $0.action { return true }
@@ -153,13 +153,13 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(followers.count, 10)
 
         let third = try XCTUnwrap(Keybind.defaults.first { $0.action == .moveToWorkspaceAndFollow(3) })
-        XCTAssertEqual(third.badgeLabels(), ["HYPR", "⌃", "⇧", "3"])
+        XCTAssertEqual(third.badgeLabels(), ["SUPER", "⌃", "⇧", "3"])
         XCTAssertEqual(third.actionDescription, "Move to Workspace 3 and Follow")
         XCTAssertEqual(KeybindCategory.from(third.action), .workspaces)
 
-        // the only other Hypr+Ctrl+Shift defaults are the resize arrows
+        // the only other SUPER+Ctrl+Shift defaults are the resize arrows
         let others = Keybind.defaults.filter {
-            $0.modifiers == [.hypr, .control, .shift] && !followers.contains($0)
+            $0.modifiers == [.superKey, .control, .shift] && !followers.contains($0)
         }
         XCTAssertEqual(others.map(\.keyCode).sorted(), [123, 124, 125, 126])
     }
@@ -172,9 +172,9 @@ final class DefaultKeybindsTests: XCTestCase {
         var actions: [Action] = []
         manager.onAction = { actions.append($0); dispatched.fulfill() }
 
-        let hypr = CGEvent(keyboardEventSource: nil,
-                           virtualKey: CGKeyCode(HyprKey.capsLock.keyCode), keyDown: true)!
-        XCTAssertNil(manager.handleEvent(.keyDown, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil,
+                           virtualKey: CGKeyCode(SuperKey.capsLock.keyCode), keyDown: true)!
+        XCTAssertNil(manager.handleEvent(.keyDown, superEvent))
         let follow = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_3), keyDown: true)!
         follow.flags = [.maskControl, .maskShift]
         XCTAssertNil(manager.handleEvent(.keyDown, follow))
@@ -186,20 +186,20 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(actions, [.moveToWorkspaceAndFollow(3), .moveToWorkspace(3)])
     }
 
-    // a native modifier Hypr key is judged by the keyDown's own flags, not
+    // a native modifier SUPER key is judged by the keyDown's own flags, not
     // by combinedSessionState, which reads Control as up here and used to
     // drop real chords as "stale".
-    func testNativeModifierHyprChordSurvivesWhenKeyDownCarriesTheFlag() {
+    func testNativeModifierSuperChordSurvivesWhenKeyDownCarriesTheFlag() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
-        manager.updateHyprKey(.leftControl)
-        let dispatched = expectation(description: "Hypr+1 dispatched")
+        manager.updateSuperKey(.leftControl)
+        let dispatched = expectation(description: "SUPER+1 dispatched")
         var actions: [Action] = []
         manager.onAction = { actions.append($0); dispatched.fulfill() }
 
-        let hypr = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Control), keyDown: true)!
-        hypr.flags = .maskControl
-        XCTAssertNil(manager.handleEvent(.flagsChanged, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Control), keyDown: true)!
+        superEvent.flags = .maskControl
+        XCTAssertNil(manager.handleEvent(.flagsChanged, superEvent))
         let one = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_1), keyDown: true)!
         one.flags = .maskControl
         XCTAssertNil(manager.handleEvent(.keyDown, one))
@@ -209,24 +209,24 @@ final class DefaultKeybindsTests: XCTestCase {
     }
 
     // a dropped keyUp (sleep, lock) still clears: the keyDown lacks the flag.
-    func testNativeModifierHyprClearsWhenKeyDownLacksTheFlag() {
+    func testNativeModifierSuperClearsWhenKeyDownLacksTheFlag() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
-        manager.updateHyprKey(.leftControl)
+        manager.updateSuperKey(.leftControl)
 
-        let hypr = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Control), keyDown: true)!
-        hypr.flags = .maskControl
-        XCTAssertNil(manager.handleEvent(.flagsChanged, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Control), keyDown: true)!
+        superEvent.flags = .maskControl
+        XCTAssertNil(manager.handleEvent(.flagsChanged, superEvent))
         let one = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_1), keyDown: true)!
         one.flags = []
-        XCTAssertNotNil(manager.handleEvent(.keyDown, one), "plain 1 must pass through, not fire Hypr+1")
+        XCTAssertNotNil(manager.handleEvent(.keyDown, one), "plain 1 must pass through, not fire SUPER+1")
     }
 
     // an upgrade injects the ten follow binds onto free chords only. a chord
     // the user already bound keeps the user's bind, and that one number has
     // no follow bind until the user adds it in Settings.
     func testDefaultMergeSkipsAFollowChordTheUserAlreadyBound() {
-        let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.hypr, .control, .shift],
+        let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.superKey, .control, .shift],
                              action: .runCommand(label: "Notes", command: "/usr/bin/open -a Notes"))
         let saved = Keybind.defaults.filter {
             if case .moveToWorkspaceAndFollow = $0.action { return false }
@@ -247,7 +247,7 @@ final class DefaultKeybindsTests: XCTestCase {
 
     // a follow action the user already bound elsewhere is not injected again
     func testDefaultMergeKeepsACustomFollowChord() {
-        let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.hypr, .option],
+        let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.superKey, .option],
                              action: .moveToWorkspaceAndFollow(3))
 
         let merged = UserConfig.mergeNewDefaults(saved: [custom])
@@ -274,13 +274,13 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertFalse(Keybind.defaults.isEmpty)
     }
 
-    func testPauseResumeUsesHyprP() throws {
+    func testPauseResumeUsesSuperP() throws {
         let bind = try XCTUnwrap(Keybind.defaults.first { $0.action == .toggleTiling })
         XCTAssertEqual(bind.keyCode, UInt16(kVK_ANSI_P))
-        XCTAssertEqual(bind.modifiers, .hypr)
+        XCTAssertEqual(bind.modifiers, .superKey)
     }
 
-    func testMonitorMoveBindsAllFourArrowsUnderHyprCtrl() throws {
+    func testMonitorMoveBindsAllFourArrowsUnderSuperCtrl() throws {
         let expected: [(Direction, Int)] = [
             (.left, kVK_LeftArrow), (.right, kVK_RightArrow), (.up, kVK_UpArrow), (.down, kVK_DownArrow)
         ]
@@ -288,18 +288,18 @@ final class DefaultKeybindsTests: XCTestCase {
             let bind = try XCTUnwrap(Keybind.defaults.first { $0.action == .moveWindowToMonitor(direction) },
                                      "no default for \(direction)")
             XCTAssertEqual(bind.keyCode, UInt16(key))
-            XCTAssertEqual(bind.modifiers, [.hypr, .control])
+            XCTAssertEqual(bind.modifiers, [.superKey, .control])
         }
-        XCTAssertEqual(Keybind(keyCode: 0, modifiers: .hypr, action: .moveWindowToMonitor(.up)).actionDescription,
+        XCTAssertEqual(Keybind(keyCode: 0, modifiers: .superKey, action: .moveWindowToMonitor(.up)).actionDescription,
                        "Move Window to Upper Monitor")
-        XCTAssertEqual(Keybind(keyCode: 0, modifiers: .hypr, action: .moveWindowToMonitor(.down)).actionDescription,
+        XCTAssertEqual(Keybind(keyCode: 0, modifiers: .superKey, action: .moveWindowToMonitor(.down)).actionDescription,
                        "Move Window to Lower Monitor")
     }
 
-    func testWorkspaceOverviewUsesHyprO() throws {
+    func testWorkspaceOverviewUsesSuperO() throws {
         let bind = try XCTUnwrap(Keybind.defaults.first { $0.action == .showWorkspaceOverview })
         XCTAssertEqual(bind.keyCode, UInt16(kVK_ANSI_O))
-        XCTAssertEqual(bind.modifiers, .hypr)
+        XCTAssertEqual(bind.modifiers, .superKey)
         XCTAssertEqual(bind.actionDescription, "Show Workspace Overview")
     }
 
@@ -354,13 +354,13 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertFalse(Keybind.defaults.contains { if case .runCommand = $0.action { return true }; return false })
     }
 
-    // a Hypr key with no other job keeps pause and help while paused.
+    // a SUPER key with no other job keeps pause and help while paused.
     // Caps Lock and the typing keys don't (#94); see the paused tests in
     // PhysicalCapsLockTests
     func testPausedEventPathPassesOrdinaryChordAndDispatchesPauseAndHelp() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
-        manager.updateHyprKey(.rightCommand)
+        manager.updateSuperKey(.rightCommand)
         manager.updateTilingEnabled(false)
         let dispatched = expectation(description: "pause and help dispatched")
         dispatched.expectedFulfillmentCount = 2
@@ -377,12 +377,12 @@ final class DefaultKeybindsTests: XCTestCase {
             return event
         }
 
-        let hyprDown = CGEvent(
+        let superDown = CGEvent(
             keyboardEventSource: nil,
-            virtualKey: CGKeyCode(HyprKey.rightCommand.keyCode),
+            virtualKey: CGKeyCode(SuperKey.rightCommand.keyCode),
             keyDown: true)!
-        hyprDown.flags = .maskCommand
-        XCTAssertNotNil(manager.handleEvent(.flagsChanged, hyprDown), "paused: macOS sees the key too")
+        superDown.flags = .maskCommand
+        XCTAssertNotNil(manager.handleEvent(.flagsChanged, superDown), "paused: macOS sees the key too")
 
         XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_P)))
         XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_P, isRepeat: true)))
@@ -394,20 +394,20 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(actions, [.toggleTiling, .showKeybinds])
     }
 
-    func testPausedHyprReleaseCannotReassertChrome() {
-        XCTAssertTrue(WindowManager.permitsHyprReleaseReassert(
+    func testPausedSuperReleaseCannotReassertChrome() {
+        XCTAssertTrue(WindowManager.permitsSuperReleaseReassert(
             isRunning: true, enabled: true, showFocusBorder: true))
-        XCTAssertFalse(WindowManager.permitsHyprReleaseReassert(
+        XCTAssertFalse(WindowManager.permitsSuperReleaseReassert(
             isRunning: false, enabled: true, showFocusBorder: true))
-        XCTAssertFalse(WindowManager.permitsHyprReleaseReassert(
+        XCTAssertFalse(WindowManager.permitsSuperReleaseReassert(
             isRunning: true, enabled: false, showFocusBorder: true))
-        XCTAssertFalse(WindowManager.permitsHyprReleaseReassert(
+        XCTAssertFalse(WindowManager.permitsSuperReleaseReassert(
             isRunning: true, enabled: true, showFocusBorder: false))
     }
 
     func testDefaultMergePreservesCustomPauseBinding() {
         let custom = Keybind(
-            keyCode: UInt16(kVK_ANSI_U), modifiers: [.hypr, .shift],
+            keyCode: UInt16(kVK_ANSI_U), modifiers: [.superKey, .shift],
             action: .toggleTiling)
 
         let merged = UserConfig.mergeNewDefaults(saved: [custom])
@@ -415,61 +415,61 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(merged.filter { $0.action == .toggleTiling }, [custom])
     }
 
-    func testDefaultMergeDoesNotShadowOccupiedHyprP() {
+    func testDefaultMergeDoesNotShadowOccupiedSuperP() {
         let custom = Keybind(
-            keyCode: UInt16(kVK_ANSI_P), modifiers: .hypr,
+            keyCode: UInt16(kVK_ANSI_P), modifiers: .superKey,
             action: .showKeybinds)
 
         let merged = UserConfig.mergeNewDefaults(saved: [custom])
 
         XCTAssertEqual(merged.filter {
-            $0.keyCode == UInt16(kVK_ANSI_P) && $0.modifiers == .hypr
+            $0.keyCode == UInt16(kVK_ANSI_P) && $0.modifiers == .superKey
         }, [custom])
         XCTAssertFalse(merged.contains { $0.action == .toggleTiling })
     }
 
-    func testLayoutDefaultsUseHyprControlSAndR() throws {
+    func testLayoutDefaultsUseSuperControlSAndR() throws {
         let save = try XCTUnwrap(Keybind.defaults.first { $0.action == .saveLayout })
         let restore = try XCTUnwrap(Keybind.defaults.first { $0.action == .restoreLayout })
         XCTAssertEqual(save.keyCode, UInt16(kVK_ANSI_S))
-        XCTAssertEqual(save.modifiers, [.hypr, .control])
+        XCTAssertEqual(save.modifiers, [.superKey, .control])
         XCTAssertEqual(restore.keyCode, UInt16(kVK_ANSI_R))
-        XCTAssertEqual(restore.modifiers, [.hypr, .control])
+        XCTAssertEqual(restore.modifiers, [.superKey, .control])
     }
 
-    func testRetileAllDefaultsToHyprR() throws {
+    func testRetileAllDefaultsToSuperR() throws {
         let bind = try XCTUnwrap(Keybind.defaults.first { $0.action == .retileAll })
         XCTAssertEqual(bind.keyCode, UInt16(kVK_ANSI_R))
-        XCTAssertEqual(bind.modifiers, .hypr)
+        XCTAssertEqual(bind.modifiers, .superKey)
     }
 
-    // a user who already bound Hypr+R keeps it; retile stays in the menu
-    func testDefaultMergeDoesNotShadowOccupiedHyprR() {
-        let custom = Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: .hypr,
+    // a user who already bound SUPER+R keeps it; retile stays in the menu
+    func testDefaultMergeDoesNotShadowOccupiedSuperR() {
+        let custom = Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: .superKey,
                              action: .launchApp(bundleID: "com.apple.reminders"))
 
         let merged = UserConfig.mergeNewDefaults(saved: [custom])
 
         XCTAssertEqual(merged.filter {
-            $0.keyCode == UInt16(kVK_ANSI_R) && $0.modifiers == .hypr
+            $0.keyCode == UInt16(kVK_ANSI_R) && $0.modifiers == .superKey
         }, [custom])
         XCTAssertFalse(merged.contains { $0.action == .retileAll })
     }
 
-    // a user who already put something on Hypr+Ctrl+S keeps it; restore
+    // a user who already put something on SUPER+Ctrl+S keeps it; restore
     // still arrives on its own free chord
-    func testDefaultMergeDoesNotShadowOccupiedHyprControlS() {
-        let custom = Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.hypr, .control],
+    func testDefaultMergeDoesNotShadowOccupiedSuperControlS() {
+        let custom = Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.superKey, .control],
                              action: .runCommand(label: "Screenshot", command: "/usr/sbin/screencapture -i"))
 
         let merged = UserConfig.mergeNewDefaults(saved: [custom])
 
         XCTAssertEqual(merged.filter {
-            $0.keyCode == UInt16(kVK_ANSI_S) && $0.modifiers == [.hypr, .control]
+            $0.keyCode == UInt16(kVK_ANSI_S) && $0.modifiers == [.superKey, .control]
         }, [custom])
         XCTAssertFalse(merged.contains { $0.action == .saveLayout })
         XCTAssertTrue(merged.contains {
-            $0.action == .restoreLayout && $0.keyCode == UInt16(kVK_ANSI_R) && $0.modifiers == [.hypr, .control]
+            $0.action == .restoreLayout && $0.keyCode == UInt16(kVK_ANSI_R) && $0.modifiers == [.superKey, .control]
         })
     }
 }

@@ -1,5 +1,5 @@
 // "Keyboard shortcuts are paused while <App> has secure input on." Shown
-// when a Hypr press is lost because another app holds Secure Event Input,
+// when a SUPER press is lost because another app holds Secure Event Input,
 // once per run of missed presses. OsXLand's own HUD: it takes no clicks,
 // never takes focus, and fades on its own.
 

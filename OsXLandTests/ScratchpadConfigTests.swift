@@ -37,7 +37,7 @@ final class ScratchpadConfigTests: XCTestCase {
     }
 
     // a chord no default uses
-    private let freeKey: (UInt16, ModifierFlags) = (17, [.hypr, .control, .option])
+    private let freeKey: (UInt16, ModifierFlags) = (17, [.superKey, .control, .option])
 
     // MARK: - encoding
 
@@ -100,7 +100,7 @@ final class ScratchpadConfigTests: XCTestCase {
     func testTheKeyRoundTripsBesideAnUnknownAction() throws {
         let json = #"{"keybinds":[{"keyCode":17,"modifiers":1,"action":{"toggleCustomScratchpad":{"_0":101}}},{"keyCode":18,"modifiers":1,"action":{"someFutureAction":{}}}],"gapSize":8,"outerPadding":8,"enabled":true}"#
         let decoded = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
-        XCTAssertEqual(decoded.keybinds, [Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(101))])
+        XCTAssertEqual(decoded.keybinds, [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))])
         let again = try JSONDecoder().decode(SavedConfig.self, from: JSONEncoder().encode(decoded))
         XCTAssertEqual(again.keybinds, decoded.keybinds)
     }
@@ -126,7 +126,7 @@ final class ScratchpadConfigTests: XCTestCase {
     }
 
     func testReconcileBuildsADefinitionForAKeyWithNone() {
-        let key = Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(101))
+        let key = Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))
         let result = ScratchpadConfig.reconcile(definitions: [], rules: [], keybinds: [key])
         XCTAssertEqual(result, [ScratchpadDefinition(id: 101, name: "Scratchpad 1")])
     }
@@ -137,7 +137,7 @@ final class ScratchpadConfigTests: XCTestCase {
             definitions: have,
             rules: [WindowRule(bundleID: "a", workspace: 105), WindowRule(bundleID: "b", workspace: 104),
                      WindowRule(bundleID: "c", workspace: 0)],
-            keybinds: [Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(102))])
+            keybinds: [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(102))])
         XCTAssertEqual(result, have + [ScratchpadDefinition(id: 102, name: "Scratchpad 2"),
                                        ScratchpadDefinition(id: 105, name: "Scratchpad 5")])
     }
@@ -160,7 +160,7 @@ final class ScratchpadConfigTests: XCTestCase {
             rules: [WindowRule(bundleID: "a", workspace: 107)], keybinds: []), 108)
         XCTAssertEqual(ScratchpadConfig.nextID(
             definitions: [], rules: [],
-            keybinds: [Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(110))]), 111)
+            keybinds: [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(110))]), 111)
     }
 
     // MARK: - an older build's save
@@ -236,7 +236,7 @@ final class ScratchpadConfigTests: XCTestCase {
         config.setHome(.workspace(3), forBundleID: "com.apple.Safari")
         config.setScratchpadKey(terminal.id, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
         // a second bind on the same scratchpad goes too
-        config.keybinds.append(Keybind(keyCode: 16, modifiers: [.hypr, .control, .option],
+        config.keybinds.append(Keybind(keyCode: 16, modifiers: [.superKey, .control, .option],
                                        action: .toggleCustomScratchpad(terminal.id)))
         let others = config.keybinds.filter { !ScratchpadConfig.isScratchpadKey($0) }
 

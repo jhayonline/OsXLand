@@ -1,33 +1,33 @@
 import XCTest
 @testable import OsXLand
 
-final class HyprMissWatchTests: XCTestCase {
-    private var watch = HyprMissWatch()
+final class SuperMissWatchTests: XCTestCase {
+    private var watch = SuperMissWatch()
 
     override func setUp() {
         super.setUp()
-        watch = HyprMissWatch()
+        watch = SuperMissWatch()
     }
 
-    func testHyprDownAfterThePressIsNoMiss() {
-        _ = watch.hyprDown(at: 10.02)
+    func testSuperDownAfterThePressIsNoMiss() {
+        _ = watch.superDown(at: 10.02)
         XCTAssertNil(watch.check(pressAt: 10, now: 10.15))
     }
 
-    func testHyprDownJustBeforeThePressIsNoMiss() {
+    func testSuperDownJustBeforeThePressIsNoMiss() {
         // the F18 can reach the tap before the keyboard reader's callback
-        _ = watch.hyprDown(at: 9.97)
+        _ = watch.superDown(at: 9.97)
         XCTAssertNil(watch.check(pressAt: 10, now: 10.15))
     }
 
-    func testOlderHyprDownIsAMiss() {
-        _ = watch.hyprDown(at: 9)
+    func testOlderSuperDownIsAMiss() {
+        _ = watch.superDown(at: 9)
         let miss = watch.check(pressAt: 10, now: 10.15)
-        XCTAssertEqual(miss, HyprMissWatch.Miss(pressAt: 10, startsEpisode: true, log: true,
+        XCTAssertEqual(miss, SuperMissWatch.Miss(pressAt: 10, startsEpisode: true, log: true,
                                                 unlogged: 0, episodeMisses: 1))
     }
 
-    func testNoHyprDownEverIsAMiss() {
+    func testNoSuperDownEverIsAMiss() {
         XCTAssertNotNil(watch.check(pressAt: 10, now: 10.15))
     }
 
@@ -50,9 +50,9 @@ final class HyprMissWatchTests: XCTestCase {
     func testRecoveryEndsTheRunAndReportsIt() {
         _ = watch.check(pressAt: 10, now: 10.15)
         _ = watch.check(pressAt: 11, now: 11.15)
-        let back = watch.hyprDown(at: 13.5)
-        XCTAssertEqual(back, HyprMissWatch.Recovery(misses: 2, duration: 3.5))
-        XCTAssertNil(watch.hyprDown(at: 14), "no run to end")
+        let back = watch.superDown(at: 13.5)
+        XCTAssertEqual(back, SuperMissWatch.Recovery(misses: 2, duration: 3.5))
+        XCTAssertNil(watch.superDown(at: 14), "no run to end")
         XCTAssertEqual(watch.check(pressAt: 15, now: 15.15)?.startsEpisode, true)
     }
 
@@ -60,7 +60,7 @@ final class HyprMissWatchTests: XCTestCase {
         _ = watch.check(pressAt: 10, now: 10.15)
         XCTAssertTrue(watch.claimNotice())
         XCTAssertFalse(watch.claimNotice())
-        _ = watch.hyprDown(at: 12)
+        _ = watch.superDown(at: 12)
         _ = watch.check(pressAt: 13, now: 13.15)
         XCTAssertTrue(watch.claimNotice())
     }
@@ -74,15 +74,15 @@ final class HyprMissWatchTests: XCTestCase {
     }
 }
 
-final class HyprRemapStateTests: XCTestCase {
+final class SuperRemapStateTests: XCTestCase {
     private let ours: [String: Any] = ["HIDKeyboardModifierMappingSrc": KeyMappingMerge.capsLock,
                                        "HIDKeyboardModifierMappingDst": KeyMappingMerge.f18]
 
     func testReadsTheSystemList() {
-        XCTAssertEqual(HyprRemapState.read([ours]), .present)
-        XCTAssertEqual(HyprRemapState.read([] as [Any]), .missing)
-        XCTAssertEqual(HyprRemapState.read(nil), .missing)
-        XCTAssertEqual(HyprRemapState.read("junk"), .unreadable)
+        XCTAssertEqual(SuperRemapState.read([ours]), .present)
+        XCTAssertEqual(SuperRemapState.read([] as [Any]), .missing)
+        XCTAssertEqual(SuperRemapState.read(nil), .missing)
+        XCTAssertEqual(SuperRemapState.read("junk"), .unreadable)
     }
 
     func testKeyboardsWithoutTheRemap() {
@@ -93,16 +93,16 @@ final class HyprRemapStateTests: XCTestCase {
             // a list OsXLand can't read says nothing either way
             HIDKeyboardMapping(id: 4, name: "Odd", hasList: true, list: nil),
         ]
-        XCTAssertEqual(HyprRemapState.keyboardsWithout(boards), ["BT", "Other"])
+        XCTAssertEqual(SuperRemapState.keyboardsWithout(boards), ["BT", "Other"])
     }
 }
 
-final class HyprMissReportTests: XCTestCase {
+final class SuperMissReportTests: XCTestCase {
     private func report(secure: SecureInputState = SecureInputState(enabled: false, pid: nil, appName: nil),
-                        tap: Bool? = true, remap: HyprRemapState = .present,
-                        keyboards: [String] = [], unlogged: Int = 0) -> HyprMissReport {
-        HyprMissReport(
-            miss: HyprMissWatch.Miss(pressAt: 1, startsEpisode: true, log: true, unlogged: unlogged, episodeMisses: 2),
+                        tap: Bool? = true, remap: SuperRemapState = .present,
+                        keyboards: [String] = [], unlogged: Int = 0) -> SuperMissReport {
+        SuperMissReport(
+            miss: SuperMissWatch.Miss(pressAt: 1, startsEpisode: true, log: true, unlogged: unlogged, episodeMisses: 2),
             secureInput: secure, tapEnabled: tap, lastKeyEventAgo: 0.8,
             hidButtonDown: false, sessionButtonDown: true, osXLandButtonDown: false, menuTracking: false,
             lastSyntheticClickAgo: 0.42, lastSyntheticClickTarget: "wid=8905 pid=28035",
@@ -114,7 +114,7 @@ final class HyprMissReportTests: XCTestCase {
 
     func testLineNamesEveryCandidate() {
         let line = report().line
-        XCTAssertTrue(line.hasPrefix("hypr miss: Caps Lock went down with no hypr ↓ within 150 ms (miss 2 of this run)"), line)
+        XCTAssertTrue(line.hasPrefix("super miss: Caps Lock went down with no super ↓ within 150 ms (miss 2 of this run)"), line)
         for part in ["secureInput=off", "tap=enabled", "tapLastKey=0.80s ago",
                      "mouse hid=up session=down osxland=up menuTracking=false",
                      "lastSyntheticClick=0.42s ago wid=8905 pid=28035", "remap=present",

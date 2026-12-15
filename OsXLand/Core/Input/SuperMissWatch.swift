@@ -1,7 +1,7 @@
-// Spots a physical Caps Lock press that never became Hypr. The keyboard
+// Spots a physical Caps Lock press that never became SUPER. The keyboard
 // reader (`PhysicalKeyMonitor`) sees the key below the remap; the event tap
 // sees the F18 the remap makes. On a MacBook, 507 presses in a day reached
-// the tap 0–31 ms after the keyboard's own down. A press with no `hypr ↓`
+// the tap 0–31 ms after the keyboard's own down. A press with no `super ↓`
 // inside `grace` was lost on the way, and the log line written then says
 // what stood in the way: secure input, a disabled tap, a lost remap, a
 // mouse button held, or another app's keyboard tap.
@@ -11,8 +11,8 @@ import Carbon
 
 /// Pure bookkeeping for missed presses: which press missed, the rate limit
 /// on the log line, and one secure input notice per run of misses. A run
-/// (an "episode") lasts from the first miss to the next `hypr ↓`.
-struct HyprMissWatch {
+/// (an "episode") lasts from the first miss to the next `super ↓`.
+struct SuperMissWatch {
     /// longest wait for the F18 after the keyboard's own down
     static let grace: TimeInterval = 0.15
     /// the F18 can land a little before the keyboard reader's callback
@@ -22,7 +22,7 @@ struct HyprMissWatch {
 
     struct Miss: Equatable {
         let pressAt: TimeInterval
-        /// first miss since Hypr last worked
+        /// first miss since SUPER last worked
         let startsEpisode: Bool
         /// write the full line now; false inside the rate limit
         let log: Bool
@@ -34,20 +34,20 @@ struct HyprMissWatch {
 
     struct Recovery: Equatable {
         let misses: Int
-        /// from the first missed press to the `hypr ↓` that ended the run
+        /// from the first missed press to the `super ↓` that ended the run
         let duration: TimeInterval
     }
 
-    private var lastHyprDown: TimeInterval?
+    private var lastSuperDown: TimeInterval?
     private var episodeStart: TimeInterval?
     private var episodeMisses = 0
     private var lastLogAt: TimeInterval?
     private var unlogged = 0
     private var noticeShown = false
 
-    /// The tap saw Hypr go down. Ends a run of misses.
-    mutating func hyprDown(at time: TimeInterval) -> Recovery? {
-        lastHyprDown = time
+    /// The tap saw SUPER go down. Ends a run of misses.
+    mutating func superDown(at time: TimeInterval) -> Recovery? {
+        lastSuperDown = time
         guard let start = episodeStart else { return nil }
         let recovery = Recovery(misses: episodeMisses, duration: time - start)
         episodeStart = nil
@@ -56,9 +56,9 @@ struct HyprMissWatch {
         return recovery
     }
 
-    /// `grace` after a press: nil when a `hypr ↓` came with it.
+    /// `grace` after a press: nil when a `super ↓` came with it.
     mutating func check(pressAt: TimeInterval, now: TimeInterval) -> Miss? {
-        if let down = lastHyprDown, down >= pressAt - Self.lead { return nil }
+        if let down = lastSuperDown, down >= pressAt - Self.lead { return nil }
         let starts = episodeStart == nil
         if starts {
             episodeStart = pressAt
@@ -85,9 +85,9 @@ struct HyprMissWatch {
         return true
     }
 
-    /// Hypr key changed, paused, or the tap restarted: start clean.
+    /// SUPER key changed, paused, or the tap restarted: start clean.
     mutating func reset() {
-        self = HyprMissWatch()
+        self = SuperMissWatch()
     }
 }
 
@@ -164,12 +164,12 @@ struct KeyTapInfo: Equatable {
 }
 
 /// The remap as the event system holds it right now.
-enum HyprRemapState: Equatable {
+enum SuperRemapState: Equatable {
     case present
     case missing
     case unreadable
 
-    static func read(_ raw: Any?) -> HyprRemapState {
+    static func read(_ raw: Any?) -> SuperRemapState {
         guard let list = KeyMappingMerge.parse(raw) else { return .unreadable }
         return list.contains(KeyMappingMerge.ours) ? .present : .missing
     }
@@ -187,8 +187,8 @@ enum HyprRemapState: Equatable {
 
 /// Everything the miss line reports. Built on main from live reads; the
 /// line itself is pure so tests can pin it.
-struct HyprMissReport {
-    var miss: HyprMissWatch.Miss
+struct SuperMissReport {
+    var miss: SuperMissWatch.Miss
     var secureInput: SecureInputState
     /// nil when there is no tap
     var tapEnabled: Bool?
@@ -201,7 +201,7 @@ struct HyprMissReport {
     /// seconds since OsXLand's last synthetic focus click, and its target
     var lastSyntheticClickAgo: TimeInterval?
     var lastSyntheticClickTarget: String?
-    var remap: HyprRemapState
+    var remap: SuperRemapState
     var keyboardsWithoutRemap: [String]
     var otherKeyTaps: [KeyTapInfo]
     var frontmost: String?
@@ -227,7 +227,7 @@ struct HyprMissReport {
         parts.append("front=\(frontmost ?? "?")")
         let count = "miss \(miss.episodeMisses) of this run"
             + (miss.unlogged > 0 ? "; \(miss.unlogged) earlier miss(es) not logged" : "")
-        return "hypr miss: Caps Lock went down with no hypr ↓ within \(Int(HyprMissWatch.grace * 1000)) ms "
+        return "super miss: Caps Lock went down with no super ↓ within \(Int(SuperMissWatch.grace * 1000)) ms "
             + "(\(count)) — " + parts.joined(separator: " ")
     }
 }

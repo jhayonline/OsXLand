@@ -10,7 +10,7 @@ struct ScratchpadKeySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var recordedKeyCode: UInt16 = 0
-    @State private var useHypr = true
+    @State private var useSuper = true
     @State private var useShift = false
     @State private var useControl = false
     @State private var useOption = false
@@ -31,7 +31,7 @@ struct ScratchpadKeySheet: View {
             VStack(alignment: .leading, spacing: HyprSpacing.sm) {
                 KeyRecorderView(
                     keyCode: $recordedKeyCode,
-                    useHypr: $useHypr, useShift: $useShift,
+                    useSuper: $useSuper, useShift: $useShift,
                     useControl: $useControl, useOption: $useOption,
                     useCommand: $useCommand
                 )
@@ -63,7 +63,7 @@ struct ScratchpadKeySheet: View {
     private var current: Keybind? { config.scratchpadKey(scratchpad.id) }
 
     private var modifiers: ModifierFlags {
-        .from(hypr: useHypr, shift: useShift, control: useControl, option: useOption, command: useCommand)
+        .from(superKey: useSuper, shift: useShift, control: useControl, option: useOption, command: useCommand)
     }
 
     private var conflict: KeyConflict? {
@@ -75,7 +75,7 @@ struct ScratchpadKeySheet: View {
     private func load() {
         guard let current else { return }
         recordedKeyCode = current.keyCode
-        useHypr    = current.modifiers.contains(.hypr)
+        useSuper    = current.modifiers.contains(.superKey)
         useShift   = current.modifiers.contains(.shift)
         useControl = current.modifiers.contains(.control)
         useOption  = current.modifiers.contains(.option)

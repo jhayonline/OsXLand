@@ -47,11 +47,11 @@ enum UserConfigDefaults {
     static let keepFloatingWindowsInFront: Bool = false
     // a saved config without the key predates double tap, so it stays off.
     // a Mac with no config at all, and every reset, start with it on
-    static let doubleTapHyprTogglesCapsLock: Bool = false
-    static let freshInstallDoubleTapHyprTogglesCapsLock: Bool = true
+    static let doubleTapSuperTogglesCapsLock: Bool = false
+    static let freshInstallDoubleTapSuperTogglesCapsLock: Bool = true
     static let animateFocusIndicator: Bool = true
     static let mouseHoverPollHz: Int = 120
-    static let hyprKey: HyprKey = .capsLock
+    static let superKey: SuperKey = .capsLock
     static let showMenuBarIndicator: Bool = true
     static let overlayAppearance: OverlayAppearance = .system
     static let showFocusBorder: Bool = false

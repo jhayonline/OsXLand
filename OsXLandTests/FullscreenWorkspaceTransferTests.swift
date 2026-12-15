@@ -528,7 +528,7 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
 
     // live repro 2026-09-18: two displays → built-in only, same process.
     // ws2 kept the external display's closed-but-app-alive windows, so the
-    // menu bar showed it empty while Hypr+F skipped it and landed on ws3.
+    // menu bar showed it empty while SUPER+F skipped it and landed on ws3.
     func testAfterDisconnectClosedGhostsOnWorkspaceTwoDoNotBlockIt() throws {
         let left = TransferScreen(x: -1600)
         let primary = TransferScreen(x: 0)

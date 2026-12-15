@@ -59,7 +59,7 @@ enum FocusResolution {
     /// that still holds: nothing else took focus since, its app is still in
     /// front, and it is on a visible workspace. It stays the target on any
     /// screen. Everything else is scoped to the cursor's workspace, so a
-    /// bare Hypr press with the cursor on another monitor used to hand
+    /// bare SUPER press with the cursor on another monitor used to hand
     /// focus to the tile under the cursor.
     static func heldUserActivation(activatedID: CGWindowID?,
                                    rememberedID: CGWindowID,

@@ -229,7 +229,7 @@ final class QuickLookPanelTests: XCTestCase {
 
     // MARK: - float toggle
 
-    func testHyprTOnAPreviewLeavesItFloatingAndOutOfEveryTree() {
+    func testSuperTOnAPreviewLeavesItFloatingAndOutOfEveryTree() {
         let screen = QuickLookTestScreen()
         let display = DisplayManager(screenSource: { [screen] })
         let workspaces = WorkspaceManager(displayManager: display)

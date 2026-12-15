@@ -2,7 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// a custom scratchpad's key, Hypr+Shift+S sending a window home, and the
+// a custom scratchpad's key, SUPER+Shift+S sending a window home, and the
 // activation rule: the pure tables first, then the controller with AX faked.
 
 final class ScratchpadKeyPlanTests: XCTestCase {
@@ -328,7 +328,7 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         cache.cachedWindows = [:]
 
         XCTAssertEqual(scratchpad.strays(of: custom, in: ax.windows).map(\.windowID), [1])
-        XCTAssertEqual(scratchpad.strays(of: .main, in: ax.windows).map(\.windowID), [], "Hypr+S never pulls pins back")
+        XCTAssertEqual(scratchpad.strays(of: .main, in: ax.windows).map(\.windowID), [], "SUPER+S never pulls pins back")
     }
 
     func testAStrayInMainLeavesMainsTreeForItsScratchpad() {

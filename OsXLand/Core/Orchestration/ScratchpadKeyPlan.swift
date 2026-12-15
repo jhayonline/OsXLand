@@ -1,5 +1,5 @@
 // Pure decisions for custom scratchpads: what a scratchpad's key does, where
-// Hypr+Shift+S sends the focused window, and which app activations keep a
+// SUPER+Shift+S sends the focused window, and which app activations keep a
 // layer up. No AppKit state here, so each is a table test.
 
 import Foundation
@@ -49,7 +49,7 @@ enum ScratchpadKeyPlan: Equatable {
     }
 }
 
-/// Hypr+Shift+S. A symmetric toggle: in goes to the app's home
+/// SUPER+Shift+S. A symmetric toggle: in goes to the app's home
 /// scratchpad, or main when it has none; out goes to the workspace under
 /// the window.
 enum ScratchpadSend: Equatable {

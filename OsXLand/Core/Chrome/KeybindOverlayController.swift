@@ -1,5 +1,5 @@
 // HUD panel listing every active keybind, grouped by category. Toggled
-// via `Hypr+K`. Spotlight-style borderless panel — takes keyboard input
+// via `SUPER+K`. Spotlight-style borderless panel — takes keyboard input
 // (type-to-filter, arrows to scroll, esc to close) without activating the app.
 
 import Cocoa
@@ -361,7 +361,7 @@ enum KeybindOverlayContent {
         let binds = keybinds.filter { KeybindCategory.from($0.action) == category }
         var rows = coalesce(binds, scratchpadTilesSentWindows: scratchpadTilesSentWindows, scratchpads: scratchpads)
         if category == .windowManagement {
-            rows.append(("Swap tiles by dragging", ["HYPR", "drag"], false))
+            rows.append(("Swap tiles by dragging", ["SUPER", "drag"], false))
         }
         return rows.enumerated().map { i, row in
             OverlayRow(id: "\(category.rawValue)/\(i)", description: row.description,
@@ -584,7 +584,7 @@ struct KeybindOverlayView: View {
             Text("Keybinds")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.hudPrimary)
-            // the user's own chord for this list, not a fixed Hypr+K
+            // the user's own chord for this list, not a fixed SUPER+K
             if let chord = KeybindOverlayContent.openChord(in: keybinds) {
                 HStack(spacing: 3) {
                     ForEach(Array(chord.enumerated()), id: \.offset) { _, label in
@@ -654,7 +654,7 @@ struct KeybindOverlayView: View {
     }
 
     private var footer: some View {
-        Text("HYPR = \(config.hyprKey.displayName)  ·  N = workspace key (1–9, 0 for 10)  ·  ↑↓ to scroll")
+        Text("SUPER = \(config.superKey.displayName)  ·  N = workspace key (1–9, 0 for 10)  ·  ↑↓ to scroll")
             .font(.system(size: 12))
             .foregroundStyle(Color.hudFaint)
     }

@@ -1,4 +1,4 @@
-// The window rules overlay (Hypr+I): a small keyboard-driven card over one
+// The window rules overlay (SUPER+I): a small keyboard-driven card over one
 // window. Float or tile it once, always for its app, or for windows whose
 // title matches an edited version of its own, or forget the rule that
 // covers it. The window is fixed when the overlay opens.
@@ -10,7 +10,7 @@ import SwiftUI
 /// What the overlay offers and which row is picked. Plain values, so the
 /// keyboard behavior is tested without a panel.
 final class WindowRulesOverlayModel: ObservableObject {
-    /// Permanent rules only: floating or tiling one window once is Hypr+T.
+    /// Permanent rules only: floating or tiling one window once is SUPER+T.
     enum Row: Equatable, Hashable {
         case floatApp, tileApp
         case floatTitle, tileTitle
@@ -118,7 +118,7 @@ final class WindowRulesOverlayModel: ObservableObject {
     }
 }
 
-/// The overlay's card: the same glass, type and chips as Hypr+K, compact.
+/// The overlay's card: the same glass, type and chips as SUPER+K, compact.
 struct WindowRulesOverlayView: View {
     @ObservedObject var model: WindowRulesOverlayModel
     let icon: NSImage?
@@ -276,7 +276,7 @@ struct WindowRulesOverlayView: View {
             hint(["↩"], "apply")
             hint(["esc"], "close")
             Spacer()
-            hint(["HYPR", "I"], "")
+            hint(["SUPER", "I"], "")
         }
         .padding(.horizontal, 4)
         .padding(.top, 2)
@@ -336,7 +336,7 @@ final class WindowRulesOverlayController {
         close(restoringFocus: false)
     }
 
-    /// Any OsXLand action other than Hypr+I: a workspace switch, a move,
+    /// Any OsXLand action other than SUPER+I: a workspace switch, a move,
     /// a focus change. The window may not be where the overlay is about.
     func noteOtherAction() {
         guard isShowing else { return }

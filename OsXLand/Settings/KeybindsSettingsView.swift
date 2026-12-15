@@ -1,4 +1,4 @@
-// "Keys" section of Settings: the Hypr key, a search field + Add menu, and
+// "Keys" section of Settings: the SUPER key, a search field + Add menu, and
 // every keybind (including app launchers) grouped by category.
 
 import SwiftUI
@@ -43,7 +43,7 @@ struct KeybindsSettingsView: View {
     var body: some View {
         VStack(spacing: HyprSpacing.lg) {
             headerRow
-            hyprHeroPanel
+            superHeroPanel
 
             ForEach(grouped, id: \.category) { group in
                 if group.category == .workspaces {
@@ -61,7 +61,7 @@ struct KeybindsSettingsView: View {
                         .buttonStyle(.settings)
                         .help("Adds back the default keys you deleted, on chords nothing else uses. Your own keys stay as they are.")
                     SectionResetFooter(title: "Reset keybinds to defaults",
-                                       message: "Puts every shortcut back and turns double-tap Caps Lock on, as on a new install. App launchers and commands you added are removed; a copy of your settings is kept beside config.json. The Hypr key stays as it is.") {
+                                       message: "Puts every shortcut back and turns double-tap Caps Lock on, as on a new install. App launchers and commands you added are removed; a copy of your settings is kept beside config.json. The SUPER key stays as it is.") {
                         config.resetKeybindsToDefaults()
                     }
                 }
@@ -220,10 +220,10 @@ struct KeybindsSettingsView: View {
 
     // same chips as the rows, with N standing in for the number key
     private func workspaceSummaryChord(for bind: Keybind) -> some View {
-        let labels = Keybind(keyCode: bind.keyCode, modifiers: bind.modifiers.subtracting(.hypr),
+        let labels = Keybind(keyCode: bind.keyCode, modifiers: bind.modifiers.subtracting(.superKey),
                              action: bind.action).badgeLabels().dropLast()
         return HStack(spacing: 3) {
-            if bind.modifiers.contains(.hypr) { HyprKeyChip(fontSize: 11) }
+            if bind.modifiers.contains(.superKey) { SuperKeyChip(fontSize: 11) }
             ForEach(Array(labels.enumerated()), id: \.offset) { _, label in KeyChip(label, fontSize: 11, onGlass: true) }
             KeyChip("N", fontSize: 11, onGlass: true)
         }
@@ -267,38 +267,38 @@ struct KeybindsSettingsView: View {
         }
     }
 
-    // MARK: hypr hero
+    // MARK: super hero
 
-    private var hyprHeroPanel: some View {
-        SettingsCard("Hypr key") {
-            SettingsRow("Hypr key", icon: "capslock", subtitle: "Hold it, then press a shortcut key.") {
+    private var superHeroPanel: some View {
+        SettingsCard("SUPER key") {
+            SettingsRow("SUPER key", icon: "capslock", subtitle: "Hold it, then press a shortcut key.") {
                 // a saved key that is no longer offered keeps its row until
                 // the user picks another one
-                SettingsMenuPicker(options: HyprKey.pickerRows(for: config.hyprKey).map { ($0, $0.displayName) },
-                                   selection: $config.hyprKey)
+                SettingsMenuPicker(options: SuperKey.pickerRows(for: config.superKey).map { ($0, $0.displayName) },
+                                   selection: $config.superKey)
             }
-            SettingsRow("Double-tap Hypr to toggle Caps Lock", icon: "capslock.fill",
-                        subtitle: HyprKey.doubleTapCapsLockNote,
+            SettingsRow("Double-tap SUPER to toggle Caps Lock", icon: "capslock.fill",
+                        subtitle: SuperKey.doubleTapCapsLockNote,
                         divider: hasKeyNotes) {
-                Toggle("", isOn: $config.doubleTapHyprTogglesCapsLock)
+                Toggle("", isOn: $config.doubleTapSuperTogglesCapsLock)
                     .toggleStyle(HyprToggleStyle())
                     .labelsHidden()
             }
-            if let note = config.hyprKey.notRecommendedNote {
+            if let note = config.superKey.notRecommendedNote {
                 keyNoteRow(note, icon: "exclamationmark.circle")
             }
-            if let note = config.hyprKey.leftModifierNote {
+            if let note = config.superKey.leftModifierNote {
                 keyNoteRow(note, icon: "info.circle")
             }
-            if let guidance = HyprKeySystemGuidance.forKey(config.hyprKey) {
+            if let guidance = SuperKeySystemGuidance.forKey(config.superKey) {
                 modifierKeysReminder(guidance)
             }
         }
     }
 
     private var hasKeyNotes: Bool {
-        config.hyprKey.notRecommendedNote != nil || config.hyprKey.leftModifierNote != nil
-            || HyprKeySystemGuidance.forKey(config.hyprKey) != nil
+        config.superKey.notRecommendedNote != nil || config.superKey.leftModifierNote != nil
+            || SuperKeySystemGuidance.forKey(config.superKey) != nil
     }
 
     private func keyNoteRow(_ note: String, icon: String) -> some View {
@@ -319,7 +319,7 @@ struct KeybindsSettingsView: View {
     }
 
     // one line + button; the full explanation sits behind the info button
-    private func modifierKeysReminder(_ guidance: HyprKeySystemGuidance) -> some View {
+    private func modifierKeysReminder(_ guidance: SuperKeySystemGuidance) -> some View {
         HStack(spacing: HyprSpacing.md) {
             Image(systemName: "keyboard")
                 .font(.system(size: 11, weight: .medium))
@@ -332,8 +332,8 @@ struct KeybindsSettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: HyprSpacing.sm)
             GuidanceInfoButton(detail: guidance.detail)
-            Button(HyprKeySystemGuidance.openButtonTitle + "…") {
-                HyprKeySystemGuidance.openKeyboardSettings()
+            Button(SuperKeySystemGuidance.openButtonTitle + "…") {
+                SuperKeySystemGuidance.openKeyboardSettings()
             }
             .buttonStyle(.settings)
             .fixedSize()
@@ -492,7 +492,7 @@ struct KeybindEditorSheet: View {
 
     private var conflict: KeyConflict? {
         vm.conflict(in: otherBinds, editing: existingBind,
-                    system: system, hyprKey: UserConfig.shared.hyprKey)
+                    system: system, superKey: UserConfig.shared.superKey)
     }
 
     var body: some View {
@@ -509,7 +509,7 @@ struct KeybindEditorSheet: View {
                     .kerning(0.5)
                 KeyRecorderView(
                     keyCode: $vm.recordedKeyCode,
-                    useHypr: $vm.useHypr, useShift: $vm.useShift,
+                    useSuper: $vm.useSuper, useShift: $vm.useShift,
                     useControl: $vm.useControl, useOption: $vm.useOption,
                     useCommand: $vm.useCommand
                 )

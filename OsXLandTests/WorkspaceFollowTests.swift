@@ -5,11 +5,11 @@ import XCTest
 // pins where focus and the cursor land when a move follows its window.
 // ensureFocus picks from the screen under the cursor, so a follow that warps
 // to the window's live frame while that frame still reads the source screen
-// hands the next Hypr press to a tile on the wrong monitor. the warp has to
+// hands the next SUPER press to a tile on the wrong monitor. the warp has to
 // aim at the destination.
 //
-// also pins move-and-follow (Hypr+Ctrl+Shift+N): the move goes through the
-// same checks as Hypr+Shift+N, then switches to the destination with the
+// also pins move-and-follow (SUPER+Ctrl+Shift+N): the move goes through the
+// same checks as SUPER+Shift+N, then switches to the destination with the
 // moved window focused. a refused move never switches.
 
 private final class FollowScreen: SyntheticScreen {

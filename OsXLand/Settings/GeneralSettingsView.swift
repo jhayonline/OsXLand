@@ -177,7 +177,7 @@ struct GeneralSettingsView: View {
         SettingsCard("Help") {
             Button(action: showTutorial) {
                 SettingsRow("Replay the tutorial", icon: "sparkles", tint: .hyprMagenta,
-                            subtitle: "The tour from first launch: the Hypr key, tiling, workspaces.",
+                            subtitle: "The tour from first launch: the SUPER key, tiling, workspaces.",
                             divider: false) {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .medium))

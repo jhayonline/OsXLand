@@ -38,7 +38,7 @@ enum KeyConflict: Equatable {
                       editing original: Keybind?,
                       binds: [Keybind],
                       system: [SystemShortcut]?,
-                      hyprKey: HyprKey) -> KeyConflict? {
+                      superKey: SuperKey) -> KeyConflict? {
         if let original, original.keyCode == keyCode, original.modifiers == modifiers {
             return nil
         }
@@ -51,27 +51,27 @@ enum KeyConflict: Equatable {
             return .osXLand(taken)
         }
         guard let system,
-              let macModifiers = macOSModifiers(for: modifiers, hyprKey: hyprKey) else { return nil }
+              let macModifiers = macOSModifiers(for: modifiers, superKey: superKey) else { return nil }
         let matches = system.filter { $0.keyCode == keyCode && $0.modifiers == macModifiers }
         guard !matches.isEmpty else { return nil }
         return .macOS(name: matches.lazy.compactMap(\.name).first)
     }
 
-    /// F-keys may stand alone. Anything else needs Hypr, Control, Option or
+    /// F-keys may stand alone. Anything else needs SUPER, Control, Option or
     /// Command; Shift alone still types.
     static func hasTypingSafeModifier(keyCode: UInt16, modifiers: ModifierFlags) -> Bool {
         if isFunctionKey(keyCode) { return true }
-        return !modifiers.intersection([.hypr, .control, .option, .command]).isEmpty
+        return !modifiers.intersection([.superKey, .control, .option, .command]).isEmpty
     }
 
-    /// The chord as macOS sees it. Hypr is F18 by default, and macOS binds
-    /// nothing to it, so a Hypr chord can't clash (nil). When the Hypr key is
+    /// The chord as macOS sees it. SUPER is F18 by default, and macOS binds
+    /// nothing to it, so a SUPER chord can't clash (nil). When the SUPER key is
     /// a real modifier, it stands in for that modifier.
-    static func macOSModifiers(for modifiers: ModifierFlags, hyprKey: HyprKey) -> ModifierFlags? {
-        guard modifiers.contains(.hypr) else { return modifiers }
-        guard let native = hyprKey.nativeModifierFlag else { return nil }
+    static func macOSModifiers(for modifiers: ModifierFlags, superKey: SuperKey) -> ModifierFlags? {
+        guard modifiers.contains(.superKey) else { return modifiers }
+        guard let native = superKey.nativeModifierFlag else { return nil }
         var result = modifiers
-        result.remove(.hypr)
+        result.remove(.superKey)
         switch native {
         case .maskShift:     result.insert(.shift)
         case .maskControl:   result.insert(.control)

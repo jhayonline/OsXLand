@@ -1,5 +1,5 @@
 // HID-level key remap shim. Drives `hidutil` to map Caps Lock → F18 so
-// the Hypr key produces clean keyDown/keyUp events that
+// the SUPER key produces clean keyDown/keyUp events that
 // `HotkeyManager`'s CGEventTap can intercept; Caps Lock alone is a
 // driver-level toggle and never reaches the tap.
 //
@@ -50,7 +50,7 @@ final class PendingOwnMappings {
 }
 
 /// Static helpers for applying and clearing the Caps Lock → F18 remap.
-/// The remap is in place only while Caps Lock is the Hypr key and OsXLand
+/// The remap is in place only while Caps Lock is the SUPER key and OsXLand
 /// is active. Pausing removes it and resuming puts it back.
 ///
 /// Reads the current `UserKeyMapping` through the public IOKit event
@@ -61,23 +61,23 @@ final class PendingOwnMappings {
 /// applies first, per keyboard, so "No Action" (or any other choice)
 /// swallows the key before our mapping or the event tap ever sees it.
 /// macOS exposes no supported way to read or change that setting, so
-/// OsXLand asks the user to check it — see `HyprKeySystemGuidance`.
+/// OsXLand asks the user to check it — see `SuperKeySystemGuidance`.
 class KeyRemapper {
     // foreign Caps Lock entries our entry replaced, kept across launches so
     // a crash doesn't lose them
     static let heldDefaultsKey = "heldCapsLockKeyMappings"
 
     /// Whether Caps Lock should be mapped to F18 right now: only while it
-    /// is the Hypr key and OsXLand is active. Paused, the key goes back to
+    /// is the SUPER key and OsXLand is active. Paused, the key goes back to
     /// macOS so Caps Lock works as Caps Lock (#94).
-    static func wantsRemap(_ key: HyprKey, enabled: Bool) -> Bool {
+    static func wantsRemap(_ key: SuperKey, enabled: Bool) -> Bool {
         key.usesCapsLockRemap && enabled
     }
 
-    /// Install or remove the remap for the configured Hypr key and the
+    /// Install or remove the remap for the configured SUPER key and the
     /// paused state. Called at launch, on pause and resume, and when the
-    /// Hypr key changes. The closures and the defaults are the test seam.
-    static func applyHyprKey(_ key: HyprKey, enabled: Bool,
+    /// SUPER key changes. The closures and the defaults are the test seam.
+    static func applySuperKey(_ key: SuperKey, enabled: Bool,
                              read: () -> Any? = KeyRemapper.readUserKeyMapping,
                              write: ([HIDKeyMapping]) -> Bool = KeyRemapper.writeUserKeyMapping,
                              defaults: UserDefaults = .standard,
@@ -99,7 +99,7 @@ class KeyRemapper {
     /// Put the remap back if it is gone. Another OsXLand quitting (the
     /// release build beside a debug build, or the reverse) restores Caps
     /// Lock for both, a hidutil script or a reset list does the same, and
-    /// the Hypr key is then a plain Caps Lock until the next launch, with
+    /// the SUPER key is then a plain Caps Lock until the next launch, with
     /// nothing in the log to say so.
     ///
     /// With the entry in place it also checks each keyboard. The event
@@ -114,7 +114,7 @@ class KeyRemapper {
     /// entry or a keyboard's copy is missing.
     /// - Returns: whether anything was written.
     @discardableResult
-    static func reassertHyprKey(_ key: HyprKey, enabled: Bool,
+    static func reassertSuperKey(_ key: SuperKey, enabled: Bool,
                                 read: () -> Any? = KeyRemapper.readUserKeyMapping,
                                 write: ([HIDKeyMapping]) -> Bool = KeyRemapper.writeUserKeyMapping,
                                 defaults: UserDefaults = .standard,
@@ -259,8 +259,8 @@ class KeyRemapper {
         for entry in plan.displaced {
             hyprLog(.notice, .lifecycle,
                     "Caps Lock had a user mapping to \(hex(entry.dst)). OsXLand's Caps Lock → F18 "
-                    + "replaces it while Caps Lock is the Hypr key. It comes back when OsXLand quits "
-                    + "or pauses, or the Hypr key changes")
+                    + "replaces it while Caps Lock is the SUPER key. It comes back when OsXLand quits "
+                    + "or pauses, or the SUPER key changes")
         }
         for entry in plan.restored {
             hyprLog(.notice, .lifecycle, "put back the user's Caps Lock mapping to \(hex(entry.dst))")
@@ -367,7 +367,7 @@ class KeyRemapper {
     }
 
     /// Flip the Caps Lock state, LED included. For the double tap of the
-    /// Hypr key, which is the only way to reach Caps Lock while the key
+    /// SUPER key, which is the only way to reach Caps Lock while the key
     /// itself is remapped.
     static func toggleCapsLock() {
         changeCapsLock { !$0 }
@@ -521,7 +521,7 @@ private func keyboardArrivalCallback(_ context: UnsafeMutableRawPointer?, _ iter
 /// - A foreign entry whose source is Caps Lock (say the user's own
 ///   Caps Lock → Escape) can't coexist with ours: one key has one
 ///   destination. Ours takes its place in the list while Caps Lock is the
-///   Hypr key, and the foreign entry is held to go back on remove.
+///   SUPER key, and the foreign entry is held to go back on remove.
 /// - Remove takes out only ours. A held entry goes back where ours was,
 ///   unless something else has mapped Caps Lock since.
 /// - A list with an entry this can't reproduce exactly makes `plan` return

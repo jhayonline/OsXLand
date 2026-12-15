@@ -1,6 +1,6 @@
-// Corner brackets shown around the focused window while the Hypr key is
+// Corner brackets shown around the focused window while the SUPER key is
 // held. Screenshot-tool style: four L-shaped marks at the window corners,
-// scale-in on Hypr-down, fade-out on Hypr-up. Independent of the
+// scale-in on SUPER-down, fade-out on SUPER-up. Independent of the
 // focus-border toggle, off when the bracket style is off.
 
 import Cocoa
@@ -140,7 +140,7 @@ class FocusBrackets {
     }
 
     /// Re-position brackets to `rect` without animation. Called when the
-    /// focused window changes mid-press (e.g. via Hypr+arrow).
+    /// focused window changes mid-press (e.g. via SUPER+arrow).
     func updatePosition(_ rect: CGRect) {
         mainThreadOnly()
         guard let p = panel, isVisible else { return }
@@ -460,7 +460,7 @@ class FocusBrackets {
     }
 }
 
-/// The four rounded corner marks of the Hypr-key focus marks.
+/// The four rounded corner marks of the SUPER-key focus marks.
 enum CornerMarkGeometry {
     /// how far the marks sit inside the window edge
     static let focusMarkInset: CGFloat = 14
@@ -547,7 +547,7 @@ enum CornerMarkGeometry {
     }
 }
 
-/// Which color the Hypr-key focus marks use: the Floating color on a
+/// Which color the SUPER-key focus marks use: the Floating color on a
 /// floating window, the configured mark color otherwise.
 enum FocusMarkColor {
     static func resolve(focusedIsFloating: Bool, markColor: CGColor,

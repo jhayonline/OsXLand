@@ -6,11 +6,11 @@ import Carbon
 // renders the settings, tour, gate, menu and keybind overlay views offscreen
 // into 2x pngs. opt-in: set OSXLAND_RENDER_UI to an output directory. needs
 // the isolated home from scripts/test-isolated.sh because it flips the saved
-// hypr key.
+// super key.
 @MainActor
 final class InterfaceSnapshotTests: XCTestCase {
     private var outputDir: URL!
-    private var savedHyprKey: HyprKey!
+    private var savedSuperKey: SuperKey!
     private var savedKeybinds: [Keybind] = []
 
     override func setUp() async throws {
@@ -24,37 +24,37 @@ final class InterfaceSnapshotTests: XCTestCase {
         outputDir = URL(fileURLWithPath: dir, isDirectory: true)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         _ = NSApplication.shared
-        savedHyprKey = UserConfig.shared.hyprKey
+        savedSuperKey = UserConfig.shared.superKey
         savedKeybinds = UserConfig.shared.keybinds
         UserConfig.shared.keybinds = Keybind.defaults
     }
 
     override func tearDown() async throws {
         guard outputDir != nil else { return }
-        UserConfig.shared.hyprKey = savedHyprKey
+        UserConfig.shared.superKey = savedSuperKey
         UserConfig.shared.keybinds = savedKeybinds
     }
 
-    // the Keys card for each kind of saved Hypr key: notes and guidance
-    func testRenderHyprKeyVariants() throws {
-        UserConfig.shared.hyprKey = .tab
+    // the Keys card for each kind of saved SUPER key: notes and guidance
+    func testRenderSuperKeyVariants() throws {
+        UserConfig.shared.superKey = .tab
         try render("keys-tab-dark", tab(KeybindsSettingsView()))
 
         // tab above and these two are no longer offered: the note shows, plus
         // Modifier Keys guidance where the pane can remap the key
-        UserConfig.shared.hyprKey = .rightShift
+        UserConfig.shared.superKey = .rightShift
         try render("keys-rightshift-dark", tab(KeybindsSettingsView()))
-        UserConfig.shared.hyprKey = .leftControl
+        UserConfig.shared.superKey = .leftControl
         try render("keys-leftcontrol-dark", tab(KeybindsSettingsView()))
 
         // left-hand modifier: the use-the-right-key note plus guidance
-        UserConfig.shared.hyprKey = .leftCommand
+        UserConfig.shared.superKey = .leftCommand
         try render("keys-leftcommand-dark", tab(KeybindsSettingsView()))
     }
 
     // every section in the window and full height, dark and light
     func testRenderSettingsRedesign() throws {
-        UserConfig.shared.hyprKey = .capsLock
+        UserConfig.shared.superKey = .capsLock
         for section in SettingsSection.allCases {
             for dark in [true, false] {
                 let mode = dark ? "dark" : "light"
@@ -161,37 +161,37 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // the full-screen hypr key lesson at its three points, plus double-tap off
-    func testRenderHyprKeyLesson() throws {
-        UserConfig.shared.hyprKey = .capsLock
-        let savedDoubleTap = UserConfig.shared.doubleTapHyprTogglesCapsLock
-        defer { UserConfig.shared.doubleTapHyprTogglesCapsLock = savedDoubleTap }
+    // the full-screen super key lesson at its three points, plus double-tap off
+    func testRenderSuperKeyLesson() throws {
+        UserConfig.shared.superKey = .capsLock
+        let savedDoubleTap = UserConfig.shared.doubleTapSuperTogglesCapsLock
+        defer { UserConfig.shared.doubleTapSuperTogglesCapsLock = savedDoubleTap }
         let size = CGSize(width: 1440, height: 900)
-        func lesson(_ setup: (HyprKeyLessonModel) -> Void) -> some View {
-            let model = HyprKeyLessonModel()
+        func lesson(_ setup: (SuperKeyLessonModel) -> Void) -> some View {
+            let model = SuperKeyLessonModel()
             setup(model)
-            return HyprKeyLessonView(model: model, onExit: {}, onNext: {})
+            return SuperKeyLessonView(model: model, onExit: {}, onNext: {})
         }
         for dark in [true, false] {
             let mode = dark ? "dark" : "light"
-            UserConfig.shared.doubleTapHyprTogglesCapsLock = true
-            try render("tutorial-1-hypr-key-1-start-\(mode)", lesson { _ in }, size: size, dark: dark)
-            try render("tutorial-1-hypr-key-2-held-\(mode)", lesson {
-                $0.hyprHeld = true
+            UserConfig.shared.doubleTapSuperTogglesCapsLock = true
+            try render("tutorial-1-super-key-1-start-\(mode)", lesson { _ in }, size: size, dark: dark)
+            try render("tutorial-1-super-key-2-held-\(mode)", lesson {
+                $0.superHeld = true
                 $0.heldOnce = true
             }, size: size, dark: dark)
-            try render("tutorial-1-hypr-key-3-capitals-on-\(mode)", lesson {
+            try render("tutorial-1-super-key-3-capitals-on-\(mode)", lesson {
                 $0.heldOnce = true
                 $0.capsLockOn = true
                 $0.capsTurnedOn = true
             }, size: size, dark: dark)
-            try render("tutorial-1-hypr-key-4-done-\(mode)", lesson {
+            try render("tutorial-1-super-key-4-done-\(mode)", lesson {
                 $0.heldOnce = true
                 $0.capsTurnedOn = true
                 $0.capsTurnedOff = true
             }, size: size, dark: dark)
-            UserConfig.shared.doubleTapHyprTogglesCapsLock = false
-            try render("tutorial-1-hypr-key-5-double-tap-off-\(mode)", lesson { $0.heldOnce = true },
+            UserConfig.shared.doubleTapSuperTogglesCapsLock = false
+            try render("tutorial-1-super-key-5-double-tap-off-\(mode)", lesson { $0.heldOnce = true },
                        size: size, dark: dark)
         }
     }
@@ -225,8 +225,8 @@ final class InterfaceSnapshotTests: XCTestCase {
     // lesson 2 as it looks on screen: the backdrop, three practice windows
     // tiled with the real gaps, marks and dim, and the lesson bar
     func testRenderMoveAroundLesson() throws {
-        let savedKey = UserConfig.shared.hyprKey
-        defer { UserConfig.shared.hyprKey = savedKey }
+        let savedKey = UserConfig.shared.superKey
+        defer { UserConfig.shared.superKey = savedKey }
         let size = CGSize(width: 1440, height: 900)
         func scene(focused: Int, setup: (MoveAroundLessonModel) -> Void) -> some View {
             let model = MoveAroundLessonModel(practice: PracticeSession(host: nil))
@@ -237,7 +237,7 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
         for dark in [true, false] {
             let mode = dark ? "dark" : "light"
-            UserConfig.shared.hyprKey = .capsLock
+            UserConfig.shared.superKey = .capsLock
             try render("tutorial-2-move-around-1-start-\(mode)", scene(focused: 1) { _ in }, size: size, dark: dark)
             try render("tutorial-2-move-around-2-focused-\(mode)", scene(focused: 2) {
                 $0.focusedAway = true
@@ -248,7 +248,7 @@ final class InterfaceSnapshotTests: XCTestCase {
                 $0.swapped = true
             }, size: size, dark: dark)
             // the chips follow the picked key
-            UserConfig.shared.hyprKey = .rightOption
+            UserConfig.shared.superKey = .rightOption
             try render("tutorial-2-move-around-4-right-option-\(mode)", scene(focused: 1) { _ in },
                        size: size, dark: dark)
         }
@@ -258,9 +258,9 @@ final class InterfaceSnapshotTests: XCTestCase {
     // practice desktop
     func testRenderPracticeLessons() throws {
         let config = UserConfig.shared
-        let saved = (config.hyprKey, config.enabled, config.focusFollowsMouse)
-        defer { (config.hyprKey, config.enabled, config.focusFollowsMouse) = saved }
-        config.hyprKey = .capsLock
+        let saved = (config.superKey, config.enabled, config.focusFollowsMouse)
+        defer { (config.superKey, config.enabled, config.focusFollowsMouse) = saved }
+        config.superKey = .capsLock
         // lesson 4 here is the switch-off version; testRenderFloatersInFront has the other
         let savedInFront = config.keepFloatingWindowsInFront
         defer { config.keepFloatingWindowsInFront = savedInFront }
@@ -286,7 +286,7 @@ final class InterfaceSnapshotTests: XCTestCase {
             try render("tutorial-2-move-around-no-empty-workspace-\(mode)",
                        StageBackdrop().overlay(alignment: .bottom) {
                            LessonBar(lesson: .moveAround, why: "This lesson runs on practice windows, never on yours.",
-                                     tasks: [], hyprKey: .capsLock, blocked: PracticeSession.needsEmptyWorkspace,
+                                     tasks: [], superKey: .capsLock, blocked: PracticeSession.needsEmptyWorkspace,
                                      onExit: {}, onNext: {})
                                .padding(16)
                        }, size: size, dark: dark)
@@ -325,28 +325,28 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // onboarding's hypr key step: caps lock (recommended), a function key,
+    // onboarding's super key step: caps lock (recommended), a function key,
     // right option, and caps lock held
-    func testRenderHyprKeyPicker() throws {
-        let saved = (UserConfig.shared.hyprKey, UserConfig.shared.doubleTapHyprTogglesCapsLock)
-        defer { (UserConfig.shared.hyprKey, UserConfig.shared.doubleTapHyprTogglesCapsLock) = saved }
-        UserConfig.shared.doubleTapHyprTogglesCapsLock = true
+    func testRenderSuperKeyPicker() throws {
+        let saved = (UserConfig.shared.superKey, UserConfig.shared.doubleTapSuperTogglesCapsLock)
+        defer { (UserConfig.shared.superKey, UserConfig.shared.doubleTapSuperTogglesCapsLock) = saved }
+        UserConfig.shared.doubleTapSuperTogglesCapsLock = true
         let size = CGSize(width: 1440, height: 900)
         func picker(held: Bool = false) -> some View {
-            let watcher = HyprKeyHoldWatcher()
+            let watcher = SuperKeyHoldWatcher()
             watcher.held = held
             watcher.heldOnce = held
-            return HyprKeyPickerView(watcher: watcher, onNext: {})
+            return SuperKeyPickerView(watcher: watcher, onNext: {})
         }
         for dark in [true, false] {
             let mode = dark ? "dark" : "light"
-            UserConfig.shared.hyprKey = .capsLock
-            try render("onboarding-2-hypr-key-caps-lock-\(mode)", picker(), size: size, dark: dark)
-            try render("onboarding-2-hypr-key-caps-lock-held-\(mode)", picker(held: true), size: size, dark: dark)
-            UserConfig.shared.hyprKey = .f18
-            try render("onboarding-2-hypr-key-f18-\(mode)", picker(), size: size, dark: dark)
-            UserConfig.shared.hyprKey = .rightOption
-            try render("onboarding-2-hypr-key-right-option-\(mode)", picker(), size: size, dark: dark)
+            UserConfig.shared.superKey = .capsLock
+            try render("onboarding-2-super-key-caps-lock-\(mode)", picker(), size: size, dark: dark)
+            try render("onboarding-2-super-key-caps-lock-held-\(mode)", picker(held: true), size: size, dark: dark)
+            UserConfig.shared.superKey = .f18
+            try render("onboarding-2-super-key-f18-\(mode)", picker(), size: size, dark: dark)
+            UserConfig.shared.superKey = .rightOption
+            try render("onboarding-2-super-key-right-option-\(mode)", picker(), size: size, dark: dark)
         }
     }
 
@@ -389,16 +389,16 @@ final class InterfaceSnapshotTests: XCTestCase {
     // What's New before and after Turn On, and lesson 4 with the switch on
     func testRenderFloatersInFront() throws {
         let config = UserConfig.shared
-        let saved = (config.keepFloatingWindowsInFront, config.hyprKey, config.focusFollowsMouse,
+        let saved = (config.keepFloatingWindowsInFront, config.superKey, config.focusFollowsMouse,
                      config.focusBracketStyle, config.showFocusBorder, config.dimInactiveWindows)
         let shared = ScreenRecordingAccess.shared
         let savedAccess = (shared.inProcess, shared.freshCheck)
         defer {
-            (config.keepFloatingWindowsInFront, config.hyprKey, config.focusFollowsMouse,
+            (config.keepFloatingWindowsInFront, config.superKey, config.focusFollowsMouse,
              config.focusBracketStyle, config.showFocusBorder, config.dimInactiveWindows) = saved
             (shared.inProcess, shared.freshCheck) = savedAccess
         }
-        config.hyprKey = .capsLock
+        config.superKey = .capsLock
         config.focusFollowsMouse = true
         FocusIndicatorChoice.corners.apply(to: config)
         config.dimInactiveWindows = true
@@ -483,7 +483,7 @@ final class InterfaceSnapshotTests: XCTestCase {
     // on the left: the bars and the step stay clear of it. a gray block
     // stands in for the Dock
     func testRenderStageClearOfTheDock() throws {
-        UserConfig.shared.hyprKey = .capsLock
+        UserConfig.shared.superKey = .capsLock
         let size = CGSize(width: 1920, height: 1080)
         func withDock<V: View>(_ view: V, _ insets: EdgeInsets) -> some View {
             ZStack {
@@ -503,7 +503,7 @@ final class InterfaceSnapshotTests: XCTestCase {
         try render("stage-dock-bottom-make-it-yours", withDock(
             MakeItYoursView(onBack: {}, onSkipTutorial: {}, onTakeTutorial: {}), bottom), size: size)
         try render("stage-dock-bottom-lesson-1", withDock(
-            HyprKeyLessonView(model: HyprKeyLessonModel(), onExit: {}, onNext: {}), bottom), size: size)
+            SuperKeyLessonView(model: SuperKeyLessonModel(), onExit: {}, onNext: {}), bottom), size: size)
         try render("stage-dock-left-make-it-yours", withDock(
             MakeItYoursView(onBack: {}, onSkipTutorial: {}, onTakeTutorial: {}), left), size: size)
     }
@@ -513,14 +513,14 @@ final class InterfaceSnapshotTests: XCTestCase {
     // end above the card
     func testRenderLessonCards() throws {
         let config = UserConfig.shared
-        let saved = (config.hyprKey, config.enabled, config.focusFollowsMouse, config.doubleTapHyprTogglesCapsLock)
-        defer { (config.hyprKey, config.enabled, config.focusFollowsMouse, config.doubleTapHyprTogglesCapsLock) = saved }
-        config.hyprKey = .capsLock
+        let saved = (config.superKey, config.enabled, config.focusFollowsMouse, config.doubleTapSuperTogglesCapsLock)
+        defer { (config.superKey, config.enabled, config.focusFollowsMouse, config.doubleTapSuperTogglesCapsLock) = saved }
+        config.superKey = .capsLock
         // lesson 4 here is the switch-off version; testRenderFloatersInFront has the other
         let savedInFront = config.keepFloatingWindowsInFront
         defer { config.keepFloatingWindowsInFront = savedInFront }
         config.keepFloatingWindowsInFront = false
-        config.doubleTapHyprTogglesCapsLock = true
+        config.doubleTapSuperTogglesCapsLock = true
         config.focusFollowsMouse = true
         let size = CGSize(width: 1512, height: 982)
         let practice = PracticeSession(host: nil)
@@ -535,10 +535,10 @@ final class InterfaceSnapshotTests: XCTestCase {
                                                cardRoom: room(bar), dock: dock) { bar }, size: size)
         }
 
-        let one = HyprKeyLessonModel()
+        let one = SuperKeyLessonModel()
         one.heldOnce = true
         try render("card-lesson-1",
-                   HyprKeyLessonView(model: one, onExit: {}, onNext: {})
+                   SuperKeyLessonView(model: one, onExit: {}, onNext: {})
                        .environment(\.stageInsets, EdgeInsets(top: 25, leading: 0,
                                                               bottom: PracticeSceneMock<EmptyView>.dockSize, trailing: 0))
                        .overlay(alignment: .bottom) {
@@ -585,11 +585,11 @@ final class InterfaceSnapshotTests: XCTestCase {
     }
 
     func testRenderKeybindChips() throws {
-        UserConfig.shared.hyprKey = .capsLock
+        UserConfig.shared.superKey = .capsLock
         let binds = [
-            Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .hypr, action: .showKeybinds),
-            Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.hypr, .shift], action: .swapDirection(.left)),
-            Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.hypr, .control, .option, .shift, .command],
+            Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .superKey, action: .showKeybinds),
+            Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.superKey, .shift], action: .swapDirection(.left)),
+            Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.superKey, .control, .option, .shift, .command],
                     action: .toggleFloating),
             Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.command, .shift], action: .closeWindow),
         ]
@@ -612,7 +612,7 @@ final class InterfaceSnapshotTests: XCTestCase {
     }
 
     func testRenderKeybindOverlay() throws {
-        UserConfig.shared.hyprKey = .capsLock
+        UserConfig.shared.superKey = .capsLock
         let width = KeybindOverlayView.preferredWidth
         // glass over a stand-in wallpaper. an offscreen render can't show the
         // blur itself, only the content: labels, chips and the header fade

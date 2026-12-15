@@ -230,7 +230,7 @@ final class WindowRuleTests: XCTestCase {
         XCTAssertTrue(HotkeyManager.ignoresAutorepeat(.retileAll))
         XCTAssertFalse(HotkeyManager.actionIsAvailable(.retileAll, tilingEnabled: false))
         XCTAssertEqual(KeybindCategory.from(.retileAll), .system)
-        XCTAssertEqual(Keybind(keyCode: 15, modifiers: .hypr, action: .retileAll).actionDescription,
+        XCTAssertEqual(Keybind(keyCode: 15, modifiers: .superKey, action: .retileAll).actionDescription,
                        "Retile All Spaces")
     }
 
@@ -558,9 +558,9 @@ final class WindowRuleTests: XCTestCase {
 
     // MARK: - Never tile refusal
 
-    // Zach's rule: a direct action wins. Hypr+T on a Never tile window tiles
+    // Zach's rule: a direct action wins. SUPER+T on a Never tile window tiles
     // it, and Never tile leaves that window alone until it closes
-    func testHyprTOnANeverTileWindowTilesItAndRemembersTheChoice() {
+    func testSuperTOnANeverTileWindowTilesItAndRemembersTheChoice() {
         let screen = WindowRuleTestScreen()
         let display = DisplayManager(screenSource: { [screen] })
         let workspaces = WorkspaceManager(displayManager: display)

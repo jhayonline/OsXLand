@@ -57,9 +57,9 @@ final class KeybindOverlayContentTests: XCTestCase {
             "Move window to workspace N and follow",
         ])
         XCTAssertEqual(workspaces.prefix(3).map(\.chord), [
-            ["HYPR", "N"],
-            ["HYPR", "⇧", "N"],
-            ["HYPR", "⌃", "⇧", "N"],
+            ["SUPER", "N"],
+            ["SUPER", "⇧", "N"],
+            ["SUPER", "⌃", "⇧", "N"],
         ])
         let everyRow = sections().flatMap(\.rows)
         XCTAssertFalse(everyRow.contains { $0.description.last?.isNumber == true },
@@ -69,16 +69,16 @@ final class KeybindOverlayContentTests: XCTestCase {
     func testDirectionFamiliesFoldIntoArrowRows() {
         let all = Dictionary(sections().flatMap(\.rows).map { ($0.description, $0.chord) },
                              uniquingKeysWith: { first, _ in first })
-        XCTAssertEqual(all["Focus direction"], ["HYPR", "←↑↓→"])
-        XCTAssertEqual(all["Swap direction"], ["HYPR", "⇧", "←↑↓→"])
-        XCTAssertEqual(all["Resize window"], ["HYPR", "⌃", "⇧", "←↑↓→"])
-        XCTAssertEqual(all["Move to monitor"], ["HYPR", "⌃", "←↑↓→"])
+        XCTAssertEqual(all["Focus direction"], ["SUPER", "←↑↓→"])
+        XCTAssertEqual(all["Swap direction"], ["SUPER", "⇧", "←↑↓→"])
+        XCTAssertEqual(all["Resize window"], ["SUPER", "⌃", "⇧", "←↑↓→"])
+        XCTAssertEqual(all["Move to monitor"], ["SUPER", "⌃", "←↑↓→"])
     }
 
     func testDragSwapClosesWindowManagement() {
         let last = rows(.windowManagement, in: sections()).last
         XCTAssertEqual(last?.description, "Swap tiles by dragging")
-        XCTAssertEqual(last?.chord, ["HYPR", "drag"])
+        XCTAssertEqual(last?.chord, ["SUPER", "drag"])
         XCTAssertEqual(sections(filter: "dragging").map(\.category), [.windowManagement])
     }
 
@@ -120,7 +120,7 @@ final class KeybindOverlayContentTests: XCTestCase {
         let bundles = ["com.apple.Safari", "com.apple.mail", "com.apple.Notes", "com.apple.finder"]
         let keys = [kVK_ANSI_S, kVK_ANSI_M, kVK_ANSI_N, kVK_ANSI_F]
         for (bundle, key) in zip(bundles, keys) {
-            binds.append(Keybind(keyCode: UInt16(key), modifiers: [.hypr, .option],
+            binds.append(Keybind(keyCode: UInt16(key), modifiers: [.superKey, .option],
                                  action: .launchApp(bundleID: bundle)))
         }
         let before = sections()
@@ -135,7 +135,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     func testCustomizedFollowBindListsOnlyThatFamilyBindByBind() throws {
         var binds = Keybind.defaults
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .moveToWorkspaceAndFollow(4) })
-        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.hypr, .control, .shift],
+        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.superKey, .control, .shift],
                                action: .moveToWorkspaceAndFollow(4))
 
         let workspaces = rows(.workspaces, in: sections(binds)).map(\.description)
@@ -148,14 +148,14 @@ final class KeybindOverlayContentTests: XCTestCase {
     // MARK: live chords (B12)
 
     func testTheHeaderShowsTheDefaultChordForThisList() {
-        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["HYPR", "K"])
+        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["SUPER", "K"])
     }
 
     func testTheHeaderFollowsARebind() throws {
         var binds = Keybind.defaults
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .showKeybinds })
-        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_L), modifiers: [.hypr, .shift], action: .showKeybinds)
-        XCTAssertEqual(KeybindOverlayContent.openChord(in: binds), ["HYPR", "⇧", "L"])
+        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_L), modifiers: [.superKey, .shift], action: .showKeybinds)
+        XCTAssertEqual(KeybindOverlayContent.openChord(in: binds), ["SUPER", "⇧", "L"])
     }
 
     func testTheHeaderHasNoChordWhenNothingIsBound() {
@@ -167,9 +167,9 @@ final class KeybindOverlayContentTests: XCTestCase {
     func testSettingsHintsReadTheLiveBind() throws {
         var binds = Keybind.defaults
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .toggleScratchpad })
-        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: [.hypr, .option], action: .toggleScratchpad)
+        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: [.superKey, .option], action: .toggleScratchpad)
         let bind = try XCTUnwrap(ShortcutHint.bind(for: .toggleScratchpad, in: binds))
-        XCTAssertEqual(bind.badgeLabels(), ["HYPR", "⌥", "J"])
+        XCTAssertEqual(bind.badgeLabels(), ["SUPER", "⌥", "J"])
         XCTAssertEqual(ShortcutHint.boundText("Show it"), "Show it with")
     }
 
@@ -184,7 +184,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     private func layoutSections(_ counts: [Int]) -> [OverlaySection] {
         zip(KeybindCategory.allCases, counts).map { category, count in
             OverlaySection(category: category, rows: (0..<count).map {
-                OverlayRow(id: "\($0)", description: "row \($0)", chord: ["HYPR", "X"], isFloating: false)
+                OverlayRow(id: "\($0)", description: "row \($0)", chord: ["SUPER", "X"], isFloating: false)
             })
         }
     }

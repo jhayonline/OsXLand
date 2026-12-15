@@ -66,7 +66,7 @@ final class WindowStateCache {
     /// the window disappears, mark hidden and keep state; if dead, forget.
     var windowOwners: [CGWindowID: pid_t] = [:]
 
-    /// Windows excluded from tiling. User-toggled via `Hypr+T` or
+    /// Windows excluded from tiling. User-toggled via `SUPER+T` or
     /// auto-floated by depth, min-size, or excluded-app rules.
     var floatingWindowIDs: Set<CGWindowID> = []
 

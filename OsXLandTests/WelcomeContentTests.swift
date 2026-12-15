@@ -30,10 +30,10 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertTrue(features[1].description.contains("Settings → Mouse"))
         XCTAssertNil(features[2].action)
         XCTAssertTrue(features[2].description.contains("window you left"))
-        XCTAssertTrue(features[2].description.contains("Hypr+Shift+arrow"))
+        XCTAssertTrue(features[2].description.contains("SUPER+Shift+arrow"))
         XCTAssertFalse(features[2].description.contains("beta"), "on for everyone, not only betas")
         XCTAssertNotNil(NSImage(systemSymbolName: features[2].icon, accessibilityDescription: nil))
-        XCTAssertTrue(features[3].description.contains("Hypr+]"))
+        XCTAssertTrue(features[3].description.contains("SUPER+]"))
         XCTAssertTrue(features[3].description.contains("Restore Default Keys"))
         XCTAssertTrue(features[5].description.contains("0.28.0"))
         XCTAssertTrue(features[5].description.contains("Open and Save panels"))
@@ -115,27 +115,27 @@ final class WelcomeContentTests: XCTestCase {
 
     func testOverlayGroupsOnlyCanonicalWorkspaceNumberKeys() {
         let canonical = Keybind(
-            keyCode: UInt16(kVK_ANSI_3), modifiers: .hypr,
+            keyCode: UInt16(kVK_ANSI_3), modifiers: .superKey,
             action: .switchWorkspace(3))
         let customized = Keybind(
-            keyCode: UInt16(kVK_ANSI_Q), modifiers: .hypr,
+            keyCode: UInt16(kVK_ANSI_Q), modifiers: .superKey,
             action: .switchWorkspace(3))
 
         XCTAssertTrue(KeybindOverlayGrouping.usesCanonicalWorkspaceKey(canonical, number: 3))
         XCTAssertFalse(KeybindOverlayGrouping.usesCanonicalWorkspaceKey(customized, number: 3))
 
         let tenth = Keybind(
-            keyCode: UInt16(kVK_ANSI_0), modifiers: .hypr,
+            keyCode: UInt16(kVK_ANSI_0), modifiers: .superKey,
             action: .switchWorkspace(10))
         XCTAssertTrue(KeybindOverlayGrouping.usesCanonicalWorkspaceKey(tenth, number: 10))
     }
 
     func testOverlayGroupsOnlyMatchingArrowKeys() {
         let canonical = Keybind(
-            keyCode: UInt16(kVK_LeftArrow), modifiers: .hypr,
+            keyCode: UInt16(kVK_LeftArrow), modifiers: .superKey,
             action: .focusDirection(.left))
         let customized = Keybind(
-            keyCode: UInt16(kVK_ANSI_H), modifiers: .hypr,
+            keyCode: UInt16(kVK_ANSI_H), modifiers: .superKey,
             action: .focusDirection(.left))
 
         XCTAssertTrue(KeybindOverlayGrouping.usesCanonicalDirectionKey(canonical, direction: .left))
@@ -167,7 +167,7 @@ final class WelcomeContentTests: XCTestCase {
     func testACustomizedFollowBindBreaksOnlyItsOwnRow() throws {
         var binds = Keybind.defaults
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .moveToWorkspaceAndFollow(4) })
-        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.hypr, .control, .shift],
+        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.superKey, .control, .shift],
                                action: .moveToWorkspaceAndFollow(4))
 
         let follow = try XCTUnwrap(binds.first { $0.action == .moveToWorkspaceAndFollow(1) })

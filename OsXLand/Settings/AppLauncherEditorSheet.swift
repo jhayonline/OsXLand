@@ -13,7 +13,7 @@ struct AppLauncherEditorSheet: View {
     @State private var selectedAppName = ""
     @State private var selectedBundleID = ""
     @State private var recordedKeyCode: UInt16 = 0
-    @State private var useHypr = true
+    @State private var useSuper = true
     @State private var useShift = false
     @State private var useControl = false
     @State private var useOption = false
@@ -87,7 +87,7 @@ struct AppLauncherEditorSheet: View {
                     .kerning(0.5)
                 KeyRecorderView(
                     keyCode: $recordedKeyCode,
-                    useHypr: $useHypr, useShift: $useShift,
+                    useSuper: $useSuper, useShift: $useShift,
                     useControl: $useControl, useOption: $useOption,
                     useCommand: $useCommand
                 )
@@ -126,7 +126,7 @@ struct AppLauncherEditorSheet: View {
     }
 
     private var built: Keybind {
-        let mods = ModifierFlags.from(hypr: useHypr, shift: useShift, control: useControl, option: useOption, command: useCommand)
+        let mods = ModifierFlags.from(superKey: useSuper, shift: useShift, control: useControl, option: useOption, command: useCommand)
         return Keybind(keyCode: recordedKeyCode, modifiers: mods,
                        action: .launchApp(bundleID: selectedBundleID))
     }
@@ -135,7 +135,7 @@ struct AppLauncherEditorSheet: View {
         guard recordedKeyCode != 0 else { return nil }
         return KeyConflict.check(keyCode: built.keyCode, modifiers: built.modifiers,
                                  editing: nil, binds: otherBinds,
-                                 system: system, hyprKey: UserConfig.shared.hyprKey)
+                                 system: system, superKey: UserConfig.shared.superKey)
     }
 
     private func save() {

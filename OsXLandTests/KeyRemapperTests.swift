@@ -58,31 +58,31 @@ final class KeyRemapperTests: XCTestCase {
         var written: [[HIDKeyMapping]] = []
         let present: Any = KeyMappingMerge.propertyList([KeyMappingMerge.ours])
 
-        XCTAssertFalse(KeyRemapper.reassertHyprKey(.capsLock, enabled: true, read: { present },
+        XCTAssertFalse(KeyRemapper.reassertSuperKey(.capsLock, enabled: true, read: { present },
                                                    write: { written.append($0); return true },
                                                    defaults: defaults, capsLockOff: {},
                                                    keyboards: { [] }, pushToKeyboard: { _, _ in false }))
         XCTAssertTrue(written.isEmpty, "present: nothing to write")
 
-        XCTAssertTrue(KeyRemapper.reassertHyprKey(.capsLock, enabled: true, read: { nil },
+        XCTAssertTrue(KeyRemapper.reassertSuperKey(.capsLock, enabled: true, read: { nil },
                                                   write: { written.append($0); return true },
                                                   defaults: defaults, capsLockOff: {},
                                                   keyboards: { [] }, pushToKeyboard: { _, _ in false }))
         XCTAssertEqual(written, [[KeyMappingMerge.ours]], "gone: put back")
 
         written = []
-        XCTAssertFalse(KeyRemapper.reassertHyprKey(.capsLock, enabled: true, read: { [["bogus": 1]] },
+        XCTAssertFalse(KeyRemapper.reassertSuperKey(.capsLock, enabled: true, read: { [["bogus": 1]] },
                                                    write: { written.append($0); return true },
                                                    defaults: defaults, capsLockOff: {},
                                                    keyboards: { [] }, pushToKeyboard: { _, _ in false }))
         XCTAssertTrue(written.isEmpty, "unreadable: untouched")
     }
 
-    func testReassertDoesNothingForAHyprKeyWithoutTheRemap() {
+    func testReassertDoesNothingForASuperKeyWithoutTheRemap() {
         var written = 0
-        let other = HyprKey.allCases.first { !$0.usesCapsLockRemap }
+        let other = SuperKey.allCases.first { !$0.usesCapsLockRemap }
         guard let other else { return }
-        XCTAssertFalse(KeyRemapper.reassertHyprKey(other, enabled: true, read: { nil },
+        XCTAssertFalse(KeyRemapper.reassertSuperKey(other, enabled: true, read: { nil },
                                                    write: { _ in written += 1; return true },
                                                    capsLockOff: {}, keyboards: { [] },
                                                    pushToKeyboard: { _, _ in false }))
@@ -92,7 +92,7 @@ final class KeyRemapperTests: XCTestCase {
     /// paused, the remap is gone on purpose (#94); a wake must not put it back
     func testReassertDoesNothingWhilePaused() {
         var written = 0
-        XCTAssertFalse(KeyRemapper.reassertHyprKey(.capsLock, enabled: false, read: { nil },
+        XCTAssertFalse(KeyRemapper.reassertSuperKey(.capsLock, enabled: false, read: { nil },
                                                    write: { _ in written += 1; return true },
                                                    capsLockOff: {}, keyboards: { [] },
                                                    pushToKeyboard: { _, _ in false }))
@@ -107,7 +107,7 @@ final class KeyRemapperTests: XCTestCase {
     }
 
     private func reassert(list: [HIDKeyMapping], keyboards: [HIDKeyboardMapping],
-                          key: HyprKey = .capsLock, enabled: Bool = true,
+                          key: SuperKey = .capsLock, enabled: Bool = true,
                           pushSucceeds: Bool = true,
                           written: inout [[HIDKeyMapping]], pushes: inout [KeyboardPush],
                           keyboardReads: inout Int) -> Bool {
@@ -115,7 +115,7 @@ final class KeyRemapperTests: XCTestCase {
         var w: [[HIDKeyMapping]] = []
         var p: [KeyboardPush] = []
         var reads = 0
-        let result = KeyRemapper.reassertHyprKey(
+        let result = KeyRemapper.reassertSuperKey(
             key, enabled: enabled, read: { raw }, write: { w.append($0); return true },
             defaults: defaults, capsLockOff: {},
             keyboards: { reads += 1; return keyboards },
@@ -167,7 +167,7 @@ final class KeyRemapperTests: XCTestCase {
         XCTAssertEqual(pushes.count, 1)
     }
 
-    /// paused or another Hypr key: keyboards aren't read. a missing entry
+    /// paused or another SUPER key: keyboards aren't read. a missing entry
     /// reads them once, before the system-wide write, to keep any keyboard's
     /// own mapping; a keyboard without a copy needs no push, the write
     /// reaches it
@@ -178,7 +178,7 @@ final class KeyRemapperTests: XCTestCase {
         let keyboards = [HIDKeyboardMapping(id: 7, name: "new", hasList: false)]
         _ = reassert(list: [ours], keyboards: keyboards, enabled: false,
                      written: &written, pushes: &pushes, keyboardReads: &reads)
-        if let other = HyprKey.allCases.first(where: { !$0.usesCapsLockRemap }) {
+        if let other = SuperKey.allCases.first(where: { !$0.usesCapsLockRemap }) {
             _ = reassert(list: [ours], keyboards: keyboards, key: other,
                          written: &written, pushes: &pushes, keyboardReads: &reads)
         }
@@ -450,8 +450,8 @@ final class KeyRemapperTests: XCTestCase {
                            keyboards: hid.readKeyboards, pushToKeyboard: hid.push, pending: pending)
     }
 
-    private func apply(_ key: HyprKey, enabled: Bool, _ hid: FakeHID) {
-        KeyRemapper.applyHyprKey(key, enabled: enabled, read: hid.read, write: hid.write,
+    private func apply(_ key: SuperKey, enabled: Bool, _ hid: FakeHID) {
+        KeyRemapper.applySuperKey(key, enabled: enabled, read: hid.read, write: hid.write,
                                  defaults: defaults, capsLockOff: { hid.capsLockOffCalls += 1 },
                                  keyboards: hid.readKeyboards, pushToKeyboard: hid.push, pending: pending)
     }
@@ -472,7 +472,7 @@ final class KeyRemapperTests: XCTestCase {
         let hid = FakeHID()
         hid.current = raw([f20])
         hid.keyboards = keyboards(following: [f20], own: [f19])
-        XCTAssertTrue(KeyRemapper.reassertHyprKey(.capsLock, enabled: true, read: hid.read, write: hid.write,
+        XCTAssertTrue(KeyRemapper.reassertSuperKey(.capsLock, enabled: true, read: hid.read, write: hid.write,
                                                   defaults: defaults, capsLockOff: {},
                                                   keyboards: hid.readKeyboards, pushToKeyboard: hid.push,
                                                   pending: pending))
@@ -506,7 +506,7 @@ final class KeyRemapperTests: XCTestCase {
     }
 
     private func check(_ hid: FakeHID, enabled: Bool = true) {
-        KeyRemapper.reassertHyprKey(.capsLock, enabled: enabled, read: hid.read, write: hid.write,
+        KeyRemapper.reassertSuperKey(.capsLock, enabled: enabled, read: hid.read, write: hid.write,
                                     defaults: defaults, capsLockOff: {},
                                     keyboards: hid.readKeyboards, pushToKeyboard: hid.push, pending: pending)
     }
@@ -602,8 +602,8 @@ final class KeyRemapperTests: XCTestCase {
 
     // MARK: - paused (#94)
 
-    func testOnlyAnActiveCapsLockHyprKeyWantsTheRemap() {
-        for key in HyprKey.allCases {
+    func testOnlyAnActiveCapsLockSuperKeyWantsTheRemap() {
+        for key in SuperKey.allCases {
             XCTAssertEqual(KeyRemapper.wantsRemap(key, enabled: true), key == .capsLock, key.rawValue)
             XCTAssertFalse(KeyRemapper.wantsRemap(key, enabled: false), key.rawValue)
         }
@@ -647,7 +647,7 @@ final class KeyRemapperTests: XCTestCase {
         XCTAssertEqual(KeyMappingMerge.parse(hid.current), [f20])
     }
 
-    func testAnotherHyprKeyNeverInstallsTheRemap() {
+    func testAnotherSuperKeyNeverInstallsTheRemap() {
         let hid = FakeHID()
         hid.current = raw([f20])
         apply(.f13, enabled: true, hid)

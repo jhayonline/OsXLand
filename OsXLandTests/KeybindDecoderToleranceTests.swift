@@ -37,14 +37,14 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .focusDirection(.left))
         XCTAssertEqual(kb.keyCode, 123)
-        XCTAssertEqual(kb.modifiers, .hypr)
+        XCTAssertEqual(kb.modifiers, .superKey)
     }
 
     func testSwapDirectionWireFormatDecodes() throws {
         let json = #"{"action":{"swapDirection":{"_0":"down"}},"keyCode":125,"modifiers":3}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .swapDirection(.down))
-        XCTAssertEqual(kb.modifiers, [.hypr, .shift])
+        XCTAssertEqual(kb.modifiers, [.superKey, .shift])
     }
 
     func testSwitchDesktopWireFormatDecodes() throws {
@@ -64,7 +64,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         let json = #"{"action":{"moveWorkspaceToMonitor":{"_0":"left"}},"keyCode":123,"modifiers":9}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .moveWindowToMonitor(.left))
-        XCTAssertEqual(kb.modifiers, [.hypr, .control])
+        XCTAssertEqual(kb.modifiers, [.superKey, .control])
     }
 
     func testToggleFloatingWireFormatDecodes() throws {
@@ -102,7 +102,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testRunCommandEncodesLabelAndCommandKeys() throws {
-        let kb = Keybind(keyCode: 1, modifiers: .hypr,
+        let kb = Keybind(keyCode: 1, modifiers: .superKey,
                          action: .runCommand(label: "Screenshot", command: "/usr/bin/true -x"))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""runCommand":{"#), "expected runCommand key in: \(s)")
@@ -113,7 +113,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testRunCommandRoundTripsThroughSavedConfig() throws {
-        let kb = Keybind(keyCode: 1, modifiers: [.hypr, .shift],
+        let kb = Keybind(keyCode: 1, modifiers: [.superKey, .shift],
                          action: .runCommand(label: "", command: #"/usr/bin/true "two words""#))
         let json = """
         {"keybinds":[\(String(data: try JSONEncoder().encode(kb), encoding: .utf8)!)],
@@ -206,7 +206,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .moveToNextEmptyWorkspace)
         XCTAssertEqual(kb.keyCode, 3)
-        XCTAssertEqual(kb.modifiers, .hypr)
+        XCTAssertEqual(kb.modifiers, .superKey)
     }
 
     func testShowKeybindsWireFormatDecodes() throws {
@@ -229,8 +229,8 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testLayoutSnapshotActionsRoundTripThroughSavedConfig() throws {
-        let binds = [Keybind(keyCode: 1, modifiers: [.hypr, .control], action: .saveLayout),
-                     Keybind(keyCode: 15, modifiers: [.hypr, .control], action: .restoreLayout)]
+        let binds = [Keybind(keyCode: 1, modifiers: [.superKey, .control], action: .saveLayout),
+                     Keybind(keyCode: 15, modifiers: [.superKey, .control], action: .restoreLayout)]
         let encoded = try binds.map { String(data: try JSONEncoder().encode($0), encoding: .utf8)! }
         XCTAssertTrue(encoded[0].contains(#""saveLayout":{}"#), encoded[0])
         XCTAssertTrue(encoded[1].contains(#""restoreLayout":{}"#), encoded[1])
@@ -262,7 +262,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testRetileAllRoundTripsThroughSavedConfig() throws {
-        let bind = Keybind(keyCode: 15, modifiers: .hypr, action: .retileAll)
+        let bind = Keybind(keyCode: 15, modifiers: .superKey, action: .retileAll)
         let encoded = String(data: try JSONEncoder().encode(bind), encoding: .utf8)!
         XCTAssertTrue(encoded.contains(#""retileAll":{}"#), encoded)
         let json = """
@@ -286,7 +286,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testShowWindowRulesRoundTripsThroughSavedConfig() throws {
-        let bind = Keybind(keyCode: 34, modifiers: .hypr, action: .showWindowRules)
+        let bind = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
         let encoded = String(data: try JSONEncoder().encode(bind), encoding: .utf8)!
         XCTAssertTrue(encoded.contains(#""showWindowRules":{}"#), encoded)
         let json = """
@@ -326,18 +326,18 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(saved.keybinds.map(\.action), [.retileAll])
     }
 
-    // Hypr+I is a new default. an existing config gets it through
+    // SUPER+I is a new default. an existing config gets it through
     // mergeNewDefaults when the chord is free, and keeps its own bind when
-    // the user already put something on Hypr+I
-    func testHyprIIsAddedOnlyWhenTheChordIsFree() {
-        let free = UserConfig.mergeNewDefaults(saved: [Keybind(keyCode: 15, modifiers: .hypr, action: .retileAll)])
-        XCTAssertTrue(free.contains(Keybind(keyCode: 34, modifiers: .hypr, action: .showWindowRules)))
+    // the user already put something on SUPER+I
+    func testSuperIIsAddedOnlyWhenTheChordIsFree() {
+        let free = UserConfig.mergeNewDefaults(saved: [Keybind(keyCode: 15, modifiers: .superKey, action: .retileAll)])
+        XCTAssertTrue(free.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
 
-        let mine = Keybind(keyCode: 34, modifiers: .hypr, action: .launchApp(bundleID: "com.example.app"))
+        let mine = Keybind(keyCode: 34, modifiers: .superKey, action: .launchApp(bundleID: "com.example.app"))
         let taken = UserConfig.mergeNewDefaults(saved: [mine])
         XCTAssertTrue(taken.contains(mine))
         XCTAssertFalse(taken.contains { $0.action == .showWindowRules }, "never onto a chord the user bound")
-        XCTAssertEqual(taken.filter { $0.keyCode == 34 && $0.modifiers == .hypr }.count, 1)
+        XCTAssertEqual(taken.filter { $0.keyCode == 34 && $0.modifiers == .superKey }.count, 1)
     }
 
     func testMoveToWorkspaceAndFollowWireFormatDecodes() throws {
@@ -345,13 +345,13 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .moveToWorkspaceAndFollow(10))
         XCTAssertEqual(kb.keyCode, 29)
-        XCTAssertEqual(kb.modifiers, [.hypr, .control, .shift])
+        XCTAssertEqual(kb.modifiers, [.superKey, .control, .shift])
     }
 
     // its own frozen key with the same {"_0": N} payload as moveToDesktop,
     // never the silent move's key
     func testMoveToWorkspaceAndFollowEncodesUnderItsOwnKey() throws {
-        let kb = Keybind(keyCode: 20, modifiers: [.hypr, .control, .shift],
+        let kb = Keybind(keyCode: 20, modifiers: [.superKey, .control, .shift],
                          action: .moveToWorkspaceAndFollow(3))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""moveToWorkspaceAndFollow":{"_0":3}"#), s)
@@ -440,35 +440,35 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     // / moveToWorkspace, so user configs never see noisy churn.
 
     func testEncoderProducesSwitchDesktopKey() throws {
-        let kb = Keybind(keyCode: 18, modifiers: .hypr, action: .switchWorkspace(1))
+        let kb = Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""switchDesktop":{"_0":1}"#),
                       "expected switchDesktop key in encoded JSON: \(s)")
     }
 
     func testEncoderProducesMoveToDesktopKey() throws {
-        let kb = Keybind(keyCode: 18, modifiers: [.hypr, .shift], action: .moveToWorkspace(2))
+        let kb = Keybind(keyCode: 18, modifiers: [.superKey, .shift], action: .moveToWorkspace(2))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""moveToDesktop":{"_0":2}"#),
                       "expected moveToDesktop key in encoded JSON: \(s)")
     }
 
     func testEncoderProducesFocusDirectionKey() throws {
-        let kb = Keybind(keyCode: 123, modifiers: .hypr, action: .focusDirection(.left))
+        let kb = Keybind(keyCode: 123, modifiers: .superKey, action: .focusDirection(.left))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""focusDirection":{"_0":"left"}"#),
                       "expected focusDirection key in encoded JSON: \(s)")
     }
 
     func testEncoderProducesEmptyObjectForUnitCases() throws {
-        let kb = Keybind(keyCode: 17, modifiers: .hypr, action: .toggleFloating)
+        let kb = Keybind(keyCode: 17, modifiers: .superKey, action: .toggleFloating)
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""toggleFloating":{}"#),
                       "expected toggleFloating:{} in encoded JSON: \(s)")
     }
 
     func testEncoderProducesMoveToNextEmptyWorkspaceKey() throws {
-        let kb = Keybind(keyCode: 3, modifiers: .hypr, action: .moveToNextEmptyWorkspace)
+        let kb = Keybind(keyCode: 3, modifiers: .superKey, action: .moveToNextEmptyWorkspace)
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""moveToNextEmptyWorkspace":{}"#),
                       "expected moveToNextEmptyWorkspace:{} in encoded JSON: \(s)")
@@ -517,7 +517,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     func testEncoderProducesMoveWorkspaceToMonitorKey() throws {
         // the legacy wire key is frozen — moveWindowToMonitor must encode
         // under "moveWorkspaceToMonitor" so existing configs see no churn
-        let kb = Keybind(keyCode: 124, modifiers: [.hypr, .control], action: .moveWindowToMonitor(.right))
+        let kb = Keybind(keyCode: 124, modifiers: [.superKey, .control], action: .moveWindowToMonitor(.right))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""moveWorkspaceToMonitor":{"_0":"right"}"#),
                       "expected moveWorkspaceToMonitor key in encoded JSON: \(s)")
@@ -617,7 +617,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         let saved = SavedConfig(
             version: nil, keybinds: Keybind.defaults,
             gapSize: 8, outerPadding: 8, enabled: true,
-            focusFollowsMouse: nil, hyprKey: nil, excludedBundleIDs: nil,
+            focusFollowsMouse: nil, superKey: nil, excludedBundleIDs: nil,
             showMenuBarIndicator: nil,
             maxSplitsPerMonitor: nil, disabledMonitors: nil,
             showFocusBorder: nil, focusBorderColorHex: nil,
@@ -698,9 +698,9 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     func testSavedConfigEncodedKeySetUnchanged() throws {
         let saved = SavedConfig(
             version: nil,
-            keybinds: [Keybind(keyCode: 18, modifiers: .hypr, action: .switchWorkspace(1))],
+            keybinds: [Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1))],
             gapSize: 8, outerPadding: 8, enabled: true,
-            focusFollowsMouse: true, hyprKey: .capsLock,
+            focusFollowsMouse: true, superKey: .capsLock,
             excludedBundleIDs: ["com.apple.FaceTime"],
             showMenuBarIndicator: true,
             maxSplitsPerMonitor: ["Display A": 4], disabledMonitors: ["Display B"],
@@ -733,10 +733,10 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         encoder.outputFormatting = .sortedKeys
         let saved = SavedConfig(
             version: nil,
-            keybinds: [Keybind(keyCode: 18, modifiers: .hypr, action: .switchWorkspace(1)),
-                       Keybind(keyCode: 17, modifiers: .hypr, action: .toggleFloating)],
+            keybinds: [Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1)),
+                       Keybind(keyCode: 17, modifiers: .superKey, action: .toggleFloating)],
             gapSize: 8, outerPadding: 8, enabled: true,
-            focusFollowsMouse: true, hyprKey: .capsLock,
+            focusFollowsMouse: true, superKey: .capsLock,
             excludedBundleIDs: ["com.apple.FaceTime"],
             showMenuBarIndicator: true,
             maxSplitsPerMonitor: nil, disabledMonitors: nil,

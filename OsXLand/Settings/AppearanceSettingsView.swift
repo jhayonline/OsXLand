@@ -50,9 +50,9 @@ struct AppearanceSettingsView: View {
 
     private var indicatorSubtitle: String {
         switch indicator {
-        case .corners: return "Corner marks show on the focused window while Hypr is held."
+        case .corners: return "Corner marks show on the focused window while SUPER is held."
         case .borders: return "A border stays on the focused window."
-        case .both: return "Corner marks while Hypr is held, and a border that stays."
+        case .both: return "Corner marks while SUPER is held, and a border that stays."
         case .none: return "Nothing marks the focused window. Dimming still works."
         }
     }
@@ -245,7 +245,7 @@ struct AppearanceSettingsView: View {
     private var overlaysCard: some View {
         SettingsCard("Overlays") {
             SettingsRow("Overlay look", icon: "circle.lefthalf.filled",
-                        subtitle: "Hypr+K, the window rules card, the HUDs and the menu bar panel.") {
+                        subtitle: "SUPER+K, the window rules card, the HUDs and the menu bar panel.") {
                 SettingsSegmented(options: OverlayAppearance.allCases.map { ($0, $0.displayName) },
                                   selection: $config.overlayAppearance)
             }

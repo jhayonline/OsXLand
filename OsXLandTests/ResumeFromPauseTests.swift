@@ -216,7 +216,7 @@ private final class ResumeHarness {
             cache.cachedWindows[id] = w
             workspaces.assignWindow(id, toWorkspace: ws)
         }
-        // hypr+t floated 21 before its workspace was hidden
+        // super+t floated 21 before its workspace was hidden
         cache.setFloating(true, window: window(21))
         floating.noteManualChoice(21, floating: true)
         workspaces.setSavedFloatingFrame(CGRect(x: 250, y: 150, width: 500, height: 400), for: 21)

@@ -1,4 +1,4 @@
-// Focus for a OsXLand-initiated focus change: hover, Hypr+Arrow, a bare Hypr
+// Focus for a OsXLand-initiated focus change: hover, SUPER+Arrow, a bare SUPER
 // press, the focus invariant. The focused window sits above a floater wherever
 // they overlap, and a floater goes back on top once focus leaves. Raising the
 // floater first means it never pops over the window taking focus.

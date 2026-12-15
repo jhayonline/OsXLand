@@ -3,7 +3,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// swap-retry.log (2026-11-30): one Hypr+Shift+arrow press swapped twice,
+// swap-retry.log (2026-11-30): one SUPER+Shift+arrow press swapped twice,
 // 266 ms apart. The chord autorepeated. The second swap took Orca on past
 // the monitor edge while Orca was still applying the first, Orca timed out
 // on a position write at 101 ms, the rollback went out at once and timed
@@ -23,9 +23,9 @@ final class SwapAutorepeatTests: XCTestCase {
     private func manager() -> HotkeyManager {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
-        let hypr = CGEvent(keyboardEventSource: nil,
-                           virtualKey: CGKeyCode(HyprKey.capsLock.keyCode), keyDown: true)!
-        XCTAssertNil(manager.handleEvent(.keyDown, hypr))
+        let superEvent = CGEvent(keyboardEventSource: nil,
+                           virtualKey: CGKeyCode(SuperKey.capsLock.keyCode), keyDown: true)!
+        XCTAssertNil(manager.handleEvent(.keyDown, superEvent))
         return manager
     }
 
@@ -43,7 +43,7 @@ final class SwapAutorepeatTests: XCTestCase {
         for action in held { XCTAssertFalse(HotkeyManager.ignoresAutorepeat(action), "\(action)") }
     }
 
-    /// the owner's press: Hypr+Shift+Right held past the first repeat
+    /// the owner's press: SUPER+Shift+Right held past the first repeat
     func testAHeldSwapChordSwapsOnce() {
         let manager = manager()
         var actions: [Action] = []
@@ -64,7 +64,7 @@ final class SwapAutorepeatTests: XCTestCase {
         XCTAssertEqual(actions, [.swapDirection(.right)])
     }
 
-    /// focus keeps repeating: holding Hypr+arrow walks the tiles
+    /// focus keeps repeating: holding SUPER+arrow walks the tiles
     func testAHeldFocusChordStillRepeats() {
         let manager = manager()
         var actions: [Action] = []
@@ -306,7 +306,7 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertEqual(tree(2, right), [52676])
     }
 
-    /// Hypr+Ctrl+arrow: the retile after a move to the other monitor. The
+    /// SUPER+Ctrl+arrow: the retile after a move to the other monitor. The
     /// mover arrives from the other screen and times out once
     func testAnArrivalFromAnotherScreenLandsWhenItsAppTimesOutOnce() {
         let incumbent = makeWindow(id: 115), mover = makeWindow(id: 74)

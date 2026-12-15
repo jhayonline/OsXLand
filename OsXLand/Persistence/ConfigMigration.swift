@@ -12,7 +12,7 @@ enum ConfigMigration {
 
     /// Current on-disk schema version. Bump in lockstep with the
     /// migration code that handles the new shape.
-    /// v2: Hypr+F became maximize.
+    /// v2: SUPER+F became maximize.
     static let currentVersion: Int = 2
 
     /// Schema version of a loaded `SavedConfig`. `nil` maps to v1 —
@@ -32,9 +32,9 @@ enum ConfigMigration {
 
     // leave customized actions and occupied chords alone, including multiple float bindings.
     static func migrateToggleFloating(saved: [Keybind]) -> [Keybind] {
-        let old = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.hypr, .shift],
+        let old = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.superKey, .shift],
                           action: .toggleFloating)
-        let replacement = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .hypr,
+        let replacement = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .superKey,
                                   action: .toggleFloating)
         guard saved.filter({ $0.action == .toggleFloating }) == [old],
               saved.filter({ $0.id == old.id }).count == 1,
@@ -48,9 +48,9 @@ enum ConfigMigration {
     // Repurpose the old default only when it is unambiguously still the
     // shipped binding. Customized actions and occupied chords stay untouched.
     static func migrateFocusFloating(saved: [Keybind]) -> [Keybind] {
-        let old = Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .hypr,
+        let old = Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .superKey,
                           action: .focusFloating)
-        let replacement = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.hypr, .shift],
+        let replacement = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.superKey, .shift],
                                   action: .focusFloating)
         guard saved.filter({ $0.action == .focusFloating }) == [old],
               saved.filter({ $0.id == old.id }).count == 1,
@@ -63,11 +63,11 @@ enum ConfigMigration {
         return migrated
     }
 
-    // runs once, from a config older than v2. after that Hypr+F on the old
+    // runs once, from a config older than v2. after that SUPER+F on the old
     // action is somebody's choice, and the old action stays bindable.
-    static func migrateHyprFToMaximize(saved: [Keybind], fromVersion version: Int) -> [Keybind] {
+    static func migrateSuperFToMaximize(saved: [Keybind], fromVersion version: Int) -> [Keybind] {
         guard version < 2 else { return saved }
-        let old = Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .hypr,
+        let old = Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .superKey,
                           action: .moveToNextEmptyWorkspace)
         guard saved.filter({ $0.id == old.id }).count == 1,
               !saved.contains(where: { $0.action == .toggleMaximize }),

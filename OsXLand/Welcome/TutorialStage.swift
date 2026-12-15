@@ -13,12 +13,12 @@ protocol StageStep: Hashable, CaseIterable where AllCases == [Self] {
 
 /// Onboarding: required, runs once, no skip.
 enum OnboardingStep: Int, StageStep {
-    case access, hyprKey, makeItYours
+    case access, superKey, makeItYours
 
     var railLabel: String {
         switch self {
         case .access: return "Access"
-        case .hyprKey: return "Hypr key"
+        case .superKey: return "SUPER key"
         case .makeItYours: return "Make it yours"
         }
     }
@@ -28,11 +28,11 @@ enum OnboardingStep: Int, StageStep {
 
 /// The tutorial: optional, replayable, done on real keys.
 enum TutorialLesson: Int, StageStep {
-    case hyprKey, moveAround, workspaces, floating, fixWindow, menuBarAndKeys, pause, finish
+    case superKey, moveAround, workspaces, floating, fixWindow, menuBarAndKeys, pause, finish
 
     var railLabel: String {
         switch self {
-        case .hyprKey: return "Hypr key"
+        case .superKey: return "SUPER key"
         case .moveAround: return "Move around"
         case .workspaces: return "Workspaces"
         case .floating: return "Floating"
@@ -254,7 +254,7 @@ struct TutorialTask {
     var trailing: AnyView? = nil
 }
 
-/// The step's to-do list on navy glass, the Hypr+I look on the stage. The
+/// The step's to-do list on navy glass, the SUPER+I look on the stage. The
 /// next task gets the inset accent bar and heavier text; done tasks a check.
 struct TutorialTaskCard<Accessory: View>: View {
     var heading = "Do these to continue"
@@ -465,21 +465,21 @@ struct StageKeyHint: View {
     }
 }
 
-/// A chord as key chips, with the user's own Hypr key in the cyan chip
+/// A chord as key chips, with the user's own SUPER key in the cyan chip
 /// (e.g. "Right Option" "T"), so every lesson shows the key they picked.
 struct StageChord: View {
     let bind: Keybind
-    let hyprKey: HyprKey
+    let superKey: SuperKey
 
     private var otherLabels: [String] {
         let labels = bind.badgeLabels()
-        return bind.modifiers.contains(.hypr) ? Array(labels.dropFirst()) : labels
+        return bind.modifiers.contains(.superKey) ? Array(labels.dropFirst()) : labels
     }
 
     var body: some View {
         HStack(spacing: 3) {
-            if bind.modifiers.contains(.hypr) {
-                Text(hyprKey.displayName)
+            if bind.modifiers.contains(.superKey) {
+                Text(superKey.displayName)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(TutorialStageColor.cyan)
                     .padding(.horizontal, 7)
@@ -504,7 +504,7 @@ struct StageChord: View {
         }
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([bind.modifiers.contains(.hypr) ? hyprKey.displayName : nil].compactMap { $0 }
+        .accessibilityLabel(([bind.modifiers.contains(.superKey) ? superKey.displayName : nil].compactMap { $0 }
                              + otherLabels).joined(separator: " "))
     }
 }

@@ -128,7 +128,7 @@ struct LayoutRestoreOutcome {
 /// Restore orchestration, kept out of `WindowManager` so it runs headless.
 ///
 /// Moves go through `WorkspaceOrchestrator.moveWindows` (the same
-/// suppression, tree removal and park/place sequence as `Hypr+Shift+N`),
+/// suppression, tree removal and park/place sequence as `SUPER+Shift+N`),
 /// shapes through `TilingEngine.rebuildTree`. Floaters and scratchpad
 /// members are never matched. Workspaces whose home monitor is disabled
 /// keep their shape. Hidden workspaces publish the shape unverified and

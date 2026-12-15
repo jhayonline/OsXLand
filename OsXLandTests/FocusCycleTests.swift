@@ -156,17 +156,17 @@ final class FocusCycleTests: XCTestCase {
         }
     }
 
-    func testDefaultKeysAreHyprBrackets() {
+    func testDefaultKeysAreSuperBrackets() {
         let binds = Keybind.defaults.filter { if case .cycleWindowFocus = $0.action { return true }; return false }
-        XCTAssertEqual(binds, [Keybind(keyCode: 30, modifiers: .hypr, action: .cycleWindowFocus(1)),
-                               Keybind(keyCode: 33, modifiers: .hypr, action: .cycleWindowFocus(-1))])
-        XCTAssertEqual(binds.map(\.chordText), ["Hypr+]", "Hypr+["])
+        XCTAssertEqual(binds, [Keybind(keyCode: 30, modifiers: .superKey, action: .cycleWindowFocus(1)),
+                               Keybind(keyCode: 33, modifiers: .superKey, action: .cycleWindowFocus(-1))])
+        XCTAssertEqual(binds.map(\.chordText), ["SUPER+]", "SUPER+["])
     }
 
     func testRowTitles() {
-        XCTAssertEqual(Keybind(keyCode: 126, modifiers: .hypr, action: .cycleWindowFocus(1)).actionDescription(scratchpads: []),
+        XCTAssertEqual(Keybind(keyCode: 126, modifiers: .superKey, action: .cycleWindowFocus(1)).actionDescription(scratchpads: []),
                        "Focus Next Window")
-        XCTAssertEqual(Keybind(keyCode: 125, modifiers: .hypr, action: .cycleWindowFocus(-1)).actionDescription(scratchpads: []),
+        XCTAssertEqual(Keybind(keyCode: 125, modifiers: .superKey, action: .cycleWindowFocus(-1)).actionDescription(scratchpads: []),
                        "Focus Previous Window")
     }
 
@@ -182,9 +182,9 @@ final class FocusCycleTests: XCTestCase {
         XCTAssertEqual(vm.buildKeybind().action, .cycleWindowFocus(-1))
 
         let loaded = KeybindEditorViewModel()
-        loaded.load(Keybind(keyCode: 125, modifiers: .hypr, action: .cycleWindowFocus(-1)))
+        loaded.load(Keybind(keyCode: 125, modifiers: .superKey, action: .cycleWindowFocus(-1)))
         XCTAssertEqual(loaded.selectedAction, .focusPreviousWindow)
-        loaded.load(Keybind(keyCode: 126, modifiers: .hypr, action: .cycleWindowFocus(1)))
+        loaded.load(Keybind(keyCode: 126, modifiers: .superKey, action: .cycleWindowFocus(1)))
         XCTAssertEqual(loaded.selectedAction, .focusNextWindow)
     }
 }

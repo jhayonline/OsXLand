@@ -179,9 +179,9 @@ final class MoveAroundLessonTests: XCTestCase {
                       "practice blocked: the stage has the keys")
         XCTAssertTrue(StageSession.escAsksToLeave(screen: lesson, keyCode: 53, onStage: false, helperIsFront: true))
         XCTAssertFalse(StageSession.escAsksToLeave(screen: lesson, keyCode: 53, onStage: false, helperIsFront: false),
-                       "Hypr+K, Hypr+I or another app keep their Esc")
+                       "SUPER+K, SUPER+I or another app keep their Esc")
         XCTAssertFalse(StageSession.escAsksToLeave(screen: lesson, keyCode: 36, onStage: true, helperIsFront: false))
-        XCTAssertFalse(StageSession.escAsksToLeave(screen: .onboarding(.hyprKey), keyCode: 53,
+        XCTAssertFalse(StageSession.escAsksToLeave(screen: .onboarding(.superKey), keyCode: 53,
                                                     onStage: true, helperIsFront: false))
         XCTAssertFalse(StageSession.escAsksToLeave(screen: .tutorial(.finish), keyCode: 53,
                                                     onStage: true, helperIsFront: false))
@@ -205,11 +205,11 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertTrue(stage.leaveConfirmation.isAsking)
         stage.keepGoing()
         XCTAssertFalse(stage.leaveConfirmation.isAsking)
-        XCTAssertEqual(stage.screen, .tutorial(.hyprKey))
+        XCTAssertEqual(stage.screen, .tutorial(.superKey))
         stage.escPressed()
         stage.escPressed()
         XCTAssertFalse(stage.leaveConfirmation.isAsking, "Esc again keeps going")
-        XCTAssertEqual(stage.screen, .tutorial(.hyprKey))
+        XCTAssertEqual(stage.screen, .tutorial(.superKey))
         XCTAssertNil(TutorialResume.load(stage.resumeDefaults))
     }
 
@@ -241,8 +241,8 @@ final class MoveAroundLessonTests: XCTestCase {
         resumed.finishTutorial()
         XCTAssertNil(TutorialResume.load(defaults))
 
-        XCTAssertEqual(StageSession.tutorial(resume: nil).screen, .tutorial(.hyprKey))
-        XCTAssertEqual(StageSession.tutorial(resume: .finish).screen, .tutorial(.hyprKey), "never at the finish")
+        XCTAssertEqual(StageSession.tutorial(resume: nil).screen, .tutorial(.superKey))
+        XCTAssertEqual(StageSession.tutorial(resume: .finish).screen, .tutorial(.superKey), "never at the finish")
         XCTAssertNil(StageSession.tutorial(resume: nil).cardActions.startOver)
     }
 
@@ -250,14 +250,14 @@ final class MoveAroundLessonTests: XCTestCase {
     // within the widest card, or the ⋯ row within it, also when asking to
     // leave and with Start over
     func testRowOneFitsTheCardForEveryLesson() {
-        let bind = Keybind(keyCode: 34, modifiers: .hypr, action: .showWindowRules)
+        let bind = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
         for lesson in TutorialLesson.allCases where lesson != .finish {
             let tasks = [BarTask(title: "A step", bind: bind, done: false, why: "Why it matters, in a short line."),
                          BarTask(title: "Another", bind: nil, done: false)]
             for startOver in [false, true] {
                 var actions = LessonCardActions()
                 if startOver { actions.startOver = {} }
-                let card = LessonBar(lesson: lesson, tasks: tasks, hyprKey: .capsLock, onExit: {}, onNext: {})
+                let card = LessonBar(lesson: lesson, tasks: tasks, superKey: .capsLock, onExit: {}, onNext: {})
                     .environment(\.lessonCardActions, actions)
                 let size = NSHostingView(rootView: card.fixedSize()).fittingSize
                 XCTAssertLessThanOrEqual(size.width, LessonBar.maxWidth + 0.5, "\(lesson) startOver=\(startOver)")
@@ -307,7 +307,7 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(opened, [4], "practice over, nothing reopens")
     }
 
-    // lesson 5: window 4 reopens floating, and Hypr+I starts on the tile row,
+    // lesson 5: window 4 reopens floating, and SUPER+I starts on the tile row,
     // only while the lesson runs
     func testLessonFiveReopensWindowFourFloatingAndPreselectsTile() {
         let host = FakeHost()
@@ -406,7 +406,7 @@ final class MoveAroundLessonTests: XCTestCase {
             default: stage.escPressed(); stage.leaveEarly()
             }
             XCTAssertEqual(practiceOverAtClose, true, exit)
-            XCTAssertGreaterThan(panelsClosedAtClose, 0, "Hypr+K or Hypr+I left open closes before the desk restore: \(exit)")
+            XCTAssertGreaterThan(panelsClosedAtClose, 0, "SUPER+K or SUPER+I left open closes before the desk restore: \(exit)")
         }
         // OsXLand quitting mid-lesson runs the same cleanup
         let host = FakeHost()
@@ -424,23 +424,23 @@ final class MoveAroundLessonTests: XCTestCase {
                       tasks: [BarTask(title: "Jump", bind: nil, done: done[0], why: "jump why"),
                               BarTask(title: "Open the key list", bind: nil, done: done[1], why: "list why"),
                               BarTask(title: "Search", bind: nil, done: done[2])],
-                      hyprKey: .capsLock, onExit: {}, onNext: {})
+                      superKey: .capsLock, onExit: {}, onNext: {})
         }
         XCTAssertEqual(card([false, false, false]).whyLine, "jump why")
         XCTAssertEqual(card([true, false, false]).whyLine, "list why")
         XCTAssertEqual(card([true, true, false]).whyLine, "lesson line", "a step without its own falls back")
         let blocked = LessonBar(lesson: .moveAround, why: "lesson line", tasks: [BarTask(title: "x", bind: nil, done: false, why: "step")],
-                                hyprKey: .capsLock, blocked: "no room", onExit: {}, onNext: {})
+                                superKey: .capsLock, blocked: "no room", onExit: {}, onNext: {})
         XCTAssertEqual(blocked.whyLine, "lesson line")
     }
 
     // compact: under 100 pt tall with a step, its keys and a two-line why
     func testTheCardStaysCompact() {
-        let bind = Keybind(keyCode: 34, modifiers: .hypr, action: .showWindowRules)
+        let bind = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
         let card = LessonBar(lesson: .fixWindow,
                              tasks: [BarTask(title: "Focus window 4, open its rules", bind: bind, done: false,
                                              why: "Window 4 floats when it should tile. A rule fixes the whole app.")],
-                             hyprKey: .capsLock, onExit: {}, onNext: {})
+                             superKey: .capsLock, onExit: {}, onNext: {})
         let size = NSHostingView(rootView: card).fittingSize
         XCTAssertEqual(size.width, LessonBar.width, accuracy: 1)
         XCTAssertLessThanOrEqual(size.height, 100)

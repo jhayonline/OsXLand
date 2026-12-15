@@ -350,7 +350,7 @@ final class TilingEngineMembershipTransactionTests: XCTestCase {
         XCTAssertTrue(engine.knownFixedSizeApps.isEmpty)
     }
 
-    /// live check, CARROT Weather: every Hypr+T on a window that keeps its
+    /// live check, CARROT Weather: every SUPER+T on a window that keeps its
     /// height resized and rolled back two slots. honoring its record, the
     /// toggle is refused before any write; an explicit second ask tries
     func testAHandTileHonoringAKeptLengthWritesNothing() {

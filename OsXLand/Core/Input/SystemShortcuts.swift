@@ -11,7 +11,7 @@
 
 import Carbon
 
-/// One macOS shortcut that is on. `modifiers` never holds `.hypr`.
+/// One macOS shortcut that is on. `modifiers` never holds `.superKey`.
 struct SystemShortcut: Equatable {
     let keyCode: UInt16
     let modifiers: ModifierFlags

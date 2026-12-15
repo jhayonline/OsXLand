@@ -1,27 +1,27 @@
-// What OsXLand does when a physical Caps Lock press never became Hypr:
+// What OsXLand does when a physical Caps Lock press never became SUPER:
 // one rate-limited log line that names the likely cause, a fix for the two
 // causes OsXLand owns (its tap turned off, its remap gone), and a notice
 // when the cause is secure input, which only the app holding it can end.
 
 import AppKit
 
-final class HyprMissResponder {
+final class SuperMissResponder {
     let notice = SecureInputNoticeController()
 
     /// Main thread.
-    func handle(_ miss: HyprMissWatch.Miss, hotkeys: HotkeyManager, hyprKey: HyprKey, enabled: Bool,
+    func handle(_ miss: SuperMissWatch.Miss, hotkeys: HotkeyManager, superKey: SuperKey, enabled: Bool,
                 osXLandButtonDown: Bool, menuTracking: Bool) {
         mainThreadOnly()
         let secure = SecureInputState.read()
         let tapEnabled = hotkeys.isTapEnabled
-        let remap = HyprRemapState.read(KeyRemapper.readUserKeyMapping())
-        let keyboardsWithout = HyprRemapState.keyboardsWithout(KeyRemapper.readKeyboardMappings())
+        let remap = SuperRemapState.read(KeyRemapper.readUserKeyMapping())
+        let keyboardsWithout = SuperRemapState.keyboardsWithout(KeyRemapper.readKeyboardMappings())
 
         if miss.log {
             let now = ProcessInfo.processInfo.systemUptime
             let click = HyprWindow.lastSyntheticClick
             let front = NSWorkspace.shared.frontmostApplication
-            let report = HyprMissReport(
+            let report = SuperMissReport(
                 miss: miss,
                 secureInput: secure,
                 tapEnabled: tapEnabled,
@@ -44,7 +44,7 @@ final class HyprMissResponder {
             hotkeys.reenableTapAfterMiss()
         }
         if remap != .present || !keyboardsWithout.isEmpty {
-            KeyRemapper.reassertHyprKey(hyprKey, enabled: enabled)
+            KeyRemapper.reassertSuperKey(superKey, enabled: enabled)
         }
 
         // macOS gives no tap any key while secure input is on. say so once

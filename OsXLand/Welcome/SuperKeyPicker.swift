@@ -1,13 +1,13 @@
-// Onboarding's second step: pick the Hypr key. Caps Lock is preselected and
+// Onboarding's second step: pick the SUPER key. Caps Lock is preselected and
 // recommended; the rest are Settings → Keys' fixed list. A pick writes
-// hyprKey at once, the same key Settings writes, so the try-it keycap and
+// superKey at once, the same key Settings writes, so the try-it keycap and
 // every later lesson use it.
 
 import SwiftUI
 
 // MARK: - notes
 
-extension HyprKey {
+extension SuperKey {
     /// One line under each choice: what the user gives up, where it matters.
     var onboardingNote: String {
         switch self {
@@ -30,14 +30,14 @@ extension HyprKey {
         }
     }
 
-    static let functionKeys: [HyprKey] = [.f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20]
+    static let functionKeys: [SuperKey] = [.f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20]
     var isFunctionKey: Bool { Self.functionKeys.contains(self) }
 }
 
 // MARK: - hold watcher
 
-/// Whether the Hypr key is down right now, for the try-it keycap.
-final class HyprKeyHoldWatcher: ObservableObject {
+/// Whether the SUPER key is down right now, for the try-it keycap.
+final class SuperKeyHoldWatcher: ObservableObject {
     @Published var held = false
     @Published var heldOnce = false
     private var observer: NSObjectProtocol?
@@ -45,7 +45,7 @@ final class HyprKeyHoldWatcher: ObservableObject {
     func start() {
         stop()
         observer = NotificationCenter.default.addObserver(
-            forName: .osXLandHyprKeyChanged, object: nil, queue: .main
+            forName: .osXLandSuperKeyChanged, object: nil, queue: .main
         ) { [weak self] note in
             guard let self, let down = note.userInfo?["down"] as? Bool else { return }
             self.held = down
@@ -62,23 +62,23 @@ final class HyprKeyHoldWatcher: ObservableObject {
 
 // MARK: - view
 
-struct HyprKeyPickerView: View {
+struct SuperKeyPickerView: View {
     @ObservedObject var config: UserConfig = .shared
-    @ObservedObject var watcher: HyprKeyHoldWatcher
+    @ObservedObject var watcher: SuperKeyHoldWatcher
     var completed: Set<OnboardingStep> = [.access]
     let onNext: () -> Void
 
     var body: some View {
         TutorialStage(
-            step: OnboardingStep.hyprKey,
+            step: OnboardingStep.superKey,
             completed: completed,
-            counter: OnboardingStep.hyprKey.counterLabel,
+            counter: OnboardingStep.superKey.counterLabel,
             note: "Change it any time in Settings → Keys",
             canContinue: true,
             next: StageAction(title: "Next: \(OnboardingStep.makeItYours.railLabel)", action: onNext)
         ) {
             VStack(spacing: 0) {
-                Text("Pick your Hypr key")
+                Text("Pick your SUPER key")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(TutorialStageColor.text)
                 Text("Every OsXLand shortcut is this key held down plus one more, like Shift.")
@@ -114,13 +114,13 @@ struct HyprKeyPickerView: View {
 
     /// The function keys share a row, picked by chip.
     private enum Row: Hashable {
-        case key(HyprKey)
+        case key(SuperKey)
         case functionKeys
     }
 
     private var rows: [Row] {
         var list: [Row] = []
-        for key in HyprKey.pickerChoices {
+        for key in SuperKey.pickerChoices {
             if key.isFunctionKey {
                 if !list.contains(.functionKeys) { list.append(.functionKeys) }
             } else {
@@ -132,8 +132,8 @@ struct HyprKeyPickerView: View {
 
     private func isPicked(_ row: Row) -> Bool {
         switch row {
-        case .key(let key): return config.hyprKey == key
-        case .functionKeys: return config.hyprKey.isFunctionKey
+        case .key(let key): return config.superKey == key
+        case .functionKeys: return config.superKey.isFunctionKey
         }
     }
 
@@ -148,12 +148,12 @@ struct HyprKeyPickerView: View {
     // the pick: an inset accent bar, a colored icon and heavier text
     private func keyRow(_ row: Row) -> some View {
         let picked = isPicked(row)
-        let note = row == .functionKeys ? HyprKey.f13.onboardingNote
+        let note = row == .functionKeys ? SuperKey.f13.onboardingNote
             : { if case .key(let key) = row { return key.onboardingNote }; return "" }()
         return Button {
             switch row {
-            case .key(let key): config.hyprKey = key
-            case .functionKeys: if !config.hyprKey.isFunctionKey { config.hyprKey = .f18 }
+            case .key(let key): config.superKey = key
+            case .functionKeys: if !config.superKey.isFunctionKey { config.superKey = .f18 }
             }
         } label: {
             HStack(alignment: .top, spacing: 9) {
@@ -199,9 +199,9 @@ struct HyprKeyPickerView: View {
 
     private var functionKeyChips: some View {
         HStack(spacing: 5) {
-            ForEach(HyprKey.functionKeys) { key in
-                let picked = config.hyprKey == key
-                Button { config.hyprKey = key } label: {
+            ForEach(SuperKey.functionKeys) { key in
+                let picked = config.superKey == key
+                Button { config.superKey = key } label: {
                     Text(key.displayName)
                         .font(.system(size: 10.5, weight: picked ? .semibold : .regular, design: .monospaced))
                         .foregroundStyle(picked ? TutorialStageColor.cyan : TutorialStageColor.quiet)
@@ -227,19 +227,19 @@ struct HyprKeyPickerView: View {
                 .foregroundStyle(TutorialStageColor.quiet)
 
             VStack(spacing: 10) {
-                LessonKeycap.cap(label: config.hyprKey.displayName.uppercased(),
+                LessonKeycap.cap(label: config.superKey.displayName.uppercased(),
                                  glyph: glyph, held: watcher.held,
                                  size: CGSize(width: 240, height: 84))
-                Text(watcher.held ? "Held" : watcher.heldOnce ? "Works. Let go." : "Hold \(config.hyprKey.displayName) to test it")
+                Text(watcher.held ? "Held" : watcher.heldOnce ? "Works. Let go." : "Hold \(config.superKey.displayName) to test it")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(watcher.held || watcher.heldOnce ? TutorialStageColor.cyan : TutorialStageColor.faint)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 18)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(config.hyprKey.displayName), \(watcher.held ? "held" : "not held")")
+            .accessibilityLabel("\(config.superKey.displayName), \(watcher.held ? "held" : "not held")")
 
-            if config.hyprKey == .capsLock {
+            if config.superKey == .capsLock {
                 Rectangle().fill(TutorialStageColor.line).frame(height: 1).padding(.vertical, 16)
                 doubleTapRow
             }
@@ -249,7 +249,7 @@ struct HyprKeyPickerView: View {
 
             Spacer(minLength: 0)
 
-            if let guidance = HyprKeySystemGuidance.forKey(config.hyprKey) {
+            if let guidance = SuperKeySystemGuidance.forKey(config.superKey) {
                 modifierKeysHelp(guidance).padding(.top, 16)
             }
         }
@@ -271,7 +271,7 @@ struct HyprKeyPickerView: View {
                         .font(.system(size: 11.5))
                         .foregroundStyle(TutorialStageColor.quiet)
                     Spacer(minLength: 8)
-                    StageChord(bind: example.1, hyprKey: config.hyprKey)
+                    StageChord(bind: example.1, superKey: config.superKey)
                 }
             }
         }
@@ -289,8 +289,8 @@ struct HyprKeyPickerView: View {
     }
 
     private var glyph: String? {
-        let badge = config.hyprKey.badgeLabel
-        return badge.lowercased() == config.hyprKey.displayName.lowercased() ? nil : badge
+        let badge = config.superKey.badgeLabel
+        return badge.lowercased() == config.superKey.displayName.lowercased() ? nil : badge
     }
 
     private var doubleTapRow: some View {
@@ -306,8 +306,8 @@ struct HyprKeyPickerView: View {
             }
             HStack(spacing: 6) {
                 ForEach([("On", true), ("Off", false)], id: \.0) { option in
-                    let picked = config.doubleTapHyprTogglesCapsLock == option.1
-                    Button { config.doubleTapHyprTogglesCapsLock = option.1 } label: {
+                    let picked = config.doubleTapSuperTogglesCapsLock == option.1
+                    Button { config.doubleTapSuperTogglesCapsLock = option.1 } label: {
                         Text(option.0)
                             .font(.system(size: 11.5, weight: picked ? .semibold : .regular))
                             .foregroundStyle(picked ? TutorialStageColor.cyan : TutorialStageColor.quiet)
@@ -325,13 +325,13 @@ struct HyprKeyPickerView: View {
         }
     }
 
-    private func modifierKeysHelp(_ guidance: HyprKeySystemGuidance) -> some View {
+    private func modifierKeysHelp(_ guidance: SuperKeySystemGuidance) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Holding it does nothing? \(guidance.title)")
                 .font(.system(size: 11))
                 .foregroundStyle(TutorialStageColor.quiet)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Open Modifier Keys") { HyprKeySystemGuidance.openKeyboardSettings() }
+            Button("Open Modifier Keys") { SuperKeySystemGuidance.openKeyboardSettings() }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(TutorialStageColor.cyan)

@@ -94,13 +94,13 @@ cat /tmp/osxland-ax.log
 
 `--check-input-monitoring` works the same way and prints the keyboard
 access check behind the physical Caps Lock read. It follows Accessibility;
-see [debugging.md](debugging.md#hypr-ended-early-after-a-control-shortcut-81).
+see [debugging.md](debugging.md#super-ended-early-after-a-control-shortcut-81).
 
 ## Previewing the overlays
 
 `--preview-overlays` shows every transient overlay with sample data in its
 real panel: the switch HUD (a number and a custom name), the fullscreen HUD, a
-saved and a failed status HUD, Hypr+K scrolled under a header, and the
+saved and a failed status HUD, SUPER+K scrolled under a header, and the
 workspace overview. It quits after 90 seconds. It starts no window manager,
 event tap, AX or tiling, and it only reads the config. It is not shut out by
 a running OsXLand. Quit the running OsXLand first anyway, or both menu bar

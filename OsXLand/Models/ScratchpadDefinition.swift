@@ -5,7 +5,7 @@
 // - its apps: `config.windowRules`, a rule whose workspace is its ID
 // - its key: `config.keybinds`, a `toggleCustomScratchpad(id)` bind
 //
-// Main (Hypr+S) is not listed here. It always exists.
+// Main (SUPER+S) is not listed here. It always exists.
 
 import Foundation
 

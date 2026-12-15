@@ -121,7 +121,7 @@ struct LessonBar: View {
     /// the line when no step has its own: a blocked lesson, all done
     var why: String = ""
     let tasks: [BarTask]
-    let hyprKey: HyprKey
+    let superKey: SuperKey
     /// why the lesson can't run; replaces the step, Skip still works
     var blocked: String? = nil
     /// a live state beside the dots, e.g. lesson 1's Capitals chip
@@ -204,7 +204,7 @@ struct LessonBar: View {
     static func rowOneFits(lesson: TutorialLesson, taskCount: Int) -> Bool {
         let bar = LessonBar(lesson: lesson,
                             tasks: Array(repeating: BarTask(title: "", bind: nil, done: false), count: taskCount),
-                            hyprKey: .capsLock, onExit: {}, onNext: {})
+                            superKey: .capsLock, onExit: {}, onNext: {})
         let room = maxWidth - 28
         func width(_ menu: Bool) -> CGFloat {
             NSHostingView(rootView: bar.headerRow(menu: menu).fixedSize()).fittingSize.width
@@ -280,7 +280,7 @@ struct LessonBar: View {
                 .layoutPriority(1)
             Spacer(minLength: 4)
             if let bind = task.bind {
-                StageChord(bind: bind, hyprKey: hyprKey)
+                StageChord(bind: bind, superKey: superKey)
             }
             // outside the label, so VoiceOver and AX can press it
             if let button = task.button {
@@ -366,7 +366,7 @@ struct MoveAroundLessonBar: View {
                         done: model.swapped,
                         why: "Swap moves the window itself, not just the focus."),
             ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }

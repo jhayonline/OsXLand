@@ -1,8 +1,8 @@
 import XCTest
 @testable import OsXLand
 
-// the hypr key lesson's checklist: what counts, in which order
-final class HyprKeyLessonModelTests: XCTestCase {
+// the super key lesson's checklist: what counts, in which order
+final class SuperKeyLessonModelTests: XCTestCase {
     private var dir: URL!
     private var config: UserConfig!
 
@@ -13,7 +13,7 @@ final class HyprKeyLessonModelTests: XCTestCase {
                                 monitorConfigURL: dir.appendingPathComponent("monitors.json"),
                                 iCloudRootURL: dir.appendingPathComponent("icloud"))
         config = UserConfig(store: store, iCloudSyncEnabled: false, showDockIcon: false, repairsOnLaunch: false)
-        config.hyprKey = .capsLock
+        config.superKey = .capsLock
     }
 
     override func tearDownWithError() throws {
@@ -21,8 +21,8 @@ final class HyprKeyLessonModelTests: XCTestCase {
     }
 
     func testCapsLockWithDoubleTapNeedsHoldThenOnThenOff() {
-        config.doubleTapHyprTogglesCapsLock = true
-        let model = HyprKeyLessonModel(config: config)
+        config.doubleTapSuperTogglesCapsLock = true
+        let model = SuperKeyLessonModel(config: config)
         XCTAssertEqual(model.taskCount, 3)
 
         model.heldOnce = true
@@ -39,16 +39,16 @@ final class HyprKeyLessonModelTests: XCTestCase {
     }
 
     func testTurningCapitalsOffBeforeOnDoesNotCount() {
-        config.doubleTapHyprTogglesCapsLock = true
-        let model = HyprKeyLessonModel(config: config)
+        config.doubleTapSuperTogglesCapsLock = true
+        let model = SuperKeyLessonModel(config: config)
         model.capsLockOn = true
         model.noteCapsLock(false)
         XCTAssertFalse(model.capsTurnedOff)
     }
 
     func testSkippingDoubleTapLeavesOnlyTheHold() {
-        config.doubleTapHyprTogglesCapsLock = true
-        let model = HyprKeyLessonModel(config: config)
+        config.doubleTapSuperTogglesCapsLock = true
+        let model = SuperKeyLessonModel(config: config)
         model.skipDoubleTap()
         XCTAssertEqual(model.taskCount, 1)
         model.heldOnce = true
@@ -56,16 +56,16 @@ final class HyprKeyLessonModelTests: XCTestCase {
     }
 
     func testDoubleTapOffTeachesOnlyTheHold() {
-        config.doubleTapHyprTogglesCapsLock = false
-        let model = HyprKeyLessonModel(config: config)
+        config.doubleTapSuperTogglesCapsLock = false
+        let model = SuperKeyLessonModel(config: config)
         XCTAssertEqual(model.taskCount, 1)
         model.heldOnce = true
         XCTAssertTrue(model.isDone)
     }
 
-    func testOtherHyprKeysTeachOnlyTheHold() {
-        config.hyprKey = .f18
-        let model = HyprKeyLessonModel(config: config)
+    func testOtherSuperKeysTeachOnlyTheHold() {
+        config.superKey = .f18
+        let model = SuperKeyLessonModel(config: config)
         XCTAssertFalse(model.teachesDoubleTap)
         XCTAssertEqual(model.taskCount, 1)
     }

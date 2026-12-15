@@ -21,7 +21,7 @@ final class TiledDragEventTests: XCTestCase {
                        CGPoint(x: 310, y: 420))
     }
 
-    // only Hypr swaps on a drag. holding Option at release is a plain drop
+    // only SUPER swaps on a drag. holding Option at release is a plain drop
     func testOptionDoesNotRequestSwapAtRelease() throws {
         let withOption = try makeEvent(type: .leftMouseUp, point: .zero, optionDown: true)
 

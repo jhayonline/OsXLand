@@ -16,8 +16,8 @@ final class StageSession: ObservableObject {
     @Published private(set) var onboardingDone: Set<OnboardingStep> = []
     @Published private(set) var lessonsDone: Set<TutorialLesson> = []
     let access = AccessStepModel()
-    let hyprKeyLesson = HyprKeyLessonModel()
-    let hyprKeyHold = HyprKeyHoldWatcher()
+    let superKeyLesson = SuperKeyLessonModel()
+    let superKeyHold = SuperKeyHoldWatcher()
     let practice: PracticeSession
     let moveAround: MoveAroundLessonModel
     let workspaces: WorkspacesLessonModel
@@ -46,7 +46,7 @@ final class StageSession: ObservableObject {
     var screenRecording: ScreenRecordingAccess = .shared
     private var screenRecordingWatch: AnyCancellable?
 
-    static let builtOnboarding: [OnboardingStep] = [.access, .hyprKey, .makeItYours]
+    static let builtOnboarding: [OnboardingStep] = [.access, .superKey, .makeItYours]
     static let builtLessons: [TutorialLesson] = TutorialLesson.allCases
     /// lessons done on the practice windows
     static let practiceLessons: Set<TutorialLesson> = [.moveAround, .workspaces, .floating, .fixWindow,
@@ -74,7 +74,7 @@ final class StageSession: ObservableObject {
         return session
     }
 
-    /// For a Mac that ran OsXLand before: just Access, never Hypr key or
+    /// For a Mac that ran OsXLand before: just Access, never SUPER key or
     /// Make it yours, so nothing the user set changes.
     static func accessOnly() -> StageSession {
         StageSession(screen: .onboarding(.access), accessOnly: true)
@@ -271,7 +271,7 @@ final class StageSession: ObservableObject {
 
     /// The part of `close` that must also run when OsXLand quits.
     func cleanUp() {
-        // the Hypr+K list or the Hypr+I rules a lesson opened go first, before
+        // the SUPER+K list or the SUPER+I rules a lesson opened go first, before
         // the practice ends and the desk goes back
         practice.closeOsXLandPanels()
         // back on the user's own workspace first: resuming re-tiles the
@@ -320,13 +320,13 @@ final class StageSession: ObservableObject {
         if case let .tutorial(lesson) = screen, let reason = practiceBlocked(lesson) {
             controller.showBar(LessonBar(lesson: lesson,
                                          why: "This lesson runs on practice windows, never on yours.",
-                                         tasks: [], hyprKey: UserConfig.shared.hyprKey, blocked: reason,
+                                         tasks: [], superKey: UserConfig.shared.superKey, blocked: reason,
                                          onExit: exit, onNext: next), onHeight: cardHeight, confirmation: leaveConfirmation, actions: cardActions)
             return
         }
         switch screen {
-        case .tutorial(.hyprKey): hyprKeyLesson.start()
-        case .onboarding(.hyprKey): hyprKeyHold.start()
+        case .tutorial(.superKey): superKeyLesson.start()
+        case .onboarding(.superKey): superKeyHold.start()
         case .tutorial(.moveAround):
             moveAround.start()
             controller.showBar(MoveAroundLessonBar(model: moveAround, onExit: exit, onNext: next), onHeight: cardHeight, confirmation: leaveConfirmation, actions: cardActions)
@@ -366,8 +366,8 @@ final class StageSession: ObservableObject {
     private var next: () -> Void { { [weak self] in self?.nextLesson() } }
 
     private func stopScreen() {
-        hyprKeyLesson.stop()
-        hyprKeyHold.stop()
+        superKeyLesson.stop()
+        superKeyHold.stop()
         moveAround.stop()
         lessonModels.forEach { $0.stop() }
         controller.hideBar()
@@ -376,7 +376,7 @@ final class StageSession: ObservableObject {
     /// Esc on a lesson asks "Leave the tutorial?" in the card while a
     /// practice window or the stage has the keys; Esc again keeps going.
     /// Onboarding and the finish have no Esc, and Esc in OsXLand's own
-    /// panels (Hypr+K, Hypr+I) or another app stays theirs.
+    /// panels (SUPER+K, SUPER+I) or another app stays theirs.
     static func escAsksToLeave(screen: StageScreen, keyCode: UInt16,
                                onStage: Bool, helperIsFront: Bool) -> Bool {
         guard keyCode == 53, case let .tutorial(lesson) = screen, lesson != .finish else { return false }
@@ -391,7 +391,7 @@ final class StageSession: ObservableObject {
     // The card never takes keys. A practice window's keys go to the helper,
     // seen here as global events; the stage's, while it's in front
     // (practice blocked, lesson 1), are local ones. While the stage covers
-    // the screen another app can still be active behind it, as after Hypr+K
+    // the screen another app can still be active behind it, as after SUPER+K
     // closes; its Esc is the tutorial's too.
     private func addEscMonitor() {
         if escMonitor == nil {
@@ -448,8 +448,8 @@ struct StageFlowView: View {
                            onNext: { session.nextOnboardingStep() },
                            nextTitle: session.accessOnly ? "Done" : "Next: \(nextOnboardingLabel)",
                            standalone: session.accessOnly)
-        case .onboarding(.hyprKey):
-            HyprKeyPickerView(watcher: session.hyprKeyHold,
+        case .onboarding(.superKey):
+            SuperKeyPickerView(watcher: session.superKeyHold,
                               completed: session.onboardingDone,
                               onNext: { session.nextOnboardingStep() })
         case .onboarding:
@@ -472,7 +472,7 @@ struct StageFlowView: View {
         case .tutorial(.finish):
             FinishView(completed: session.lessonsDone, onDone: { session.finishTutorial() })
         case .tutorial:
-            HyprKeyLessonView(model: session.hyprKeyLesson,
+            SuperKeyLessonView(model: session.superKeyLesson,
                               completed: session.lessonsDone,
                               leave: session.leaveConfirmation,
                               actions: session.cardActions,

@@ -132,7 +132,7 @@ final class WorkspaceOrchestrator {
     // the dedicated-workspace move tiles the window on the user's word
     var noteManualTile: (CGWindowID) -> Void = { _ in }
     var isScratchpadWindow: (CGWindowID) -> Bool = { _ in false }
-    /// The corner brackets shown while Hypr is held. Set by WindowManager.
+    /// The corner brackets shown while SUPER is held. Set by WindowManager.
     weak var focusBrackets: FocusBrackets?
 
     init(workspaceManager: WorkspaceManager,
@@ -485,7 +485,7 @@ final class WorkspaceOrchestrator {
         // is one, the cursor's screen otherwise (bad workspace number, or no
         // enabled screens at all).
         //
-        // this fires on the already-visible path too. pressing Hypr+3 while 3
+        // this fires on the already-visible path too. pressing SUPER+3 while 3
         // is up is a no-op for windows but still flashes the HUD — the flash is the answer to
         // "which workspace am I on".
         onWillSwitch(number, workspaceManager.homeScreenForWorkspace(number) ?? currentScreen)
@@ -587,7 +587,7 @@ final class WorkspaceOrchestrator {
         }
 
         noteDepartedFocus(hiding: result.toHide)
-        // the Hypr-held brackets and the focus border on an outgoing window
+        // the SUPER-held brackets and the focus border on an outgoing window
         // go now, with no fade. the retile and park below hold the main
         // thread, so they would sit on the old frame over the incoming
         // windows until the switch's focus draws them on the new pick
@@ -1687,7 +1687,7 @@ final class WorkspaceOrchestrator {
     /// left and right for side-by-side arrangements, up and down for
     /// stacked ones. Beeps and flashes when nothing lies that way.
     /// Delegates to `moveToWorkspace` so capacity checks, floater
-    /// handling, and focus follow all behave identically to `Hypr+Shift+N`.
+    /// handling, and focus follow all behave identically to `SUPER+Shift+N`.
     func moveWindowToMonitor(_ direction: Direction) {
         guard let focused = currentFocusedWindow(),
               let screen = displayManager.screen(for: focused) ?? displayManager.screens.first else {

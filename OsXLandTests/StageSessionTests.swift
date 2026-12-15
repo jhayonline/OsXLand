@@ -20,21 +20,21 @@ final class StageSessionTests: XCTestCase {
         XCTAssertNotEqual(session.screen, .onboarding(.access))
     }
 
-    func testOnboardingRunsAccessThenHyprKeyThenMakeItYours() {
+    func testOnboardingRunsAccessThenSuperKeyThenMakeItYours() {
         let session = StageSession.onboarding(accessGranted: false)
         session.nextOnboardingStep()
-        XCTAssertEqual(session.screen, .onboarding(.hyprKey))
+        XCTAssertEqual(session.screen, .onboarding(.superKey))
         XCTAssertFalse(session.canGoBack)
         session.nextOnboardingStep()
         XCTAssertEqual(session.screen, .onboarding(.makeItYours))
         XCTAssertTrue(session.canGoBack)
         session.previousOnboardingStep()
-        XCTAssertEqual(session.screen, .onboarding(.hyprKey))
+        XCTAssertEqual(session.screen, .onboarding(.superKey))
         session.close()
     }
 
-    func testEveryOfferedHyprKeyHasANote() {
-        for key in HyprKey.pickerChoices {
+    func testEveryOfferedSuperKeyHasANote() {
+        for key in SuperKey.pickerChoices {
             XCTAssertFalse(key.onboardingNote.isEmpty, "\(key)")
         }
     }
@@ -81,7 +81,7 @@ final class StageSessionTests: XCTestCase {
         session.onClose = { closed = true }
         session.finishOnboarding(takeTutorial: false)
         XCTAssertTrue(closed)
-        XCTAssertEqual(StageSession.tutorial().screen, .tutorial(.hyprKey))
+        XCTAssertEqual(StageSession.tutorial().screen, .tutorial(.superKey))
     }
 
     // MARK: keep floating windows in front

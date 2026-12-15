@@ -1,29 +1,29 @@
 // macOS remaps modifier keys in System Settings → Keyboard → Keyboard
 // Shortcuts… → Modifier Keys, before hidutil and before any CGEvent
-// exists. If the Hypr key is remapped there, OsXLand never sees it.
+// exists. If the SUPER key is remapped there, OsXLand never sees it.
 // This is the copy that tells the user to leave it alone.
 
 import AppKit
 import Foundation
 
-/// What the user must keep set in Modifier Keys for the chosen Hypr key
+/// What the user must keep set in Modifier Keys for the chosen SUPER key
 /// to reach OsXLand. `nil` when that pane cannot remap the key.
-struct HyprKeySystemGuidance: Equatable {
+struct SuperKeySystemGuidance: Equatable {
     let keyName: String
     let requiredAction: String
 
     // the pane only lists Caps Lock, Control, Option, Command (and Function
     // and Globe). shift, tab, backtick, backslash and F13–F20 are safe.
-    static func forKey(_ key: HyprKey) -> HyprKeySystemGuidance? {
+    static func forKey(_ key: SuperKey) -> SuperKeySystemGuidance? {
         switch key {
         case .capsLock:
-            return HyprKeySystemGuidance(keyName: "Caps Lock", requiredAction: "⇪ Caps Lock")
+            return SuperKeySystemGuidance(keyName: "Caps Lock", requiredAction: "⇪ Caps Lock")
         case .leftControl, .rightControl:
-            return HyprKeySystemGuidance(keyName: "Control", requiredAction: "⌃ Control")
+            return SuperKeySystemGuidance(keyName: "Control", requiredAction: "⌃ Control")
         case .leftOption, .rightOption:
-            return HyprKeySystemGuidance(keyName: "Option", requiredAction: "⌥ Option")
+            return SuperKeySystemGuidance(keyName: "Option", requiredAction: "⌥ Option")
         case .leftCommand, .rightCommand:
-            return HyprKeySystemGuidance(keyName: "Command", requiredAction: "⌘ Command")
+            return SuperKeySystemGuidance(keyName: "Command", requiredAction: "⌘ Command")
         case .tab, .grave, .backslash,
              .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
              .leftShift, .rightShift:

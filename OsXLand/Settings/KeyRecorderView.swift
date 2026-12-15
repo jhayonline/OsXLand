@@ -9,7 +9,7 @@ import SwiftUI
 /// bare modifier.
 struct KeyRecorderView: View {
     @Binding var keyCode: UInt16
-    @Binding var useHypr: Bool
+    @Binding var useSuper: Bool
     @Binding var useShift: Bool
     @Binding var useControl: Bool
     @Binding var useOption: Bool
@@ -23,7 +23,7 @@ struct KeyRecorderView: View {
         VStack(alignment: .leading, spacing: HyprSpacing.sm) {
             // modifier toggles
             HStack(spacing: HyprSpacing.xs + 2) {
-                ModifierToggle("hypr", isOn: $useHypr)
+                ModifierToggle("SUPER", isOn: $useSuper)
                 ModifierToggle("⌃ Ctrl",  isOn: $useControl)
                 ModifierToggle("⌥ Opt",   isOn: $useOption)
                 ModifierToggle("⇧ Shift", isOn: $useShift)
@@ -83,7 +83,7 @@ struct KeyRecorderView: View {
     }
 
     var currentModifiers: ModifierFlags {
-        .from(hypr: useHypr, shift: useShift, control: useControl, option: useOption, command: useCommand)
+        .from(superKey: useSuper, shift: useShift, control: useControl, option: useOption, command: useCommand)
     }
 
     private func setupKeyMonitor() {

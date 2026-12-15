@@ -5,7 +5,7 @@ import Combine
 struct RuntimeConfigState: Equatable {
     let enabled: Bool
     let keybinds: [Keybind]
-    let hyprKey: HyprKey
+    let superKey: SuperKey
     let gapSize: CGFloat
     let outerPadding: CGFloat
     let maxSplitsPerMonitor: [String: Int]
@@ -29,7 +29,7 @@ struct RuntimeConfigState: Equatable {
     let windowCornerRadius: CGFloat
     let scratchpadTileByDefault: Bool
     let scratchpadRegionInset: CGFloat
-    let doubleTapHyprTogglesCapsLock: Bool
+    let doubleTapSuperTogglesCapsLock: Bool
     /// apps that live in a custom scratchpad: bundle ID → scratchpad id.
     /// empty for a user with none, so main pins never reach the runtime
     let scratchpadHomes: [String: Int]
@@ -37,7 +37,7 @@ struct RuntimeConfigState: Equatable {
     let customScratchpadIDs: Set<Int>
 
     init(
-        enabled: Bool, keybinds: [Keybind], hyprKey: HyprKey,
+        enabled: Bool, keybinds: [Keybind], superKey: SuperKey,
         gapSize: CGFloat, outerPadding: CGFloat,
         maxSplitsPerMonitor: [String: Int], disabledMonitors: Set<String>,
         outerPaddingPerMonitor: [String: EdgePadding] = [:],
@@ -54,13 +54,13 @@ struct RuntimeConfigState: Equatable {
         dimInactiveWindows: Bool, dimIntensity: Double, chromeFadeDurationSec: Double,
         windowCornerRadius: CGFloat, scratchpadTileByDefault: Bool,
         scratchpadRegionInset: CGFloat,
-        doubleTapHyprTogglesCapsLock: Bool = UserConfigDefaults.doubleTapHyprTogglesCapsLock,
+        doubleTapSuperTogglesCapsLock: Bool = UserConfigDefaults.doubleTapSuperTogglesCapsLock,
         scratchpadHomes: [String: Int] = [:],
         customScratchpadIDs: Set<Int> = []
     ) {
         self.enabled = enabled
         self.keybinds = keybinds
-        self.hyprKey = hyprKey
+        self.superKey = superKey
         self.gapSize = gapSize
         self.outerPadding = outerPadding
         self.maxSplitsPerMonitor = maxSplitsPerMonitor
@@ -84,14 +84,14 @@ struct RuntimeConfigState: Equatable {
         self.windowCornerRadius = windowCornerRadius
         self.scratchpadTileByDefault = scratchpadTileByDefault
         self.scratchpadRegionInset = scratchpadRegionInset
-        self.doubleTapHyprTogglesCapsLock = doubleTapHyprTogglesCapsLock
+        self.doubleTapSuperTogglesCapsLock = doubleTapSuperTogglesCapsLock
         self.scratchpadHomes = scratchpadHomes
         self.customScratchpadIDs = customScratchpadIDs
     }
 
     init(_ config: UserConfig) {
         self.init(
-            enabled: config.enabled, keybinds: config.keybinds, hyprKey: config.hyprKey,
+            enabled: config.enabled, keybinds: config.keybinds, superKey: config.superKey,
             gapSize: config.gapSize, outerPadding: config.outerPadding,
             maxSplitsPerMonitor: config.maxSplitsPerMonitor,
             disabledMonitors: config.disabledMonitors,
@@ -114,7 +114,7 @@ struct RuntimeConfigState: Equatable {
             windowCornerRadius: config.windowCornerRadius,
             scratchpadTileByDefault: config.scratchpadTileByDefault,
             scratchpadRegionInset: config.scratchpadRegionInset,
-            doubleTapHyprTogglesCapsLock: config.doubleTapHyprTogglesCapsLock,
+            doubleTapSuperTogglesCapsLock: config.doubleTapSuperTogglesCapsLock,
             scratchpadHomes: Self.customHomes(config.windowRules),
             customScratchpadIDs: Set(config.scratchpads.map(\.id)))
     }
@@ -147,11 +147,11 @@ struct ChromeConfigChanges: OptionSet, Equatable {
 enum FocusBracketAppearanceUpdate {
     static func shouldShow(
         isRunning: Bool,
-        hyprHeld: Bool,
+        superHeld: Bool,
         style: FocusBracketStyle,
         isVisible: Bool
     ) -> Bool {
-        isRunning && hyprHeld && style != .off && !isVisible
+        isRunning && superHeld && style != .off && !isVisible
     }
 }
 
@@ -160,7 +160,7 @@ enum FocusBracketAppearanceUpdate {
 final class ConfigUpdateCoordinator {
     var onEnabled: (Bool) -> Void = { _ in }
     var onKeybinds: ([Keybind]) -> Void = { _ in }
-    var onHyprKey: (HyprKey) -> Void = { _ in }
+    var onSuperKey: (SuperKey) -> Void = { _ in }
     var onLayoutGeometry: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onMaximumSplits: ([String: Int]) -> Void = { _ in }
     var onDisabledMonitors: (Set<String>) -> Void = { _ in }
@@ -198,7 +198,7 @@ final class ConfigUpdateCoordinator {
 
         if next.enabled != previous.enabled { onEnabled(next.enabled) }
         if next.keybinds != previous.keybinds { onKeybinds(next.keybinds) }
-        if next.hyprKey != previous.hyprKey { onHyprKey(next.hyprKey) }
+        if next.superKey != previous.superKey { onSuperKey(next.superKey) }
         if next.gapSize != previous.gapSize || next.outerPadding != previous.outerPadding {
             onLayoutGeometry(next.gapSize, next.outerPadding)
         }
@@ -251,8 +251,8 @@ final class ConfigUpdateCoordinator {
         if next.scratchpadTileByDefault != previous.scratchpadTileByDefault {
             onScratchpadEntryMode(next.scratchpadTileByDefault)
         }
-        if next.doubleTapHyprTogglesCapsLock != previous.doubleTapHyprTogglesCapsLock {
-            onDoubleTapCapsLock(next.doubleTapHyprTogglesCapsLock)
+        if next.doubleTapSuperTogglesCapsLock != previous.doubleTapSuperTogglesCapsLock {
+            onDoubleTapCapsLock(next.doubleTapSuperTogglesCapsLock)
         }
         if next.scratchpadHomes != previous.scratchpadHomes
             || next.customScratchpadIDs != previous.customScratchpadIDs {

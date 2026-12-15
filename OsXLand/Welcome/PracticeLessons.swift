@@ -103,9 +103,9 @@ class PracticeLessonModel: ObservableObject {
     func chordText(_ match: (Action) -> Bool) -> String? {
         guard let bind = bind(match) else { return nil }
         let labels = bind.badgeLabels()
-        let rest = bind.modifiers.contains(.hypr) ? Array(labels.dropFirst()) : labels
+        let rest = bind.modifiers.contains(.superKey) ? Array(labels.dropFirst()) : labels
         let words = ["⌃": "Ctrl", "⌥": "Option", "⇧": "Shift", "⌘": "Cmd"]
-        return ([bind.modifiers.contains(.hypr) ? config.hyprKey.displayName : nil].compactMap { $0 }
+        return ([bind.modifiers.contains(.superKey) ? config.superKey.displayName : nil].compactMap { $0 }
                 + rest.map { words[$0] ?? $0 })
             .joined(separator: "+")
     }
@@ -170,7 +170,7 @@ struct WorkspacesLessonBar: View {
                         done: model.sent,
                         why: sendWhy),
             ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }
@@ -187,7 +187,7 @@ struct WorkspacesLessonBar: View {
 
 /// Lesson 4. With Keep floating windows in front on, floaters stay in front
 /// of the tile you click, so it's float two, click the tile, tile one back.
-/// Off, they tuck behind it, so bringing each back with Hypr+Shift+T comes
+/// Off, they tuck behind it, so bringing each back with SUPER+Shift+T comes
 /// before tiling one back.
 final class FloatingLessonModel: PracticeLessonModel {
     @Published var floatedTwo = false
@@ -199,7 +199,7 @@ final class FloatingLessonModel: PracticeLessonModel {
     static let windowsNeeded = [1, 2, 3]
 
     private var peak = 0
-    /// floaters focused by Hypr+Shift+T since the tile was clicked
+    /// floaters focused by SUPER+Shift+T since the tile was clicked
     private var forward: Set<Int> = []
     // without the helper, the keys count
     private var floatKeys = 0
@@ -311,18 +311,18 @@ struct FloatingLessonBar: View {
                 ? [
                     float,
                     BarTask(title: "Click the tiled window", bind: nil, done: model.clickedTile,
-                            why: "Or focus it with \(config.hyprKey.displayName)+arrows. The floating windows stay in front."),
+                            why: "Or focus it with \(config.superKey.displayName)+arrows. The floating windows stay in front."),
                     tileBack("Floaters stay in front of your tiles. If one ever gets lost, \(cycle) brings each one up."),
                 ]
                 : [
                     float,
                     BarTask(title: "Click the tiled window", bind: nil, done: model.clickedTile,
-                            why: "Or focus it with \(config.hyprKey.displayName)+arrows. Watch the floating windows."),
+                            why: "Or focus it with \(config.superKey.displayName)+arrows. Watch the floating windows."),
                     BarTask(title: "Bring them back", bind: model.bind { $0 == .focusFloating }, done: model.broughtBack,
                             why: "They tucked behind the tile you're in, not gone. This brings each one up."),
                     tileBack("Floaters stay in front while you use them. \(cycle) always finds them."),
                 ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }
@@ -380,7 +380,7 @@ struct FixWindowLessonBar: View {
                 BarTask(title: "Pick “Always tile OsXLand Practice”", bind: nil, done: model.fixed,
                         why: "It's already selected in the rules: press ↩."),
             ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }
@@ -423,7 +423,7 @@ struct MenuBarAndKeysLessonBar: View {
                 BarTask(title: "Search it for “float”", bind: nil, done: model.searched,
                         why: "Type to search. Esc closes the list."),
             ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }
@@ -493,7 +493,7 @@ struct PauseLessonBar: View {
     let onNext: () -> Void
 
     var body: some View {
-        let keyWorksPaused = config.hyprKey.keepsShortcutsWhilePaused
+        let keyWorksPaused = config.superKey.keepsShortcutsWhilePaused
         LessonBar(
             lesson: .pause,
             tasks: [
@@ -505,14 +505,14 @@ struct PauseLessonBar: View {
                             ? ("Resume Tiling", { model.resume() }) : nil,
                         why: keyWorksPaused ? "Every window stays where it was." : resumeWhy),
             ],
-            hyprKey: config.hyprKey,
+            superKey: config.superKey,
             onExit: onExit,
             onNext: onNext)
     }
 
     private var resumeWhy: String {
         let place = menuBarStyle == .hidden ? "Settings → General" : "the menu bar"
-        return "Paused, \(config.hyprKey.displayName) types normally. Resume here or from \(place)."
+        return "Paused, \(config.superKey.displayName) types normally. Resume here or from \(place)."
     }
 }
 
@@ -528,7 +528,7 @@ struct FinishView: View {
             step: TutorialLesson.finish,
             completed: completed,
             counter: TutorialLesson.finish.counterLabel,
-            note: "The tutorial is in the menu bar, \(config.hyprKey.displayName)+K and Settings → General",
+            note: "The tutorial is in the menu bar, \(config.superKey.displayName)+K and Settings → General",
             canContinue: true,
             next: StageAction(title: "Done", action: onDone)
         ) {
@@ -560,7 +560,7 @@ struct FinishView: View {
                             }
                             Spacer(minLength: 8)
                             if let bind = config.keybinds.first(where: { $0.action == item.action }) {
-                                StageChord(bind: bind, hyprKey: config.hyprKey)
+                                StageChord(bind: bind, superKey: config.superKey)
                             }
                         }
                         .padding(.vertical, 12)
@@ -575,7 +575,7 @@ struct FinishView: View {
                         .font(.system(size: 12.5))
                         .foregroundStyle(TutorialStageColor.quiet)
                     if let bind = config.keybinds.first(where: { $0.action == .showKeybinds }) {
-                        StageChord(bind: bind, hyprKey: config.hyprKey)
+                        StageChord(bind: bind, superKey: config.superKey)
                     }
                 }
                 .padding(.top, 18)

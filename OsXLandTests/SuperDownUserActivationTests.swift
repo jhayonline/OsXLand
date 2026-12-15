@@ -2,7 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// pins what a bare Hypr press does after the user brought a window forward
+// pins what a bare SUPER press does after the user brought a window forward
 // themselves (Cmd-Tab, a Dock click). the MacBook case: Messages on the
 // portrait screen, the cursor over Orca on the ultrawide. ensureFocus scoped
 // every candidate to the cursor's workspace, so the press focused Orca under
@@ -95,7 +95,7 @@ private final class ActivationRig {
     }
 }
 
-final class HyprDownUserActivationTests: XCTestCase {
+final class SuperDownUserActivationTests: XCTestCase {
     private var rig: ActivationRig!
     // messages and its sibling on the left screen, orca and its sibling on the right
     private var messages: HyprWindow!
@@ -121,7 +121,7 @@ final class HyprDownUserActivationTests: XCTestCase {
         rig.frontPID = messages.ownerPID
     }
 
-    func testHyprDownKeepsWindowActivatedOnTheOtherScreen() {
+    func testSuperDownKeepsWindowActivatedOnTheOtherScreen() {
         cmdTabToMessagesWithCursorOverOrca()
 
         rig.resolver.ensureFocus()
@@ -131,7 +131,7 @@ final class HyprDownUserActivationTests: XCTestCase {
         XCTAssertEqual(rig.bordered.last, messages.windowID)
     }
 
-    func testRepeatedHyprPressesKeepTheActivatedWindow() {
+    func testRepeatedSuperPressesKeepTheActivatedWindow() {
         cmdTabToMessagesWithCursorOverOrca()
 
         rig.resolver.ensureFocus()
@@ -165,7 +165,7 @@ final class HyprDownUserActivationTests: XCTestCase {
 
     func testHoldEndsWhenAnotherWindowTakesFocus() {
         cmdTabToMessagesWithCursorOverOrca()
-        // e.g. hover or a Hypr+arrow onto the sibling, then the cursor drifts back over orca
+        // e.g. hover or a SUPER+arrow onto the sibling, then the cursor drifts back over orca
         rig.focusController.recordFocus(leftSibling.windowID, reason: "test")
         XCTAssertNil(rig.focusController.userActivatedID)
 

@@ -44,7 +44,7 @@ struct AccessStepView: View {
     let onGrant: () -> Void
     let onQuit: () -> Void
     let onNext: () -> Void
-    var nextTitle = "Next: \(OnboardingStep.hyprKey.railLabel)"
+    var nextTitle = "Next: \(OnboardingStep.superKey.railLabel)"
     /// access alone, for a Mac that's already set up: no rail, no counter
     var standalone = false
 

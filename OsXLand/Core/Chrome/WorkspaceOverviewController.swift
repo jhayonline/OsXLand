@@ -217,7 +217,7 @@ final class WorkspaceOverviewController {
     }
 
     /// A trackpad swipe opens the overview on `screen` with `current`
-    /// selected. An overview already open (Hypr+O) gives way to this one.
+    /// selected. An overview already open (SUPER+O) gives way to this one.
     /// False when it didn't open.
     func beginSwipe(_ content: WorkspaceOverviewContent, on screen: NSScreen, current: Int) -> Bool {
         if isOpen { close() }

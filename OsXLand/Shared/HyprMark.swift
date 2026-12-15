@@ -2,7 +2,7 @@
 // needs no asset catalog. Geometry is lifted from the brand kit's
 // osxland-mark-h-*.svg: a magenta→cyan keycap with an etched H inside
 // four rounded focus brackets. Also the lockup (mark + "OsXLand") and
-// the "hypr" key chip.
+// the "SUPER" key chip.
 
 import SwiftUI
 
@@ -141,15 +141,15 @@ struct HyprStackedLockup: View {
     }
 }
 
-// MARK: - hypr key chip
+// MARK: - super key chip
 
-/// The Hypr modifier as a keycap: the mono word "hypr" in a cyan-tinted
+/// The SUPER modifier as a keycap: the mono word "SUPER" in a cyan-tinted
 /// chip, as on the website. Same metrics as `KeyChip` so rows line up.
-struct HyprKeyChip: View {
+struct SuperKeyChip: View {
     var fontSize: CGFloat = 13
 
     var body: some View {
-        Text("hypr")
+        Text("SUPER")
             .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
             .lineLimit(1)
             .fixedSize()
@@ -172,6 +172,6 @@ struct HyprKeyChip: View {
                     )
             )
             .foregroundStyle(Color.hyprCyan)
-            .accessibilityLabel("Hypr")
+            .accessibilityLabel("SUPER")
     }
 }

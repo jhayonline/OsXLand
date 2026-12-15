@@ -62,8 +62,8 @@ class UserConfig: ObservableObject {
     @Published var keepFloatingWindowsInFront: Bool {
         didSet { persistRuntimeChange() }
     }
-    /// Two quick taps of the Hypr key alone toggle Caps Lock. Off by default.
-    @Published var doubleTapHyprTogglesCapsLock: Bool {
+    /// Two quick taps of the SUPER key alone toggle Caps Lock. Off by default.
+    @Published var doubleTapSuperTogglesCapsLock: Bool {
         didSet { persistRuntimeChange() }
     }
     @Published var animateFocusIndicator: Bool {
@@ -72,7 +72,7 @@ class UserConfig: ObservableObject {
     @Published var mouseHoverPollHz: Int {
         didSet { persistRuntimeChange() }
     }
-    @Published var hyprKey: HyprKey {
+    @Published var superKey: SuperKey {
         didSet { persistRuntimeChange() }
     }
     @Published var excludedBundleIDs: Set<String> {
@@ -228,7 +228,7 @@ class UserConfig: ObservableObject {
     let floatingRulesEdited = PassthroughSubject<Void, Never>()
     /// The rules were replaced by a reload from disk (iCloud, Nix, a hand
     /// edit) or a reset. As before rules existed, that reaches new windows,
-    /// Hypr+T and Retile All, and moves nothing open.
+    /// SUPER+T and Retile All, and moves nothing open.
     let floatingRulesReloaded = PassthroughSubject<Void, Never>()
 
     // custom names for workspaces 1–10, keyed "1"…"10". display only:
@@ -386,10 +386,10 @@ class UserConfig: ObservableObject {
             self.swipeBetweenWorkspaces = saved.swipeBetweenWorkspaces ?? UserConfigDefaults.swipeBetweenWorkspaces
             self.swipeDirection = saved.swipeDirection ?? UserConfigDefaults.swipeDirection
             self.keepFloatingWindowsInFront = saved.keepFloatingWindowsInFront ?? UserConfigDefaults.keepFloatingWindowsInFront
-            self.doubleTapHyprTogglesCapsLock = saved.doubleTapHyprTogglesCapsLock ?? UserConfigDefaults.doubleTapHyprTogglesCapsLock
+            self.doubleTapSuperTogglesCapsLock = saved.doubleTapSuperTogglesCapsLock ?? UserConfigDefaults.doubleTapSuperTogglesCapsLock
             self.animateFocusIndicator = saved.animateFocusIndicator ?? UserConfigDefaults.animateFocusIndicator
             self.mouseHoverPollHz = saved.mouseHoverPollHz ?? UserConfigDefaults.mouseHoverPollHz
-            self.hyprKey = saved.hyprKey ?? UserConfigDefaults.hyprKey
+            self.superKey = saved.superKey ?? UserConfigDefaults.superKey
             self.excludedBundleIDs = Set(saved.excludedBundleIDs ?? Self.defaultExcludedBundleIDs)
             self.showMenuBarIndicator = saved.showMenuBarIndicator ?? UserConfigDefaults.showMenuBarIndicator
             self.overlayAppearance = saved.overlayAppearance ?? UserConfigDefaults.overlayAppearance
@@ -432,12 +432,12 @@ class UserConfig: ObservableObject {
             self.keepFloatingWindowsInFront = UserConfigDefaults.keepFloatingWindowsInFront
             // no config.json: a new install, or an upgrader who never changed
             // a setting and so never had one. only the new install gets it on
-            self.doubleTapHyprTogglesCapsLock = freshInstall
-                ? UserConfigDefaults.freshInstallDoubleTapHyprTogglesCapsLock
-                : UserConfigDefaults.doubleTapHyprTogglesCapsLock
+            self.doubleTapSuperTogglesCapsLock = freshInstall
+                ? UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
+                : UserConfigDefaults.doubleTapSuperTogglesCapsLock
             self.animateFocusIndicator = UserConfigDefaults.animateFocusIndicator
             self.mouseHoverPollHz = UserConfigDefaults.mouseHoverPollHz
-            self.hyprKey = UserConfigDefaults.hyprKey
+            self.superKey = UserConfigDefaults.superKey
             self.excludedBundleIDs = Set(Self.defaultExcludedBundleIDs)
             self.showMenuBarIndicator = UserConfigDefaults.showMenuBarIndicator
             self.overlayAppearance = UserConfigDefaults.overlayAppearance
@@ -524,7 +524,7 @@ class UserConfig: ObservableObject {
         let offered = saved.isEmpty ? nil : offered
         let toggleMigrated = ConfigMigration.migrateToggleFloating(saved: saved)
         let floatingMigrated = ConfigMigration.migrateFocusFloating(saved: toggleMigrated)
-        let saved = ConfigMigration.migrateHyprFToMaximize(saved: floatingMigrated, fromVersion: version)
+        let saved = ConfigMigration.migrateSuperFToMaximize(saved: floatingMigrated, fromVersion: version)
         let savedActions = Set(saved.map { "\($0.action)" })
         let takenChords = Set(saved.map { "\($0.modifiers.rawValue)-\($0.keyCode)" })
         var merged = saved
@@ -622,7 +622,7 @@ class UserConfig: ObservableObject {
             keybinds: keybinds, gapSize: gapSize,
             outerPadding: outerPadding, enabled: enabled,
             focusFollowsMouse: focusFollowsMouse,
-            hyprKey: hyprKey,
+            superKey: superKey,
             excludedBundleIDs: Array(excludedBundleIDs),
             showMenuBarIndicator: showMenuBarIndicator,
             overlayAppearance: overlayAppearance,
@@ -655,7 +655,7 @@ class UserConfig: ObservableObject {
             showNotch: showNotch,
             notchOpensOnHover: notchOpensOnHover,
             notchShowsScreenshots: notchShowsScreenshots,
-            doubleTapHyprTogglesCapsLock: doubleTapHyprTogglesCapsLock,
+            doubleTapSuperTogglesCapsLock: doubleTapSuperTogglesCapsLock,
             scratchpads: scratchpads.isEmpty ? nil : scratchpads,
             // every default has been offered once a load is done. names a
             // newer build added aren't kept: an older build drops their binds,
@@ -681,10 +681,10 @@ class UserConfig: ObservableObject {
         swipeDirection = UserConfigDefaults.swipeDirection
         keepFloatingWindowsInFront = UserConfigDefaults.keepFloatingWindowsInFront
         // a reset matches a new install
-        doubleTapHyprTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapHyprTogglesCapsLock
+        doubleTapSuperTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
         animateFocusIndicator = UserConfigDefaults.animateFocusIndicator
         mouseHoverPollHz = UserConfigDefaults.mouseHoverPollHz
-        hyprKey = UserConfigDefaults.hyprKey
+        superKey = UserConfigDefaults.superKey
         excludedBundleIDs = Set(Self.defaultExcludedBundleIDs)
         showMenuBarIndicator = UserConfigDefaults.showMenuBarIndicator
         overlayAppearance = UserConfigDefaults.overlayAppearance
@@ -730,12 +730,12 @@ class UserConfig: ObservableObject {
     // keep config.json.replaced first, like resetToDefaults. double tap goes
     // back on, as on a new install
     func resetKeybindsToDefaults() {
-        let doubleTap = UserConfigDefaults.freshInstallDoubleTapHyprTogglesCapsLock
+        let doubleTap = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
         let next = Self.keybindsAfterReset(keybinds)
-        guard keybinds != next || doubleTapHyprTogglesCapsLock != doubleTap,
+        guard keybinds != next || doubleTapSuperTogglesCapsLock != doubleTap,
               store.keepCopiesBeforeReset(includingMonitorConfig: false) else { return }
         keybinds = next
-        doubleTapHyprTogglesCapsLock = doubleTap
+        doubleTapSuperTogglesCapsLock = doubleTap
     }
 
     // the defaults, plus each scratchpad key on a chord no default uses. a
@@ -896,10 +896,10 @@ class UserConfig: ObservableObject {
         swipeBetweenWorkspaces = saved.swipeBetweenWorkspaces ?? UserConfigDefaults.swipeBetweenWorkspaces
         swipeDirection = saved.swipeDirection ?? UserConfigDefaults.swipeDirection
         keepFloatingWindowsInFront = saved.keepFloatingWindowsInFront ?? UserConfigDefaults.keepFloatingWindowsInFront
-        doubleTapHyprTogglesCapsLock = saved.doubleTapHyprTogglesCapsLock ?? UserConfigDefaults.doubleTapHyprTogglesCapsLock
+        doubleTapSuperTogglesCapsLock = saved.doubleTapSuperTogglesCapsLock ?? UserConfigDefaults.doubleTapSuperTogglesCapsLock
         animateFocusIndicator = saved.animateFocusIndicator ?? UserConfigDefaults.animateFocusIndicator
         mouseHoverPollHz = saved.mouseHoverPollHz ?? UserConfigDefaults.mouseHoverPollHz
-        hyprKey = saved.hyprKey ?? UserConfigDefaults.hyprKey
+        superKey = saved.superKey ?? UserConfigDefaults.superKey
         excludedBundleIDs = Set(saved.excludedBundleIDs ?? Self.defaultExcludedBundleIDs)
         showMenuBarIndicator = saved.showMenuBarIndicator ?? UserConfigDefaults.showMenuBarIndicator
         overlayAppearance = saved.overlayAppearance ?? UserConfigDefaults.overlayAppearance
@@ -964,7 +964,7 @@ extension SavedConfig {
             outerPadding: UserConfigDefaults.outerPadding,
             enabled: UserConfigDefaults.enabled,
             focusFollowsMouse: UserConfigDefaults.focusFollowsMouse,
-            hyprKey: UserConfigDefaults.hyprKey,
+            superKey: UserConfigDefaults.superKey,
             excludedBundleIDs: nil,
             showMenuBarIndicator: UserConfigDefaults.showMenuBarIndicator,
             overlayAppearance: UserConfigDefaults.overlayAppearance,
@@ -1097,7 +1097,7 @@ extension UserConfig {
     func scratchpadKeyConflict(_ id: Int, keyCode: UInt16, modifiers: ModifierFlags,
                                system: [SystemShortcut]?) -> KeyConflict? {
         KeyConflict.check(keyCode: keyCode, modifiers: modifiers, editing: scratchpadKey(id),
-                          binds: keybinds, system: system, hyprKey: hyprKey)
+                          binds: keybinds, system: system, superKey: superKey)
     }
 
     /// Moves the scratchpad's key to this chord: its first bind changes, or
@@ -1186,7 +1186,7 @@ struct DefaultKeysRestore: Equatable {
 
     var changesAnything: Bool { !added.isEmpty }
 
-    /// "Focus Next Window (Hypr+]), Close Window (Hypr+W)". Past five it
+    /// "Focus Next Window (SUPER+]), Close Window (SUPER+W)". Past five it
     /// names four and counts the rest, so the dialog stays short
     var addedList: String {
         let names = added.map { "\($0.actionDescription) (\($0.chordText))" }
@@ -1195,7 +1195,7 @@ struct DefaultKeysRestore: Equatable {
     }
 
     /// One sentence per default left out, like "Focus Next Window wasn't
-    /// added: Hypr+] is used by Retile All Spaces." Empty when none were.
+    /// added: SUPER+] is used by Retile All Spaces." Empty when none were.
     var blockedText: String {
         blocked.map {
             "\($0.bind.actionDescription) wasn't added: \($0.bind.chordText) is used by \($0.holder.actionDescription)."

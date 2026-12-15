@@ -13,7 +13,7 @@ final class RunCommandKeybindTests: XCTestCase {
     }
 
     func testRowUsesTheLabelWhenThereIsOne() {
-        let bind = Keybind(keyCode: 1, modifiers: .hypr,
+        let bind = Keybind(keyCode: 1, modifiers: .superKey,
                            action: .runCommand(label: "  Screenshot  ",
                                                command: "/usr/sbin/screencapture -i"))
         XCTAssertEqual(bind.actionDescription, "Screenshot")
@@ -21,20 +21,20 @@ final class RunCommandKeybindTests: XCTestCase {
     }
 
     func testRowFallsBackToTheProgramBasename() {
-        let bind = Keybind(keyCode: 1, modifiers: .hypr,
+        let bind = Keybind(keyCode: 1, modifiers: .superKey,
                            action: .runCommand(label: "", command: "/usr/sbin/screencapture -i"))
         XCTAssertEqual(bind.actionDescription, "Run screencapture")
     }
 
     func testRowFallsBackAgainWhenTheCommandCannotBeParsed() {
-        let bind = Keybind(keyCode: 1, modifiers: .hypr,
+        let bind = Keybind(keyCode: 1, modifiers: .superKey,
                            action: .runCommand(label: "", command: #"   "unbalanced"#))
         XCTAssertEqual(bind.actionDescription, "Run command")
     }
 
     @MainActor
     func testEditorLoadsAndRebuildsARunCommandBind() {
-        let bind = Keybind(keyCode: 1, modifiers: [.hypr, .shift],
+        let bind = Keybind(keyCode: 1, modifiers: [.superKey, .shift],
                            action: .runCommand(label: "Screenshot",
                                                command: "/usr/bin/true -i"))
         let vm = KeybindEditorViewModel()

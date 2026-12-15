@@ -57,7 +57,7 @@ enum RuntimeVariant {
     }
 
     /// A Mac that ran OsXLand before is already set up: it has access, a
-    /// Hypr key and its settings. Any one sign counts: the old welcome's
+    /// SUPER key and its settings. Any one sign counts: the old welcome's
     /// `hasSeenOnboarding`, a `lastSeenVersion` from any earlier launch, or
     /// a config.json that was there when this launch loaded it.
     static func alreadyOnboarded(hasSeenOnboarding: Bool,

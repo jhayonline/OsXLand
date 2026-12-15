@@ -16,7 +16,7 @@ final class SettingsSearchIndexTests: XCTestCase {
 
     func testKeywordFindsTheSetting() {
         XCTAssertEqual(SettingsSearchIndex.matches("dock").first?.title, "Show in Dock")
-        XCTAssertTrue(SettingsSearchIndex.matches("caps").contains { $0.title == "Hypr key" })
+        XCTAssertTrue(SettingsSearchIndex.matches("caps").contains { $0.title == "SUPER key" })
     }
 
     func testEveryWordMustMatch() {

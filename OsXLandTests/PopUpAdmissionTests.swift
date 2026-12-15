@@ -245,7 +245,7 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertNil(P.reason(rule: nil, isSizeSettable: true), "a standard window still tiles")
     }
 
-    func testHyprTRefusesModalDialogsAndPalettesButNotAPlainDialog() {
+    func testSuperTRefusesModalDialogsAndPalettesButNotAPlainDialog() {
         typealias P = FloatingAdmissionPolicy
         let modal = HyprWindow.PopUp(subrole: "AXDialog", isModal: true, layer: 8)
         let modalInactive = HyprWindow.PopUp(subrole: "AXDialog", isModal: true, layer: 0)

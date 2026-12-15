@@ -2,7 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// issue #19, claim 2: an ordinary Hypr+Shift+N onto a workspace that is on
+// issue #19, claim 2: an ordinary SUPER+Shift+N onto a workspace that is on
 // screen on another display. the move reassigns the window and drops it from
 // the source tree first; the retile that follows is where the destination's
 // candidate fails, the way ghostty settled 1366x1136 against a 1394 target
@@ -505,7 +505,7 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
         XCTAssertEqual(rig.treeIDs(1, rig.dell), [115, 74])
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
 
-        // Hypr+Shift+2 takes it back, and the built-in refuses it once
+        // SUPER+Shift+2 takes it back, and the built-in refuses it once
         rig.trace.hopShortfall[74] = 258
         let mover = rig.windows[74]!
         rig.engine.removeWindow(mover, fromWorkspace: 1)
@@ -564,7 +564,7 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
 
 /// A window that crosses to a screen with a different backing scale. Its
 /// app redraws at the new scale while the attempt's calls queue behind it.
-/// On the MacBook every Hypr+Shift+N onto the 2x panel missed the 0.36 s
+/// On the MacBook every SUPER+Shift+N onto the 2x panel missed the 0.36 s
 /// budget with nothing read back, and the retry 250 ms later usually tiled.
 final class ScaleChangeArrivalTests: XCTestCase {
     /// Safari on the 1x DELL, sent to the built-in's empty workspace. Every

@@ -676,7 +676,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
         let monitorText = Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8)
         try monitorText.write(to: monitor)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        config.keybinds.append(Keybind(keyCode: 11, modifiers: .hypr,
+        config.keybinds.append(Keybind(keyCode: 11, modifiers: .superKey,
                                        action: .launchApp(bundleID: "com.apple.Safari")))
         let withLauncher = try Data(contentsOf: local)
 
@@ -688,7 +688,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(copy(local, "replaced"), withLauncher)
         XCTAssertNil(copy(monitor, "replaced"), "the keybind reset leaves the monitor file alone")
         XCTAssertEqual(config.gapSize, 23, "only the keybinds reset")
-        XCTAssertTrue(config.doubleTapHyprTogglesCapsLock, "double tap is on, as on a new install")
+        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock, "double tap is on, as on a new install")
     }
 
     // What's New and the notes promise every reset keeps a copy first
@@ -711,7 +711,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try good.write(to: local)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
         config.keybinds = Keybind.defaults
-        config.doubleTapHyprTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapHyprTogglesCapsLock
+        config.doubleTapSuperTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
         config.resetKeybindsToDefaults()
         XCTAssertNil(copy(local, "replaced"))
     }
@@ -730,7 +730,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
     func testKeybindResetStopsWhenTheCopyFails() throws {
         try good.write(to: local)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        let launcher = Keybind(keyCode: 11, modifiers: .hypr, action: .launchApp(bundleID: "com.apple.Safari"))
+        let launcher = Keybind(keyCode: 11, modifiers: .superKey, action: .launchApp(bundleID: "com.apple.Safari"))
         config.keybinds.append(launcher)
         let withLauncher = try Data(contentsOf: local)
         try makeCopyFailButSaveWork()
@@ -761,7 +761,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
     func testResetStopsWhenTheConfigWontOpen() throws {
         try good.write(to: local)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        let launcher = Keybind(keyCode: 11, modifiers: .hypr, action: .launchApp(bundleID: "com.apple.Safari"))
+        let launcher = Keybind(keyCode: 11, modifiers: .superKey, action: .launchApp(bundleID: "com.apple.Safari"))
         config.keybinds.append(launcher)
         try lock(local)
         defer { try? unlock(local) }

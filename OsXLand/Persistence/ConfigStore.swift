@@ -882,7 +882,7 @@ struct SavedConfig: Codable {
     let outerPadding: CGFloat
     let enabled: Bool
     let focusFollowsMouse: Bool?
-    let hyprKey: HyprKey?
+    let superKey: SuperKey?
     let excludedBundleIDs: [String]?
     let showMenuBarIndicator: Bool?
     var overlayAppearance: OverlayAppearance? = nil
@@ -919,7 +919,7 @@ struct SavedConfig: Codable {
     var showNotch: Bool? = nil
     var notchOpensOnHover: Bool? = nil
     var notchShowsScreenshots: Bool? = nil
-    var doubleTapHyprTogglesCapsLock: Bool? = nil
+    var doubleTapSuperTogglesCapsLock: Bool? = nil
     // custom scratchpads. nil when there are none, so a config without one
     // is written as before. an older build drops it on save; UserConfig
     // rebuilds the names from the rules and keybinds (ScratchpadConfig.reconcile)
@@ -951,7 +951,10 @@ extension SavedConfig {
 
     enum CodingKeys: String, CodingKey {
         case version, keybinds, gapSize, outerPadding, enabled
-        case focusFollowsMouse, hyprKey, excludedBundleIDs, showMenuBarIndicator, overlayAppearance
+        case focusFollowsMouse, excludedBundleIDs, showMenuBarIndicator, overlayAppearance
+        // the key was called Hypr when these were first saved; the names in
+        // config.json stay so every saved config keeps loading
+        case superKey = "hyprKey"
         case maxSplitsPerMonitor, disabledMonitors
         case showFocusBorder, focusBorderColorHex, floatingBorderColorHex
         case focusBracketStyle, focusBracketColorHex, focusBracketRadius, focusBracketThickness
@@ -971,7 +974,7 @@ extension SavedConfig {
         case showNotch
         case notchOpensOnHover
         case notchShowsScreenshots
-        case doubleTapHyprTogglesCapsLock
+        case doubleTapSuperTogglesCapsLock = "doubleTapHyprTogglesCapsLock"
         case scratchpads
         case offeredDefaultKeys
         case swipeBetweenWorkspaces
@@ -1008,8 +1011,8 @@ extension SavedConfig {
         self.outerPadding = try c.decode(CGFloat.self, forKey: .outerPadding)
         self.enabled = try c.decode(Bool.self, forKey: .enabled)
         self.focusFollowsMouse = Self.tolerant(c, .focusFollowsMouse)
-        // an unknown value, like a case a newer build added, is the default Hypr key
-        self.hyprKey = Self.tolerant(c, .hyprKey)
+        // an unknown value, like a case a newer build added, is the default SUPER key
+        self.superKey = Self.tolerant(c, .superKey)
         self.excludedBundleIDs = Self.tolerant(c, .excludedBundleIDs)
         self.showMenuBarIndicator = Self.tolerant(c, .showMenuBarIndicator)
         self.overlayAppearance = c.contains(.overlayAppearance)
@@ -1054,7 +1057,7 @@ extension SavedConfig {
         self.showNotch = Self.tolerant(c, .showNotch)
         self.notchOpensOnHover = Self.tolerant(c, .notchOpensOnHover)
         self.notchShowsScreenshots = Self.tolerant(c, .notchShowsScreenshots)
-        self.doubleTapHyprTogglesCapsLock = Self.tolerant(c, .doubleTapHyprTogglesCapsLock)
+        self.doubleTapSuperTogglesCapsLock = Self.tolerant(c, .doubleTapSuperTogglesCapsLock)
         self.scratchpads = Self.tolerantScratchpads(c)
         self.offeredDefaultKeys = Self.tolerant(c, .offeredDefaultKeys)
         self.swipeBetweenWorkspaces = Self.tolerant(c, .swipeBetweenWorkspaces)

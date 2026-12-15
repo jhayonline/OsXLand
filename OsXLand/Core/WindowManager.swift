@@ -64,8 +64,8 @@ class WindowManager {
     private(set) lazy var floatingRuleCommands = FloatingRuleCommands(config: config)
     let windowRulesOverlay = WindowRulesOverlayController()
     let failedTilePrompt = FailedTilePromptController()
-    // a physical Caps Lock press that never became Hypr
-    let hyprMisses = HyprMissResponder()
+    // a physical Caps Lock press that never became SUPER
+    let superMisses = SuperMissResponder()
     private let failedTilePolicy = FailedTilePromptPolicy(defaults: .standard)
     let swipeConflictNotice = SwipeConflictNoticeController()
     private let swipeConflictPolicy = SwipeConflictNoticePolicy(defaults: .standard)
@@ -207,10 +207,10 @@ class WindowManager {
         follow: { [weak self] ids in self?.followMovedWindows(ids) ?? [] },
         settle: { [weak self] in self?.settleMovedWindows() })
 
-    // true while the Hypr key is physically held. drives focusBrackets — when held,
-    // every focus change re-targets the brackets so they track Hypr+arrow even
+    // true while the SUPER key is physically held. drives focusBrackets — when held,
+    // every focus change re-targets the brackets so they track SUPER+arrow even
     // across workspace switches (which transiently hide the focus border).
-    private var hyprHeld = false
+    private var superHeld = false
 
     // bumped each time the dock activates; the watchdog closure compares against this
     // before clearing dockIsActive so re-activations cancel earlier pending clears.
@@ -249,7 +249,7 @@ class WindowManager {
     /// of it (#103); each arrival checks the remap like a wake does
     private lazy var keyboardArrivals = KeyboardArrivalWatcher { reason in
         hyprLog(.notice, .lifecycle, "\(reason) — checking the Caps Lock remap")
-        KeyRemapper.reassertHyprKey(UserConfig.shared.hyprKey, enabled: UserConfig.shared.enabled)
+        KeyRemapper.reassertSuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
     }
     /// Pending destroy notifications whose poll has not yet seen the close.
     private var destroyRecheck = DestroyRecheck()
@@ -405,7 +405,7 @@ class WindowManager {
         self.workspaceOrchestrator.noteAdmission = { [weak self] result in
             self?.admissionRecovery.note(result)
         }
-        // overview and keybind list open where the cursor is, like every hypr action
+        // overview and keybind list open where the cursor is, like every super action
         self.workspaceOverview.screenUnderCursor = { [weak self] in self?.displayManager.screenUnderCursor() }
         self.keybindOverlay.screenUnderCursor = { [weak self] in self?.displayManager.screenUnderCursor() }
         self.workspaceOverview.onSelectWorkspace = { [weak self] workspace in
@@ -558,17 +558,17 @@ class WindowManager {
             return wm.screenID(for: sa) == wm.screenID(for: sb)
         }
 
-        hotkeyManager.onHyprKeyDown = { [weak self] in
+        hotkeyManager.onSuperKeyDown = { [weak self] in
             guard let self, self.config.enabled else { return }
-            self.hyprHeld = true
+            self.superHeld = true
             let mousePressActive = self.mouseDragLifecycle.buttonDown
-            self.mouseDragLifecycle.noteHyprKeyDown()
-            // a latched Hypr turns the drop into a swap
+            self.mouseDragLifecycle.noteSuperKeyDown()
+            // a latched SUPER turns the drop into a swap
             self.tiledDrag.refreshPreview()
             // Do not repair focus while a mouse gesture is in flight. A stale
             // tracker can otherwise focus a fallback window and redirect the
-            // native title-bar drag when Hypr is pressed mid-gesture.
-            // Nor while a menu is open: a bare Hypr press must not close it.
+            // native title-bar drag when SUPER is pressed mid-gesture.
+            // Nor while a menu is open: a bare SUPER press must not close it.
             if !mousePressActive {
                 if self.mouseTracker.menuTracking {
                     hyprLog(.debug, .focus, "ensureFocus skipped: menu tracking")
@@ -579,23 +579,23 @@ class WindowManager {
                 }
             }
             // visual cue: corner brackets snap inward around the focused
-            // window so the user sees which window the next Hypr action
+            // window so the user sees which window the next SUPER action
             // will target. shown regardless of focus-border setting.
             self.showFocusBracketsForCurrentFocus()
-            NotificationCenter.default.post(name: .osXLandHyprKeyChanged, object: nil, userInfo: ["down": true])
+            NotificationCenter.default.post(name: .osXLandSuperKeyChanged, object: nil, userInfo: ["down": true])
         }
-        hotkeyManager.onHyprMiss = { [weak self] miss in
+        hotkeyManager.onSuperMiss = { [weak self] miss in
             guard let self else { return }
-            self.hyprMisses.handle(miss, hotkeys: self.hotkeyManager, hyprKey: self.config.hyprKey,
+            self.superMisses.handle(miss, hotkeys: self.hotkeyManager, superKey: self.config.superKey,
                                    enabled: self.config.enabled,
                                    osXLandButtonDown: self.mouseButtonDown,
                                    menuTracking: self.mouseTracker.menuTracking)
         }
-        hotkeyManager.onHyprKeyUp = { [weak self] in
-            self?.hyprHeld = false
+        hotkeyManager.onSuperKeyUp = { [weak self] in
+            self?.superHeld = false
             self?.focusBrackets.hide()
-            self?.reassertFocusBorderAfterHyprRelease()
-            NotificationCenter.default.post(name: .osXLandHyprKeyChanged, object: nil, userInfo: ["down": false])
+            self?.reassertFocusBorderAfterSuperRelease()
+            NotificationCenter.default.post(name: .osXLandSuperKeyChanged, object: nil, userInfo: ["down": false])
         }
 
         // wire up mouse tracker dependencies
@@ -651,7 +651,7 @@ class WindowManager {
             self?.retile(prepare: prepare)
         }
         floatingController.updateFocusBorder = { [weak self] w in
-            // a floater given focus here (Hypr+Shift+T) rises
+            // a floater given focus here (SUPER+Shift+T) rises
             self?.markFloaterOrderUnsettled(w.windowID, reason: "floater focus")
             self?.updateFocusBorder(for: w)
         }
@@ -679,7 +679,7 @@ class WindowManager {
                 source: self.displayManager.screen(containingMostOf: frame),
                 destination: self.displayManager.screen(containingMostOf: frame), usable: nil)
             hyprLog(.notice, .floating, FloatingFramePlacement.logLine(
-                windowID: w.windowID, reason: "float→tile refused, back to its frame before Hypr+T",
+                windowID: w.windowID, reason: "float→tile refused, back to its frame before SUPER+T",
                 from: w.frame, plan: plan))
             w.setFrame(frame)
         }
@@ -710,7 +710,7 @@ class WindowManager {
         // the restore must not lift the tile back over the floater it just raised
         floatingController.onRestack = { [weak self] in self?.scheduleRestackRefresh(after: 0.02) }
 
-        // hover, Hypr+Arrow and focus repair go through the router. newcomers
+        // hover, SUPER+Arrow and focus repair go through the router. newcomers
         // in admission recovery are drawn over the tiles like floaters, as in
         // clickFocusTarget, so they count as covers and not as tiles.
         tiledFocusRouter.raiseFloatersBeforeFocus = { [weak self] target in
@@ -758,7 +758,7 @@ class WindowManager {
         tiledDrag.pressPoint = { [weak self] in self?.mouseDownPointCG }
         tiledDrag.releaseRequestsSwap = { [weak self] in
             guard let self else { return false }
-            return self.mouseDragLifecycle.releaseRequestsSwap(hyprHeld: self.hyprHeld)
+            return self.mouseDragLifecycle.releaseRequestsSwap(superHeld: self.superHeld)
         }
         tiledDrag.visibleFloatingWindows = { [weak self] in self?.focusResolver.visibleFloatingWindows() ?? [] }
         // read at the press, just after notePressedFloater refreshed the list
@@ -849,7 +849,7 @@ class WindowManager {
         actionDispatcher.retileAll = { [weak self] in self?.retileAllRequested() }
         actionDispatcher.showWindowRules = { [weak self] in
             guard let self else { return }
-            // Hypr+I again closes it
+            // SUPER+I again closes it
             if self.windowRulesOverlay.isShowing {
                 self.windowRulesOverlay.close()
                 return
@@ -938,11 +938,11 @@ class WindowManager {
 
         configureStatusExport()
         configureLiveConfigUpdates()
-        hotkeyManager.updateHyprKey(config.hyprKey)
+        hotkeyManager.updateSuperKey(config.superKey)
         hotkeyManager.updateKeybinds(config.keybinds)
         hotkeyManager.start()
         hotkeyManager.updateTilingEnabled(config.enabled)
-        hotkeyManager.updateDoubleTapCapsLock(config.doubleTapHyprTogglesCapsLock)
+        hotkeyManager.updateDoubleTapCapsLock(config.doubleTapSuperTogglesCapsLock)
     }
 
     private func configureStatusExport() {
@@ -1036,7 +1036,7 @@ class WindowManager {
             guard let self else { return }
             self.hotkeyManager.updateTilingEnabled(enabled)
             // paused, Caps Lock goes back to being Caps Lock (#94)
-            KeyRemapper.applyHyprKey(self.config.hyprKey, enabled: enabled)
+            KeyRemapper.applySuperKey(self.config.superKey, enabled: enabled)
             if enabled && !self.isRunning {
                 hyprLog(.debug, .lifecycle, "config re-enabled, starting")
                 self.start()
@@ -1049,10 +1049,10 @@ class WindowManager {
             self?.hotkeyManager.updateKeybinds(binds)
             hyprLog(.debug, .lifecycle, "keybinds reloaded (\(binds.count) binds)")
         }
-        coordinator.onHyprKey = { [weak self] key in
+        coordinator.onSuperKey = { [weak self] key in
             // no remap for a key picked while paused; resume installs it
-            KeyRemapper.applyHyprKey(key, enabled: self?.config.enabled ?? true)
-            self?.hotkeyManager.updateHyprKey(key)
+            KeyRemapper.applySuperKey(key, enabled: self?.config.enabled ?? true)
+            self?.hotkeyManager.updateSuperKey(key)
         }
         coordinator.onLayoutGeometry = { [weak self] gap, padding in
             guard let self else { return }
@@ -1138,7 +1138,7 @@ class WindowManager {
                 length: state.focusBracketLength)
             if FocusBracketAppearanceUpdate.shouldShow(
                 isRunning: isRunning,
-                hyprHeld: hyprHeld,
+                superHeld: superHeld,
                 style: state.focusBracketStyle,
                 isVisible: focusBrackets.isVisible) {
                 showFocusBracketsForCurrentFocus()
@@ -1287,7 +1287,7 @@ class WindowManager {
         workspaceManager.disabledMonitors = config.disabledMonitors
         workspaceManager.workspaceMonitors = config.workspaceMonitors
         workspaceManager.workspaceMonitorsPerDisplaySet = config.workspaceMonitorsPerDisplaySet
-        hotkeyManager.updateHyprKey(config.hyprKey)
+        hotkeyManager.updateSuperKey(config.superKey)
         hotkeyManager.updateKeybinds(config.keybinds)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -1401,8 +1401,8 @@ class WindowManager {
         wsnc.addObserver(self, selector: #selector(appDidDeactivate(_:)),
                          name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
 
-        // sleep / wake / lock — any of these can drop the Hypr keyUp event
-        // without triggering tap-disabled, leaving hyprKeyDown stuck true.
+        // sleep / wake / lock — any of these can drop the SUPER keyUp event
+        // without triggering tap-disabled, leaving superKeyDown stuck true.
         wsnc.addObserver(self, selector: #selector(systemInterruption(_:)),
                          name: NSWorkspace.didWakeNotification, object: nil)
         wsnc.addObserver(self, selector: #selector(systemInterruption(_:)),
@@ -1476,7 +1476,7 @@ class WindowManager {
         // keepPauseShortcut false is the quit
         statusExporter.clear(quitting: !keepPauseShortcut)
         isRunning = false
-        hyprHeld = false
+        superHeld = false
         focusBrackets.hide()
         admissionRecovery.cancelAll(reason: "stop")
         minimaRevalidation.cancelAll(reason: "stop")
@@ -1606,7 +1606,7 @@ class WindowManager {
             if !Self.isOwnSyntheticEvent(event) {
                 self.universalControl.notePress(at: ProcessInfo.processInfo.systemUptime)
             }
-            self.mouseDragLifecycle.beginPress(hyprHeld: self.hyprHeld)
+            self.mouseDragLifecycle.beginPress(superHeld: self.superHeld)
             self.stalePress.reset()
             self.mouseDownFloatingWindowID = 0
             self.mouseDownFloatingFrame = nil
@@ -1640,7 +1640,7 @@ class WindowManager {
             // a click on a menu item or panel of the frontmost app is not a click
             // on the window under it.
             let hit = self.mouseTracker.hitTest(at: downCG, maxAge: 0)
-            if case .window = hit, !self.hyprHeld, !Self.isOwnSyntheticEvent(event) {
+            if case .window = hit, !self.superHeld, !Self.isOwnSyntheticEvent(event) {
                 self.showStandInsForPress(at: downCG)
             }
             if case .blocked = hit {
@@ -1649,9 +1649,9 @@ class WindowManager {
                 self.syncFocusTrackerToCursor(at: downNS, hit: hit)
             }
             // remember a real click on a window for the check at mouse-up.
-            // our own synthetic clicks and Hypr gestures do not count.
+            // our own synthetic clicks and SUPER gestures do not count.
             self.realClickInProgress = false
-            if case .window = hit, !self.hyprHeld, !Self.isOwnSyntheticEvent(event) {
+            if case .window = hit, !self.superHeld, !Self.isOwnSyntheticEvent(event) {
                 self.realClickInProgress = true
             }
             // scratchpad is quasimodal: a click outside every member dismisses
@@ -1668,7 +1668,7 @@ class WindowManager {
         // for the drag and comes back on mouseUp.
         mouseDragMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] event in
             guard let self = self else { return }
-            self.mouseDragLifecycle.observeDrag(hyprHeld: self.hyprHeld)
+            self.mouseDragLifecycle.observeDrag(superHeld: self.superHeld)
             self.tiledDrag.updateTiledDropPreview(event)
             self.dimDrag.update(cursorCG: self.displayManager.flippedY(NSEvent.mouseLocation))
             guard self.preDragFocusedID == 0 else { return }
@@ -1713,7 +1713,7 @@ class WindowManager {
                     event: event,
                     primaryHeight: primaryHeight,
                     sawDragEvent: isDrag,
-                    swapRequested: self.mouseDragLifecycle.releaseRequestsSwap(hyprHeld: self.hyprHeld))
+                    swapRequested: self.mouseDragLifecycle.releaseRequestsSwap(superHeld: self.superHeld))
                 self.tiledDrag.handleMouseUp(release)
                 // a click lifts the tile, which is fine: it has focus now. the tile
                 // that lost focus may still cover a floater, so check for that,
@@ -2056,12 +2056,12 @@ class WindowManager {
             dimmingOverlay.hideAll()
             return
         }
-        // brackets follow focus changes while Hypr is held (e.g. Hypr+arrow
+        // brackets follow focus changes while SUPER is held (e.g. SUPER+arrow
         // shifts focus mid-press, workspace switch hides the border).
         // the chrome goes where the window is drawn. some apps' AX frame
         // stops updating (onScreenFrame)
         let drawnFrame = window.onScreenFrame()
-        if hyprHeld, let frame = drawnFrame {
+        if superHeld, let frame = drawnFrame {
             focusBrackets.applyAppearance(
                 style: config.focusBracketStyle,
                 color: focusMarkColor(for: window.windowID),
@@ -2113,21 +2113,21 @@ class WindowManager {
         focusBrackets.show(around: frame, windowID: fid)
     }
 
-    /// Re-show the focus border on the tracked window after the Hypr key is
+    /// Re-show the focus border on the tracked window after the SUPER key is
     /// released. macOS may have re-raised other windows during the chord
     /// (e.g. when the chord triggered an app activation); this re-asserts
     /// the floating-border z-order and refreshes the mask for the focused
     /// window. Runs at 0.05s and 0.25s to catch both fast and slow OS
     /// re-raise paths.
-    private func reassertFocusBorderAfterHyprRelease() {
-        // cache-based: this fires on every Hypr release and previously ran
+    private func reassertFocusBorderAfterSuperRelease() {
+        // cache-based: this fires on every SUPER release and previously ran
         // up to three full-desktop enumerations (one here + two delayed
         // reasserts). the border geometry comes from live frame reads of
         // cached windows either way. corners mode re-masks its floater outlines
         // here too; the focused-border reassert below needs borders.
         guard isRunning, config.enabled, floaterMarks != .none else { return }
         refreshFloatingBorders()
-        guard Self.permitsHyprReleaseReassert(
+        guard Self.permitsSuperReleaseReassert(
             isRunning: isRunning,
             enabled: config.enabled,
             showFocusBorder: config.showFocusBorder) else { return }
@@ -2136,7 +2136,7 @@ class WindowManager {
               stateCache.floatingWindowIDs.contains(tid) else { return }
 
         func reassert() {
-            guard Self.permitsHyprReleaseReassert(
+            guard Self.permitsSuperReleaseReassert(
                 isRunning: isRunning,
                 enabled: config.enabled,
                 showFocusBorder: config.showFocusBorder) else { return }
@@ -2155,7 +2155,7 @@ class WindowManager {
         }
     }
 
-    static func permitsHyprReleaseReassert(
+    static func permitsSuperReleaseReassert(
         isRunning: Bool,
         enabled: Bool,
         showFocusBorder: Bool
@@ -2652,7 +2652,7 @@ class WindowManager {
     /// 5. Distribute and tile.
     ///
     /// Called from the first `start()` in a process after the initial
-    /// AX-settle delay, from "Retile All" (menu and Hypr+R), and on
+    /// AX-settle delay, from "Retile All" (menu and SUPER+R), and on
     /// max-splits config changes. NOT called on a resume from Pause
     /// (`reconcileAfterResume`) or on screen parameter changes
     /// (`reconcileAfterDisplayChange`); both keep workspace assignments.
@@ -2885,7 +2885,7 @@ class WindowManager {
     ]
 
     /// The tutorial ended: OsXLand's own panels it may have opened close
-    /// with it (the Hypr+K list, the Hypr+I rules, the workspace overview).
+    /// with it (the SUPER+K list, the SUPER+I rules, the workspace overview).
     func closeOwnPanels() {
         keybindOverlay.close()
         windowRulesOverlay.close(restoringFocus: false)
@@ -2975,7 +2975,7 @@ class WindowManager {
         let windows = all.filter { keep.contains($0.windowID) }
         if !fullScreen.isEmpty { hyprLog(.notice, .lifecycle, "tutorial desk: leaving \(fullScreen.count) full-screen window(s) alone") }
         if !touched.isEmpty { hyprLog(.notice, .lifecycle, "tutorial desk: leaving \(touched.count) window(s) the user moved") }
-        // a tiled window that floats now (Hypr+R pushed it onto a full
+        // a tiled window that floats now (SUPER+R pushed it onto a full
         // workspace, where it floated in place) tiles again, so the restore
         // can put it back in its tree
         let savedFloaters = Set(saved.floaters.map(\.window.id))
@@ -3492,7 +3492,7 @@ class WindowManager {
             focusBorder.updatePosition(frame)
             refreshFloatingBorders(windows: allWindows, listed: listed)
         }
-        // brackets follow the same window if visible (Hypr held during retile)
+        // brackets follow the same window if visible (SUPER held during retile)
         if focusBrackets.isVisible, let bid = focusBrackets.trackedWindowID,
            let w = stateCache.cachedWindows[bid], let frame = w.onScreenFrame(listed: listed) {
             focusBrackets.updatePosition(frame)
@@ -3677,7 +3677,7 @@ class WindowManager {
     }
 
     /// Live overview: new windows, closes, moves and retiles show up while
-    /// Hypr+O is open. No-op (and no AX walk) while it is closed.
+    /// SUPER+O is open. No-op (and no AX walk) while it is closed.
     private func refreshWorkspaceOverview(windows: [HyprWindow]? = nil) {
         // the switch, the poll and the position cache all end here, so a
         // status bar hears of every change the overview would show
@@ -3773,7 +3773,7 @@ class WindowManager {
         let current = workspaceManager.workspaceForScreen(screen)
         let target = SwipeRing.target(ring: statusPresenter.workspaceOverviewRing(), current: current, steps: steps)
         guard target != current else { return }
-        // a Hypr+O overview gives way, as it does to a swipe's own
+        // a SUPER+O overview gives way, as it does to a swipe's own
         if workspaceOverview.isOpen { workspaceOverview.close() }
         performUserAction(.switchWorkspace(target))
     }
@@ -4443,7 +4443,7 @@ class WindowManager {
     /// The user activated an app whose window is already on screen (Cmd-Tab
     /// or a Dock click on the same workspace). macOS made one of its windows
     /// key; OsXLand's focus and border go there too. Nothing else adopted
-    /// it, so the border, the dim and the next Hypr+arrow stayed on the tile
+    /// it, so the border, the dim and the next SUPER+arrow stayed on the tile
     /// the user left (issue #123). An app slow to report its key window is
     /// asked once more.
     private func adoptUserActivation(_ app: NSRunningApplication, keyID: CGWindowID?,
@@ -4635,19 +4635,19 @@ class WindowManager {
     ]
 
     /// Wake / lock / unlock / session-change. Any of these can drop an
-    /// in-flight Hypr keyUp without triggering tap-disabled. Reset hotkey
+    /// in-flight SUPER keyUp without triggering tap-disabled. Reset hotkey
     /// state so the next regular keystroke isn't packed with a phantom
-    /// Hypr modifier (the "sticky Caps Lock" bug from a different angle).
+    /// SUPER modifier (the "sticky Caps Lock" bug from a different angle).
     @objc private func systemInterruption(_ notification: Notification) {
         hyprLog(.notice, .hotkey, "system interruption (\(notification.name.rawValue)) — resetting hotkey state")
         lastSystemInterruptionAt = Date()
         hotkeyManager.resetTrackingAfterTapInterruption()
         // the Caps Lock remap is shared with every other OsXLand that ran
-        // since; one that quit took it with it, and the Hypr key was a
+        // since; one that quit took it with it, and the SUPER key was a
         // plain Caps Lock until the next launch. asked when the user comes
         // back, not when the session goes away
         if Self.remapRecheckNotifications.contains(notification.name.rawValue) {
-            KeyRemapper.reassertHyprKey(UserConfig.shared.hyprKey, enabled: UserConfig.shared.enabled)
+            KeyRemapper.reassertSuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         }
         // also clear stuck dock flag and menu-tracking flag — sleep dialogs
         // and screen lock can leave either stale.
@@ -4846,7 +4846,7 @@ class WindowManager {
     }
 
     /// Handler for Retile All: the `.osXLandRetileAll` notification posted
-    /// from the menu bar and the `retileAll` keybind (Hypr+R).
+    /// from the menu bar and the `retileAll` keybind (SUPER+R).
     /// The float and tile rules changed: re-apply the difference to the
     /// open windows. Paused, nothing moves; the next start classifies every
     /// window under the new rules anyway.

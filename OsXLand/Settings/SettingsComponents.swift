@@ -537,7 +537,7 @@ extension ButtonStyle where Self == SettingsButtonStyle {
     static var settingsDestructive: SettingsButtonStyle { SettingsButtonStyle(kind: .destructive) }
 }
 
-/// "Pause or resume with [hypr][P]" under a row, from the user's own bind.
+/// "Pause or resume with [super][P]" under a row, from the user's own bind.
 /// With no bind it says so: "Pause or resume: no key set. Add one in Keys."
 /// `lead` is the phrase before "with", like "Pause or resume".
 struct ShortcutHint: View {
@@ -567,8 +567,8 @@ struct ShortcutHint: View {
                 // light key caps, so the chord reads as a hint, not a control
                 HStack(spacing: 3) {
                     let labels = bind.badgeLabels()
-                    if bind.modifiers.contains(.hypr) { HyprKeyChip(fontSize: 9.5) }
-                    ForEach(Array(labels.dropFirst(bind.modifiers.contains(.hypr) ? 1 : 0).enumerated()),
+                    if bind.modifiers.contains(.superKey) { SuperKeyChip(fontSize: 9.5) }
+                    ForEach(Array(labels.dropFirst(bind.modifiers.contains(.superKey) ? 1 : 0).enumerated()),
                             id: \.offset) { _, label in
                         KeyChip(label, fontSize: 9.5, onGlass: true)
                     }

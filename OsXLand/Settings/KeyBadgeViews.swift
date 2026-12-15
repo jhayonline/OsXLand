@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// Renders a keybind's chord as a row of chip-styled key badges
-/// (Hypr, modifiers, key). The Hypr modifier is always the "hypr" chip,
+/// (SUPER, modifiers, key). The SUPER modifier is always the "SUPER" chip,
 /// whatever physical key the user picked.
 struct KeybadgeView: View {
     let bind: Keybind
@@ -14,12 +14,12 @@ struct KeybadgeView: View {
 
     private var otherLabels: [String] {
         let labels = bind.badgeLabels()
-        return bind.modifiers.contains(.hypr) ? Array(labels.dropFirst()) : labels
+        return bind.modifiers.contains(.superKey) ? Array(labels.dropFirst()) : labels
     }
 
     var body: some View {
         HStack(spacing: 3) {
-            if bind.modifiers.contains(.hypr) { HyprKeyChip(fontSize: fontSize) }
+            if bind.modifiers.contains(.superKey) { SuperKeyChip(fontSize: fontSize) }
             ForEach(Array(otherLabels.enumerated()), id: \.offset) { _, label in
                 KeyChip(label, fontSize: fontSize, onGlass: softKeys)
             }

@@ -1629,12 +1629,12 @@ final class FloatToTileRejectionMessageTests: XCTestCase {
     // the try-anyway hint names the user's own bind, or says there is none
     func testTheTryAnywayHintUsesTheLiveChord() {
         let fixed = FixedSize(bundleID: nil, axis: .width, length: 445)
-        XCTAssertEqual(FloatToTileRejectionMessage.text(for: .keepsFixedSize(fixed), toggleChord: "Hypr+Shift+F"),
-                       "It keeps its width at 445. Hypr+Shift+F again to try anyway")
+        XCTAssertEqual(FloatToTileRejectionMessage.text(for: .keepsFixedSize(fixed), toggleChord: "SUPER+Shift+F"),
+                       "It keeps its width at 445. SUPER+Shift+F again to try anyway")
         XCTAssertEqual(FloatToTileRejectionMessage.text(for: .keepsFixedSize(fixed), toggleChord: nil),
                        "It keeps its width at 445. No key set for Toggle Floating")
-        let bind = Keybind(keyCode: 17, modifiers: [.hypr], action: .toggleFloating)
-        XCTAssertEqual(bind.chordText, "Hypr+T")
+        let bind = Keybind(keyCode: 17, modifiers: [.superKey], action: .toggleFloating)
+        XCTAssertEqual(bind.chordText, "SUPER+T")
     }
 }
 
@@ -1783,7 +1783,7 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         XCTAssertEqual(restores, [], "focus was not the tile's to give back")
     }
 
-    func testHyprFocusChangeInvalidatesQueuedRestoreIncludingABA() {
+    func testSuperFocusChangeInvalidatesQueuedRestoreIncludingABA() {
         let (controller, _, _, focus) = makeController(tiledPID: 100, floatingPID: 200)
         var restores: [CGWindowID] = []
         var queued: (() -> Void)?
@@ -2283,7 +2283,7 @@ private final class PrimaryRecoveryScreen: SyntheticScreen {
 /// gap its neighbour should grow into. Seen live on 2026-10-30: the grow
 /// came back with an AX error, the pass rolled the neighbour back to its
 /// half, and nothing laid the key out again until a workspace switch or
-/// Hypr+R. The engine has to say the key was vacated, so the recovery can
+/// SUPER+R. The engine has to say the key was vacated, so the recovery can
 /// lay it out again, and an accepted pass has to fill the gap.
 final class VacatedKeyEngineTests: XCTestCase {
 

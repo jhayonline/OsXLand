@@ -336,7 +336,7 @@ final class TileAttemptChromeTests: XCTestCase {
         XCTAssertFalse(other.border || other.brackets)
     }
 
-    // Hypr+T again while the last refusal's red flash is still up: the flash
+    // SUPER+T again while the last refusal's red flash is still up: the flash
     // would sit on the old spot while the window tries its slots
     func testARedFlashOnThatWindowGoesToo() {
         XCTAssertTrue(TileAttemptChrome.clearing(7, borderTrackedID: nil, bracketsTrackedID: nil,

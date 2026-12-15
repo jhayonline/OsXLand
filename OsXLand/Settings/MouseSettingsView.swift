@@ -1,5 +1,5 @@
 // "Mouse" section of Settings: focus follows mouse, hover speed, the cursor
-// on workspace switches, the trackpad swipe and the Hypr+drag gesture.
+// on workspace switches, the trackpad swipe and the SUPER+drag gesture.
 
 import SwiftUI
 
@@ -100,10 +100,10 @@ struct MouseSettingsView: View {
                 trackpad = .current()
             }
             SettingsRow("Swap tiles by dragging", icon: "hand.draw",
-                        subtitle: "Hold Hypr and drag a tile by its title bar onto another, on any display.",
+                        subtitle: "Hold SUPER and drag a tile by its title bar onto another, on any display.",
                         divider: false) {
                 HStack(spacing: 3) {
-                    HyprKeyChip(fontSize: 10)
+                    SuperKeyChip(fontSize: 10)
                     KeyChip("drag", fontSize: 10, onGlass: true)
                 }
             }

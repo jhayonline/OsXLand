@@ -5,7 +5,7 @@ desktop environment: Hyprland-style tiling plus a dynamic notch. Upstream histor
 carried over; OsXLand is diverging with its own UI.
 
 Tiling window manager for macOS, inspired by Hyprland. It is an unsandboxed Swift/SwiftUI menu
-bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The Hypr key is
+bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The SUPER key is
 Caps Lock by default (remapped to F18 through `hidutil`). It has BSP dwindle tiling, 10
 workspaces with home monitors, scratchpad layers (a main one and custom ones with their own key),
 and multi-monitor support.
@@ -22,9 +22,9 @@ and multi-monitor support.
   one. Config decoding drops only the bad keybind. Schema changes need a `ConfigMigration` step
   and `KeybindDecoderToleranceTests` updates.
 - Ghost windows (closed while the app keeps running) keep their workspace. User-facing
-  emptiness (menu bar, Hypr+F) ignores all hidden windows. Admission and move capacity ignore
+  emptiness (menu bar, SUPER+F) ignores all hidden windows. Admission and move capacity ignore
   only hidden minus reserved. Suspect ghosts first on any occupancy bug.
-- With Caps Lock as the Hypr key, macOS Modifier Keys settings must leave Caps Lock as
+- With Caps Lock as the SUPER key, macOS Modifier Keys settings must leave Caps Lock as
   "⇪ Caps Lock". Never advise "No Action"; it makes the key invisible to OsXLand.
 - Keep the red shake error feedback (`FocusBorder.flashError`).
 - Never launch through the Xcode debugger. Accessibility is not granted there.

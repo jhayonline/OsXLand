@@ -88,7 +88,7 @@ comes back with the next write after tiling resumes.
   does not hold the focused window (say an empty one), no window is marked
   `focused`. The Compact menu bar badge uses the same rule
   (`StatusSnapshot.focusedScreenIndex`).
-- `scratchpad` and `scratchpadVisible` are the main scratchpad (Hypr+S).
+- `scratchpad` and `scratchpadVisible` are the main scratchpad (SUPER+S).
   `scratchpads` lists the custom ones in Settings order, each with its
   `visible` flag and its windows. It is left out when there are none.
   `focused` counts a window in whichever layer is up.
@@ -119,7 +119,7 @@ later updates or OsXLand back. Its output goes to `/dev/null`.
 Opened with `open -g` so the bar keeps focus. Each takes a whole number
 1–10. Anything else is ignored.
 
-- `osxland://workspace?n=4` switches to workspace 4, as Hypr+4 does.
+- `osxland://workspace?n=4` switches to workspace 4, as SUPER+4 does.
 - `osxland://focus?workspace=4` switches to workspace 4 and focuses a window
   there. Opened again while a window of workspace 4 has focus, it focuses the
   next window of that workspace, wrapping. Right after a switch to another

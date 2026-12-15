@@ -1096,7 +1096,7 @@ the next small move focused that window by hover (`ffm-topmost`) and
 raised it over the pop-up.
 `user-activation` and `ensureFocus-frontApp` are the user bringing a
 window forward (Cmd-Tab, a Dock click). That focus holds on any screen
-until another window is recorded. A bare Hypr press then logs
+until another window is recorded. A bare SUPER press then logs
 `router focus: wid=<that window> reason=ensureFocus` and no transition,
 never `ensureFocus-tiled` for the tile under the cursor on the other
 monitor.
@@ -1195,7 +1195,7 @@ element: look for `AX window unbound` lines that keep repeating for the id.
 
 `raiseBehind` skips floaters of the focused tile's own app. Safari can reorder
 sibling windows when focus returns to a tile, so raising a same-app floater
-fights the selected tile. Cross-app raising and explicit Hypr+Shift+T remain
+fights the selected tile. Cross-app raising and explicit SUPER+Shift+T remain
 available. Hover can select a visible topmost floater by its window ID. A
 delayed restore must still refer to the current, visible, known tiled focus
 target, and does not run during menu tracking or scratchpad display.
@@ -1208,7 +1208,7 @@ nothing stay silent. Correlate these with `ffm-topmost-floating`, ordinary
 
 Live acceptance requires two overlapping Safari windows, one tiled and one
 floating after admission refusal. Hover each exposed window in turn, move
-to another app, then press Hypr+Shift+T. Check exact AX window identity and stable
+to another app, then press SUPER+Shift+T. Check exact AX window identity and stable
 z-order as well as the visible result; unit tests cannot establish macOS AX
 behavior. Keep existing logs before restarting the app.
 
@@ -1222,7 +1222,7 @@ With "Keep floating windows in front" on, the raises described below are off and
 stand-ins keep covered floaters visible instead (see the next section).
 
 Tried on 2026-11-22 and not shipped: keeping floaters that float on their own (fixed
-size, a float rule, Never tile) above tiles. Skipping the lift on hover and Hypr+Arrow
+size, a float rule, Never tile) above tiles. Skipping the lift on hover and SUPER+Arrow
 lost to app activation, which brought the tile above the floater anyway. Re-raising a
 same-app floater after a click kept it on top, but the keys stayed on the floater.
 
@@ -1237,7 +1237,7 @@ How it works:
 - `WindowStacking` reads the window list. An open popup is a window of the frontmost
   app at layer 101 or above (below the screen saver). Hover focus,
   `refocusUnderCursor`, both raises, the focus invariant and the focus repair on a bare
-  Hypr press all stand down while one is open. A popup-level window open longer than
+  SUPER press all stand down while one is open. A popup-level window open longer than
   30 s is treated as part of its app and stops counting. A raised window of the
   frontmost app under the pointer (a menu, a floating panel) is never hit-tested
   through, unless it is click-through: when the window server would give a click there
@@ -1245,7 +1245,7 @@ How it works:
   display-sized window at layer 26 that takes no mouse, and it froze hover and left the
   focus tracker stale on clicks while Dia was in front. Other apps' high windows are
   still skipped, so a click-through overlay does not freeze focus.
-- `TiledFocusRouter` handles hover, Hypr+Arrow, Hypr keydown, the focus invariant and
+- `TiledFocusRouter` handles hover, SUPER+Arrow, SUPER keydown, the focus invariant and
   the focus repair. It calls `raiseFloatersBeforeFocus`, then the usual focus, which
   lifts the target. Order matters. A floater under the old tile goes up first, so it
   moves straight from over that tile to under the new one and never shows over the
@@ -1296,7 +1296,7 @@ Log lines, all at notice level:
 | `raise behind restore: wid=<id> (front moved <pid> → <pid>)` | floating | the floater's app still had the front, so it went back |
 | `raise behind restore skipped: popup wid=<id> layer=<n>` | floating | a menu opened meanwhile, so focus stayed where it was |
 | `focus invariant skipped: popup …` | focus | the invariant held off |
-| `ensureFocus skipped: popup …` | focus | a bare Hypr press left the menu open |
+| `ensureFocus skipped: popup …` | focus | a bare SUPER press left the menu open |
 
 Floating-level floaters. AppKit puts a floating panel (a Quick Look preview, an
 inspector) at the floating level, CG layer 3, while its app is active, and drops it to
@@ -1321,7 +1321,7 @@ panels, no streams and no mouse-down tap.
 **The panel goes up before the tile rises, never after.** Every way a tile can rise has a
 hook that runs first:
 
-- OsXLand's own focus (hover, refocus under the cursor, Hypr+Arrow, the focus invariant)
+- OsXLand's own focus (hover, refocus under the cursor, SUPER+Arrow, the focus invariant)
   goes through `TiledFocusRouter`, whose `raiseFloatersBeforeFocus` hook now puts up the
   stand-ins of the floaters the tile overlaps first (`trigger=pre-raise`). On macOS 27 the
   tile rises from `focusViaSyntheticClick`, 20 to 110 ms after the focus starts; the panel
@@ -1352,7 +1352,7 @@ a rounded front window. `refreshFloaterChrome` applies the cuts from one fresh w
 read and stacks the panels back to front: back picture, back outline, front picture, front
 outline. A stand-in never goes over a floater that is really on top; where a picture is cut
 for a real window in front, a click passes through to that window. A floater changing place
-(a press on it, a focus, Hypr+Shift+T, a hand-off) and the real floaters it overlaps cut each
+(a press on it, a focus, SUPER+Shift+T, a hand-off) and the real floaters it overlaps cut each
 other until the window list shows where it landed (`floater order unsettled` / `settled` in
 the log), so no frame draws the old order or the new one ahead of the windows.
 
@@ -1595,9 +1595,9 @@ occlusion masks and the dim's carves are cut again 0.12 s after the last
 move. A drag reads the list on every drag event; a mouse-up reads it once
 more, since the last event can land a step behind the window.
 
-A Hypr+T tile attempt on a floater blocks the main thread while the window
+A SUPER+T tile attempt on a floater blocks the main thread while the window
 tries its slots. Its outline, the border or brackets on it, the dim, and a
-red flash still up from the last refused Hypr+T on it go before the attempt
+red flash still up from the last refused SUPER+T on it go before the attempt
 and come back on the frames it settles on (`TileAttemptChrome`). The
 scratchpad scrim stays: it has no carves. The red flash for a refusal is
 drawn on the window-list frame and follows the window like the outline does,
@@ -1614,7 +1614,7 @@ and the log has:
 ```
 
 Any other refused attempt puts the floater back on the frame the window list
-had for it before Hypr+T, past a screen edge too. The verified layout's own
+had for it before SUPER+T, past a screen edge too. The verified layout's own
 rollback leaves a newcomer whose original lies off the screen where its slot
 put it, and a later slot try reads that as its original, so without this the
 floater came back resized and moved. The window list can lag the attempt's
@@ -1623,7 +1623,7 @@ rollback writes size before position and stops at a refused size, which left
 a moved window at the slot's corner. The write logs:
 
 ```
-[notice] [floating] floating frame write: wid=<id> reason=float→tile refused, back to its frame before Hypr+T from=… to=…
+[notice] [floating] floating frame write: wid=<id> reason=float→tile refused, back to its frame before SUPER+T from=… to=…
 ```
 
 If an outline still lags, check that the app took the move subscriptions.
@@ -1955,7 +1955,7 @@ whose end notification never came also ends on a stop, on the 12-hour cap,
 on any bound hotkey firing, or on anything that goes through
 `handleAction`: a workspace button or the Keybinds or Workspace overview
 row in the menu-bar menu, or choosing a workspace in the overview. A bare
-Hypr press does not end it, and neither does choosing a window in the
+SUPER press does not end it, and neither does choosing a window in the
 overview.
 
 The admission recovery's own 250 ms retry waits for the span too. A retry
@@ -1996,7 +1996,7 @@ way, with `source=hiddenRestore`.
 
 With every display off or unplugged (a closed laptop with nothing attached),
 `DisplayManager.screenUnderCursor()` returns nil and its callers do nothing:
-the focus catch-all after a poll, Hypr+Tab, cycling floaters, new-window
+the focus catch-all after a poll, SUPER+Tab, cycling floaters, new-window
 placement on the cursor's monitor, and workspace switches. Only a switch
 logs it, `[notice] [workspace]`:
 
@@ -2263,7 +2263,7 @@ AX walk within its budget again
 A new window whose size is not settable floats, and is asked again 0.5, 1.5
 and 3.5 s later. So does one whose app declares one fixed size, min equal to
 max on both axes (BetterTouchTool's About window, 1015x639), even though AX
-calls its size settable. Its line says `(declares one fixed size)`. Hypr+T,
+calls its size settable. Its line says `(declares one fixed size)`. SUPER+T,
 tile rules and maximize refuse it the same way. A new window often reads
 no limits for its first 100 ms or so, so one found that fast can still take
 one refused pass. The admission retry asks again and floats it where it is,
@@ -2385,7 +2385,7 @@ focusInDirection: held by modal 20546 — focusing the modal
 focusInDirection: 20539 held by modal 20546, which has the focus — nothing to do
 ```
 
-Hypr+T on a modal pop-up or a palette logs `float→tile refused up front:
+SUPER+T on a modal pop-up or a palette logs `float→tile refused up front:
 <id> (A modal dialog stays floating until it closes)` or `(This panel stays
 above other windows, so it stays floating)` at `[notice] [floating]`.
 
@@ -2404,7 +2404,7 @@ quick look panel gone: 812 (com.apple.finder) — forgotten with its floating st
 full-screen view, or a layer other than 0 or 3). `gone` means discovery
 forgot the panel instead of keeping it as a ghost. An admitted panel also
 logs `auto-float quick look preview` at `[debug] [discovery]` (file log
-only), and Hypr+T on it logs `float→tile refused: <id> is a quick look
+only), and SUPER+T on it logs `float→tile refused: <id> is a quick look
 preview` at `[notice] [floating]`.
 
 To learn what a preview reports on a new macOS, open one and read the file
@@ -2418,30 +2418,30 @@ If the panel shows up as `AX filter dropped` with some other subrole, the
 subrole changed; `WindowAdmissionFilter.quickLookSubrole` is the one value
 to update.
 
-### Hypr ended early after a Control shortcut (#81)
+### SUPER ended early after a Control shortcut (#81)
 
-With Caps Lock as the Hypr key, macOS sends an F18 release when Control
+With Caps Lock as the SUPER key, macOS sends an F18 release when Control
 comes up while Caps Lock is still held. `PhysicalKeyMonitor` reads the key
 itself and ignores that release (see "Physical Caps Lock read" in
-[architecture.md](architecture.md)). When the monitor isn't running, Hypr
+[architecture.md](architecture.md)). When the monitor isn't running, SUPER
 ends there and the next arrow is a plain arrow. All `[hotkey]`, `.notice`
 unless noted:
 
 ```
 physical key monitor started
 physical key monitor failed to open (0xe00002e2)
-physical key monitor stopped — Hypr key is Tab
+physical key monitor stopped — SUPER key is Tab
 physical key monitor stopped — keyboard access was revoked
-ignoring Hypr release — Caps Lock is still physically held
-Caps Lock physically released — ending Hypr
+ignoring SUPER release — Caps Lock is still physically held
+Caps Lock physically released — ending SUPER
 keyboard holding Caps Lock was removed — treating it as released
 physical Caps Lock down (held=true)          (.debug, every press)
 physical Caps Lock up (held=false)           (.debug, every press)
 ```
 
-An early end shows as `hypr ↑` right after a Control `flagsChanged`, with
-no "ignoring Hypr release" line before it. No "physical key monitor started"
-line since launch means the monitor isn't running: the Hypr key isn't Caps
+An early end shows as `super ↑` right after a Control `flagsChanged`, with
+no "ignoring SUPER release" line before it. No "physical key monitor started"
+line since launch means the monitor isn't running: the SUPER key isn't Caps
 Lock, or the keyboard access check said no. The open failure logs once per
 error code; the 5 s health check keeps retrying quietly. The launch line
 `Input Monitoring access=granted|denied|unknown` is `.debug` (`[lifecycle]`).
@@ -2508,20 +2508,20 @@ keyboard <name> (0x…) had its own UserKeyMapping that OsXLand
 
 `hidutil list --matching keyboard` maps a RegistryID to a product name.
 
-### Caps Lock went down but Hypr did nothing
+### Caps Lock went down but SUPER did nothing
 
 The keyboard reader saw the press, but the tap got no F18 for it. Since
-the missed-press check (see "Missed Hypr presses" in
+the missed-press check (see "Missed SUPER presses" in
 [architecture.md](architecture.md)), each such press logs, `.notice`,
 `[hotkey]`, at most once per 10 s:
 
 ```
-hypr miss: Caps Lock went down with no hypr ↓ within 150 ms (miss 1 of this run) —
+super miss: Caps Lock went down with no super ↓ within 150 ms (miss 1 of this run) —
   secureInput=on holder=SecureTest(96415) tap=enabled tapLastKey=9.10s ago
   mouse hid=up session=up osxland=up menuTracking=false lastSyntheticClick=never
   remap=present keyTaps=[SiriNCService(2220) session; Siri(1085) session] front=SecureTest(96415)
 secure input notice: SecureTest pid=96415 holds secure input
-hypr works again after 2 missed press(es) over 14.6s
+super works again after 2 missed press(es) over 14.6s
 ```
 
 Read it field by field:
@@ -2531,11 +2531,11 @@ Read it field by field:
   leave it on. The notice names the app. `ioreg -l -w 0 | grep
   SecureInputPID` names it from a shell too.
 - `tap=DISABLED`: the tap was off with no disable event. OsXLand turns it
-  back on and logs `missed Hypr press found event tap disabled`.
+  back on and logs `missed SUPER press found event tap disabled`.
 - `tapLastKey`: when the tap last saw any key. If it's old while the user
   was typing, the tap got nothing at all.
 - `mouse hid/session`: the window server's left button state. `osxland` is
-  OsXLand's own mouse-down state. None of them gates the Hypr path; they
+  OsXLand's own mouse-down state. None of them gates the SUPER path; they
   are there to spot a stuck press.
 - `lastSyntheticClick`: OsXLand's last `focusViaSyntheticClick`. It posts
   to the app's pid, so it never shows in the button state or in OsXLand's
@@ -2567,8 +2567,8 @@ types on. OsXLand then logs `debug: stand-in physical Caps Lock down`:
 ### Keys go nowhere after Universal Control
 
 The pointer came back from an iPad or another Mac, hover still moved the dim,
-but typing went nowhere and Hypr presses missed until a click. The
-`hypr miss` line said `front=Universal Control(<pid>)` and `tapLastKey` was
+but typing went nowhere and SUPER presses missed until a click. The
+`super miss` line said `front=Universal Control(<pid>)` and `tapLastKey` was
 old: no key reached the tap at all.
 
 It happens only after a click on the other device. A pointer that goes over
@@ -2742,7 +2742,7 @@ Pull with:
 - Workspace switches and moves — `category: workspace`.
 - Discovery diff results — `category: discovery`.
 - Hover and clicks — `category: mouse`.
-- The event tap and Hypr key — `category: hotkey`.
+- The event tap and SUPER key — `category: hotkey`.
 - Floating window operations — `category: floating`.
 - Border and error feedback — `category: border`.
 - Suppression registry decisions — `category: state`.

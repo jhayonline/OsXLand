@@ -1,5 +1,5 @@
-// Lesson 1: the Hypr key. The user holds it, then (with Caps Lock as the
-// Hypr key) taps it twice to turn capitals on and twice to turn them off.
+// Lesson 1: the SUPER key. The user holds it, then (with Caps Lock as the
+// SUPER key) taps it twice to turn capitals on and twice to turn them off.
 // Each task ticks itself off from the real key; nothing is clicked through.
 
 import SwiftUI
@@ -7,8 +7,8 @@ import CoreGraphics
 
 // MARK: - model
 
-final class HyprKeyLessonModel: ObservableObject {
-    @Published var hyprHeld = false
+final class SuperKeyLessonModel: ObservableObject {
+    @Published var superHeld = false
     @Published var heldOnce = false
     @Published var capsLockOn = false
     @Published var capsTurnedOn = false
@@ -24,10 +24,10 @@ final class HyprKeyLessonModel: ObservableObject {
         self.config = config
     }
 
-    /// The taps are practiced only with Caps Lock as the Hypr key and the
+    /// The taps are practiced only with Caps Lock as the SUPER key and the
     /// double tap on; onboarding is where the user chose that.
     var teachesDoubleTap: Bool {
-        config.hyprKey == .capsLock && config.doubleTapHyprTogglesCapsLock && !skippedDoubleTap
+        config.superKey == .capsLock && config.doubleTapSuperTogglesCapsLock && !skippedDoubleTap
     }
 
     /// what the card lists: the hold, then the two taps
@@ -40,17 +40,17 @@ final class HyprKeyLessonModel: ObservableObject {
 
     func skipDoubleTap() { skippedDoubleTap = true }
 
-    /// Live input: the Hypr key from the hotkey manager, Caps Lock from the
+    /// Live input: the SUPER key from the hotkey manager, Caps Lock from the
     /// session's modifier flags. The window controller calls this; previews
     /// and snapshot tests set the published state by hand instead.
     func start() {
         stop()
         capsLockOn = Self.readCapsLock()
         observers.append(NotificationCenter.default.addObserver(
-            forName: .osXLandHyprKeyChanged, object: nil, queue: .main
+            forName: .osXLandSuperKeyChanged, object: nil, queue: .main
         ) { [weak self] note in
             guard let self, let down = note.userInfo?["down"] as? Bool else { return }
-            self.hyprHeld = down
+            self.superHeld = down
             if down, !self.heldOnce { withAnimation(HyprMotion.snap) { self.heldOnce = true } }
         })
         // the double tap flips the lock state through IOHID, with no event
@@ -82,8 +82,8 @@ final class HyprKeyLessonModel: ObservableObject {
 
 // MARK: - view
 
-struct HyprKeyLessonView: View {
-    @ObservedObject var model: HyprKeyLessonModel
+struct SuperKeyLessonView: View {
+    @ObservedObject var model: SuperKeyLessonModel
     @ObservedObject var config: UserConfig = .shared
     var completed: Set<TutorialLesson> = []
     var leave = LeaveConfirmation()
@@ -93,18 +93,18 @@ struct HyprKeyLessonView: View {
 
     var body: some View {
         TutorialStage(
-            step: TutorialLesson.hyprKey,
+            step: TutorialLesson.superKey,
             completed: completed,
-            counter: TutorialLesson.hyprKey.counterLabel,
+            counter: TutorialLesson.superKey.counterLabel,
             progress: "\(model.tasksDone) of \(model.taskCount) done",
             canContinue: model.isDone,
             exit: StageAction(title: "Skip Tutorial", shortcut: .cancelAction, action: onExit),
             skip: StageAction(title: "Skip Lesson", action: onNext),
-            next: StageAction(title: TutorialLesson.hyprKey.nextTitle, action: onNext),
+            next: StageAction(title: TutorialLesson.superKey.nextTitle, action: onNext),
             bottomCard: AnyView(LeaveConfirmSwitch(confirmation: leave, actions: actions, content: card))
         ) {
             VStack(spacing: 0) {
-                Text("\(keyName) is your Hypr key")
+                Text("\(keyName) is your SUPER key")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(TutorialStageColor.text)
                 Text("Every OsXLand shortcut starts with it held down, like Shift. On its own it does nothing.")
@@ -114,15 +114,15 @@ struct HyprKeyLessonView: View {
                     .padding(.top, 8)
 
                 Group {
-                    if config.hyprKey == .capsLock {
-                        CapsLockCorner(held: model.hyprHeld)
+                    if config.superKey == .capsLock {
+                        CapsLockCorner(held: model.superHeld)
                     } else {
-                        LessonKeycap(label: keyName.uppercased(), glyph: glyph, held: model.hyprHeld)
+                        LessonKeycap(label: keyName.uppercased(), glyph: glyph, held: model.superHeld)
                     }
                 }
                 .padding(.top, 34)
 
-                if let guidance = HyprKeySystemGuidance.forKey(config.hyprKey) {
+                if let guidance = SuperKeySystemGuidance.forKey(config.superKey) {
                     modifierKeysHelp(guidance)
                         .padding(.top, 14)
                 }
@@ -131,11 +131,11 @@ struct HyprKeyLessonView: View {
         }
     }
 
-    private var keyName: String { config.hyprKey.displayName }
+    private var keyName: String { config.superKey.displayName }
 
     // the same card as the practice lessons, at the bottom of the stage
     private var card: LessonBar {
-        LessonBar(lesson: .hyprKey, tasks: tasks, hyprKey: config.hyprKey,
+        LessonBar(lesson: .superKey, tasks: tasks, superKey: config.superKey,
                   accessory: model.teachesDoubleTap ? AnyView(capitals) : nil,
                   nextIsDefault: true, onExit: onExit, onNext: onNext)
     }
@@ -159,12 +159,12 @@ struct HyprKeyLessonView: View {
     }
 
     private var glyph: String? {
-        let badge = config.hyprKey.badgeLabel
+        let badge = config.superKey.badgeLabel
         return badge.lowercased() == keyName.lowercased() ? nil : badge
     }
 
     // the one thing that stops the key from working, said once, quietly
-    private func modifierKeysHelp(_ guidance: HyprKeySystemGuidance) -> some View {
+    private func modifierKeysHelp(_ guidance: SuperKeySystemGuidance) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "questionmark.circle")
                 .font(.system(size: 12))
@@ -175,7 +175,7 @@ struct HyprKeyLessonView: View {
                 .foregroundStyle(TutorialStageColor.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 6)
-            Button("Open Modifier Keys") { HyprKeySystemGuidance.openKeyboardSettings() }
+            Button("Open Modifier Keys") { SuperKeySystemGuidance.openKeyboardSettings() }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(TutorialStageColor.cyan)
@@ -188,7 +188,7 @@ struct HyprKeyLessonView: View {
 
 // MARK: - keycap
 
-/// A large key that presses in and lights up while the Hypr key is down.
+/// A large key that presses in and lights up while the SUPER key is down.
 struct LessonKeycap: View {
     let label: String
     let glyph: String?

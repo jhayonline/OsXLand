@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Action {
     /// Whether a keybind row for this action gets the ○ floating marker, in
-    /// the Hypr+K list and in Settings. Sending a window to the scratchpad
+    /// the SUPER+K list and in Settings. Sending a window to the scratchpad
     /// floats it only while "Tile sent windows" is off, so that row follows
     /// the setting (`UserConfig.scratchpadTileByDefault`).
     func showsFloatingMarker(scratchpadTilesSentWindows: Bool) -> Bool {
@@ -27,7 +27,7 @@ extension Keybind {
     /// Modifier labels in badge order, for rows that show their own key.
     static func modifierLabels(_ modifiers: ModifierFlags) -> [String] {
         var parts: [String] = []
-        if modifiers.contains(.hypr) { parts.append("HYPR") }
+        if modifiers.contains(.superKey) { parts.append("SUPER") }
         if modifiers.contains(.control) { parts.append("⌃") }
         if modifiers.contains(.option) { parts.append("⌥") }
         if modifiers.contains(.shift) { parts.append("⇧") }
@@ -39,10 +39,10 @@ extension Keybind {
         Self.modifierLabels(modifiers) + [keyCodeName]
     }
 
-    /// the chord in words, like "Hypr+Shift+S" or "Ctrl+Opt+Space"
+    /// the chord in words, like "SUPER+Shift+S" or "Ctrl+Opt+Space"
     var chordText: String {
         var parts: [String] = []
-        if modifiers.contains(.hypr) { parts.append("Hypr") }
+        if modifiers.contains(.superKey) { parts.append("SUPER") }
         if modifiers.contains(.control) { parts.append("Ctrl") }
         if modifiers.contains(.option) { parts.append("Opt") }
         if modifiers.contains(.shift) { parts.append("Shift") }

@@ -1,18 +1,18 @@
-// Identifies the physical key acting as the Hypr modifier. Caps Lock
+// Identifies the physical key acting as the SUPER modifier. Caps Lock
 // is the default; the user can pick another modifier or function key
 // from the settings UI.
 
 import Carbon
 import CoreGraphics
 
-/// Physical key that takes the Hypr modifier role.
+/// Physical key that takes the SUPER modifier role.
 ///
 /// `capsLock` is special — it is remapped to `F18` at the IOKit
 /// driver level via `KeyRemapper.usesCapsLockRemap`, so the Carbon
 /// key code observed by `HotkeyManager` is `kVK_F18` regardless of
 /// the user's choice. Every other case is a key the OS already
 /// surfaces to the event tap directly.
-enum HyprKey: String, Codable, CaseIterable, Identifiable {
+enum SuperKey: String, Codable, CaseIterable, Identifiable {
     case capsLock
     case tab
     case grave
@@ -120,19 +120,19 @@ enum HyprKey: String, Codable, CaseIterable, Identifiable {
         self == .capsLock
     }
 
-    /// Shown under "Double-tap Hypr to toggle Caps Lock" in Settings → Keys.
+    /// Shown under "Double-tap SUPER to toggle Caps Lock" in Settings → Keys.
     static let doubleTapCapsLockNote =
-        "Tap the Hypr key twice quickly, with no other key, to turn Caps Lock on or off. "
+        "Tap the SUPER key twice quickly, with no other key, to turn Caps Lock on or off. "
         + "It does not work in password fields, where macOS hides keys from OsXLand."
 
-    /// Whether Hypr shortcuts (pause/resume, the keybind list, the
+    /// Whether SUPER shortcuts (pause/resume, the keybind list, the
     /// overview) still work while tiling is paused.
     ///
-    /// Paused, the Hypr key goes back to macOS. Caps Lock loses its F18
+    /// Paused, the SUPER key goes back to macOS. Caps Lock loses its F18
     /// remap, so it never reaches the event tap. Tab, backtick and
-    /// backslash type again, and reading them as Hypr too would resume
+    /// backslash type again, and reading them as SUPER too would resume
     /// tiling in the middle of typing `\p`. The F keys and the modifier
-    /// keys do nothing on their own, so they keep working as Hypr.
+    /// keys do nothing on their own, so they keep working as SUPER.
     var keepsShortcutsWhilePaused: Bool {
         switch self {
         case .capsLock, .tab, .grave, .backslash: return false
@@ -207,15 +207,15 @@ enum HyprKey: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - picker choices
 
-extension HyprKey {
+extension SuperKey {
     /// Keys the Settings → Keys picker offers, in picker order.
     ///
     /// Shift and Control are left out because default binds add them on
-    /// top of Hypr. Tab and backtick are left out because each one is the
-    /// key of a default bind (Hypr+Tab, Hypr+Shift+Tab, Hypr+`). Those
+    /// top of SUPER. Tab and backtick are left out because each one is the
+    /// key of a default bind (SUPER+Tab, SUPER+Shift+Tab, SUPER+`). Those
     /// cases stay in the enum so an existing config still decodes and
     /// keeps its key.
-    static let pickerChoices: [HyprKey] = [
+    static let pickerChoices: [SuperKey] = [
         .capsLock, .backslash,
         .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
         .leftOption, .rightOption, .leftCommand, .rightCommand
@@ -226,7 +226,7 @@ extension HyprKey {
     /// Picker rows for a config whose key is `current`. A key that is no
     /// longer offered is appended so the picker still has a matching tag.
     /// It drops out once the user picks something else.
-    static func pickerRows(for current: HyprKey) -> [HyprKey] {
+    static func pickerRows(for current: SuperKey) -> [SuperKey] {
         current.isOffered ? pickerChoices : pickerChoices + [current]
     }
 
@@ -237,30 +237,30 @@ extension HyprKey {
         let reason: String
         switch self {
         case .leftShift, .rightShift:
-            reason = "many default shortcuts add Shift to Hypr"
+            reason = "many default shortcuts add Shift to SUPER"
         case .leftControl, .rightControl:
-            reason = "several default shortcuts add Control to Hypr"
+            reason = "several default shortcuts add Control to SUPER"
         case .tab:
-            reason = "it blocks the default Hypr+Tab and Hypr+Shift+Tab shortcuts that cycle workspaces"
+            reason = "it blocks the default SUPER+Tab and SUPER+Shift+Tab shortcuts that cycle workspaces"
         case .grave:
             name = "Backtick (`)"
-            reason = "it blocks the default Hypr+` shortcut that focuses the menu bar"
+            reason = "it blocks the default SUPER+` shortcut that focuses the menu bar"
         default:
             return nil
         }
-        return "\(name) is no longer recommended as the Hypr key because \(reason)."
+        return "\(name) is no longer recommended as the SUPER key because \(reason)."
     }
 
     /// Heads-up shown under the picker for the left-hand Option and Command
     /// keys. The left key plus a key OsXLand binds goes to OsXLand, so the
     /// right-hand key keeps those macOS shortcuts. The examples are keys
-    /// the defaults bind with plain Hypr. nil for other keys.
+    /// the defaults bind with plain SUPER. nil for other keys.
     var leftModifierNote: String? {
         switch self {
         case .leftOption:
-            return "With the left ⌥ as Hypr, ⌥ shortcuts on keys OsXLand uses, like ⌥← and ⌥→, go to OsXLand. Use the right ⌥ for them."
+            return "With the left ⌥ as SUPER, ⌥ shortcuts on keys OsXLand uses, like ⌥← and ⌥→, go to OsXLand. Use the right ⌥ for them."
         case .leftCommand:
-            return "With the left ⌘ as Hypr, ⌘ shortcuts on keys OsXLand uses, like ⌘S, ⌘T, ⌘W and ⌘1–9, go to OsXLand. Use the right ⌘ for them."
+            return "With the left ⌘ as SUPER, ⌘ shortcuts on keys OsXLand uses, like ⌘S, ⌘T, ⌘W and ⌘1–9, go to OsXLand. Use the right ⌘ for them."
         default:
             return nil
         }

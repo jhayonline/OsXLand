@@ -9,24 +9,24 @@ struct MouseDragLifecycleState {
     var preDragFocusedID: CGWindowID = 0
     var swapRequested = false
 
-    mutating func beginPress(hyprHeld: Bool) {
+    mutating func beginPress(superHeld: Bool) {
         buttonDown = true
         sawDragEvent = false
-        swapRequested = hyprHeld
+        swapRequested = superHeld
     }
 
-    mutating func observeDrag(hyprHeld: Bool) {
+    mutating func observeDrag(superHeld: Bool) {
         sawDragEvent = true
-        swapRequested = swapRequested || hyprHeld
+        swapRequested = swapRequested || superHeld
     }
 
-    mutating func noteHyprKeyDown() {
+    mutating func noteSuperKeyDown() {
         guard buttonDown else { return }
         swapRequested = true
     }
 
-    func releaseRequestsSwap(hyprHeld: Bool) -> Bool {
-        swapRequested || hyprHeld
+    func releaseRequestsSwap(superHeld: Bool) -> Bool {
+        swapRequested || superHeld
     }
 
     mutating func finishPress() {

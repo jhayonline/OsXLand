@@ -2,7 +2,7 @@ import XCTest
 @testable import OsXLand
 
 // what custom scratchpads look like from outside the layer: state.json, the
-// state dump, the overview footer and the Hypr+K row.
+// state dump, the overview footer and the SUPER+K row.
 // a user with no custom scratchpad sees each exactly as before.
 
 final class ScratchpadSurfaceTests: XCTestCase {
@@ -123,17 +123,17 @@ final class ScratchpadSurfaceTests: XCTestCase {
         XCTAssertEqual(WorkspaceOverviewPresentation.filteredScratchpadGroups(groups, query: "zzz"), [])
     }
 
-    // MARK: Hypr+K
+    // MARK: SUPER+K
 
     func testTheKeyReadsToggleAndItsName() throws {
-        let binds = Keybind.defaults + [Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(101))]
+        let binds = Keybind.defaults + [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))]
         let sections = KeybindOverlayContent.sections(
             for: binds, filter: "", scratchpadTilesSentWindows: true,
             scratchpads: [ScratchpadDefinition(id: 101, name: "Terminal")])
         let window = try XCTUnwrap(sections.first { $0.category == .windowManagement })
         let row = try XCTUnwrap(window.rows.first { $0.description == "Toggle Terminal" })
         XCTAssertTrue(row.isFloating, "the ○ marker, as Toggle Scratchpad has")
-        let keyed = Keybind(keyCode: 17, modifiers: .hypr, action: .toggleCustomScratchpad(102))
+        let keyed = Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(102))
         XCTAssertEqual(keyed.actionDescription(scratchpads: []), "Toggle Scratchpad 2",
                        "a scratchpad with no definition reads as its placeholder")
     }

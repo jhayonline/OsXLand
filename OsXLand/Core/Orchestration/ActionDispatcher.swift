@@ -1261,11 +1261,11 @@ final class ActionDispatcher {
 
     /// Swap `focused`, which has no tile beyond it in `direction` on its own
     /// screen, with the nearest tiled window on the nearest enabled monitor
-    /// that way (the one Hypr+Ctrl+arrow would move it to). Each window takes
+    /// that way (the one SUPER+Ctrl+arrow would move it to). Each window takes
     /// the other's slot and workspace. Nothing happens when there is no
     /// monitor that way or its visible workspace has no tiled window: the
-    /// edge acts as it did before, and Hypr+Ctrl+arrow moves into an empty one.
-    /// Behind the Swap across monitors switch. The engine ends a Hypr+F
+    /// edge acts as it did before, and SUPER+Ctrl+arrow moves into an empty one.
+    /// Behind the Swap across monitors switch. The engine ends a SUPER+F
     /// maximize on the screen the window arrives on.
     private func swapAcrossMonitorEdge(_ direction: Direction, focused: HyprWindow,
                                        workspace: Int, screen: NSScreen,

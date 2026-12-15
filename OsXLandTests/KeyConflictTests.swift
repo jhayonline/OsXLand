@@ -5,16 +5,16 @@ import XCTest
 // owner call 4: no recorder may save a chord OsXLand or a readable macOS
 // shortcut already holds, and the caption says exactly what holds it.
 final class KeyConflictTests: XCTestCase {
-    private let workspace3 = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .hypr, action: .switchWorkspace(3))
+    private let workspace3 = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .superKey, action: .switchWorkspace(3))
     private let spotlight = SystemShortcut(keyCode: UInt16(kVK_Space), modifiers: .command, name: "Show Spotlight search")
 
     private func check(_ keyCode: Int, _ modifiers: ModifierFlags,
                        editing: Keybind? = nil,
                        binds: [Keybind]? = nil,
                        system: [SystemShortcut]? = [],
-                       hyprKey: HyprKey = .capsLock) -> KeyConflict? {
+                       superKey: SuperKey = .capsLock) -> KeyConflict? {
         KeyConflict.check(keyCode: UInt16(keyCode), modifiers: modifiers, editing: editing,
-                          binds: binds ?? [workspace3], system: system, hyprKey: hyprKey)
+                          binds: binds ?? [workspace3], system: system, superKey: superKey)
     }
 
     /// one CopySymbolicHotKeys entry
@@ -27,16 +27,16 @@ final class KeyConflictTests: XCTestCase {
     // MARK: - OsXLand
 
     func testAOsXLandClashNamesTheChordAndTheAction() {
-        let conflict = check(kVK_ANSI_3, .hypr)
+        let conflict = check(kVK_ANSI_3, .superKey)
         XCTAssertEqual(conflict, .osXLand(workspace3))
-        XCTAssertEqual(conflict?.message, "Taken by Hypr+3: Switch to Workspace 3")
+        XCTAssertEqual(conflict?.message, "Taken by SUPER+3: Switch to Workspace 3")
     }
 
     func testTheChordTextNamesEveryModifier() {
         let bind = Keybind(keyCode: UInt16(kVK_Space), modifiers: [.control, .option], action: .toggleFloating)
         XCTAssertEqual(bind.chordText, "Ctrl+Opt+Space")
-        let send = Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.hypr, .shift], action: .moveToScratchpad)
-        XCTAssertEqual(send.chordText, "Hypr+Shift+S")
+        let send = Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.superKey, .shift], action: .moveToScratchpad)
+        XCTAssertEqual(send.chordText, "SUPER+Shift+S")
     }
 
     func testOsXLandIsCheckedBeforeMacOS() {
@@ -120,7 +120,7 @@ final class KeyConflictTests: XCTestCase {
     // MARK: - the bind being edited
 
     func testKeepingTheEditedBindsChordIsNotAConflict() {
-        XCTAssertNil(check(kVK_ANSI_3, .hypr, editing: workspace3))
+        XCTAssertNil(check(kVK_ANSI_3, .superKey, editing: workspace3))
     }
 
     func testASavedBindOnAMacOSChordIsNotCheckedAgain() {
@@ -129,14 +129,14 @@ final class KeyConflictTests: XCTestCase {
     }
 
     func testASavedDuplicateChordIsLeftAlone() {
-        // a config already saved with two binds on hypr+3
-        let other = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .hypr, action: .toggleSplit)
-        XCTAssertNil(check(kVK_ANSI_3, .hypr, editing: other, binds: [workspace3, other]))
+        // a config already saved with two binds on super+3
+        let other = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .superKey, action: .toggleSplit)
+        XCTAssertNil(check(kVK_ANSI_3, .superKey, editing: other, binds: [workspace3, other]))
     }
 
     func testMovingTheEditedBindOntoATakenChordIsAConflict() {
-        let other = Keybind(keyCode: UInt16(kVK_ANSI_4), modifiers: .hypr, action: .switchWorkspace(4))
-        XCTAssertEqual(check(kVK_ANSI_3, .hypr, editing: other, binds: [workspace3, other]), .osXLand(workspace3))
+        let other = Keybind(keyCode: UInt16(kVK_ANSI_4), modifiers: .superKey, action: .switchWorkspace(4))
+        XCTAssertEqual(check(kVK_ANSI_3, .superKey, editing: other, binds: [workspace3, other]), .osXLand(workspace3))
     }
 
     // MARK: - unreadable
@@ -148,7 +148,7 @@ final class KeyConflictTests: XCTestCase {
     func testAnUnreadableReadFallsBackToOsXLandOnly() {
         XCTAssertNil(check(kVK_Space, .command, system: nil))
         XCTAssertNil(check(kVK_ANSI_Q, .command, system: nil), "the app menu list is part of the macOS read")
-        XCTAssertEqual(check(kVK_ANSI_3, .hypr, system: nil), .osXLand(workspace3))
+        XCTAssertEqual(check(kVK_ANSI_3, .superKey, system: nil), .osXLand(workspace3))
     }
 
     func testAReadableReadAddsTheAppMenuShortcuts() {
@@ -157,15 +157,15 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertEqual(check(kVK_Escape, [.command, .option], system: system), .macOS(name: "Force Quit"))
     }
 
-    // MARK: - the Hypr key
+    // MARK: - the SUPER key
 
-    func testAHyprChordCantClashWithMacOSWhenHyprIsNotAModifier() {
+    func testASuperChordCantClashWithMacOSWhenSuperIsNotAModifier() {
         let cmdSpace = SystemShortcut(keyCode: UInt16(kVK_Space), modifiers: [.command, .shift], name: "x")
-        XCTAssertNil(check(kVK_Space, [.hypr, .shift], system: [cmdSpace]))
+        XCTAssertNil(check(kVK_Space, [.superKey, .shift], system: [cmdSpace]))
     }
 
-    func testAModifierHyprKeyStandsInForThatModifier() {
-        XCTAssertEqual(check(kVK_Space, .hypr, system: [spotlight], hyprKey: .leftCommand),
+    func testAModifierSuperKeyStandsInForThatModifier() {
+        XCTAssertEqual(check(kVK_Space, .superKey, system: [spotlight], superKey: .leftCommand),
                        .macOS(name: "Show Spotlight search"))
     }
 
@@ -187,9 +187,9 @@ final class KeyConflictTests: XCTestCase {
     func testTheKeybindEditorRefusesAMacOSChord() {
         let vm = KeybindEditorViewModel()
         vm.recordedKeyCode = UInt16(kVK_Space)
-        vm.useHypr = false
+        vm.useSuper = false
         vm.useCommand = true
-        XCTAssertEqual(vm.conflict(in: [], editing: nil, system: [spotlight], hyprKey: .capsLock),
+        XCTAssertEqual(vm.conflict(in: [], editing: nil, system: [spotlight], superKey: .capsLock),
                        .macOS(name: "Show Spotlight search"))
     }
 

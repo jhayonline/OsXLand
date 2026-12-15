@@ -216,29 +216,29 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
         XCTAssertFalse(state.swapRequested)
     }
 
-    func testMouseDragLifecycleLatchesHyprAcrossTheWholeGesture() {
+    func testMouseDragLifecycleLatchesSuperAcrossTheWholeGesture() {
         var heldAtPress = MouseDragLifecycleState()
-        heldAtPress.beginPress(hyprHeld: true)
-        XCTAssertTrue(heldAtPress.releaseRequestsSwap(hyprHeld: false))
+        heldAtPress.beginPress(superHeld: true)
+        XCTAssertTrue(heldAtPress.releaseRequestsSwap(superHeld: false))
 
         var pressedDuringDrag = MouseDragLifecycleState()
-        pressedDuringDrag.beginPress(hyprHeld: false)
-        pressedDuringDrag.observeDrag(hyprHeld: true)
-        XCTAssertTrue(pressedDuringDrag.releaseRequestsSwap(hyprHeld: false))
+        pressedDuringDrag.beginPress(superHeld: false)
+        pressedDuringDrag.observeDrag(superHeld: true)
+        XCTAssertTrue(pressedDuringDrag.releaseRequestsSwap(superHeld: false))
 
         var pressedNearRelease = MouseDragLifecycleState()
-        pressedNearRelease.beginPress(hyprHeld: false)
-        pressedNearRelease.noteHyprKeyDown()
-        XCTAssertTrue(pressedNearRelease.releaseRequestsSwap(hyprHeld: false))
+        pressedNearRelease.beginPress(superHeld: false)
+        pressedNearRelease.noteSuperKeyDown()
+        XCTAssertTrue(pressedNearRelease.releaseRequestsSwap(superHeld: false))
     }
 
     func testMouseDragLifecycleUsesReleaseState() {
         var state = MouseDragLifecycleState()
-        state.beginPress(hyprHeld: false)
+        state.beginPress(superHeld: false)
 
-        XCTAssertFalse(state.releaseRequestsSwap(hyprHeld: false))
-        XCTAssertTrue(state.releaseRequestsSwap(hyprHeld: true))
-        XCTAssertFalse(state.releaseRequestsSwap(hyprHeld: false))
+        XCTAssertFalse(state.releaseRequestsSwap(superHeld: false))
+        XCTAssertTrue(state.releaseRequestsSwap(superHeld: true))
+        XCTAssertFalse(state.releaseRequestsSwap(superHeld: false))
     }
 
     func testPressResolverRequiresOneActualTileAndNoOccluder() {
@@ -317,7 +317,7 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
         XCTAssertSwap(mode, targetID: 8)
     }
 
-    func testSemanticHyprIntentSelectsExplicitSwap() {
+    func testSemanticSuperIntentSelectsExplicitSwap() {
         let captured = snapshot(draggedID: 7)
         let scheduler = DeferredScheduler()
         var mode: TiledDragMode?

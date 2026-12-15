@@ -26,26 +26,26 @@ final class DoubleTapDefaultTests: XCTestCase {
 
     func testNewInstallStartsOnAndSavesIt() throws {
         let config = load()
-        XCTAssertTrue(config.doubleTapHyprTogglesCapsLock)
+        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock)
         config.save()
-        XCTAssertTrue(load().doubleTapHyprTogglesCapsLock)
+        XCTAssertTrue(load().doubleTapSuperTogglesCapsLock)
     }
 
     // an upgrader who never changed a setting has no config.json, but has
     // the earlier launch's defaults: their Caps Lock stays as it was
     func testAnUpgraderWithNoConfigFileKeepsItOff() throws {
-        XCTAssertFalse(load(freshInstall: false).doubleTapHyprTogglesCapsLock)
+        XCTAssertFalse(load(freshInstall: false).doubleTapSuperTogglesCapsLock)
     }
 
     // ...and both resets still turn it on, as on a new install
     func testResetsTurnItOnForAnUpgraderToo() throws {
         let config = load(freshInstall: false)
         config.resetToDefaults()
-        XCTAssertTrue(config.doubleTapHyprTogglesCapsLock)
+        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock)
         let other = load(freshInstall: false)
-        other.doubleTapHyprTogglesCapsLock = false
+        other.doubleTapSuperTogglesCapsLock = false
         other.resetKeybindsToDefaults()
-        XCTAssertTrue(other.doubleTapHyprTogglesCapsLock)
+        XCTAssertTrue(other.doubleTapSuperTogglesCapsLock)
     }
 
     func testFreshInstallMeansNoEarlierLaunchInDefaults() throws {
@@ -66,22 +66,22 @@ final class DoubleTapDefaultTests: XCTestCase {
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: configURL)) as? [String: Any])
         json.removeValue(forKey: "doubleTapHyprTogglesCapsLock")
         try JSONSerialization.data(withJSONObject: json).write(to: configURL)
-        XCTAssertFalse(load().doubleTapHyprTogglesCapsLock)
+        XCTAssertFalse(load().doubleTapSuperTogglesCapsLock)
     }
 
     func testResetAllSettingsTurnsItOnLikeANewInstall() throws {
         let config = load()
-        config.doubleTapHyprTogglesCapsLock = false
+        config.doubleTapSuperTogglesCapsLock = false
         config.save()
         let reloaded = load()
         reloaded.resetToDefaults()
-        XCTAssertTrue(reloaded.doubleTapHyprTogglesCapsLock)
+        XCTAssertTrue(reloaded.doubleTapSuperTogglesCapsLock)
     }
 
     func testSavedOffStaysOff() throws {
         let config = load()
-        config.doubleTapHyprTogglesCapsLock = false
+        config.doubleTapSuperTogglesCapsLock = false
         config.save()
-        XCTAssertFalse(load().doubleTapHyprTogglesCapsLock)
+        XCTAssertFalse(load().doubleTapSuperTogglesCapsLock)
     }
 }

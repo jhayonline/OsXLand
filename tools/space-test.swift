@@ -133,7 +133,7 @@ func tryMove(_ wid: UInt32, to sid: UInt64, method: Method) {
             CGSRemoveWindowsFromSpaces(conn, widArray(wid), nums)
         }
     case .compat:
-        let cookie: Int32 = 0x68797072  // "hypr"
+        let cookie: Int32 = 0x68797072  // "SUPER"
         let wids: [UInt32] = [wid]
         wids.withUnsafeBufferPointer { buf in
             let r1 = SLSSpaceSetCompatID(slsConn, sid, cookie)

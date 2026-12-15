@@ -2602,7 +2602,7 @@ class TilingEngine {
 
     /// A timed-out candidate's one retry before any rollback, when the
     /// window that timed out is arriving from another screen: a cross-screen
-    /// swap, Hypr+Ctrl+arrow, a move onto a visible workspace. It waits out
+    /// swap, SUPER+Ctrl+arrow, a move onto a visible workspace. It waits out
     /// the busy app and writes the same frames again on the recovery's
     /// budget, as a tiled drag does. nil when the pass does not qualify or
     /// the budget has no room left.

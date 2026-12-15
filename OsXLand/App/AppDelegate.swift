@@ -86,7 +86,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// AX permission gate plus the rest of startup. Trusted →
-    /// applies the Hypr key remap and starts the manager. Not
+    /// applies the SUPER key remap and starts the manager. Not
     /// trusted → shows the permissions gate and polls until the
     /// grant lands, then starts automatically. No relaunch needed:
     /// TCC flips `AXIsProcessTrusted` live for a running process.
@@ -186,7 +186,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PauseLessonModel.resumeOwnedPause(config: UserConfig.shared)
         // a launch while paused removes the remap, which also clears one a
         // killed copy left behind
-        KeyRemapper.applyHyprKey(UserConfig.shared.hyprKey, enabled: UserConfig.shared.enabled)
+        KeyRemapper.applySuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         startWindowManager()
     }
 
@@ -343,7 +343,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    /// The menu bar, Hypr+K and Settings → General open the tutorial here.
+    /// The menu bar, SUPER+K and Settings → General open the tutorial here.
     func showTutorial() {
         hyprLog(.debug, .lifecycle, "tutorial requested")
         // back at the lesson a run was left on, if one was

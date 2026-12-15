@@ -10,7 +10,7 @@ import Foundation
 /// that runs the binary directly, a copy at another path, and `open -n`
 /// all start a second process, and `LSMultipleInstancesProhibited` does
 /// not stop them. Two copies then run two event taps and two tiling
-/// engines over the same windows, and the first to quit takes the Hypr key
+/// engines over the same windows, and the first to quit takes the SUPER key
 /// remap away from the other.
 ///
 /// So each copy takes an exclusive `flock` on one file. The kernel gives

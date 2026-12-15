@@ -28,17 +28,17 @@ protocol PracticeHost: AnyObject {
     func tileCapacity(of workspace: Int) -> Int
     /// the helper's windows OsXLand knows, by the number in their title
     func practiceWindows(pid: pid_t) -> [PracticeWindowState]
-    /// float one practice window, as Hypr+T would
+    /// float one practice window, as SUPER+T would
     func floatPracticeWindow(pid: pid_t, number: Int) -> Bool
-    /// Hypr+K's search text, "" when the list is closed
+    /// SUPER+K's search text, "" when the list is closed
     func keybindSearchText() -> String
-    /// every rule that names `bundleID`, from Hypr+I or Settings
+    /// every rule that names `bundleID`, from SUPER+I or Settings
     func removeRules(bundleID: String)
     /// room under `workspace`'s tiles for the lesson card; nil removes it
     func setBottomInset(_ inset: CGFloat?, workspace: Int)
-    /// Hypr+I on `bundleID`'s windows starts on its app tile row; nil stops it
+    /// SUPER+I on `bundleID`'s windows starts on its app tile row; nil stops it
     func preselectTileRule(for bundleID: String?)
-    /// close the Hypr+K list, the Hypr+I rules and the workspace overview
+    /// close the SUPER+K list, the SUPER+I rules and the workspace overview
     func closeOsXLandPanels()
 }
 
@@ -176,7 +176,7 @@ final class PracticeSession: ObservableObject {
     @Published private(set) var workspace: Int?
     /// the front app is the helper
     @Published private(set) var helperIsFront = false
-    /// Hypr+K's search text while the list is open
+    /// SUPER+K's search text while the list is open
     @Published private(set) var keybindSearch = ""
 
     /// where the practice windows live, and a second empty one for lesson 3;
@@ -330,11 +330,11 @@ final class PracticeSession: ObservableObject {
             PracticeSession.commandNotification, object: nil, userInfo: ["open": number], deliverImmediately: true)
     }
 
-    /// OsXLand's own panels a lesson may have opened (Hypr+K, Hypr+I, the
+    /// OsXLand's own panels a lesson may have opened (SUPER+K, SUPER+I, the
     /// overview) close when the tutorial does.
     func closeOsXLandPanels() { host?.closeOsXLandPanels() }
 
-    /// Lesson 5 only: Hypr+I on a practice window starts on "Always tile
+    /// Lesson 5 only: SUPER+I on a practice window starts on "Always tile
     /// OsXLand Practice", so ↩ does the lesson's step.
     func preselectTileRule(_ on: Bool) {
         host?.preselectTileRule(for: on ? Self.helperBundleID : nil)
@@ -469,7 +469,7 @@ final class PracticeSession: ObservableObject {
     // MARK: rules
 
     /// Drop every rule that names `bundleID`: the floating rules from
-    /// Hypr+I and the Never tile list. Also run at launch, so a tutorial
+    /// SUPER+I and the Never tile list. Also run at launch, so a tutorial
     /// cut short by a crash leaves nothing behind.
     static func removeRules(bundleID: String, from config: UserConfig) {
         if config.floatingRules.contains(where: { $0.bundleID == bundleID }) {

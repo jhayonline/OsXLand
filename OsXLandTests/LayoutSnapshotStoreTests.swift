@@ -420,7 +420,7 @@ final class LayoutSnapshotStoreTests: XCTestCase {
 
     func testSaveRestoreActionsRoundTrip() throws {
         for action in [Action.saveLayout, Action.restoreLayout] {
-            let kb = Keybind(keyCode: 1, modifiers: .hypr, action: action)
+            let kb = Keybind(keyCode: 1, modifiers: .superKey, action: action)
             let decoded = try JSONDecoder().decode(Keybind.self, from: try JSONEncoder().encode(kb))
             XCTAssertEqual(decoded.action, action)
         }

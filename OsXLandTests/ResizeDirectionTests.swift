@@ -281,7 +281,7 @@ final class ResizeDirectionTests: XCTestCase {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()
         for dir in [Direction.left, .right, .up, .down] {
-            let kb = Keybind(keyCode: 123, modifiers: .hypr, action: .resizeDirection(dir))
+            let kb = Keybind(keyCode: 123, modifiers: .superKey, action: .resizeDirection(dir))
             let data = try encoder.encode(kb)
             let decoded = try decoder.decode(Keybind.self, from: data)
             XCTAssertEqual(decoded.action, kb.action)

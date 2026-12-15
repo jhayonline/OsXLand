@@ -1,7 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// the Hypr+I overlay's keyboard model and the failed-tile prompt's policy
+// the SUPER+I overlay's keyboard model and the failed-tile prompt's policy
 
 final class WindowRulesOverlayTests: XCTestCase {
 
@@ -24,7 +24,7 @@ final class WindowRulesOverlayTests: XCTestCase {
     func testTheRowsAndTheirOrder() {
         let model = WindowRulesOverlayModel(target: info())
         XCTAssertEqual(model.rows, [.floatApp, .tileApp, .floatTitle, .tileTitle],
-                       "permanent rules only: once is Hypr+T")
+                       "permanent rules only: once is SUPER+T")
         XCTAssertEqual(model.selection, .floatApp)
         XCTAssertEqual(model.label(.floatApp), "Always float Microsoft Teams")
 

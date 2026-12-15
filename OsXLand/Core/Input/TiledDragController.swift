@@ -78,7 +78,7 @@ final class TiledDragController {
     func handleMouseUp(_ release: TiledDragRelease) { tiledDragHandler.handleMouseUp(release) }
     func cancel() { tiledDragHandler.cancel() }
 
-    /// A drop changes with the workspace under it and the Hypr key, even
+    /// A drop changes with the workspace under it and the SUPER key, even
     /// with the pointer standing still.
     func refreshPreview() { dropPreview.refresh() }
 

@@ -51,7 +51,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         customIDs: Set<Int> = []
     ) -> RuntimeConfigState {
         RuntimeConfigState(
-            enabled: true, keybinds: [], hyprKey: .capsLock,
+            enabled: true, keybinds: [], superKey: .capsLock,
             gapSize: gap, outerPadding: padding,
             maxSplitsPerMonitor: splits, disabledMonitors: disabled,
             outerPaddingPerMonitor: paddingOverrides,
@@ -74,21 +74,21 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
     func testDoubleTapCapsLockSettingReachesItsOwnCallbackOnly() {
         func state(_ on: Bool) -> RuntimeConfigState {
             RuntimeConfigState(
-                enabled: true, keybinds: [], hyprKey: .capsLock, gapSize: 8, outerPadding: 8,
+                enabled: true, keybinds: [], superKey: .capsLock, gapSize: 8, outerPadding: 8,
                 maxSplitsPerMonitor: [:], disabledMonitors: [], showFocusBorder: false,
                 focusBorderColorHex: nil, floatingBorderColorHex: nil,
                 focusBracketStyle: .rounded, focusBracketColorHex: nil,
                 focusBracketRadius: 10, focusBracketThickness: 2,
                 dimInactiveWindows: false, dimIntensity: 0.2, chromeFadeDurationSec: 0.2,
                 windowCornerRadius: 10, scratchpadTileByDefault: true, scratchpadRegionInset: 0.06,
-                doubleTapHyprTogglesCapsLock: on)
+                doubleTapSuperTogglesCapsLock: on)
         }
         let coordinator = ConfigUpdateCoordinator(initial: state(false))
         var seen: [Bool] = []
         var others = 0
         coordinator.onDoubleTapCapsLock = { seen.append($0) }
         coordinator.onEnabled = { _ in others += 1 }
-        coordinator.onHyprKey = { _ in others += 1 }
+        coordinator.onSuperKey = { _ in others += 1 }
         coordinator.onChrome = { _, _ in others += 1 }
 
         coordinator.receive(state(true))
@@ -105,7 +105,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         var effects = 0
         coordinator.onEnabled = { _ in effects += 1 }
         coordinator.onKeybinds = { _ in effects += 1 }
-        coordinator.onHyprKey = { _ in effects += 1 }
+        coordinator.onSuperKey = { _ in effects += 1 }
         coordinator.onLayoutGeometry = { _, _ in effects += 1 }
         coordinator.onMaximumSplits = { _ in effects += 1 }
         coordinator.onDisabledMonitors = { _ in effects += 1 }
@@ -369,7 +369,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(received, [[.focusFlash], [.focusFlash]])
     }
 
-    func testEnabledKeybindHyprAndScratchpadRoutesHavePositiveCoverage() {
+    func testEnabledKeybindSuperAndScratchpadRoutesHavePositiveCoverage() {
         let original = state()
         let coordinator = ConfigUpdateCoordinator(initial: original)
         var enabled = 0
@@ -379,14 +379,14 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         var modes = 0
         coordinator.onEnabled = { _ in enabled += 1 }
         coordinator.onKeybinds = { _ in keybinds += 1 }
-        coordinator.onHyprKey = { _ in keys += 1 }
+        coordinator.onSuperKey = { _ in keys += 1 }
         coordinator.onScratchpadRegion = { _ in regions += 1 }
         coordinator.onScratchpadEntryMode = { _ in modes += 1 }
 
         coordinator.receive(RuntimeConfigState(
             enabled: false,
-            keybinds: [Keybind(keyCode: 18, modifiers: .hypr, action: .switchWorkspace(1))],
-            hyprKey: .tab, gapSize: 8, outerPadding: 8,
+            keybinds: [Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1))],
+            superKey: .tab, gapSize: 8, outerPadding: 8,
             maxSplitsPerMonitor: [:], disabledMonitors: [],
             showFocusBorder: true, focusBorderColorHex: nil, floatingBorderColorHex: nil,
             focusBracketStyle: .rounded, focusBracketColorHex: nil,
@@ -535,18 +535,18 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
 
     func testStoppedManagerCannotShowBracketsForAnAppearanceChange() {
         XCTAssertFalse(FocusBracketAppearanceUpdate.shouldShow(
-            isRunning: false, hyprHeld: true, style: .rounded, isVisible: false))
+            isRunning: false, superHeld: true, style: .rounded, isVisible: false))
     }
 
-    func testTurningBracketsOnWhileHyprHeldRequestsOneVisualShow() {
+    func testTurningBracketsOnWhileSuperHeldRequestsOneVisualShow() {
         XCTAssertTrue(FocusBracketAppearanceUpdate.shouldShow(
-            isRunning: true, hyprHeld: true, style: .rounded, isVisible: false))
+            isRunning: true, superHeld: true, style: .rounded, isVisible: false))
         XCTAssertFalse(FocusBracketAppearanceUpdate.shouldShow(
-            isRunning: true, hyprHeld: false, style: .rounded, isVisible: false))
+            isRunning: true, superHeld: false, style: .rounded, isVisible: false))
         XCTAssertFalse(FocusBracketAppearanceUpdate.shouldShow(
-            isRunning: true, hyprHeld: true, style: .off, isVisible: false))
+            isRunning: true, superHeld: true, style: .off, isVisible: false))
         XCTAssertFalse(FocusBracketAppearanceUpdate.shouldShow(
-            isRunning: true, hyprHeld: true, style: .rounded, isVisible: true))
+            isRunning: true, superHeld: true, style: .rounded, isVisible: true))
     }
 
     func testWindowAndBracketRadiiHaveIndependentChromeEffects() {
@@ -751,8 +751,8 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         config.enabled = false
         config.focusFollowsMouse = false
         config.mouseHoverPollHz = 33
-        config.hyprKey = .leftOption
-        config.doubleTapHyprTogglesCapsLock = false
+        config.superKey = .leftOption
+        config.doubleTapSuperTogglesCapsLock = false
         config.keepFloatingWindowsInFront = true
         config.excludedBundleIDs = ["com.example.app"]
         config.showMenuBarIndicator = false
@@ -792,8 +792,8 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(config.enabled, UserConfigDefaults.enabled)
         XCTAssertEqual(config.focusFollowsMouse, UserConfigDefaults.focusFollowsMouse)
         XCTAssertEqual(config.mouseHoverPollHz, UserConfigDefaults.mouseHoverPollHz)
-        XCTAssertEqual(config.hyprKey, UserConfigDefaults.hyprKey)
-        XCTAssertTrue(config.doubleTapHyprTogglesCapsLock, "a reset matches a new install")
+        XCTAssertEqual(config.superKey, UserConfigDefaults.superKey)
+        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock, "a reset matches a new install")
         XCTAssertFalse(config.keepFloatingWindowsInFront)
         XCTAssertEqual(config.excludedBundleIDs, Set(UserConfig.defaultExcludedBundleIDs))
         XCTAssertEqual(config.showMenuBarIndicator, UserConfigDefaults.showMenuBarIndicator)
@@ -940,7 +940,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         let legacy = Data(#"{"keybinds":[{"keyCode":17,"modifiers":3,"action":{"toggleFloating":{}}}],"gapSize":23,"outerPadding":11,"enabled":false}"#.utf8)
         try legacy.write(to: ConfigStore.configPath)
         let config = UserConfig()
-        let expected = Keybind(keyCode: 17, modifiers: .hypr, action: .toggleFloating)
+        let expected = Keybind(keyCode: 17, modifiers: .superKey, action: .toggleFloating)
         XCTAssertEqual(config.keybinds.filter { $0.action == .toggleFloating }, [expected])
         XCTAssertEqual(try Data(contentsOf: ConfigStore.configPath), legacy)
         config.reloadFromDisk()
@@ -967,7 +967,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         try legacy.write(to: ConfigStore.configPath)
 
         let config = UserConfig()
-        let relocated = Keybind(keyCode: 17, modifiers: [.hypr, .shift], action: .focusFloating)
+        let relocated = Keybind(keyCode: 17, modifiers: [.superKey, .shift], action: .focusFloating)
         XCTAssertEqual(config.keybinds.filter { $0.action == .focusFloating }, [relocated])
         XCTAssertTrue(config.keybinds.contains { $0.action == .toggleMaximize })
         XCTAssertEqual(try Data(contentsOf: ConfigStore.configPath), legacy)
@@ -994,7 +994,7 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         }
         let config = UserConfig()
         let oldCustomBind = Keybind(
-            keyCode: 32, modifiers: [.hypr, .shift], action: .showKeybinds)
+            keyCode: 32, modifiers: [.superKey, .shift], action: .showKeybinds)
         config.keybinds = [oldCustomBind]
         // the save lists every default as offered: a missing one was deleted
         config.reloadFromDisk()

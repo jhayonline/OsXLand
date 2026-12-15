@@ -1,4 +1,4 @@
-// Which window the user means right now, and the repair a bare Hypr press runs
+// Which window the user means right now, and the repair a bare SUPER press runs
 // when focus has gone stale.
 
 import Cocoa
@@ -41,7 +41,7 @@ final class FocusResolver {
     ///
     /// AX's `kAXFocusedWindowAttribute` lags or diverges from reality for
     /// multi-window apps (Finder, Teams); `focusWithoutRaise` — used by FFM
-    /// and `Hypr+Arrow` — does not reliably update it. The internal focus
+    /// and `SUPER+Arrow` — does not reliably update it. The internal focus
     /// tracker is the source of truth: it's updated on every focus action
     /// and on manual clicks, so it stays in sync with what the user
     /// actually pointed at last.
@@ -125,7 +125,7 @@ final class FocusResolver {
         }
     }
 
-    /// Re-establish a coherent focus on bare Hypr keydown.
+    /// Re-establish a coherent focus on bare SUPER keydown.
     ///
     /// The visible focus border is the primary source of truth for intent,
     /// as long as the bordered window belongs to the cursor's workspace.
@@ -169,7 +169,7 @@ final class FocusResolver {
         // we remember, when its focused window is a valid target here or on
         // a visible workspace of another screen. within one app AX focus is
         // not trusted (multi-window apps lag and diverge), so only a change
-        // of app counts. a bare Hypr press used to activate the remembered
+        // of app counts. a bare SUPER press used to activate the remembered
         // window and yank focus back
         if let frontPID = frontmostPID(),
            let remembered = stateCache.cachedWindows[focusBorder.trackedWindowID ?? focusController.lastFocusedID],

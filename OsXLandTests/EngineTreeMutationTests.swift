@@ -247,8 +247,8 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         assertRefusedSwapRestoresBothTrees(unreadable: 2)
     }
 
-    // a window arriving on a screen with a Hypr+F maximized tile ends that
-    // maximize, as a newcomer moved there with Hypr+Ctrl+arrow does
+    // a window arriving on a screen with a SUPER+F maximized tile ends that
+    // maximize, as a newcomer moved there with SUPER+Ctrl+arrow does
     func testSwapAcrossScreensEndsTheDestinationsMaximize() {
         var sizes: [CGWindowID: CGSize] = [:]
         var positions: [CGWindowID: CGPoint] = [:]
@@ -729,7 +729,7 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
         }
     }
 
-    /// Hypr+Ctrl+arrow: each window moves to an empty workspace on the
+    /// SUPER+Ctrl+arrow: each window moves to an empty workspace on the
     /// other screen and takes its whole tile
     func testAMoveToTheOtherScreenLandsItsTileExactly() {
         for layout in Self.layouts {

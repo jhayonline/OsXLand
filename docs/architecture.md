@@ -1,7 +1,7 @@
 # OsXLand Architecture
 
 OsXLand is a keyboard-driven tiling window manager for macOS. One
-physical key acts as the "Hypr" modifier. It defaults to Caps Lock,
+physical key acts as the "SUPER" modifier. It defaults to Caps Lock,
 which OsXLand remaps to F18 at the IOKit driver level through
 `hidutil`; every other choice is a key the event tap already sees.
 Hotkeys feed into a thin orchestration layer that delegates to focused
@@ -20,7 +20,7 @@ OsXLand/
 │   ├── Chrome/               focus border and brackets, dim, drop preview, overlays
 │   ├── Discovery/            AX bridge, discovery diff, AX observers, admission filter, drift
 │   ├── Focus/                focus resolving and routing, window stack, floating windows
-│   ├── Input/                hotkeys, Hypr remap, mouse tracking, verified tiled drags
+│   ├── Input/                hotkeys, SUPER remap, mouse tracking, verified tiled drags
 │   ├── Orchestration/        action dispatch, polling, admission recovery, config routing, status export
 │   ├── State/                window state cache, suppressions
 │   ├── Workspace/            workspaces, displays, scratchpad, placement, layout restore
@@ -45,7 +45,7 @@ windows through an injected `FrameSizingIO`, which the engine supplies.
 
 ```mermaid
 flowchart TD
-    Keys(["Hypr key chords"]) --> Hotkey["HotkeyManager"]
+    Keys(["SUPER key chords"]) --> Hotkey["HotkeyManager"]
     Links(["Menu bar, osxland:// links"]) --> WM
     Mouse(["Mouse and NSWorkspace events"]) --> WM
     AppEvents(["AX events"]) --> AXN
@@ -153,35 +153,35 @@ live for the entire app lifetime. The process-wide singletons are
 | Service | Responsibility |
 |---|---|
 | `WindowManager` | Orchestrator. Wires services, drives lifecycle, owns mouse monitors and observers, the display settle's timer, and the focus chrome refresh. |
-| `HotkeyManager` | Session-level CGEventTap on a dedicated thread. Translates Hypr-key chords into `Action` values, dispatched to main. |
-| `KeyRemapper` | hidutil-driven Caps Lock → F18 remap so the Hypr key produces clean keyDown/keyUp events. Adds and removes only its own `UserKeyMapping` entry, and gives the list to a keyboard that arrived without a copy (see "Caps Lock remap"). |
+| `HotkeyManager` | Session-level CGEventTap on a dedicated thread. Translates SUPER-key chords into `Action` values, dispatched to main. |
+| `KeyRemapper` | hidutil-driven Caps Lock → F18 remap so the SUPER key produces clean keyDown/keyUp events. Adds and removes only its own `UserKeyMapping` entry, and gives the list to a keyboard that arrived without a copy (see "Caps Lock remap"). |
 | `PhysicalKeyMonitor` | IOHIDManager read of the physical Caps Lock key, on the tap thread. Lets `HotkeyManager` ignore the F18 release macOS sends on Control up (see "Physical Caps Lock read"). Its keyboard access comes with Accessibility. |
-| `HyprMissWatch`, `HyprMissResponder`, `SecureInputNoticeController` | A physical Caps Lock press with no `hypr ↓` within 150 ms: one rate-limited log line naming the likely cause, a fix for a disabled tap or a lost remap, and a notice when another app holds secure input (see "Missed Hypr presses"). |
+| `SuperMissWatch`, `SuperMissResponder`, `SecureInputNoticeController` | A physical Caps Lock press with no `super ↓` within 150 ms: one rate-limited log line naming the likely cause, a fix for a disabled tap or a lost remap, and a notice when another app holds secure input (see "Missed SUPER presses"). |
 | `AccessibilityManager` | AX bridge. Enumerates windows, resolves the focused window, picks directional neighbors. |
 | `DisplayManager` | NSScreen tracking and CG ↔ NS coordinate conversion. |
 | `ActionPolicy`, `ScratchpadActionRoute` | Pure gates a pressed action passes before `ActionDispatcher`. `WindowManager.handleAction` runs the effects. |
 | `DisplaySettle` | Pure decisions behind the display-change debounce. `WindowManager` keeps the timer, suppressions and reconcile. |
 | `FocusResolution` | Which window an action applies to, and what counts as selectable. Candidates are scoped to the cursor's workspace, except a held user activation (`heldUserActivation`). |
-| `FocusResolver` | Runs those queries against live state, and repairs focus on a bare Hypr press. A window the user brought forward (Cmd-Tab, a Dock click, recorded with `FocusStateController.recordUserActivation`) stays the target on any visible screen while its app is in front and nothing else took focus. Otherwise the press used to focus the tile under the cursor on the other monitor. |
+| `FocusResolver` | Runs those queries against live state, and repairs focus on a bare SUPER press. A window the user brought forward (Cmd-Tab, a Dock click, recorded with `FocusStateController.recordUserActivation`) stays the target on any visible screen while its app is in front and nothing else took focus. Otherwise the press used to focus the tile under the cursor on the other monitor. |
 | `WindowPlacement` | Classifies windows, distributes them across workspaces, and keeps hidden workspaces parked. |
 | `WorkspaceStatusPresenter` | Read-only views of workspace state: menu bar, overview, status export, state dump. |
 | `TiledDragController` | Capture and drop wiring for `TiledDragHandler`, the live drop preview, and what a finished drop owes. |
 | `TiledDragFeedbackCoordinator` | Holds a degraded drop's error until a later layout settles it. |
 | `FloatingDimDragTracker` | Keeps the dim's carve and the floater outline on a floater while it is dragged. `FloaterDragFollow` decides which of the two follow. Reads the floater's frame from the window list (`WindowStacking.bounds(of:)`) on every drag event, not from AX. The cursor delta off the press stands in only when a read misses: the window server holds a dragged window under the menu bar and above the Dock, and an app that drags its own window lags the cursor. |
 | `ChromeFrameFollow` | Moves the chrome with a window that moved or resized: the app's own move, another tool's AX write, a drag, or a frame OsXLand wrote landing late. `AXNotificationService` hands it each move and resize. One follow per run loop turn reads the window list for each window with chrome; a window the list still shows at the old spot is read again a frame later, up to six times. A full refresh (occlusion, dim) runs 0.12 s after the last move. No timer runs between events. |
-| `DockAffordance` | What an outside app activation (Cmd-Tab, a Dock click) does when none of that app's windows are on screen: switch to the workspace of the window macOS made key, else the app's lowest hidden one. `UserActivationFocus` in the same file names the window OsXLand focuses after it: the key window, on a switch and on the same workspace alike. A switch's remembered tile never replaces it (#123), and a bare Hypr press keeps it, even with the cursor on another screen. The switch passes the app's pid (`activatedPID`). Right before it focuses its pick, it asks that app for its key window again (`UserActivationFocus.switchKey`, #126). When that is the pick, macOS already made it key, and the switch writes no focus: a write there took the keyboard back from a pop-up the app made key a moment later. When the app made another window key meanwhile (a pop-up it opened as it came forward, or a new window), the switch neither focuses nor raises the pick, and the window keeps the keyboard and stays in front. An admitted window counts only while it is on screen. A window not admitted yet always counts: an app can make a new window key about 20 ms before the window list shows it, and a switch that waited for the list took the keyboard back. With no key window, or one parked on a hidden workspace, the switch focuses the pick as before. An admitted window takes the record and border at once; one not yet admitted takes them on admission (`new-pop-up`, `new-window`). Applies to any window the app made key, not only pop-ups. The cursor goes where that focus lands (`UserActivationFocus.switchWarp`): onto an admitted kept window instead of the pick. Left on the pick, it sat over the window behind the pop-up, and hover focus took that window on the next small move. Admitted here means OsXLand gave the window a workspace. The switch's walk also reads a window the app just opened, and a new tile's frame there is where the app put it before OsXLand tiled it. A kept window not yet admitted has no settled frame, so the switch warps onto the pick and leaves a claim (`WorkspaceOrchestrator.switchCursorClaim`). The app's next window to turn key (`adoptFocusedNewcomer`: the kept window, a late pop-up, a new window) takes the cursor, but only while it is still where the switch put it (`UserActivationFocus.newKeyCursor`). The window the switch warped onto counts too, unless the cursor is still on it. A user who moved it keeps it. Another switch, or another app coming forward, drops the claim. The keep-cursor setting applies as before: when the switch warps onto no window, nothing is claimed. A Hypr+number switch has no `activatedPID` and is unchanged. |
+| `DockAffordance` | What an outside app activation (Cmd-Tab, a Dock click) does when none of that app's windows are on screen: switch to the workspace of the window macOS made key, else the app's lowest hidden one. `UserActivationFocus` in the same file names the window OsXLand focuses after it: the key window, on a switch and on the same workspace alike. A switch's remembered tile never replaces it (#123), and a bare SUPER press keeps it, even with the cursor on another screen. The switch passes the app's pid (`activatedPID`). Right before it focuses its pick, it asks that app for its key window again (`UserActivationFocus.switchKey`, #126). When that is the pick, macOS already made it key, and the switch writes no focus: a write there took the keyboard back from a pop-up the app made key a moment later. When the app made another window key meanwhile (a pop-up it opened as it came forward, or a new window), the switch neither focuses nor raises the pick, and the window keeps the keyboard and stays in front. An admitted window counts only while it is on screen. A window not admitted yet always counts: an app can make a new window key about 20 ms before the window list shows it, and a switch that waited for the list took the keyboard back. With no key window, or one parked on a hidden workspace, the switch focuses the pick as before. An admitted window takes the record and border at once; one not yet admitted takes them on admission (`new-pop-up`, `new-window`). Applies to any window the app made key, not only pop-ups. The cursor goes where that focus lands (`UserActivationFocus.switchWarp`): onto an admitted kept window instead of the pick. Left on the pick, it sat over the window behind the pop-up, and hover focus took that window on the next small move. Admitted here means OsXLand gave the window a workspace. The switch's walk also reads a window the app just opened, and a new tile's frame there is where the app put it before OsXLand tiled it. A kept window not yet admitted has no settled frame, so the switch warps onto the pick and leaves a claim (`WorkspaceOrchestrator.switchCursorClaim`). The app's next window to turn key (`adoptFocusedNewcomer`: the kept window, a late pop-up, a new window) takes the cursor, but only while it is still where the switch put it (`UserActivationFocus.newKeyCursor`). The window the switch warped onto counts too, unless the cursor is still on it. A user who moved it keeps it. Another switch, or another app coming forward, drops the claim. The keep-cursor setting applies as before: when the switch warps onto no window, nothing is claimed. A SUPER+number switch has no `activatedPID` and is unchanged. |
 | `WorkspaceManager` | OsXLand's ten virtual workspaces, screen↔workspace mapping, home-screen affinity. |
 | `TilingEngine` | One BSP tree per `(workspace, screen)`, verified sizing, smart insert, keyboard swap, and candidate drag commit. |
 | `FloatingWindowController` | Float / tile toggle, cycle, raise-behind (with `RaiseBehindThrottle`), the click re-raise, auto-float predicate, and the live re-apply of a float or tile rule change (`applyRuleChange`). |
-| `FloatingRuleCommands` | The rule edits behind the window rules overlay (Hypr+I) and the failed-tile prompt. Each acts on the window id it was opened for. Edits the config only; `WindowManager` watches the rule lists and re-applies (see "Float and tile rules"). |
-| `WindowRulesOverlayController` | The Hypr+I card over one window. `WindowRulesOverlayModel` holds its rows and keyboard and click state. |
+| `FloatingRuleCommands` | The rule edits behind the window rules overlay (SUPER+I) and the failed-tile prompt. Each acts on the window id it was opened for. Edits the config only; `WindowManager` watches the rule lists and re-applies (see "Float and tile rules"). |
+| `WindowRulesOverlayController` | The SUPER+I card over one window. `WindowRulesOverlayModel` holds its rows and keyboard and click state. |
 | `FailedTilePromptController` | The once-per-app offer after admission recovery floated a new window in place. `FailedTilePromptPolicy` decides. |
 | `ScreenRecordingAccess` | Screen Recording for Keep floating windows in front, as onboarding, Settings and What's New show it: granted, not granted, or granted but waiting on a reopen (a fresh `--check-screen-recording` copy of the binary answers that). Holds the Reopen OsXLand hook `AppDelegate.reopen` sets. |
 | `OwnPanelTracker` | OsXLand's own panels (menu bar panel, rules overlay); hover focus pauses while one is visible. |
 | `UniversalControlHold` | Where Universal Control has the keyboard, from its notify key (`…universalcontrol.inputstate`, bit 0x1), or from it being the front app until that key publishes. While the keys are on the other device, hover moves only the dim, border and record; the front switch waits. A click here hands the keys back and lands as usual; a hand-back with no click fronts hover's pick (debugging.md, "Keys go nowhere after Universal Control"). |
 | `MouseTrackingManager` | Focus-follows-mouse, refocus-under-cursor, menu and popup suppression. Hover and clicks stop at a OsXLand window that takes the click (Settings, the Colors panel); click-through chrome and stand-ins are looked through. |
 | `TrackpadSwipeTap`, `SwipePicker`, `SwipeRing`, `SwipeDirection`, `TrackpadGestureSettings` | Settings → Mouse → Swipe between workspaces. A listen-only session tap on gesture events, installed only while the switch is on and OsXLand runs (pause and quit remove it, and cancel a swipe in flight). Three non-resting fingers moving mostly sideways past a 4% dead zone start a pick on the focused display (`WorkspaceStatusPresenter.focusedScreen`, the compact badge's rule). `SwipePicker` (pure, no AppKit; constants and reasons in `SwipePicker.Tuning`) turns finger travel into steps: detents with hysteresis, and velocity gain up to 1.6× once the overview shows. The overview stays hidden until the swipe is clearly a pick: past the 0.2 s flick window with fingers down, and either slow for 0.15 s or two steps out and still heading out (a timer covers still fingers that send no frames). A lift before that is a flick: at most one step, switched straight along `workspaceOverviewRing` with no overview, and a flick out and back switches nothing. Once shown (`WorkspaceOverviewController.beginSwipe`), every finger up opens what is shown. Both go through `performUserAction(.switchWorkspace)` and so every gate. `SwipeRing` walks the overview's cards in their order (1–10) and wraps. `SwipeDirection` (Natural: the cards move with the fingers; Inverted: the selection does) turns the steps. Lift on the current workspace, Esc, a fourth finger, or a display change (`screenParametersChanged`, or the display gone at lift) switch nothing. With macOS three-finger drag on it does nothing. `TrackpadGestureSettings` reads both trackpad domains for the Settings row's red conflict line and for `SwipeConflictNotice`, a one-time HUD per conflict kind (UserDefaults `SwipeConflictNoticesShown`), checked at launch, on activation and when the stage closes, never while onboarding or the tutorial shows. Needs only Accessibility, like the physical Caps Lock read. |
-| `TiledFocusRouter` | Focus for hover, Hypr+Arrow, Hypr keydown and the focus invariant. Puts floaters an old tile covers back on top, then focuses and lifts the target. |
+| `TiledFocusRouter` | Focus for hover, SUPER+Arrow, SUPER keydown and the focus invariant. Puts floaters an old tile covers back on top, then focuses and lifts the target. |
 | `WindowStacking` | Rules over the CG window list: the frontmost app's open popup, pointer hit-test, floaters above or below a tile, the tiles covering each floater, and the rect-strip `subtract` that `FocusBorder` shares. Pure apart from `onScreen()` and `bounds(of:)`, which read the list. `bounds(of:)` returns one window's current frame. |
 | `TiledDragHandler` | Owns captured press/release state, cancellation, and verified cache updates. |
 | `LayoutTreeCodec` | A tree's shape to and from its saved form. Builds fresh nodes only. |
@@ -200,16 +200,16 @@ live for the entire app lifetime. The process-wide singletons are
 | `FrameSizingAttempt` | Bounded AX writes and complete frame readback through an injected clock and IO surface. |
 | `FrameSizingTransaction` | A candidate attempt, then a rollback to the original frames when it fails, with one retry after an AX timeout when the caller asks. `TiledDragTransaction` uses it. |
 | `AXFrameWriteBatch` | Brackets a window's frame writes: sets the app's AX messaging timeout and turns `AXEnhancedUserInterface` off for the writes, then restores it. |
-| `FocusBorder` | Visual focus indicator. Persistent panels at `.floating` level with occlusion masking; a mark on a window above that level (a modal dialog on layer 8) goes one level above the window (`ChromeLevel`). Also owns one outline panel per visible floater, drawn in Corners and Window borders modes alike (`FloaterMarkStyle`: outline, or none in None mode). `WindowManager.refreshFloatingBorders` feeds it one floater set and one occlusion pass; `ChromeFrameFollow` moves one outline, the border, the brackets or the red flash between those. Before a floater's Hypr+T tile attempt its outline, the border or brackets on it, the dim and a red flash still up on it (`TileAttemptChrome`) are ordered out with no fade and a `CATransaction.flush()`, because the attempt blocks the main thread and AppKit hands window ordering to the window server only at the transaction's commit. The reason pill on a red flash (`flashError`) or an info flash (`flashInfo`) is sized by `MessagePillLayout`: one line when the text fits the window's width less 12 pt margins, otherwise wrapped onto more lines, never narrower than 160 pt and never wider than the screen. A pill wider or taller than its window grows the flash panel around it while the red border keeps the window's rect. |
-| `FocusBrackets` | Corner brackets shown around the focus target while the Hypr key is held. They take the floating color on a floater (`FocusMarkColor`). `CornerMarkGeometry` builds the corner paths. |
+| `FocusBorder` | Visual focus indicator. Persistent panels at `.floating` level with occlusion masking; a mark on a window above that level (a modal dialog on layer 8) goes one level above the window (`ChromeLevel`). Also owns one outline panel per visible floater, drawn in Corners and Window borders modes alike (`FloaterMarkStyle`: outline, or none in None mode). `WindowManager.refreshFloatingBorders` feeds it one floater set and one occlusion pass; `ChromeFrameFollow` moves one outline, the border, the brackets or the red flash between those. Before a floater's SUPER+T tile attempt its outline, the border or brackets on it, the dim and a red flash still up on it (`TileAttemptChrome`) are ordered out with no fade and a `CATransaction.flush()`, because the attempt blocks the main thread and AppKit hands window ordering to the window server only at the transaction's commit. The reason pill on a red flash (`flashError`) or an info flash (`flashInfo`) is sized by `MessagePillLayout`: one line when the text fits the window's width less 12 pt margins, otherwise wrapped onto more lines, never narrower than 160 pt and never wider than the screen. A pill wider or taller than its window grows the flash panel around it while the red border keeps the window's rect. |
+| `FocusBrackets` | Corner brackets shown around the focus target while the SUPER key is held. They take the floating color on a floater (`FocusMarkColor`). `CornerMarkGeometry` builds the corner paths. |
 | `DimmingOverlay` | Dim mask over non-focused tiled windows; one panel per display at `.floating - 1`. A floater's cutout covers only the part of it that is in front. |
 | `CursorManager` | Cursor warp via `CGWarpMouseCursorPosition` + reassociate dance. |
 | `AppLauncherManager` | Launch-or-focus path for the `launchApp` action. |
 | `CommandRunner` | Runs the `runCommand` action's command line directly through `Process` — tokenize, resolve the program, launch. Never a shell. |
-| `KeybindOverlayController` | HUD panel listing every active keybind (`Hypr+K`). |
+| `KeybindOverlayController` | HUD panel listing every active keybind (`SUPER+K`). |
 | `ScratchpadController` | The scratchpad layer: windows on a scratchpad's pseudo-workspace, parked until summoned. One layer is up at a time (`activeID`, from `WorkspaceManager.visibleScratchpad`). The summoned set, last shown frames, shown screen and focus before the show belong to that layer; the MRU is kept per `ScratchpadID`. `members(of:)` is a scratchpad's assigned windows, parked or not; `summonedIDs` is what is on screen; `contains` means "in any scratchpad". Showing one while another is up swaps them: the other parks, the scrim stays, and focus before the first show is kept for the put-away. A window of an app a scratchpad owns is adopted there (`adoptPinned`, which `enroll`s and then parks or shows), and a new one brings its layer up. A swap parks the old layer only after the new one is lit above the scrim, so the scrim never shows empty, and `show` refuses a scratchpad with no member on screen. A custom scratchpad's key (`pressKey`, the tables in `ScratchpadKeyPlan.swift`) brings its strays back and shows, or revives its apps and waits on `pendingSummon` for a returning window. `reconcileHomes` moves windows whose app moved to another scratchpad there, and releases the rest left in a custom scratchpad their app no longer lives in onto the workspace under the cursor; `ConfigUpdateCoordinator.onScratchpadHomes` runs it when a custom scratchpad's apps change. |
 | `ScratchpadID` | Names a scratchpad by its pseudo-workspace number: main is 0, custom ones start at 101, and 11 to 100 is no scratchpad. `isScratchpad(_:)` answers "any scratchpad" from the number alone; code that means "this one" compares IDs. Nothing compares a workspace number to 0. Custom ones come from `config.scratchpads` (`docs/keybinds-and-actions.md`). |
-| `WorkspaceOverviewController` | The overview panel (`Hypr+O`), the workspace-switch HUD and the status HUD. |
+| `WorkspaceOverviewController` | The overview panel (`SUPER+O`), the workspace-switch HUD and the status HUD. |
 | `ScreenshotPickerWatcher` | Says when macOS's screenshot picker is open, from the `screencaptureui` launch, or a fork of an app that runs `screencapture` itself (CleanShot), and the picker's overlay in the window list. The dim stays down until it closes. |
 | `WindowCornerRadius` | The one global window corner radius for borders and dim cutouts. |
 | `StatusExporter` | Off by default. Writes `state.json` and runs the optional hook (`docs/status-bar.md`). |
@@ -688,14 +688,14 @@ stored with Terminal's trailing ` — 120×30` size dropped, since it
 changes on every resize. Restore rearranges open windows only; it
 never launches an app.
 
-`Hypr+Ctrl+S` saves manually. The first `didChangeScreenParameters`
+`SUPER+Ctrl+S` saves manually. The first `didChangeScreenParameters`
 notification of a transition auto-saves under the departing key —
 before macOS shuffles windows onto surviving screens and before the
 trees migrate; later fires in the same debounce do not save again. An
 automatic save never replaces a manual snapshot, and pruning evicts
 automatic snapshots first.
 
-`Hypr+Ctrl+R`, a settled reconcile whose display key differs from the
+`SUPER+Ctrl+R`, a settled reconcile whose display key differs from the
 one it replaced, and the first start of the process (opt-in via
 `restoreLayoutOnLaunch`; resuming from pause is not a launch) restore.
 A settle under the same key (Dock resize, arrangement drag, primary
@@ -730,7 +730,7 @@ refreshes the position cache, logs, and shows the HUD.
    members are never candidates.
 2. `WorkspaceOrchestrator.moveWindows` applies the workspace moves.
    It uses the same suppressions and park/place steps as
-   `Hypr+Shift+N`, but lays out and verifies each visible destination
+   `SUPER+Shift+N`, but lays out and verifies each visible destination
    before any assignment changes, and drops windows from their source
    trees by membership only, with one retile at the end. A destination
    that refuses is laid out again with its old members, so its windows
@@ -983,13 +983,13 @@ runs the same `reconcileAfterDisplayChange` as a monitor plug or unplug, so
 trees move to their new homes and window membership never changes.
 Switching to workspace N always lands on its home; workspaces cannot
 move between monitors, so workspace identity never drifts. The
-`moveWindowToMonitor` action (`Hypr+Ctrl+arrow`) moves the focused
+`moveWindowToMonitor` action (`SUPER+Ctrl+arrow`) moves the focused
 *window* to the visible workspace of the nearest monitor in that
 direction instead.
 
-`Hypr+Shift+N` moves the focused window to workspace N and stays put,
+`SUPER+Shift+N` moves the focused window to workspace N and stays put,
 unless N is showing on another monitor, where focus follows the window.
-`Hypr+Ctrl+Shift+N` (`moveToWorkspaceAndFollow`) also switches to N with
+`SUPER+Ctrl+Shift+N` (`moveToWorkspaceAndFollow`) also switches to N with
 the window focused. Both go through `WorkspaceOrchestrator.moveToWorkspace`,
 and a follow warps the cursor to where the window is going rather than to
 its live frame. See "Move and follow" in `docs/keybinds-and-actions.md`.
@@ -1294,7 +1294,7 @@ As a floater a pop-up:
   title tile rules included. Startup and Retile All keep it floating;
 - stays in front of the tiles like any floater (raise-behind, stand-ins);
 - gets its marks drawn on it, not under it. Every mark panel (the focus
-  border, the red flash, the floater outline, the Hypr-key brackets) takes
+  border, the red flash, the floater outline, the SUPER-key brackets) takes
   its level from the marked window's live CG layer (`ChromeLevel`): the
   floating level for a window on layer 0 or 3, as always, and one level
   above the window for a modal dialog on layer 8, so 9. Nothing goes
@@ -1311,7 +1311,7 @@ As a floater a pop-up:
   (`WindowChanges.focusedPopUpGone`, `followFocusAfterPopUp`);
 - takes the focus record and border when it opens only if macOS made it
   key (`adoptFocusedNewcomer`); admission itself writes no focus;
-- tiles with Hypr+T when it is a plain dialog on layer 0. A modal one or a
+- tiles with SUPER+T when it is a plain dialog on layer 0. A modal one or a
   palette (`PopUp.staysAbove`) is refused up front with the red shake,
   since it sits above every tile while its app is active.
 
@@ -1358,10 +1358,10 @@ An admitted panel is always a floater (`FloatingAdmissionPolicy` reason
   on the screen where it opened. Floaters use no tile slot, so a full
   workspace does not route it anywhere. Startup and Retile All ask the same
   policy, so they keep it floating too.
-- **Floating logic** treats it like any floater: Hypr+Shift+T cycles to it,
+- **Floating logic** treats it like any floater: SUPER+Shift+T cycles to it,
   and raise-behind lifts it when a tile covers it. While its app is active
   it sits on layer 3, above every tile, so nothing covers it then.
-- **Hypr+T** does not tile it. The toggle refuses up front with the red
+- **SUPER+T** does not tile it. The toggle refuses up front with the red
   shake ("Quick Look previews stay floating") and nothing is laid out.
   Sending it to the scratchpad beeps, and moving it off a disabled monitor
   keeps it floating.
@@ -1392,7 +1392,7 @@ whose AX size can't be set. Every place that used to ask about Never tile asks
 the book: discovery's admission and late-title re-check, startup and Retile
 All (`autoFloatReason`), moves to a workspace, and the scratchpad
 (`floatRule(for:)` and `isNeverTile`). Above the book sits the user's hand
-choice (`FloatingWindowController.manualChoices`): Hypr+T, the scratchpad
+choice (`FloatingWindowController.manualChoices`): SUPER+T, the scratchpad
 toggle and the dedicated workspace move record it, no
 rule refuses them, and rules skip that window until it closes. A window back
 after a verified close with the same id (Mail, Teams) is a new life:
@@ -1411,9 +1411,9 @@ Discovery marks the window in `WindowStateCache.filePanelWindowIDs`, so
 startup and Retile All (`autoFloatReason`) keep it floating without asking
 the app again. A title tile rule beats the panel float, as does the late
 title re-check; an app tile rule does not name the panel, so it floats.
-Hypr+T tiles one as usual, and the hand choice then keeps it tiled.
+SUPER+T tiles one as usual, and the hand choice then keeps it tiled.
 A panel run modally (Word's Cmd-O) reports `AXDialog` and `AXModal`; it
-is a pop-up (see "Pop-ups"), so no rule tiles it and Hypr+T refuses it.
+is a pop-up (see "Pop-ups"), so no rule tiles it and SUPER+T refuses it.
 
 `FloatingRuleSync` routes changes. An edit on this Mac (Settings, the menu,
 an action) reaches `FloatingWindowController.rulesChanged`, which measures from
@@ -1521,11 +1521,11 @@ The rules are the pure `KeyMappingMerge`, pinned by `KeyRemapperTests`:
 - Install adds the entry once. Every other entry keeps its place.
   Repeated launches never add a second copy, and a list that already
   matches is not written.
-- Remove (at quit, on pause, when the Hypr key changes away from Caps
+- Remove (at quit, on pause, when the SUPER key changes away from Caps
   Lock, and at launch when it is not Caps Lock or OsXLand starts paused)
   takes out only that entry. It never writes `[]` over other entries.
 - A user entry whose source is Caps Lock (Caps Lock → Escape, say)
-  cannot coexist with ours. While Caps Lock is the Hypr key, ours takes
+  cannot coexist with ours. While Caps Lock is the SUPER key, ours takes
   its place in the list, and the user's entry is held in the
   `heldCapsLockKeyMappings` default. The hold is stored before the write
   and cleared only after a successful one. Remove puts it back where ours
@@ -1534,8 +1534,8 @@ The rules are the pure `KeyMappingMerge`, pinned by `KeyRemapperTests`:
   dropping each log at `.notice`.
 - A list with an entry OsXLand can't reproduce exactly (not a plain
   src/dst pair of whole numbers) is left alone. Nothing is written, and
-  the skip logs at `.error`. With Caps Lock as the Hypr key, that leaves
-  the Hypr key dead until the list is fixed.
+  the skip logs at `.error`. With Caps Lock as the SUPER key, that leaves
+  the SUPER key dead until the list is fixed.
 - An entry identical to ours counts as ours, whoever added it.
 
 It reads through IOKit instead of parsing `hidutil property --get`: the
@@ -1545,9 +1545,9 @@ format. A missing property (nothing set since boot) reads as an empty
 list. If that read ever came back empty while our entry was set, remove
 would write nothing and leave F18 in place.
 
-The entry is in the list only while Caps Lock is the Hypr key and OsXLand
+The entry is in the list only while Caps Lock is the SUPER key and OsXLand
 is active (`KeyRemapper.wantsRemap`). Pausing, from the menu bar, Settings,
-Hypr+P, a `osxland://action/toggleTiling` link or a config file change,
+SUPER+P, a `osxland://action/toggleTiling` link or a config file change,
 removes it, so Caps Lock is a plain Caps Lock while paused (#94) and a held
 user mapping such as Caps Lock → Escape is back in place. Resuming installs
 it again. All of these go through `ConfigUpdateCoordinator.onEnabled`.
@@ -1559,18 +1559,18 @@ launch could not be turned off otherwise. An install that writes nothing
 leaves the lock alone.
 
 While OsXLand is active the only way to Caps Lock is the optional double
-tap of the Hypr key (`doubleTapHyprTogglesCapsLock`, on for new installs, off for configs saved
+tap of the SUPER key (`doubleTapHyprTogglesCapsLock`, on for new installs, off for configs saved
 before it existed; see
-"Hypr key" in `keybinds-and-actions.md`).
+"SUPER key" in `keybinds-and-actions.md`).
 
-While paused the event tap also stops swallowing the Hypr key.
-`HyprKey.keepsShortcutsWhilePaused` splits the choices:
+While paused the event tap also stops swallowing the SUPER key.
+`SuperKey.keepsShortcutsWhilePaused` splits the choices:
 
-- Caps Lock, Tab, backtick and backslash are not Hypr at all while paused.
-  They type or toggle again, and Hypr+P, Hypr+K and Hypr+O do not run.
+- Caps Lock, Tab, backtick and backslash are not SUPER at all while paused.
+  They type or toggle again, and SUPER+P, SUPER+K and SUPER+O do not run.
   Resume from the menu bar, Settings or a link.
 - F13 to F20 and the modifier keys pass through to macOS and are still
-  watched, so Hypr+P, Hypr+K and Hypr+O keep working.
+  watched, so SUPER+P, SUPER+K and SUPER+O keep working.
 
 Exit paths:
 
@@ -1578,7 +1578,7 @@ Exit paths:
 |---|---|
 | Quit (menu, Sparkle relaunch, logout) | Removed in `applicationWillTerminate` |
 | SIGTERM (`kill`, launchd, the deploy recipe) | `AppDelegate.quitCleanlyOnSIGTERM` turns it into a normal quit, so it is removed and hidden windows come back on screen. A hung main thread no longer dies on SIGTERM |
-| SIGKILL, a crash | Left in place. The next launch removes it if Caps Lock is no longer the Hypr key or OsXLand starts paused, and the next quit or pause removes it otherwise. A restart of the Mac clears the whole list. By hand: quit OsXLand, then `hidutil property --set '{"UserKeyMapping":[]}'` (this clears every mapping in the list) |
+| SIGKILL, a crash | Left in place. The next launch removes it if Caps Lock is no longer the SUPER key or OsXLand starts paused, and the next quit or pause removes it otherwise. A restart of the Mac clears the whole list. By hand: quit OsXLand, then `hidutil property --set '{"UserKeyMapping":[]}'` (this clears every mapping in the list) |
 
 The Debug and Release apps have separate defaults domains, so each holds
 its own displaced entry. Running one after the other while an entry is
@@ -1594,7 +1594,7 @@ makes later (a plug-in, a Bluetooth reconnect, a keyboard rebuilt on wake)
 gets no copy, so its value reads `(null)` and Caps Lock on it is still
 Caps Lock, while the list still says Caps Lock → F18.
 
-`KeyRemapper.reassertHyprKey` checks each keyboard when the list already
+`KeyRemapper.reassertSuperKey` checks each keyboard when the list already
 has our entry (`IOHIDEventSystemClientCopyServices`, keyboards only). A
 keyboard with no copy gets the current list through
 `IOHIDServiceClientSetProperty` on that keyboard alone, then reads it back.
@@ -1645,11 +1645,11 @@ kept the copy.
 
 ## Physical Caps Lock read
 
-With Caps Lock as the Hypr key, letting go of Control while Caps Lock is
+With Caps Lock as the SUPER key, letting go of Control while Caps Lock is
 still held makes macOS send an F18 keyUp in the same millisecond (#81). It
 looks exactly like a real release: same event source fields, and the HID
 system state also says F18 is up. No second keyUp comes on the real
-release. The event tap can't tell them apart, so Hypr used to end early and
+release. The event tap can't tell them apart, so SUPER used to end early and
 the next arrow went through as a plain arrow.
 
 `PhysicalKeyMonitor` reads the key itself. It opens every keyboard through
@@ -1661,11 +1661,11 @@ still held; the holding keyboard unplugged counts as released.
 drive it with a fake.
 
 - An F18 keyUp while Caps Lock is physically held is ignored. The physical
-  up then ends Hypr. On a normal press the physical up lands 1–5 ms before
+  up then ends SUPER. On a normal press the physical up lands 1–5 ms before
   the F18 keyUp, so presses end on time.
-- The monitor runs only while Caps Lock is the Hypr key, the tap is
+- The monitor runs only while Caps Lock is the SUPER key, the tap is
   running, and `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)` says
-  granted. `refreshPhysicalKeyMonitor` decides, on start, on a Hypr key
+  granted. `refreshPhysicalKeyMonitor` decides, on start, on a SUPER key
   change and on each 5 s health-check tick. Anything else means no
   keyboard is opened and the tap behaves as before.
 - Reading a keyboard needs ListenEvent access, the one System Settings
@@ -1678,43 +1678,43 @@ drive it with a fake.
   started. OsXLand never calls `IOHIDRequestAccess`.
 - If the open fails, it logs once per error code and the tap keeps the
   old behavior. The health check retries quietly.
-- Missed ups can't leave Hypr stuck for long: a tap interruption, sleep,
+- Missed ups can't leave SUPER stuck for long: a tap interruption, sleep,
   wake, lock or unlock resets the held state; a keyboard removal releases
   its hold; revoked access (Accessibility turned off) stops the monitor
   and ends a press whose F18 release was ignored. If an up is missed
   anyway, the next Caps Lock press ends it.
 
-### Missed Hypr presses
+### Missed SUPER presses
 
 The keyboard reader also checks that each Caps Lock press reached the tap.
 `PhysicalKeyMonitor.onPress` fires on every down. `HotkeyManager` then
-waits `HyprMissWatch.grace` (150 ms) on main. If no `hypr ↓` came within
+waits `SuperMissWatch.grace` (150 ms) on main. If no `super ↓` came within
 that time (or up to 50 ms before the press), the press missed. On a MacBook,
 507 presses in one day reached the tap 0–31 ms after the keyboard's down.
 
-- No check runs while tiling is paused (no remap, no F18), for another Hypr
-  key, or when Hypr is already held.
-- `HyprMissResponder` logs one line per 10 s at most, and counts the rest.
+- No check runs while tiling is paused (no remap, no F18), for another SUPER
+  key, or when SUPER is already held.
+- `SuperMissResponder` logs one line per 10 s at most, and counts the rest.
   If the tap is off, it turns the tap back on. If the remap is gone, it
-  calls `KeyRemapper.reassertHyprKey`.
+  calls `KeyRemapper.reassertSuperKey`.
 - With Secure Event Input on, macOS gives no event tap any key. The app
   still gets the key. OsXLand can't override this. The check needs the
   keyboard reader to see the press; whether IOHIDManager still sees keys
   under secure input is not yet confirmed on a real keyboard. Instead `SecureInputNoticeController` shows "Keyboard
   shortcuts are paused while <App> has secure input on" once per run of
-  misses. A run ends at the next `hypr ↓`. The panel takes no clicks and
+  misses. A run ends at the next `super ↓`. The panel takes no clicks and
   never takes focus.
 - The holder pid comes from the registry's `IOConsoleUsers` entry for this
   user. `CGSessionCopyCurrentDictionary` has the same key, but on macOS 15
   it names the frontmost app, whoever holds secure input.
-- Pinned by `HyprMissWatchTests`, `HyprMissReportTests`,
-  `HyprRemapStateTests` and `HotkeyManagerMissedPressTests`.
+- Pinned by `SuperMissWatchTests`, `SuperMissReportTests`,
+  `SuperRemapStateTests` and `HotkeyManagerMissedPressTests`.
 
 ## Single instance
 
 Two copies of OsXLand must never run together. Each has its own event tap
 and tiling engine, so they move the same windows against each other, and
-the first to quit takes the Hypr key remap away from the other. That holds
+the first to quit takes the SUPER key remap away from the other. That holds
 for the release beside the Debug app too: they are the same window manager
 under two bundle ids.
 
@@ -1807,11 +1807,11 @@ on one Mac each run their own copy.
   CGEvent exists, so "No Action" (or any other choice) swallows the key
   before `KeyRemapper` or the event tap sees it. It is per keyboard.
   The same holds for Option and Command on either side, and for
-  Control, which older configs may still use (see "Hypr key" in
+  Control, which older configs may still use (see "SUPER key" in
   `docs/keybinds-and-actions.md`). Shift, Tab, backtick, backslash and
   F13–F20 are not in that pane. macOS exposes no supported way to read or change this,
-  so OsXLand never claims it is verified: `HyprKeySystemGuidance`
-  supplies the copy and the deep link shown in onboarding's Hypr key step,
+  so OsXLand never claims it is verified: `SuperKeySystemGuidance`
+  supplies the copy and the deep link shown in onboarding's SUPER key step,
   the tutorial's first lesson, and Settings → Keys.
 
 OsXLand runs without disabling SIP, but is not App Store compatible —
@@ -1832,16 +1832,16 @@ config.json that was there when `UserConfig` loaded it
 
 | Launch | What shows |
 | --- | --- |
-| Fresh install, no access | The stage: onboarding from Access, then Hypr key, Make it yours, and the tutorial offer |
-| Fresh install, access already there | Onboarding from Hypr key |
+| Fresh install, no access | The stage: onboarding from Access, then SUPER key, Make it yours, and the tutorial offer |
+| Fresh install, access already there | Onboarding from SUPER key |
 | Set up, no access (revoked, or a new copy) | The Access step alone (`StageSession.accessOnly`), with Done, then nothing else |
 | Set up, new version | What's New (`Welcome/WhatsNewView.swift`), release app only |
 | Set up, same version | Nothing |
 
-Upgraders never see Hypr key or Make it yours, so onboarding can't change
+Upgraders never see SUPER key or Make it yours, so onboarding can't change
 their settings. Every launch then writes `hasSeenOnboarding` and
 `lastSeenVersion`. The tutorial (`StageSession.tutorial`) opens from the
-menu bar, Hypr+K's Tutorial button and Settings → General's Replay the
+menu bar, SUPER+K's Tutorial button and Settings → General's Replay the
 tutorial, all through `AppDelegate.showTutorial`. It runs on the OsXLand
 Practice helper's windows (`Contents/Helpers`) and leaves the user's own
 windows alone. Practice starts only on an empty workspace of the pointer's
@@ -1853,8 +1853,8 @@ Lesson 4 starts from three tiled practice windows: one away on lesson 3's
 other workspace, or floating, closes and opens again tiled. It follows
 Keep floating windows in front. On, it's float two, click the tile (they
 stay in front), tile one back. Off, the floaters tuck behind the tile you
-go back to, so bringing each back with Hypr+Shift+T comes before tiling one
-back. The last why line names Hypr+Shift+T either way.
+go back to, so bringing each back with SUPER+Shift+T comes before tiling one
+back. The last why line names SUPER+Shift+T either way.
 Make it yours preselects Keep floating windows in front and writes it as
 onboarding ends, so macOS asks for Screen Recording then; without a usable
 grant the step shows the permission first (see docs/debugging.md, "Keep
@@ -1873,7 +1873,7 @@ is left alone, and settings picked in Make it yours stay. A desk left by a
 crash is dropped at the next launch.
 Esc on a lesson asks first, in the card: "Leave the tutorial? You can pick
 up here later." Keep Going (Return) or Esc again carries on; Leave exits.
-Esc in Hypr+K or Hypr+I only closes that panel. Leaving early (Leave, Skip
+Esc in SUPER+K or SUPER+I only closes that panel. Leaving early (Leave, Skip
 Tutorial, or OsXLand quitting mid-lesson) keeps the lesson in local
 defaults (`tutorialResumeLesson`, never the synced config), and the
 tutorial opens there next time with a Start over link. Done clears it.
@@ -1899,7 +1899,7 @@ this list is the index.
   one-pixel visible corner. macOS limitation.
 - **Floating windows can sit behind tiled windows** — without SIP
   disabled, OsXLand cannot reliably set another process's window
-  level. `Hypr+Shift+T` cycles and raises floaters, and `raiseBehind` runs
+  level. `SUPER+Shift+T` cycles and raises floaters, and `raiseBehind` runs
   on app activation and after discovery. It raises only floaters a tile
   overlaps, stands down while the frontmost app has a menu open, and cools a
   pair down when a raise does nothing. The focused window sits above a floater

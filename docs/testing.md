@@ -159,12 +159,12 @@ Delete `OsXLandBetaUpdates` with the `SU*` keys afterwards.
 ## Live acceptance checklist
 
 Unit tests do not cover these. Run them on the MacBook with the Debug app, after
-live setting changes are approved. There are ten workspaces; Hypr+0 selects 10.
+live setting changes are approved. There are ten workspaces; SUPER+0 selects 10.
 
 Closing and lifecycle:
 
 1. Tile three windows from two apps and leave the pointer still. Close the
-   focused window with Hypr+W, then with the title-bar button, then with the
+   focused window with SUPER+W, then with the title-bar button, then with the
    app's close command. The other windows should grow into the freed slot with
    no hover or focus action. Repeat for app quit, minimize, restore, and a batch
    close while the app stays alive. A cancelled unsaved-document close must
@@ -190,8 +190,8 @@ Custom scratchpads (back up `~/Library/Application Support/OsXLand/` first):
   layer must not drop and come back.
 - Close every window, minimize, or Cmd-H the app, then press the key: a window
   comes back in the layer.
-- With it up, Hypr+S swaps to main with no scrim flash, and the key swaps back.
-  Hypr+Shift+3 moves a member out; the key brings it back. Hypr+Shift+S on a
+- With it up, SUPER+S swaps to main with no scrim flash, and the key swaps back.
+  SUPER+Shift+3 moves a member out; the key brings it back. SUPER+Shift+S on a
   member sitting on a workspace sends it home with "→ <Name>".
 - Sleep and wake, a monitor unplug, a OsXLand quit and relaunch, and Retile All
   with a member moved out: windows park again and tile in the inset region.
@@ -200,10 +200,10 @@ Custom scratchpads (back up `~/Library/Application Support/OsXLand/` first):
   shortcut is on and free once it is off.
 - Delete a scratchpad with its windows parked: they come back to a workspace.
 
-Retile All (Hypr+R):
+Retile All (SUPER+R):
 
 4. With two monitors, spread windows over workspaces 1 to 10 and switch to
-   workspace 4. Press Hypr+R. Each screen's windows should fill the workspace
+   workspace 4. Press SUPER+R. Each screen's windows should fill the workspace
    showing on that screen first, and only the excess goes to the next workspaces
    in numeric order.
    Windows a window rule pins should land on the pinned workspace. Changing the
@@ -213,7 +213,7 @@ Retile All (Hypr+R):
 5. Repeat with vertically stacked monitors, one disabled monitor, a native
    fullscreen Space, and a monitor unplug and replug.
 
-Hypr+F (maximize):
+SUPER+F (maximize):
 
 - Maximize a tile and press again. It goes back to its slot and the other tiles
   did not move. Repeat with a floater.

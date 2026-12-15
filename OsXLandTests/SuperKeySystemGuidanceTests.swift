@@ -1,8 +1,8 @@
 import XCTest
 @testable import OsXLand
 
-final class HyprKeySystemGuidanceTests: XCTestCase {
-    private let expected: [HyprKey: (String, String)] = [
+final class SuperKeySystemGuidanceTests: XCTestCase {
+    private let expected: [SuperKey: (String, String)] = [
         .capsLock: ("Caps Lock", "⇪ Caps Lock"),
         .leftControl: ("Control", "⌃ Control"),
         .rightControl: ("Control", "⌃ Control"),
@@ -13,8 +13,8 @@ final class HyprKeySystemGuidanceTests: XCTestCase {
     ]
 
     func testGuidanceExistsOnlyForKeysMacOSCanRemap() {
-        for key in HyprKey.allCases {
-            let guidance = HyprKeySystemGuidance.forKey(key)
+        for key in SuperKey.allCases {
+            let guidance = SuperKeySystemGuidance.forKey(key)
             if let (keyName, requiredAction) = expected[key] {
                 XCTAssertEqual(guidance?.keyName, keyName, "expected guidance for \(key)")
                 XCTAssertEqual(guidance?.requiredAction, requiredAction, "expected action for \(key)")
@@ -25,36 +25,36 @@ final class HyprKeySystemGuidanceTests: XCTestCase {
     }
 
     func testEveryNonModifierKeyIsCovered() {
-        let needsNothing: [HyprKey] = [
+        let needsNothing: [SuperKey] = [
             .tab, .grave, .backslash,
             .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
             .leftShift, .rightShift
         ]
         for key in needsNothing {
-            XCTAssertNil(HyprKeySystemGuidance.forKey(key), "\(key) should need no guidance")
+            XCTAssertNil(SuperKeySystemGuidance.forKey(key), "\(key) should need no guidance")
         }
-        XCTAssertEqual(needsNothing.count + expected.count, HyprKey.allCases.count)
+        XCTAssertEqual(needsNothing.count + expected.count, SuperKey.allCases.count)
     }
 
     // backslash and F13–F20 are not in the Modifier Keys pane
     func testOfferedKeysNeedingGuidanceAreCapsLockOptionAndCommand() {
-        let needing = HyprKey.pickerChoices.filter { HyprKeySystemGuidance.forKey($0) != nil }
+        let needing = SuperKey.pickerChoices.filter { SuperKeySystemGuidance.forKey($0) != nil }
         XCTAssertEqual(needing, [.capsLock, .leftOption, .rightOption, .leftCommand, .rightCommand])
     }
 
     // the pane remaps Option and Command for both sides at once, so the
     // wording names the modifier, not the side
     func testLeftAndRightKeysShareTheSameWording() {
-        XCTAssertEqual(HyprKeySystemGuidance.forKey(.leftOption), HyprKeySystemGuidance.forKey(.rightOption))
-        XCTAssertEqual(HyprKeySystemGuidance.forKey(.leftCommand), HyprKeySystemGuidance.forKey(.rightCommand))
-        XCTAssertEqual(HyprKeySystemGuidance.forKey(.leftOption)?.title,
+        XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftOption), SuperKeySystemGuidance.forKey(.rightOption))
+        XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftCommand), SuperKeySystemGuidance.forKey(.rightCommand))
+        XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftOption)?.title,
                        "Keep Option set to \"⌥ Option\" in Modifier Keys on each keyboard.")
-        XCTAssertEqual(HyprKeySystemGuidance.forKey(.leftCommand)?.title,
+        XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftCommand)?.title,
                        "Keep Command set to \"⌘ Command\" in Modifier Keys on each keyboard.")
     }
 
     func testCapsLockGuidanceWording() {
-        let guidance = HyprKeySystemGuidance.forKey(.capsLock)
+        let guidance = SuperKeySystemGuidance.forKey(.capsLock)
         XCTAssertEqual(guidance?.title,
                        "Keep Caps Lock set to \"⇪ Caps Lock\" in Modifier Keys on each keyboard.")
         XCTAssertEqual(guidance?.detail,
@@ -63,7 +63,7 @@ final class HyprKeySystemGuidanceTests: XCTestCase {
 
     func testTitleNamesTheKeyAndTheRequiredAction() {
         for (key, (keyName, requiredAction)) in expected {
-            guard let guidance = HyprKeySystemGuidance.forKey(key) else {
+            guard let guidance = SuperKeySystemGuidance.forKey(key) else {
                 XCTFail("missing guidance for \(key)")
                 continue
             }
@@ -75,50 +75,50 @@ final class HyprKeySystemGuidanceTests: XCTestCase {
 
     func testDetailWarnsAboutNoActionAndEveryKeyboard() {
         for (key, (keyName, _)) in expected {
-            guard let guidance = HyprKeySystemGuidance.forKey(key) else {
+            guard let guidance = SuperKeySystemGuidance.forKey(key) else {
                 XCTFail("missing guidance for \(key)")
                 continue
             }
             XCTAssertTrue(guidance.detail.contains(keyName), guidance.detail)
             XCTAssertTrue(guidance.detail.contains("No Action"), guidance.detail)
             XCTAssertTrue(guidance.detail.contains("each keyboard"), guidance.detail)
-            XCTAssertTrue(guidance.detail.contains(HyprKeySystemGuidance.settingsPath), guidance.detail)
+            XCTAssertTrue(guidance.detail.contains(SuperKeySystemGuidance.settingsPath), guidance.detail)
         }
     }
 
     func testSettingsPathSpellsOutTheWholeRoute() {
         XCTAssertEqual(
-            HyprKeySystemGuidance.settingsPath,
+            SuperKeySystemGuidance.settingsPath,
             "System Settings → Keyboard → Keyboard Shortcuts… → Modifier Keys")
     }
 
     func testKeyboardSettingsURLMatchesTheKeyboardPaneDeepLink() {
         XCTAssertEqual(
-            HyprKeySystemGuidance.keyboardSettingsURL.absoluteString,
+            SuperKeySystemGuidance.keyboardSettingsURL.absoluteString,
             "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?CustomizeModifierKeys")
     }
 
     func testOpenKeyboardSettingsPassesTheDeepLinkToTheOpener() {
         var opened: [URL] = []
-        let result = HyprKeySystemGuidance.openKeyboardSettings { url in
+        let result = SuperKeySystemGuidance.openKeyboardSettings { url in
             opened.append(url)
             return true
         }
         XCTAssertTrue(result)
-        XCTAssertEqual(opened, [HyprKeySystemGuidance.keyboardSettingsURL])
+        XCTAssertEqual(opened, [SuperKeySystemGuidance.keyboardSettingsURL])
     }
 
     func testOpenKeyboardSettingsReportsRefusal() {
         var opened: [URL] = []
-        let result = HyprKeySystemGuidance.openKeyboardSettings { url in
+        let result = SuperKeySystemGuidance.openKeyboardSettings { url in
             opened.append(url)
             return false
         }
         XCTAssertFalse(result)
-        XCTAssertEqual(opened, [HyprKeySystemGuidance.keyboardSettingsURL])
+        XCTAssertEqual(opened, [SuperKeySystemGuidance.keyboardSettingsURL])
     }
 
     func testOpenButtonTitleIsPlain() {
-        XCTAssertEqual(HyprKeySystemGuidance.openButtonTitle, "Open Keyboard Settings")
+        XCTAssertEqual(SuperKeySystemGuidance.openButtonTitle, "Open Keyboard Settings")
     }
 }

@@ -1,8 +1,8 @@
 // Per-display-configuration layout persistence. Saves the BSP tree
 // shape of every regular workspace — not window frames — keyed by a
 // fingerprint of the connected displays. Saved by the user
-// (`Hypr+Ctrl+S`), automatically on the first notification of a
-// display change, and restored on demand (`Hypr+Ctrl+R`), when a known
+// (`SUPER+Ctrl+S`), automatically on the first notification of a
+// display change, and restored on demand (`SUPER+Ctrl+R`), when a known
 // display configuration returns, or at launch when
 // `restoreLayoutOnLaunch` is on.
 //

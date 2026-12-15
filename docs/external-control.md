@@ -41,7 +41,7 @@ While a display transition is pending, a workspace action, `restoreLayout` and
 | `cycleWindowFocus?delta=1` | focus the next tile clockwise on this workspace, wrapping (`-1` for counterclockwise) |
 | `toggleFloating` | float or tile the focused window |
 | `toggleSplit` | flip the split direction |
-| `showKeybinds` | open the keybind list (Hypr+K) |
+| `showKeybinds` | open the keybind list (SUPER+K) |
 | `showWorkspaceOverview` | open the workspace overview |
 | `focusMenuBar` | move the pointer to the menu bar |
 | `focusFloating` | cycle focus through floating windows |
@@ -100,7 +100,7 @@ open -g 'osxland://action/cycleWorkspace?delta=1'    # swipe left
 open -g 'osxland://action/cycleWorkspace?delta=-1'   # swipe right
 ```
 
-These links step on the display under the cursor, as the Hypr keys do.
+These links step on the display under the cursor, as the SUPER keys do.
 
 **A mouse wheel or side buttons.** Point a mouse tool's two actions at the
 focus cycle. Scrolling up walks clockwise through the tiles and scrolling
@@ -111,7 +111,7 @@ open -g 'osxland://action/cycleWindowFocus?delta=1'    # wheel up
 open -g 'osxland://action/cycleWindowFocus?delta=-1'   # wheel down
 ```
 
-A tool that sends keystrokes can send Hypr+] and Hypr+[ instead, the
+A tool that sends keystrokes can send SUPER+] and SUPER+[ instead, the
 default keys for Focus Next Window and Focus Previous Window.
 
 **LeaderKey or Raycast.** Give a key sequence or a script command any line

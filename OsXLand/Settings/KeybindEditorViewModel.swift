@@ -18,7 +18,7 @@ final class KeybindEditorViewModel: ObservableObject {
     @Published var scratchpadParam = ScratchpadID.firstCustom
 
     @Published var recordedKeyCode: UInt16 = 0
-    @Published var useHypr = true
+    @Published var useSuper = true
     @Published var useShift = false
     @Published var useControl = false
     @Published var useOption = false
@@ -75,18 +75,18 @@ final class KeybindEditorViewModel: ObservableObject {
     /// what already holds the recorded chord, a OsXLand bind or a macOS
     /// shortcut. see KeyConflict.check
     func conflict(in binds: [Keybind], editing original: Keybind?,
-                  system: [SystemShortcut]?, hyprKey: HyprKey) -> KeyConflict? {
+                  system: [SystemShortcut]?, superKey: SuperKey) -> KeyConflict? {
         guard recordedKeyCode != 0 else { return nil }
         let bind = buildKeybind()
         return KeyConflict.check(keyCode: bind.keyCode, modifiers: bind.modifiers,
                                  editing: original, binds: binds,
-                                 system: system, hyprKey: hyprKey)
+                                 system: system, superKey: superKey)
     }
 
     func load(_ bind: Keybind?) {
         guard let bind else { return }
         recordedKeyCode = bind.keyCode
-        useHypr    = bind.modifiers.contains(.hypr)
+        useSuper    = bind.modifiers.contains(.superKey)
         useShift   = bind.modifiers.contains(.shift)
         useControl = bind.modifiers.contains(.control)
         useOption  = bind.modifiers.contains(.option)
@@ -128,7 +128,7 @@ final class KeybindEditorViewModel: ObservableObject {
 
     func buildKeybind() -> Keybind {
         let mods = ModifierFlags.from(
-            hypr: useHypr, shift: useShift, control: useControl,
+            superKey: useSuper, shift: useShift, control: useControl,
             option: useOption, command: useCommand
         )
         let action: Action

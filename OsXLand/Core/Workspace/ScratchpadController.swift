@@ -165,7 +165,7 @@ final class ScratchpadController {
         restackLayer()
     }
 
-    /// Hypr+Return and friends for an app that has a member on screen:
+    /// SUPER+Return and friends for an app that has a member on screen:
     /// focus that member. Activating the app would bring its other windows
     /// forward over the scrim. Returns false when the app has no member up.
     func focusMember(ofBundleID bundleID: String) -> Bool {
@@ -655,7 +655,7 @@ final class ScratchpadController {
 
         // bare AXRaise can't lift a background app's window above another
         // app's tiles on Tahoe — only app activation reorders across apps
-        // (which is why Hypr+F used to rescue buried members one at a time).
+        // (which is why SUPER+F used to rescue buried members one at a time).
         // activate every non-head member app back-to-front; head.focus()
         // below activates the head's app last so the MRU head ends frontmost.
         let headPID = activeMRU.first.flatMap { windowsByID[$0]?.ownerPID }
@@ -872,9 +872,9 @@ final class ScratchpadController {
 
     // MARK: - send / eject
 
-    /// Hypr+Shift+S. Symmetric toggle: sends the focused window into the
+    /// SUPER+Shift+S. Symmetric toggle: sends the focused window into the
     /// scratchpad, or — on a window that's already summoned — takes it back
-    /// out into tiling. Shift+S and Shift+N are the only exits; Hypr+T
+    /// out into tiling. Shift+S and Shift+N are the only exits; SUPER+T
     /// never removes membership. The scratchpad is a place windows go and
     /// return from, not a hold pen.
     func sendFocusedWindow() {
@@ -976,7 +976,7 @@ final class ScratchpadController {
         "→ \(scratchpadName(target))"
     }
 
-    /// Hypr+Shift+S on a member that is up in a scratchpad its app does not
+    /// SUPER+Shift+S on a member that is up in a scratchpad its app does not
     /// live in: it goes home, parked, with the banner. The layer stays up
     /// while it has members.
     private func sendHome(_ window: HyprWindow, to target: ScratchpadID) {
@@ -993,7 +993,7 @@ final class ScratchpadController {
 
     /// Leave the scratchpad for good — dismiss the layer and tile the
     /// focused member into the workspace visible on the monitor it sits
-    /// on. The exit behind Hypr+Shift+S, and the first step of a
+    /// on. The exit behind SUPER+Shift+S, and the first step of a
     /// move-to-workspace out of the scratchpad. Returns false when the
     /// focused window isn't an ejectable summoned member.
     func ejectFocusedWindow() -> Bool {
@@ -1038,7 +1038,7 @@ final class ScratchpadController {
         return true
     }
 
-    /// Hypr+T on a summoned member: toggle it between floating and
+    /// SUPER+T on a summoned member: toggle it between floating and
     /// tiled-within-the-layer. Membership is untouched either way — the
     /// member stays in its scratchpad. Returns true when the focused window was a
     /// summoned member and the toggle was handled (including a rejected
@@ -1105,7 +1105,7 @@ final class ScratchpadController {
         return true
     }
 
-    /// Hypr+Shift+T while the layer is up: rotate focus across the summoned
+    /// SUPER+Shift+T while the layer is up: rotate focus across the summoned
     /// members only (stable id order — MRU is not reshuffled by cycling).
     func cycleSummoned() {
         guard isVisible else { return }

@@ -235,11 +235,11 @@ enum SettingsSection: String, CaseIterable, Hashable {
     var summary: String {
         switch self {
         case .general:    return "Tiling on or paused, startup, the menu bar and Dock, and updates."
-        case .keys:       return "The Hypr key and every shortcut."
+        case .keys:       return "The SUPER key and every shortcut."
         case .tiling:     return "Space between tiles, and which apps float or tile."
         case .workspaces: return "Workspace names, app pins and scratchpads."
         case .monitors:   return "Tiling, splits, edge room and workspaces for each display."
-        case .mouse:      return "Focus follows mouse, hover speed, the cursor on switches and Hypr+drag."
+        case .mouse:      return "Focus follows mouse, hover speed, the cursor on switches and SUPER+drag."
         case .appearance: return "Focus indicator, dimming, colors and overlays."
         case .advanced:   return "iCloud sync, other apps and status bars, files, logging and reset."
         }
@@ -300,8 +300,8 @@ enum SettingsSearchIndex {
         .init(title: "Get beta updates", keywords: "update beta channel prerelease early test preview download stable", section: .general),
         .init(title: "Replay the tutorial", keywords: "tour help onboarding guide", section: .general),
         // keys
-        .init(title: "Hypr key", keywords: "caps lock modifier hyper key", section: .keys),
-        .init(title: "Double-tap Hypr to toggle Caps Lock", keywords: "caps lock double tap", section: .keys),
+        .init(title: "SUPER key", keywords: "caps lock modifier hyper key", section: .keys),
+        .init(title: "Double-tap SUPER to toggle Caps Lock", keywords: "caps lock double tap", section: .keys),
         .init(title: "Keybinds", keywords: "shortcut chord binding hotkey key reset", section: .keys),
         .init(title: "App launchers", keywords: "launch open app shortcut", section: .keys),
         .init(title: "Commands", keywords: "run command shell script", section: .keys),
@@ -328,7 +328,7 @@ enum SettingsSearchIndex {
         .init(title: "Hover speed", keywords: "hover response rate hz pointer", section: .mouse),
         .init(title: "Keep the cursor in place on workspace switches", keywords: "cursor pointer warp center", section: .mouse),
         .init(title: "Swipe between workspaces", keywords: "trackpad touchpad three fingers gesture swipe overview direction natural inverted reverse", section: .mouse),
-        .init(title: "Swap tiles by dragging", keywords: "hypr drag mouse swap gesture", section: .mouse),
+        .init(title: "Swap tiles by dragging", keywords: "super drag mouse swap gesture", section: .mouse),
         // appearance
         .init(title: "Dim inactive windows", keywords: "dim darken unfocused", section: .appearance),
         .init(title: "Dim amount", keywords: "dim intensity strength", section: .appearance),

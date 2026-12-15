@@ -13,146 +13,146 @@ extension Keybind {
     static let defaults: [Keybind] = {
         var binds: [Keybind] = []
 
-        // hypr (caps lock) + arrow: focus direction
-        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: .hypr,
+        // super (caps lock) + arrow: focus direction
+        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: .superKey,
                              action: .focusDirection(.left)))
-        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: .hypr,
+        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: .superKey,
                              action: .focusDirection(.right)))
-        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: .hypr,
+        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: .superKey,
                              action: .focusDirection(.up)))
-        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: .hypr,
+        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: .superKey,
                              action: .focusDirection(.down)))
 
-        // hypr + ] / hypr + [: focus the next or previous tile, clockwise
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_RightBracket), modifiers: .hypr,
+        // super + ] / super + [: focus the next or previous tile, clockwise
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_RightBracket), modifiers: .superKey,
                              action: .cycleWindowFocus(1)))
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_LeftBracket), modifiers: .hypr,
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_LeftBracket), modifiers: .superKey,
                              action: .cycleWindowFocus(-1)))
 
-        // hypr + shift + arrow: swap direction
-        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.hypr, .shift],
+        // super + shift + arrow: swap direction
+        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.superKey, .shift],
                              action: .swapDirection(.left)))
-        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.hypr, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.superKey, .shift],
                              action: .swapDirection(.right)))
-        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.hypr, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.superKey, .shift],
                              action: .swapDirection(.up)))
-        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.hypr, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.superKey, .shift],
                              action: .swapDirection(.down)))
 
-        // hypr + 1-9,0: switch workspace N / shifted: move window to workspace N
+        // super + 1-9,0: switch workspace N / shifted: move window to workspace N
         let numKeys: [UInt16] = [
             UInt16(kVK_ANSI_1), UInt16(kVK_ANSI_2), UInt16(kVK_ANSI_3),
             UInt16(kVK_ANSI_4), UInt16(kVK_ANSI_5), UInt16(kVK_ANSI_6),
             UInt16(kVK_ANSI_7), UInt16(kVK_ANSI_8), UInt16(kVK_ANSI_9)
         ]
         for (i, key) in numKeys.enumerated() {
-            binds.append(Keybind(keyCode: key, modifiers: .hypr,
+            binds.append(Keybind(keyCode: key, modifiers: .superKey,
                                  action: .switchWorkspace(i + 1)))
-            binds.append(Keybind(keyCode: key, modifiers: [.hypr, .shift],
+            binds.append(Keybind(keyCode: key, modifiers: [.superKey, .shift],
                                  action: .moveToWorkspace(i + 1)))
         }
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: .hypr,
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: .superKey,
                              action: .switchWorkspace(10)))
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: [.hypr, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: [.superKey, .shift],
                              action: .moveToWorkspace(10)))
 
-        // hypr + ctrl + shift + 1-9,0: move window to workspace N and follow it there
+        // super + ctrl + shift + 1-9,0: move window to workspace N and follow it there
         for (i, key) in numKeys.enumerated() {
-            binds.append(Keybind(keyCode: key, modifiers: [.hypr, .control, .shift],
+            binds.append(Keybind(keyCode: key, modifiers: [.superKey, .control, .shift],
                                  action: .moveToWorkspaceAndFollow(i + 1)))
         }
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: [.hypr, .control, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_0), modifiers: [.superKey, .control, .shift],
                              action: .moveToWorkspaceAndFollow(10)))
 
-        // hypr + ctrl + arrow: move focused window to the adjacent monitor in
+        // super + ctrl + arrow: move focused window to the adjacent monitor in
         // that direction (left/right for side-by-side, up/down for stacked)
-        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.hypr, .control],
+        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.superKey, .control],
                              action: .moveWindowToMonitor(.left)))
-        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.hypr, .control],
+        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.superKey, .control],
                              action: .moveWindowToMonitor(.right)))
-        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.hypr, .control],
+        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.superKey, .control],
                              action: .moveWindowToMonitor(.up)))
-        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.hypr, .control],
+        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.superKey, .control],
                              action: .moveWindowToMonitor(.down)))
 
-        // hypr + ctrl + shift + arrow: resize focused window in direction
-        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.hypr, .control, .shift],
+        // super + ctrl + shift + arrow: resize focused window in direction
+        binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: [.superKey, .control, .shift],
                              action: .resizeDirection(.left)))
-        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.hypr, .control, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_RightArrow), modifiers: [.superKey, .control, .shift],
                              action: .resizeDirection(.right)))
-        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.hypr, .control, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_UpArrow), modifiers: [.superKey, .control, .shift],
                              action: .resizeDirection(.up)))
-        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.hypr, .control, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.superKey, .control, .shift],
                              action: .resizeDirection(.down)))
 
-        // hypr + ctrl + s: save layout for current display config
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.hypr, .control],
+        // super + ctrl + s: save layout for current display config
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.superKey, .control],
                              action: .saveLayout))
 
-        // hypr + ctrl + r: restore layout for current display config
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: [.hypr, .control],
+        // super + ctrl + r: restore layout for current display config
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: [.superKey, .control],
                              action: .restoreLayout))
 
-        // hypr + r: retile all spaces (also re-applies workspace pins)
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: .hypr,
+        // super + r: retile all spaces (also re-applies workspace pins)
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: .superKey,
                              action: .retileAll))
 
-        // hypr + t: toggle floating
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .hypr,
+        // super + t: toggle floating
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .superKey,
                              action: .toggleFloating))
 
-        // hypr + j: toggle split direction (transpose)
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .hypr,
+        // super + j: toggle split direction (transpose)
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .superKey,
                              action: .toggleSplit))
 
-        // hypr + k: show keybinds
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .hypr,
+        // super + k: show keybinds
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .superKey,
                              action: .showKeybinds))
 
-        // hypr + i: window rules for the focused window
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_I), modifiers: .hypr,
+        // super + i: window rules for the focused window
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_I), modifiers: .superKey,
                              action: .showWindowRules))
 
-        // hypr + o: show workspace overview
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_O), modifiers: .hypr,
+        // super + o: show workspace overview
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_O), modifiers: .superKey,
                              action: .showWorkspaceOverview))
 
-        // hypr + p: pause or resume tiling
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_P), modifiers: .hypr,
+        // super + p: pause or resume tiling
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_P), modifiers: .superKey,
                              action: .toggleTiling))
 
-        // hypr + f: fill the display with the focused window, or put it back
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .hypr,
+        // super + f: fill the display with the focused window, or put it back
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_F), modifiers: .superKey,
                              action: .toggleMaximize))
 
-        // hypr + shift + t: focus/raise floating windows
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.hypr, .shift],
+        // super + shift + t: focus/raise floating windows
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.superKey, .shift],
                              action: .focusFloating))
 
-        // hypr + s: toggle scratchpad layer
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: .hypr,
+        // super + s: toggle scratchpad layer
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: .superKey,
                              action: .toggleScratchpad))
 
-        // hypr + shift + s: send focused window to scratchpad
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.hypr, .shift],
+        // super + shift + s: send focused window to scratchpad
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.superKey, .shift],
                              action: .moveToScratchpad))
 
-        // hypr + w: close window
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_W), modifiers: .hypr,
+        // super + w: close window
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_W), modifiers: .superKey,
                              action: .closeWindow))
 
-        // hypr + tab / hypr + shift + tab: cycle occupied workspaces on current monitor
-        binds.append(Keybind(keyCode: UInt16(kVK_Tab), modifiers: .hypr,
+        // super + tab / super + shift + tab: cycle occupied workspaces on current monitor
+        binds.append(Keybind(keyCode: UInt16(kVK_Tab), modifiers: .superKey,
                              action: .cycleWorkspace(1)))
-        binds.append(Keybind(keyCode: UInt16(kVK_Tab), modifiers: [.hypr, .shift],
+        binds.append(Keybind(keyCode: UInt16(kVK_Tab), modifiers: [.superKey, .shift],
                              action: .cycleWorkspace(-1)))
 
-        // hypr + ` (backtick): focus menu bar
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_Grave), modifiers: .hypr,
+        // super + ` (backtick): focus menu bar
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_Grave), modifiers: .superKey,
                              action: .focusMenuBar))
 
-        // hypr + enter: launch terminal
-        binds.append(Keybind(keyCode: UInt16(kVK_Return), modifiers: .hypr,
+        // super + enter: launch terminal
+        binds.append(Keybind(keyCode: UInt16(kVK_Return), modifiers: .superKey,
                              action: .launchApp(bundleID: "com.apple.Terminal")))
 
         return binds

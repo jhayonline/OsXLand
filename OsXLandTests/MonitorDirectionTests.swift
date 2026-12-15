@@ -1,7 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// pins which monitor Hypr+Ctrl+arrow sends a window to. the pick is a pure
+// pins which monitor SUPER+Ctrl+arrow sends a window to. the pick is a pure
 // function over NSScreen.frame rectangles (AppKit coordinates, y grows
 // upward), so no display is needed.
 

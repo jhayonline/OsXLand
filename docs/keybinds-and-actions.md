@@ -55,7 +55,7 @@ right for side-by-side arrangements, up and down for stacked ones. The
 pick is `WorkspaceOrchestrator.nearestScreenIndex`, a pure function over
 `NSScreen.frame` rectangles: nearest along the axis wins, a tie goes to
 the monitor sharing the most extent with the source on the cross axis.
-Nothing that way beeps and flashes. Defaults are Hypr+Ctrl+arrow. It
+Nothing that way beeps and flashes. Defaults are SUPER+Ctrl+arrow. It
 ignores key autorepeat, as do `swapDirection`, `moveToWorkspace`,
 `moveToWorkspaceAndFollow`, `toggleFloating` and `toggleSplit`: holding the
 chord does it once. `focusDirection`, `cycleWindowFocus` and
@@ -88,29 +88,29 @@ the scratchpad is up the layer's members are the cycle. From a focused floater
 next enters at the first tile and previous at the last
 (`ActionDispatcher.cycleTarget`). One tile or none is a no-op. It lands like
 `focusDirection` (`landKeyboardFocus`: border, app focus, cursor warp), and glides
-as a traversal. The defaults are Hypr+] for next and Hypr+[ for previous.
+as a traversal. The defaults are SUPER+] for next and SUPER+[ for previous.
 An existing config gets them once, on free chords (see Default keybinds). The decoder keeps only the sign of a
 hand-edited step, so `0` or `3` reads as `+1`. Don't confuse it with
 `FloatingWindowController.cycleFocus`, which is `focusFloating`.
 
 ## Maximize, dedicated workspace and workspace 10
 
-`toggleMaximize` defaults to Hypr+F and encodes as `{"toggleMaximize":{}}`. It
+`toggleMaximize` defaults to SUPER+F and encodes as `{"toggleMaximize":{}}`. It
 is unavailable while paused or while the scratchpad is up, and ignores keyboard
 autorepeat. See "Maximize" in `docs/tiling-algorithm.md`.
 
 `moveToNextEmptyWorkspace` encodes as `{"moveToNextEmptyWorkspace":{}}`. It has
-had no default chord since config v2, when `ConfigMigration` moved Hypr+F to
+had no default chord since config v2, when `ConfigMigration` moved SUPER+F to
 `toggleMaximize` for anyone still on the old default. It stays bindable, and
 its link still works. A chord on it set after v2 is left alone, which is why
 that migration is gated on the saved `version`. `focusFloating` defaults to
-Hypr+Shift+T. `moveToNextEmptyWorkspace` is unavailable while paused and
+SUPER+Shift+T. `moveToNextEmptyWorkspace` is unavailable while paused and
 ignores keyboard autorepeat. It selects the actual AX-focused managed window,
 not the cursor's monitor, and moves it to the next empty workspace anchored to
 its physical display. See `docs/architecture.md` for eligibility and failure behavior.
 
 Regular workspace IDs are 1–10. The physical 0 key maps to ID 10:
-Hypr+0 switches, and Hypr+Shift+0 sends. Their wire values remain
+SUPER+0 switches, and SUPER+Shift+0 sends. Their wire values remain
 `{"switchDesktop":{"_0":10}}` and `{"moveToDesktop":{"_0":10}}`.
 Internal workspace 0 still means the main scratchpad (`ScratchpadID.main`). No
 workspace renumbering or schema migration is involved.
@@ -127,10 +127,10 @@ be distinguished from that default.
 ## Move and follow
 
 `moveToWorkspaceAndFollow(N)` moves the focused window to workspace N and
-switches there with that window focused. It defaults to Hypr+Ctrl+Shift+1–9,
-and Hypr+Ctrl+Shift+0 for workspace 10. No offered Hypr key is Control or
+switches there with that window focused. It defaults to SUPER+Ctrl+Shift+1–9,
+and SUPER+Ctrl+Shift+0 for workspace 10. No offered SUPER key is Control or
 Shift, so the chord works under all of them.
-Hypr+Shift+N (`moveToWorkspace`) stays silent: it follows only when the
+SUPER+Shift+N (`moveToWorkspace`) stays silent: it follows only when the
 destination is already showing on another monitor.
 
 It encodes under its own key, `{"moveToWorkspaceAndFollow":{"_0":N}}`,
@@ -162,7 +162,7 @@ back to the middle of that screen. A `follow warp:` line at `.notice` says
 which one it used. The live frame can still read the
 source screen when the first layout attempt fails, and `ensureFocus` picks
 from the screen under the cursor. So a follow that trusted it handed the
-next Hypr press to a tile on the wrong monitor. The silent move's follow to
+next SUPER press to a tile on the wrong monitor. The silent move's follow to
 a showing workspace, and a window picked in the overview, use the same rule.
 
 `mergeNewDefaults` injects the ten binds onto free chords only. A chord the
@@ -179,11 +179,11 @@ resets the whole config instead, as "Per-element tolerance" describes. No `Confi
 
 ## Save and restore layout
 
-`saveLayout` and `restoreLayout` default to Hypr+Ctrl+S and Hypr+Ctrl+R
+`saveLayout` and `restoreLayout` default to SUPER+Ctrl+S and SUPER+Ctrl+R
 and encode as `{"saveLayout":{}}` and `{"restoreLayout":{}}`. Neither
 chord is used by another default (`testEveryDefaultUsesUniqueChord`).
 `mergeNewDefaults` injects each one only onto a free chord, so a user
-who already bound Hypr+Ctrl+S or Hypr+Ctrl+R keeps that bind and can
+who already bound SUPER+Ctrl+S or SUPER+Ctrl+R keeps that bind and can
 bind the layout action by hand. Both actions are dropped, with a beep,
 while a display transition is settling (`ActionPolicy.isDroppedMidDisplayTransition`).
 The workspace actions are dropped the same way.
@@ -199,7 +199,7 @@ Keep every machine sharing a config on a tolerant build.
 
 ## Retile all spaces
 
-`retileAll` defaults to Hypr+R and encodes as `{"retileAll":{}}`.
+`retileAll` defaults to SUPER+R and encodes as `{"retileAll":{}}`.
 It runs the same pass as the menu bar's "Retile all spaces": it hides the
 scratchpad, redistributes every window, and applies window rules (below).
 It ignores key autorepeat, is unavailable while tiling is paused, and is
@@ -334,7 +334,7 @@ that kind of fact (`Models/ScratchpadDefinition.swift`):
   waits out a display transition. An activation by one of the up
   scratchpad's apps never dismisses it, so a launch does not close the
   layer. It has no `osxland://` link.
-- **Hypr+Shift+S** (`ScratchpadSend`) stays a toggle. A window on a
+- **SUPER+Shift+S** (`ScratchpadSend`) stays a toggle. A window on a
   workspace goes to its app's custom scratchpad, banner "→ <Name>", else to
   main as before (an app pinned to a workspace too). A member on screen in
   a scratchpad its app does not live in goes home, parked; one at home is
@@ -388,16 +388,16 @@ edit that puts an app in `excludedBundleIDs` and gives it an app tile rule
 floats it, as before tile rules existed. Settings never makes that state:
 picking one removes the other.
 
-A first Hypr+T on a window that keeps a length no slot can hold (its own
+A first SUPER+T on a window that keeps a length no slot can hold (its own
 fixed-size record, or its app's hint at the length it stands at) is refused
 with the shake before anything moves; a second within 5 s tries for real, in
 case the app let go of it. The pill names the user's own Toggle Floating bind
-("Hypr+T again to try anyway"), or says no key is set. A floater whose size AX can't set is refused before
+("SUPER+T again to try anyway"), or says no key is set. A floater whose size AX can't set is refused before
 anything moves every time ("This window can't be resized, so it stays
 floating"): no slot can take it, and trying only moved it and its neighbours.
 
 **The user wins.** A direct action on a window beats every rule for it, Never
-tile included, until the window closes: Hypr+T, tiling
+tile included, until the window closes: SUPER+T, tiling
 or untiling it in the scratchpad, and the dedicated workspace move
 (`FloatingWindowController.noteManualChoice`). No rule refuses those. Only a
 window that can't take a tile fails, as before: the red shake, or a float in
@@ -414,7 +414,7 @@ asked about Never tile: admission (`WindowDiscoveryService.admitNew`), startup
 and Retile All (`FloatingWindowController.autoFloatReason`), a move to a
 workspace and the scratchpad (`isNeverTile`, `floatRule(for:)`).
 
-**The window rules overlay**, `showWindowRules`, default Hypr+I:
+**The window rules overlay**, `showWindowRules`, default SUPER+I:
 
 ```json
 {"showWindowRules":{}}
@@ -423,7 +423,7 @@ workspace and the scratchpad (`isNeverTile`, `floatRule(for:)`).
 
 A small card over the focused window, fixed when the key is pressed. It
 shows the app, the window's title and the rule that covers it, and offers
-permanent rules only (floating or tiling one window once is Hypr+T): always
+permanent rules only (floating or tiling one window once is SUPER+T): always
 float or always tile all of the app's windows (the one in effect is not offered again); always
 float or always tile windows whose title is, or contains, the text in an
 editable field prefilled with the window's title, which the user trims (a
@@ -434,15 +434,15 @@ switch appear only under a picked title row; the field takes the typing and
 Tab switches is/contains. Until then, the title rows say "edit title…". A click
 on an app row or Forget applies it at once. A click on a title row picks it
 and opens the field, like the arrow keys; a second click on the row (its ↩
-chip included) or Return applies it. Hypr+I again closes it, and so does moving on: a
+chip included) or Return applies it. SUPER+I again closes it, and so does moving on: a
 click elsewhere, another app coming forward, any other OsXLand action, or the
-window going away. It is the same glass card, type and key chips as Hypr+K,
+window going away. It is the same glass card, type and key chips as SUPER+K,
 and it never activates OsXLand: a non-activating key panel takes the keys,
 and closing hands focus back to the window. A new
 rule goes ahead of the app's older ones. Forget removes the rule that decides
 the window: a title rule, the app tile rule, or the app from Never tile. Any
 rule set here for a window also drops the user's hand choice for it: it is the
-newest word. Hypr+I is added for existing configs by `mergeNewDefaults` only
+newest word. SUPER+I is added for existing configs by `mergeNewDefaults` only
 when the chord is free; no `ConfigMigration` step is involved.
 
 **After a failed tile.** When OsXLand tried to tile a new window, failed, and
@@ -459,7 +459,7 @@ overlay (`UserConfig.floatingRulesEdited`) re-applies to open windows whose
 verdict changed (`FloatingWindowController.applyRuleChange`). A change that
 arrives by reload, from iCloud, a Nix rebuild or a hand edit, or from Reset
 all settings (`floatingRulesReloaded`), moves nothing open, as Never tile
-edits never did: it reaches new windows, Hypr+T and Retile All. Mid display
+edits never did: it reaches new windows, SUPER+T and Retile All. Mid display
 transition a local edit waits until the screens settle, and a window it moves
 leaves any maximize first. On a local edit, one that a rule now floats
 floats, back to its pre-tile frame when that is on its screen; one that a
@@ -474,7 +474,7 @@ verified close, it gets the current rules like a new window: a rule that
 floats it floats it, a tile rule tiles it when OsXLand can resize it, and the
 late-title re-check starts again, so a rule added while it was closed counts.
 With no rule it keeps what it had: one a since-removed float rule floated
-stays floating until Hypr+T or Retile All. A window back from a minimize,
+stays floating until SUPER+T or Retile All. A window back from a minimize,
 Cmd-H, another Space or a native full-screen app in front is the same window
 and keeps its state and the user's choice. Logs: `reopen: <id> <rule> — floating it` (or `tiling it`).
 
@@ -558,7 +558,7 @@ The decoder also accepts the new names as aliases, so a hand-edited
 config using `switchWorkspace` or `moveWindowToMonitor` decodes
 cleanly. The encoder always writes the canonical (legacy) name. End
 result: existing user configs never see noisy churn after an
-in-code rename — and existing `Hypr+Ctrl+arrow` binds picked up the
+in-code rename — and existing `SUPER+Ctrl+arrow` binds picked up the
 new move-window semantics with no config change.
 
 This pattern generalizes — any future case rename should add an
@@ -659,9 +659,9 @@ covers every config written before the bump.
 
 Steps gated on the version run only when the loaded file is older:
 
-- v1 → v2: Hypr+F moved from `moveToNextEmptyWorkspace` to `toggleMaximize`
-  (`ConfigMigration.migrateHyprFToMaximize`). It rewrites the bind only while
-  Hypr+F is still the shipped default and nothing else is bound to maximize.
+- v1 → v2: SUPER+F moved from `moveToNextEmptyWorkspace` to `toggleMaximize`
+  (`ConfigMigration.migrateSuperFToMaximize`). It rewrites the bind only while
+  SUPER+F is still the shipped default and nothing else is bound to maximize.
   The next save writes `version: 2`, so it runs once.
 
 Other keybind moves (`migrateToggleFloating`, `migrateFocusFloating`) are not
@@ -673,7 +673,7 @@ the Nix module adds it when `settings` leaves it out.
 
 An older build that predates the bump reads `version` as an unknown key and
 drops it on its next save, so the file reads as v1 again. That is safe: the
-new build runs the v1 → v2 step again, and it changes only a Hypr+F that is
+new build runs the v1 → v2 step again, and it changes only a SUPER+F that is
 still the old default.
 
 Custom scratchpads (0.30.0) needed no bump: they add an optional key and a
@@ -779,7 +779,7 @@ The list is saved with the next save, like any setting. A file without it,
 from before 0.30.0 or written by an older build, loads the old way: every
 missing default goes in on a free chord. That first load seeds the list
 with every default, so nothing visible changes for someone who never
-deleted one, and Hypr+] and Hypr+[ (Focus Next and Previous Window, new in
+deleted one, and SUPER+] and SUPER+[ (Focus Next and Previous Window, new in
 0.30.0) arrive once where their chords are free. A deleted default that an
 older build would have put back comes back once on that load, as it always
 did, and stays deleted after that.
@@ -798,18 +798,18 @@ Settings → Keys has two buttons under the list. **Restore Default Keys**
 each default whose action has no bind, on its own chord when the chord is
 free. It keeps every other bind, asks first when it would add something, and
 says in words which defaults it left out: "Focus Next Window wasn't added:
-Hypr+] is used by Retile All Spaces." With nothing to add it says so and
+SUPER+] is used by Retile All Spaces." With nothing to add it says so and
 asks nothing. **Reset keybinds to defaults** replaces the whole list,
 launchers and commands included, after keeping a copy of the file.
 
-The workspace number keys carry three families: Hypr+N switches,
-Hypr+Shift+N moves the window, and Hypr+Ctrl+Shift+N moves it and
+The workspace number keys carry three families: SUPER+N switches,
+SUPER+Shift+N moves the window, and SUPER+Ctrl+Shift+N moves it and
 follows. `testEveryDefaultUsesUniqueChord` keeps every default on its own
-chord. The Hypr+K overlay and Settings → Keys fold each complete family
+chord. The SUPER+K overlay and Settings → Keys fold each complete family
 into one row (`KeybindOverlayGrouping.workspaceRun`); a family with a
 customized key is listed bind by bind.
 
-No screen shows a fixed chord for a bindable action. The Hypr+K overlay's
+No screen shows a fixed chord for a bindable action. The SUPER+K overlay's
 header shows the bind for `showKeybinds` (`KeybindOverlayContent.openChord`),
 and the hints under Settings rows (`ShortcutHint`: pause, save and restore a
 layout, the scratchpad, window rules) show the user's own bind. With no bind
@@ -820,13 +820,13 @@ Add one in Keys."
 
 Every chord recorder (the Keys tab editor and the app launcher sheet) asks
 `KeyConflict.check` before Save. A taken chord can't be saved, and the caption
-says what holds it: "Taken by Hypr+3: Switch to Workspace 3", "Taken by macOS:
+says what holds it: "Taken by SUPER+3: Switch to Workspace 3", "Taken by macOS:
 Show Spotlight search", or "Taken by a macOS shortcut" when the holder has no
 name we trust. The checks run in this order:
 
-1. A key on its own needs Hypr, Control, Option or Command. Bare F-keys pass.
+1. A key on its own needs SUPER, Control, Option or Command. Bare F-keys pass.
 2. Another OsXLand bind on the same chord.
-3. A macOS shortcut that is on. A Hypr chord can't clash unless the Hypr key is
+3. A macOS shortcut that is on. A SUPER chord can't clash unless the SUPER key is
    a real modifier (left Command and so on); then it stands in for that
    modifier.
 
@@ -855,7 +855,7 @@ menu shortcuts can't be read; macOS has no API for either.
 `runCommand(label:command:)` binds a chord to a program of the
 user's choosing. The payload is two strings: `command` is the
 command line, and `label` is the name shown in the settings list and
-the `Hypr+K` overlay. An empty label falls back to `Run <program
+the `SUPER+K` overlay. An empty label falls back to `Run <program
 basename>`. `command` is required — a keybind without it is skipped
 by the per-element tolerance in `SavedConfig`. A missing `label`
 decodes as `""`.
@@ -890,53 +890,53 @@ There is no default binding. The action ignores key autorepeat, so
 holding the chord runs the program once, and — like Launch App — it
 is unavailable while tiling is paused.
 
-## Hypr key
+## SUPER key
 
-`hyprKey` in `config.json` holds a `HyprKey` raw value. The Settings →
-Keys picker offers `HyprKey.pickerChoices`: `capsLock` (the default),
+`hyprKey` in `config.json` holds a `SuperKey` raw value. The Settings →
+Keys picker offers `SuperKey.pickerChoices`: `capsLock` (the default),
 `backslash`, `f13` through `f20`, `leftOption`, `rightOption`,
 `leftCommand` and `rightCommand`.
 
 `tab`, `grave`, `leftShift`, `rightShift`, `leftControl` and
 `rightControl` are no longer offered. Tab and backtick are the keys of
-default binds (Hypr+Tab and Hypr+Shift+Tab cycle workspaces, Hypr+`
-focuses the menu bar), so either one as the Hypr key blocks them.
-Default binds add Shift (Hypr+Shift+…) and Control (Hypr+Ctrl+…) on top
-of Hypr, so either one as the Hypr key makes those binds unreachable or
+default binds (SUPER+Tab and SUPER+Shift+Tab cycle workspaces, SUPER+`
+focuses the menu bar), so either one as the SUPER key blocks them.
+Default binds add Shift (SUPER+Shift+…) and Control (SUPER+Ctrl+…) on top
+of SUPER, so either one as the SUPER key makes those binds unreachable or
 awkward.
 
-No default bind adds Option or Command on top of Hypr, and Apple
+No default bind adds Option or Command on top of SUPER, and Apple
 keyboards have both on each side, so both sides are offered. With a
-left-hand key as Hypr, that key plus any key OsXLand binds goes to
+left-hand key as SUPER, that key plus any key OsXLand binds goes to
 OsXLand instead of the app: ⌘S, ⌘T, ⌘W and ⌘1–9, or ⌥← and ⌥→. Unbound
-chords pass through unchanged. `HyprKey.leftModifierNote` says this under
+chords pass through unchanged. `SuperKey.leftModifierNote` says this under
 the picker and points to the right-hand key for those shortcuts.
 
 The dropped cases stay in the enum with their raw values, so a config
 that already names a dropped key keeps it and keeps working.
-`HyprKey.pickerRows(for:)` appends that key to the picker so the
-selection still has a matching row, and `HyprKey.notRecommendedNote`
+`SuperKey.pickerRows(for:)` appends that key to the picker so the
+selection still has a matching row, and `SuperKey.notRecommendedNote`
 explains in one sentence why it is no longer recommended. The row goes
 away once the user picks another key. There is no migration.
 
 An unknown `hyprKey` value, such as a key a newer build added, decodes
-as `nil` with a `.notice` log. This build then uses the default Hypr key,
+as `nil` with a `.notice` log. This build then uses the default SUPER key,
 Caps Lock, and keeps every other setting. With iCloud sync on, its next
 save writes `capsLock` over the unknown value, and the newer machine
 picks that up. Before this, an unknown value failed the whole decode,
 `ConfigStore.loadSavedConfig` returned nil, and every setting reset.
 
-Never remove a `HyprKey` case or change a raw value: its users would
-silently move to Caps Lock. `HyprKeyPickerTests` pins the offered list,
+Never remove a `SuperKey` case or change a raw value: its users would
+silently move to Caps Lock. `SuperKeyPickerTests` pins the offered list,
 the kept row, both notes, the default binds the notes name, decoding of
 every dropped value, and the fallback for an unknown one. Modifier Keys guidance
-(`HyprKeySystemGuidance`) covers Caps Lock, Option and Command, plus
+(`SuperKeySystemGuidance`) covers Caps Lock, Option and Command, plus
 Control for older configs.
 
-### Double-tap Hypr to toggle Caps Lock
+### Double-tap SUPER to toggle Caps Lock
 
 `doubleTapHyprTogglesCapsLock` in `config.json` is the
-toggle of the same name in Settings → Keys. With Caps Lock as the Hypr key
+toggle of the same name in Settings → Keys. With Caps Lock as the SUPER key
 there is otherwise no way to turn Caps Lock on while OsXLand is active.
 A new install starts with it on: no `config.json`, and no
 `hasSeenOnboarding` or `lastSeenVersion` in defaults. An upgrader who never
@@ -944,15 +944,15 @@ changed a setting has no `config.json` either, and keeps it off. Every
 reset turns it on: Reset all settings in Settings → Advanced, and Reset keybinds in
 Keys. A saved config without the key predates it and reads as off.
 
-`HyprDoubleTap` (in `HotkeyManager.swift`) decides. A tap is a press and
-release of the Hypr key within 300 ms with no other key or modifier going
+`SuperDoubleTap` (in `HotkeyManager.swift`) decides. A tap is a press and
+release of the SUPER key within 300 ms with no other key or modifier going
 down. Two taps count when the second press starts within 300 ms of the
 first release. Then `KeyRemapper.toggleCapsLock` flips the lock state, LED
-included, through `IOHIDSetModifierLockState`. It works for every Hypr key
+included, through `IOHIDSetModifierLockState`. It works for every SUPER key
 choice.
 
-- A chord (Hypr plus a key), a hold, or a key between the taps starts over,
-  so fast Hypr chords never toggle. Four taps toggle twice.
+- A chord (SUPER plus a key), a hold, or a key between the taps starts over,
+  so fast SUPER chords never toggle. Four taps toggle twice.
 - Only a real release counts. A reset after a wake, a tap timeout or a
   pause is not a release.
 - It is off while tiling is paused. Caps Lock is then a plain Caps Lock
@@ -993,15 +993,15 @@ Synced over iCloud when sync is on.
 | `offeredDefaultKeys` | array of strings | `Action.defaultKeyName` values | missing: every absent default is added at load, then the list is seeded | Keys (written with the keybinds; see "Default keybinds") |
 | `gapSize` | number (px) | 0–32, step 2 | required; 8 | Tiling → Gaps → Between windows |
 | `outerPadding` | number (px) | 0–32, step 2 | required; 8 | Tiling → Gaps → Screen edges |
-| `enabled` | boolean | — | required; `true` | General → Status → Tiling, the menu bar, Hypr+P |
-| `hyprKey` | string | `capsLock`, `backslash`, `f13`…`f20`, `leftOption`, `rightOption`, `leftCommand`, `rightCommand`; also `tab`, `grave`, `leftShift`, `rightShift`, `leftControl`, `rightControl` (not recommended) | `capsLock` | Keys → Hypr key |
-| `doubleTapHyprTogglesCapsLock` | boolean | — | `false`; a new install and every reset turn it on | Keys → Hypr key |
+| `enabled` | boolean | — | required; `true` | General → Status → Tiling, the menu bar, SUPER+P |
+| `hyprKey` | string | `capsLock`, `backslash`, `f13`…`f20`, `leftOption`, `rightOption`, `leftCommand`, `rightCommand`; also `tab`, `grave`, `leftShift`, `rightShift`, `leftControl`, `rightControl` (not recommended) | `capsLock` | Keys → SUPER key |
+| `doubleTapHyprTogglesCapsLock` | boolean | — | `false`; a new install and every reset turn it on | Keys → SUPER key |
 | `focusFollowsMouse` | boolean | — | `true` | Mouse → Focus |
 | `mouseHoverPollHz` | integer (Hz) | 60, 120, 240; other values show as Custom, below 30 runs at 30 | 120 | Mouse → Focus → Hover speed |
 | `keepCursorOnWorkspaceSwitch` | boolean | — | `false` | Mouse → Pointer |
 | `keepFloatingWindowsInFront` | boolean | — | `false`; onboarding preselects it on, 0.29.0's What's New offered Turn On | Tiling → Floating windows |
 | `excludedBundleIDs` | array of bundle IDs | — | `com.apple.FaceTime`, `com.apple.systempreferences` | Tiling → Float and tile rules (Always float an app) |
-| `floatingRules` | array of rules | see "Float and tile rules" | none | Tiling → Float and tile rules, Hypr+I |
+| `floatingRules` | array of rules | see "Float and tile rules" | none | Tiling → Float and tile rules, SUPER+I |
 | `windowRules` | array of rules | see "Window rules" | none | Workspaces → Pin apps |
 | `scratchpads` | array of `{id, name}` | see "Custom scratchpads (config)" | none | Workspaces → Scratchpads |
 | `workspaceNames` | object, `"1"`…`"10"` → name | non-empty names | none | Workspaces → Names |
@@ -1084,28 +1084,28 @@ folder. The iCloud switch stays off while the config is read-only, or while
 another tool's link or linked folder puts it where it is. If an edit leaves the file unreadable, OsXLand keeps
 its current settings. A copy of the broken file goes to `config.json.unreadable`
 before the next save replaces it. A restart with the broken file runs on
-defaults. Example — bind Hypr+B to launch Safari:
+defaults. Example — bind SUPER+B to launch Safari:
 
 ```json
 { "keyCode": 11, "modifiers": 1, "action": { "launchApp": { "bundleID": "com.apple.Safari" } } }
 ```
 
-Example — bind Hypr+Ctrl+Shift+3 to move the window to workspace 3 and follow it:
+Example — bind SUPER+Ctrl+Shift+3 to move the window to workspace 3 and follow it:
 
 ```json
 { "keyCode": 20, "modifiers": 11, "action": { "moveToWorkspaceAndFollow": { "_0": 3 } } }
 ```
 
-Example — bind Hypr+5 to an interactive screenshot:
+Example — bind SUPER+5 to an interactive screenshot:
 
 ```json
 { "keyCode": 23, "modifiers": 1, "action": { "runCommand": { "label": "Screenshot", "command": "/usr/sbin/screencapture -i ~/Desktop/shot.png" } } }
 ```
 
 **Modifier values**: `modifiers` is a bare number, the bitwise OR of
-the modifiers in the chord (see `Models/Keybind.swift`): `1` Hypr, `2`
-Shift, `4` Option, `8` Control, `16` Command. Hypr+Shift = `3`,
-Hypr+Ctrl = `9`, Hypr+Ctrl+Shift = `11`. An object such as
+the modifiers in the chord (see `Models/Keybind.swift`): `1` SUPER, `2`
+Shift, `4` Option, `8` Control, `16` Command. SUPER+Shift = `3`,
+SUPER+Ctrl = `9`, SUPER+Ctrl+Shift = `11`. An object such as
 `{ "rawValue": 1 }` does not decode, and OsXLand drops that keybind.
 `KeybindDecoderToleranceTests.testDocumentedJSONExamplesDecode` decodes
 every JSON example in this file.
@@ -1122,7 +1122,7 @@ every JSON example in this file.
 **Other config fields** (all keys, with types and defaults, are in
 "Config key reference" above): `gapSize`, `outerPadding`, `enabled`,
 `focusFollowsMouse`, `excludedBundleIDs` (Never tile: bundle IDs that
-always float — auto-float on discovery; Hypr+T still tiles one by hand, and
+always float — auto-float on discovery; SUPER+T still tiles one by hand, and
 a window tile rule can take one window out, see "Float and tile rules"),
 `floatingRules` (app tile and window rules, see "Float and tile rules"),
 `windowRules` (per-app workspace pins, see "Window rules"), `disabledMonitors` (in `monitor-config.json`: monitor names

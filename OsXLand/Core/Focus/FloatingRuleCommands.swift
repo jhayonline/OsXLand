@@ -22,7 +22,7 @@ struct FocusedWindowRuleInfo: Equatable {
 }
 
 /// The rule edits, on a window the caller names. Floating or tiling one
-/// window once is Hypr+T, not a rule.
+/// window once is SUPER+T, not a rule.
 ///
 /// Every edit made for a window also drops the user's earlier hand choice
 /// for it: the newest word about that window is the rule. A refusal gets

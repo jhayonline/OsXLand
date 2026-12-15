@@ -615,7 +615,7 @@ final class ReopenedWindowRuleTests: XCTestCase {
 
     /// window 5 open under `before`, hidden with the AX stub answering
     /// `state` (`.absent` is a verified close), then back under `after`.
-    /// `handChoice` is the user's Hypr+T from before the hide
+    /// `handChoice` is the user's SUPER+T from before the hide
     private func hideAndReturn(_ state: AccessibilityManager.HiddenWindowState?,
                                before: [FloatingRule], after: [FloatingRule],
                                floating: Bool = false, handChoice: Bool = false,
@@ -839,8 +839,8 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertTrue(r.cache.floatingWindowIDs.contains(5))
     }
 
-    // a Hypr+T after the window came back is the newest word
-    func testAHyprTAfterTheReopenBeatsTheLateTitle() {
+    // a SUPER+T after the window came back is the newest word
+    func testASuperTAfterTheReopenBeatsTheLateTitle() {
         let rule = FloatingRule(bundleID: mail, action: .float, match: .titleContains("Meeting"))
         let (_, r) = hideAndReturn(.absent, before: [], after: [rule], title: "")
         r.service.hasManualChoice = { _ in true }
@@ -940,9 +940,9 @@ final class FloatingRuleControllerTests: XCTestCase {
         }
     }
 
-    // Zach's rule: Hypr+T is never refused for a rule. it tiles a window a
+    // Zach's rule: SUPER+T is never refused for a rule. it tiles a window a
     // float rule covers, and from then on no rule moves that window
-    func testHyprTTilesAWindowAFloatRuleCoversAndRulesLeaveItAlone() {
+    func testSuperTTilesAWindowAFloatRuleCoversAndRulesLeaveItAlone() {
         let h = Harness()
         h.rules = [FloatingRule(bundleID: zoom, action: .float, match: .titleIs("Zoom Meeting"))]
         let w = h.window(1, bundleID: zoom, title: "Zoom Meeting", floating: true)
@@ -974,7 +974,7 @@ final class FloatingRuleControllerTests: XCTestCase {
 
     // the attempt blocks the main thread while the window tries its slots,
     // so its floater marks go before the pass, not after it
-    func testHyprTOnAFloaterClearsItsMarksBeforeTheTileAttempt() {
+    func testSuperTOnAFloaterClearsItsMarksBeforeTheTileAttempt() {
         let h = Harness(refusing: true)
         var steps: [String] = []
         h.controller.willTryTile = { steps.append("clear \($0.windowID)") }
@@ -992,8 +992,8 @@ final class FloatingRuleControllerTests: XCTestCase {
 
     // the rollback leaves a floater whose frame hangs off the screen where the
     // last slot put it, and each later slot try reads that as its original.
-    // a refusal puts it back on the window-list frame it had before Hypr+T
-    func testARefusedHyprTPutsTheFloaterBackWhereItWas() {
+    // a refusal puts it back on the window-list frame it had before SUPER+T
+    func testARefusedSuperTPutsTheFloaterBackWhereItWas() {
         let h = Harness(refusing: true)
         let before = CGRect(x: 349, y: 412, width: 1371, height: 728)
         var reads: [CGRect?] = [before, CGRect(x: 612, y: 259, width: 1300, height: 728)]
@@ -1007,7 +1007,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(writes.first?.1, before)
     }
 
-    func testARefusedHyprTThatLeftTheFloaterInPlaceWritesNothing() {
+    func testARefusedSuperTThatLeftTheFloaterInPlaceWritesNothing() {
         let h = Harness(refusing: true)
         let before = CGRect(x: 349, y: 412, width: 1371, height: 728)
         var reads: [CGRect?] = [before, before]
@@ -1019,7 +1019,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(writes, 0)
     }
 
-    func testATiledHyprTWritesNoFloaterFrame() {
+    func testATiledSuperTWritesNoFloaterFrame() {
         let h = Harness()
         var writes = 0
         h.controller.drawnFrame = { _ in CGRect(x: 10, y: 10, width: 300, height: 200) }
@@ -1042,7 +1042,7 @@ final class FloatingRuleControllerTests: XCTestCase {
                      "an unreadable answer still tries")
     }
 
-    func testHyprTOnANotResizableFloaterWritesNoFrame() {
+    func testSuperTOnANotResizableFloaterWritesNoFrame() {
         let h = Harness()
         var steps: [String] = []
         h.controller.isWindowSizeSettable = { _ in false }
@@ -1061,7 +1061,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertNil(h.controller.manualChoice(for: 1), "a refused tile is not a choice")
     }
 
-    func testHyprTOnAResizableFloaterStillTiles() {
+    func testSuperTOnAResizableFloaterStillTiles() {
         let h = Harness()
         var refused = 0
         h.controller.refuseFloatToTile = { _, _ in refused += 1 }
@@ -1074,7 +1074,7 @@ final class FloatingRuleControllerTests: XCTestCase {
 
     // the window list lags the attempt's last write: it still reads the old
     // frame while AX already has the window at the slot's corner
-    func testARefusedHyprTRestoresWhenOnlyTheAXFrameMoved() {
+    func testARefusedSuperTRestoresWhenOnlyTheAXFrameMoved() {
         let h = Harness(refusing: true)
         let before = CGRect(x: 737, y: 30, width: 445, height: 950)
         var writes: [CGRect] = []
@@ -1099,7 +1099,7 @@ final class FloatingRuleControllerTests: XCTestCase {
     }
 
     // only a window that can't take a tile still fails, with the shake
-    func testHyprTOnAWindowThatCannotTileStillShakes() {
+    func testSuperTOnAWindowThatCannotTileStillShakes() {
         let h = Harness(refusing: true)
         h.excluded = [faceTime]
         var refused = 0
@@ -1112,7 +1112,7 @@ final class FloatingRuleControllerTests: XCTestCase {
     }
 
     // the FaceTime example: the app floats, its main window tiles
-    func testAWindowTileRuleInsideNeverTileAllowsHyprT() {
+    func testAWindowTileRuleInsideNeverTileAllowsSuperT() {
         let h = Harness()
         h.excluded = [faceTime]
         h.rules = [FloatingRule(bundleID: faceTime, action: .tile, match: .titleIs("FaceTime"))]
@@ -1433,7 +1433,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(KeybindCategory.from(.showWindowRules), .windowManagement)
         XCTAssertTrue(HotkeyManager.ignoresAutorepeat(.showWindowRules))
         XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(.showWindowRules))
-        XCTAssertTrue(Keybind.defaults.contains(Keybind(keyCode: 34, modifiers: .hypr, action: .showWindowRules)))
+        XCTAssertTrue(Keybind.defaults.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
     }
 }
 
@@ -1579,14 +1579,14 @@ extension FloatingRuleDiscoveryTests {
 
 extension FloatingRuleControllerTests {
     // Retile All keeps a panel floating, and keeps one the user tiled tiled
-    func testRetileAllKeepsAPanelFloatingUntilHyprTTilesIt() {
+    func testRetileAllKeepsAPanelFloatingUntilSuperTTilesIt() {
         let h = Harness()
         let panel = h.window(1, bundleID: zoom, title: "Open", floating: true)
         h.cache.filePanelWindowIDs = [1]
         XCTAssertEqual(h.controller.autoFloatReason(panel, excludedBundleIDs: []), .filePanel)
 
         h.controller.toggle(panel, on: h.screen, in: h.workspace)
-        XCTAssertFalse(h.cache.floatingWindowIDs.contains(1), "Hypr+T tiles it as usual")
+        XCTAssertFalse(h.cache.floatingWindowIDs.contains(1), "SUPER+T tiles it as usual")
         XCTAssertEqual(h.controller.manualChoice(for: 1), false)
         XCTAssertNil(h.controller.autoFloatReason(panel, excludedBundleIDs: []))
     }

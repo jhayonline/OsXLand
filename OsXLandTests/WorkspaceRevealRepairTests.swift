@@ -199,7 +199,7 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(floater.storedFrame.origin, workspaceManager.hidePosition(), "parked")
     }
 
-    // Hypr held through Hypr+N: the brackets on the outgoing tile go before
+    // SUPER held through SUPER+N: the brackets on the outgoing tile go before
     // the retile, at once. the retile and park hold the main thread, so
     // they sat on the old corners over the incoming windows (~240 ms on the
     // hub, 2026-11-29) until the switch's focus drew them on the new pick
@@ -455,7 +455,7 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(orchestrator.isSwitchSettled)
     }
 
-    // Hypr+2, then Cmd-N: the create lands under the switch's 1.5 s hold.
+    // SUPER+2, then Cmd-N: the create lands under the switch's 1.5 s hold.
     // the newcomer is tiled once the switch is done, before the hold ends,
     // and the window the switch revealed is left exactly as it was
     func testACreateDuringTheSwitchHoldIsAdmittedAfterTheSwitchAndBeforeTheHoldEnds() {

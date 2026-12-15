@@ -2,7 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// first-swap.log (2026-11-30): the first Hypr+Shift+arrow after Orca went
+// first-swap.log (2026-11-30): the first SUPER+Shift+arrow after Orca went
 // idle started its glide +583 ms after the press. The pick walked every app
 // and waited out Orca's AX timeout, and each pass read its members before the
 // glide went out. The swap now starts from what the trees know.
@@ -138,7 +138,7 @@ final class SwapStartLatencyTests: XCTestCase {
     }
 
     /// 1 is a full-height column on the left, 2 over 3 on the right, each
-    /// standing on its tile. 1 is focused; Hypr+Shift+Right picks 2.
+    /// standing on its tile. 1 is focused; SUPER+Shift+Right picks 2.
     private func seed() -> [CGWindowID: CGRect] {
         let windows: [HyprWindow] = ([1, 2, 3] as [CGWindowID]).map { TracedWindow(id: $0, io: io) }
         var slots: [CGWindowID: CGRect] = [:]
@@ -272,7 +272,7 @@ private final class GlideRightScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-// Hypr+Ctrl+arrow and the other moves to a workspace retile with the known
+// SUPER+Ctrl+arrow and the other moves to a workspace retile with the known
 // windows, not a walk. These are the ones that go.
 final class KnownWindowsForPressTests: XCTestCase {
 
