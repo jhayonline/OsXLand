@@ -8,14 +8,14 @@ is **confirmed by logs**, not hypothesized.
 
 ## Symptom
 
-Whole machine feels sluggish while HyprMac runs; Activity Monitor shows low
-CPU for HyprMac. The settings "Refresh rate" slider has no effect.
+Whole machine feels sluggish while HyprOsX runs; Activity Monitor shows low
+CPU for HyprOsX. The settings "Refresh rate" slider has no effect.
 
 ## Confirmed root cause
 
-HyprMac owns an **active** (`.defaultTap`) session keyboard tap scheduled on
+HyprOsX owns an **active** (`.defaultTap`) session keyboard tap scheduled on
 the **main run loop** (`HotkeyManager.swift:77-92`). An active tap means macOS
-holds *every keystroke system-wide* until HyprMac's run loop services the
+holds *every keystroke system-wide* until HyprOsX's run loop services the
 callback. The callback itself is fast (defers all work via
 `DispatchQueue.main.async`) — but everything else in the app also runs on that
 same main thread, so any main-thread stall freezes all keyboard input on the
@@ -52,7 +52,7 @@ The stalls are real and frequent:
 
 ## Log evidence (unified log, last 3 days)
 
-- **15× `event tap disabled (timeout) — re-enabling…`** from HyprMac's own
+- **15× `event tap disabled (timeout) — re-enabling…`** from HyprOsX's own
   hotkey category, in tight clusters (e.g. 23:30:31–23:32:21, 23:45:24–23:46:02
   on 2026-07-07). macOS force-disabled the tap because the run loop starved it.
   Each occurrence = a multi-hundred-ms system-wide keyboard freeze. Plus 2×
@@ -63,7 +63,7 @@ The stalls are real and frequent:
   window of one tap-timeout cluster; heaviest stacks are compositing.
 - 535× `focusWithoutRaise(N) activate dropped — app still inactive 10ms after
   activate()` — focus churn dominating the log.
-- No hang/spin reports blame HyprMac; memory ~45 MB. This is all runtime
+- No hang/spin reports blame HyprOsX; memory ~45 MB. This is all runtime
   behavior, all fixable.
 
 ## Why the slider does nothing
@@ -105,14 +105,14 @@ The slider structurally cannot touch the problem.
 1. **DONE — `AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)`**
    at startup (`AppDelegate.startAfterPermissionGranted`). Bounds every
    worst-case stall 6 s → 1 s.
-2. **DONE — event tap moved to a dedicated thread** (`HyprMac.EventTap`,
+2. **DONE — event tap moved to a dedicated thread** (`HyprOsX.EventTap`,
    userInteractive QoS). Callback unchanged (O(1), defers to main); chord/
    modifier state now lock-guarded. Added a 5 s `tapIsEnabled` health check
    for the silent-disable case. This breaks the coupling that turned every
    main-thread stall into a system-wide keyboard freeze.
 3. **DEFERRED to Phase 1 — de-sleep FrameReadbackPoller.** With the tap off
    the main run loop, the `Thread.sleep` readback no longer stalls system
-   input — it only delays HyprMac's own queued work, which a synchronous
+   input — it only delays HyprOsX's own queued work, which a synchronous
    retile does anyway. The async state-machine refactor changes TilingEngine
    control flow and isn't worth the regression risk in this pass.
 4. **DONE — per-left-click `getAllWindows()` dropped**
@@ -172,7 +172,7 @@ while-condition exits immediately when every frame lands within tolerance,
 so a compliant retile pays ONE 30 ms sleep, not 360 ms. The 360 ms tail
 fires only on genuine min-size conflicts / cross-screen races, and since
 Phase 0 it cannot touch system input (tap is off main) — it only delays
-HyprMac-internal reactions during a retile whose windows are visibly moving
+HyprOsX-internal reactions during a retile whose windows are visibly moving
 anyway. Converting the two-pass settle to an async state machine would
 touch the most subtle machinery in the codebase (MinSizeMemory ratcheting,
 DragSwapHandler's 0.8 s suppression budget, every caller that sequences
@@ -183,12 +183,12 @@ measurements show retile-time jank that matters.
 
 ```bash
 # 1. tap timeouts — was 15/day pre-fix; target 0
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprOsX"' --info \
   | grep -c "event tap disabled (timeout)"
 # 2. WindowServer CPU-limit diagnostics — should stop appearing
 ls -lat /Library/Logs/DiagnosticReports/ | grep -i windowserver | head -5
 # 3. AX read failures + focus churn volume (context, not pass/fail)
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprOsX"' --info \
   | grep -cE "AX window-list read FAILED|activate dropped"
 ```
 
@@ -200,7 +200,7 @@ switch is in flight, and whether other apps still hitch during idle.
 Tap timeouts are directly countable — the before/after metric:
 
 ```bash
-/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprMac"' --info \
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.jhayonline.HyprOsX"' --info \
   | grep -c "event tap disabled (timeout)"
 ```
 

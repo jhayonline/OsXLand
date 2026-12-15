@@ -34,20 +34,20 @@ beta_preflight() {
         if ! git cat-file -e "$main_ref:docs/appcast.xml" 2>/dev/null; then
             problems+=("$main_ref has no docs/appcast.xml for the beta's feed item.")
         fi
-        if ! cask=$(git show "$main_ref:Casks/hyprmac.rb" 2>/dev/null); then
-            problems+=("$main_ref has no Casks/hyprmac.rb to make the beta cask from.")
-        elif ! grep -q '^cask "hyprmac" do$' <<<"$cask" \
-            || ! grep -qF 'conflicts_with cask: "hyprmac@beta"' <<<"$cask" \
-            || ! grep -qF 'releases/download/v#{version}/HyprMac.dmg"' <<<"$cask"; then
-            problems+=("$main_ref's Casks/hyprmac.rb isn't channel-aware (no conflicts_with cask: \"hyprmac@beta\"). Release the stable with the beta switch from main first.")
+        if ! cask=$(git show "$main_ref:Casks/hyprosx.rb" 2>/dev/null); then
+            problems+=("$main_ref has no Casks/hyprosx.rb to make the beta cask from.")
+        elif ! grep -q '^cask "hyprosx" do$' <<<"$cask" \
+            || ! grep -qF 'conflicts_with cask: "hyprosx@beta"' <<<"$cask" \
+            || ! grep -qF 'releases/download/v#{version}/HyprOsX.dmg"' <<<"$cask"; then
+            problems+=("$main_ref's Casks/hyprosx.rb isn't channel-aware (no conflicts_with cask: \"hyprosx@beta\"). Release the stable with the beta switch from main first.")
         fi
-        if ! git show "$main_ref:HyprMac/App/UpdateState.swift" 2>/dev/null | grep -qF 'static let betaChannel = "beta"' \
-            || ! git show "$main_ref:HyprMac/App/UpdateController.swift" 2>/dev/null | grep -qF 'func allowedChannels(for updater: SPUUpdater)'; then
+        if ! git show "$main_ref:HyprOsX/App/UpdateState.swift" 2>/dev/null | grep -qF 'static let betaChannel = "beta"' \
+            || ! git show "$main_ref:HyprOsX/App/UpdateController.swift" 2>/dev/null | grep -qF 'func allowedChannels(for updater: SPUUpdater)'; then
             problems+=("$main_ref doesn't have the beta channel code. Release the stable with the beta switch from main first.")
         fi
     fi
     # a dry-run push asks the tap for push access without changing it
-    tap=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-hyprmac-check.XXXXXX")
+    tap=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-hyprosx-check.XXXXXX")
     if ! git clone -q --depth 1 "$tap_url" "$tap/tap" >/dev/null 2>&1; then
         problems+=("the Homebrew tap $tap_url can't be cloned.")
     elif ! git -C "$tap/tap" push -q --dry-run origin HEAD:main >/dev/null 2>&1; then
@@ -84,12 +84,12 @@ if [[ ${#POSITIONAL[@]} -lt 1 || ${#POSITIONAL[@]} -gt 2 ]]; then
     exit 2
 fi
 
-APP_NAME="HyprMac"
+APP_NAME="HyprOsX"
 BUILD_DIR="$PROJECT_DIR/build"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_PATH="$BUILD_DIR/Build/Products/Release/$APP_NAME.app"
-REPO="jhayonline/HyprMac"
-TAP_URL="https://github.com/jhayonline/homebrew-hyprmac.git"
+REPO="jhayonline/HyprOsX"
+TAP_URL="https://github.com/jhayonline/homebrew-hyprosx.git"
 SPARKLE_BIN="$BUILD_DIR/SourcePackages/artifacts/sparkle/Sparkle/bin"
 SPARKLE_FRAMEWORK="$BUILD_DIR/SourcePackages/artifacts/sparkle/Sparkle/Sparkle.xcframework"
 NEW_VERSION="${POSITIONAL[0]}"
@@ -160,12 +160,12 @@ if gh release view "v$NEW_VERSION" --repo "$REPO" >/dev/null 2>&1; then
 fi
 # a test name can't hold a dash, and betas share their final's What's New
 WHATS_NEW_TEST="testWhatsNewDescribesOnlyThe${BASE_VERSION//./}Changes"
-if ! grep -q "func $WHATS_NEW_TEST" HyprMacTests/WelcomeContentTests.swift; then
+if ! grep -q "func $WHATS_NEW_TEST" HyprOsXTests/WelcomeContentTests.swift; then
     echo "ERROR: $WHATS_NEW_TEST not found. Update What's New for v$BASE_VERSION first." >&2
     exit 1
 fi
 
-echo "=== HyprMac Release v$NEW_VERSION ($CHANNEL, from $BRANCH) ==="
+echo "=== HyprOsX Release v$NEW_VERSION ($CHANNEL, from $BRANCH) ==="
 
 echo "[1/8] Bumping version to $NEW_VERSION, build $NEW_BUILD"
 OLD_BUILD=$(grep 'CURRENT_PROJECT_VERSION' project.yml | head -1 | sed 's/.*"\(.*\)".*/\1/')
@@ -180,8 +180,8 @@ echo "[2/8] Regenerating Xcode project"
 xcodegen generate
 echo "       Resolving Sparkle for the isolated test and Release builds"
 xcodebuild -resolvePackageDependencies \
-    -project HyprMac.xcodeproj \
-    -scheme HyprMac \
+    -project HyprOsX.xcodeproj \
+    -scheme HyprOsX \
     -clonedSourcePackagesDirPath "$BUILD_DIR/SourcePackages"
 if [[ ! -d "$SPARKLE_FRAMEWORK" || ! -x "$SPARKLE_BIN/generate_appcast" ]]; then
     echo "ERROR: resolved Sparkle artifacts are incomplete under $BUILD_DIR/SourcePackages." >&2
@@ -221,8 +221,8 @@ fi
 
 BUILD_OUT=$(mktemp)
 if ! xcodebuild \
-    -project HyprMac.xcodeproj \
-    -scheme HyprMac \
+    -project HyprOsX.xcodeproj \
+    -scheme HyprOsX \
     -configuration Release \
     -derivedDataPath "$BUILD_DIR" \
     -clonedSourcePackagesDirPath "$BUILD_DIR/SourcePackages" \
@@ -233,7 +233,7 @@ if ! xcodebuild \
     ONLY_ACTIVE_ARCH=NO \
     ENABLE_HARDENED_RUNTIME=YES \
     OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $KEYCHAIN" \
-    CODE_SIGN_ENTITLEMENTS="$PROJECT_DIR/HyprMac/HyprMac-Release.entitlements" \
+    CODE_SIGN_ENTITLEMENTS="$PROJECT_DIR/HyprOsX/HyprOsX-Release.entitlements" \
     build >"$BUILD_OUT" 2>&1; then
     tail -100 "$BUILD_OUT" >&2
     echo "ERROR: release build failed." >&2
@@ -264,7 +264,7 @@ while IFS= read -r -d '' helper; do
     codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$helper"
 done < <(find "$APP_PATH/Contents/Helpers" -maxdepth 1 -name '*.app' -print0)
 codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
-    --entitlements "$PROJECT_DIR/HyprMac/HyprMac-Release.entitlements" "$APP_PATH"
+    --entitlements "$PROJECT_DIR/HyprOsX/HyprOsX-Release.entitlements" "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
 rm -f "$DMG_PATH"
@@ -276,10 +276,10 @@ ln -s /Applications "$STAGING/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
 rm -rf "$STAGING"
 
-xcrun notarytool submit "$DMG_PATH" --keychain-profile HyprMac --wait
+xcrun notarytool submit "$DMG_PATH" --keychain-profile HyprOsX --wait
 xcrun stapler staple "$DMG_PATH"
 xcrun stapler validate "$DMG_PATH"
-VERIFY_MOUNT=$(mktemp -d "${TMPDIR:-/tmp}/hyprmac-release-verify.XXXXXX")
+VERIFY_MOUNT=$(mktemp -d "${TMPDIR:-/tmp}/hyprosx-release-verify.XXXXXX")
 hdiutil attach -readonly -nobrowse -mountpoint "$VERIFY_MOUNT" "$DMG_PATH"
 codesign --verify --deep --strict --verbose=2 "$VERIFY_MOUNT/$APP_NAME.app"
 spctl -a -vv -t exec "$VERIFY_MOUNT/$APP_NAME.app"
@@ -354,11 +354,11 @@ PY
 DMG_SHA=$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')
 if [[ "$CHANNEL" == stable ]]; then
     cp "$APPCAST" "$PROJECT_DIR/docs/appcast.xml"
-    sed -i '' "s/version \".*\"/version \"$NEW_VERSION\"/" Casks/hyprmac.rb
-    sed -i '' "s/sha256 \".*\"/sha256 \"$DMG_SHA\"/" Casks/hyprmac.rb
-    grep -q "version \"$NEW_VERSION\"" Casks/hyprmac.rb
-    grep -q "sha256 \"$DMG_SHA\"" Casks/hyprmac.rb
-    grep -qF 'releases/download/v#{version}/HyprMac.dmg"' Casks/hyprmac.rb
+    sed -i '' "s/version \".*\"/version \"$NEW_VERSION\"/" Casks/hyprosx.rb
+    sed -i '' "s/sha256 \".*\"/sha256 \"$DMG_SHA\"/" Casks/hyprosx.rb
+    grep -q "version \"$NEW_VERSION\"" Casks/hyprosx.rb
+    grep -q "sha256 \"$DMG_SHA\"" Casks/hyprosx.rb
+    grep -qF 'releases/download/v#{version}/HyprOsX.dmg"' Casks/hyprosx.rb
 fi
 
 echo "[6/8] Committing, pushing $BRANCH, and publishing final tag"
@@ -368,22 +368,22 @@ if [[ "$SOURCE_COMMIT" != "$(git rev-parse "origin/$BRANCH")" ]]; then
     exit 1
 fi
 if [[ "$CHANNEL" == stable ]]; then
-    git add project.yml HyprMac.xcodeproj/project.pbxproj Casks/hyprmac.rb docs/appcast.xml \
+    git add project.yml HyprOsX.xcodeproj/project.pbxproj Casks/hyprosx.rb docs/appcast.xml \
         scripts/release.sh scripts/test-release-pipeline.sh docs/release.md
 else
     # next carries only the version. the feed and the beta cask go to main in step 8
-    git add project.yml HyprMac.xcodeproj/project.pbxproj
+    git add project.yml HyprOsX.xcodeproj/project.pbxproj
 fi
-git commit -m "Released HyprMac v$NEW_VERSION"
+git commit -m "Released HyprOsX v$NEW_VERSION"
 RELEASE_COMMIT=$(git rev-parse HEAD)
 git push origin "$RELEASE_COMMIT:refs/heads/$BRANCH"
-git tag -a "v$NEW_VERSION" -m "HyprMac v$NEW_VERSION" "$RELEASE_COMMIT"
+git tag -a "v$NEW_VERSION" -m "HyprOsX v$NEW_VERSION" "$RELEASE_COMMIT"
 git push origin "refs/tags/v$NEW_VERSION"
 test "$(git rev-list -n 1 "v$NEW_VERSION")" = "$RELEASE_COMMIT"
 
 echo "[7/8] Creating GitHub Release v$NEW_VERSION"
 # a prerelease is never GitHub's latest, so /releases/latest/download stays stable
-RELEASE_FLAGS=(--title "HyprMac v$NEW_VERSION" --verify-tag)
+RELEASE_FLAGS=(--title "HyprOsX v$NEW_VERSION" --verify-tag)
 if [[ "$CHANNEL" == beta ]]; then
     RELEASE_FLAGS+=(--prerelease)
 fi
@@ -395,17 +395,17 @@ fi
 gh release create "v$NEW_VERSION" "$STABLE_DMG_PATH" --repo "$REPO" "${RELEASE_FLAGS[@]}"
 
 echo "[8/8] Updating the feed on main and the Homebrew tap"
-TEMP_TAP=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-hyprmac.XXXXXX")
+TEMP_TAP=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-hyprosx.XXXXXX")
 git clone --depth 1 "$TAP_URL" "$TEMP_TAP"
 if [[ "$CHANNEL" == stable ]]; then
-    cp Casks/hyprmac.rb "$TEMP_TAP/Casks/hyprmac.rb"
-    git -C "$TEMP_TAP" add Casks/hyprmac.rb
-    git -C "$TEMP_TAP" commit -m "Updated HyprMac to v$NEW_VERSION"
+    cp Casks/hyprosx.rb "$TEMP_TAP/Casks/hyprosx.rb"
+    git -C "$TEMP_TAP" add Casks/hyprosx.rb
+    git -C "$TEMP_TAP" commit -m "Updated HyprOsX to v$NEW_VERSION"
 else
     # the appcast item and the beta cask go to main through a temporary
     # worktree, after the release exists, so the feed never points at a
     # missing dmg
-    MAIN_WORKTREE=$(mktemp -d "${TMPDIR:-/tmp}/hyprmac-main.XXXXXX")
+    MAIN_WORKTREE=$(mktemp -d "${TMPDIR:-/tmp}/hyprosx-main.XXXXXX")
     git fetch --prune origin
     if ! git diff --quiet "$APPCAST_BASE" origin/main -- docs/appcast.xml Casks; then
         echo "ERROR: main's appcast or casks changed during the release. The beta is tagged and" >&2
@@ -414,26 +414,26 @@ else
     fi
     git worktree add --detach "$MAIN_WORKTREE" origin/main
     cp "$APPCAST" "$MAIN_WORKTREE/docs/appcast.xml"
-    BETA_CASK="$MAIN_WORKTREE/Casks/hyprmac@beta.rb"
-    grep -q 'conflicts_with cask: "hyprmac@beta"' "$MAIN_WORKTREE/Casks/hyprmac.rb"
-    sed -e 's/^cask "hyprmac" do$/cask "hyprmac@beta" do/' \
+    BETA_CASK="$MAIN_WORKTREE/Casks/hyprosx@beta.rb"
+    grep -q 'conflicts_with cask: "hyprosx@beta"' "$MAIN_WORKTREE/Casks/hyprosx.rb"
+    sed -e 's/^cask "hyprosx" do$/cask "hyprosx@beta" do/' \
         -e "s/version \".*\"/version \"$NEW_VERSION\"/" \
         -e "s/sha256 \".*\"/sha256 \"$DMG_SHA\"/" \
-        -e 's/conflicts_with cask: "hyprmac@beta"/conflicts_with cask: "hyprmac"/' \
-        "$MAIN_WORKTREE/Casks/hyprmac.rb" >"$BETA_CASK"
-    grep -q '^cask "hyprmac@beta" do$' "$BETA_CASK"
+        -e 's/conflicts_with cask: "hyprosx@beta"/conflicts_with cask: "hyprosx"/' \
+        "$MAIN_WORKTREE/Casks/hyprosx.rb" >"$BETA_CASK"
+    grep -q '^cask "hyprosx@beta" do$' "$BETA_CASK"
     grep -q "version \"$NEW_VERSION\"" "$BETA_CASK"
     grep -q "sha256 \"$DMG_SHA\"" "$BETA_CASK"
-    grep -q 'conflicts_with cask: "hyprmac"$' "$BETA_CASK"
-    grep -qF 'releases/download/v#{version}/HyprMac.dmg"' "$BETA_CASK"
-    git -C "$MAIN_WORKTREE" add docs/appcast.xml Casks/hyprmac@beta.rb
-    git -C "$MAIN_WORKTREE" commit -m "Published HyprMac v$NEW_VERSION to the beta channel"
+    grep -q 'conflicts_with cask: "hyprosx"$' "$BETA_CASK"
+    grep -qF 'releases/download/v#{version}/HyprOsX.dmg"' "$BETA_CASK"
+    git -C "$MAIN_WORKTREE" add docs/appcast.xml Casks/hyprosx@beta.rb
+    git -C "$MAIN_WORKTREE" commit -m "Published HyprOsX v$NEW_VERSION to the beta channel"
     git -C "$MAIN_WORKTREE" push origin HEAD:refs/heads/main
     # the stable cask goes too, so the tap has conflicts_with both ways
-    cp "$MAIN_WORKTREE/Casks/hyprmac.rb" "$BETA_CASK" "$TEMP_TAP/Casks/"
+    cp "$MAIN_WORKTREE/Casks/hyprosx.rb" "$BETA_CASK" "$TEMP_TAP/Casks/"
     git worktree remove "$MAIN_WORKTREE"
-    git -C "$TEMP_TAP" add Casks/hyprmac.rb Casks/hyprmac@beta.rb
-    git -C "$TEMP_TAP" commit -m "Updated HyprMac Beta to v$NEW_VERSION"
+    git -C "$TEMP_TAP" add Casks/hyprosx.rb Casks/hyprosx@beta.rb
+    git -C "$TEMP_TAP" commit -m "Updated HyprOsX Beta to v$NEW_VERSION"
 fi
 git -C "$TEMP_TAP" push origin HEAD:main
 rm -rf "$TEMP_TAP"

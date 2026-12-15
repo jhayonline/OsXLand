@@ -1,22 +1,22 @@
 # Control from other apps
 
-Other apps can run HyprMac actions by opening a `hyprmac://action/…` link.
+Other apps can run HyprOsX actions by opening a `hyprosx://action/…` link.
 Anything that can run a shell command works: BetterTouchTool, LeaderKey,
 Raycast, Karabiner-Elements, skhd, a script.
 
 ```sh
-open -g 'hyprmac://action/cycleWorkspace?delta=1'
+open -g 'hyprosx://action/cycleWorkspace?delta=1'
 ```
 
 `-g` keeps the calling app in front.
 
 ## Turning it on
 
-Settings → Advanced → Other apps → "Allow other apps to control HyprMac". It is
+Settings → Advanced → Other apps → "Allow other apps to control HyprOsX". It is
 off by default. While it is off, every action link is ignored.
 
 The setting is per Mac. It is saved as `externalControlEnabled` in
-`~/Library/Application Support/HyprMac/monitor-config.json`, which never
+`~/Library/Application Support/HyprOsX/monitor-config.json`, which never
 syncs over iCloud, so turning it on here does not turn it on for your other
 Macs. Off writes no key.
 
@@ -54,10 +54,10 @@ While a display transition is pending, a workspace action, `restoreLayout` and
 | `restoreLayout` | restore the saved layout |
 | `retileAll` | retile every workspace |
 
-Each link starts with `hyprmac://action/`. Names and `dir` values ignore
+Each link starts with `hyprosx://action/`. Names and `dir` values ignore
 case. Extra query keys are ignored, so a tool can tag its links. A wrong
 name, a missing or repeated argument, or a value out of range does nothing
-and logs `hyprmac:// link not understood: <link>` at `.notice`
+and logs `hyprosx:// link not understood: <link>` at `.notice`
 (`docs/debugging.md` has the log commands).
 
 The names are frozen once shipped, the same as the keybind JSON keys. They
@@ -67,13 +67,13 @@ are the action names, not the legacy JSON keys: use `switchWorkspace`, not
 ### Not available
 
 `runCommand`, `launchApp`, `saveLayout` and `toggleCustomScratchpad` have no
-link. A web page can open a `hyprmac://` link once the browser asks you, so
+link. A web page can open a `hyprosx://` link once the browser asks you, so
 no link may run a program or overwrite saved state. A custom scratchpad's
 key launches its apps when they are not running.
 
 ## Examples
 
-**Trackpad swipes.** HyprMac has its own three-finger swipe, on by
+**Trackpad swipes.** HyprOsX has its own three-finger swipe, on by
 default: Settings → Mouse → Swipe between workspaces. A quick flick
 switches straight to the next or previous workspace on the focused
 display, with no overview. A slower swipe, or one that stays down, opens
@@ -85,7 +85,7 @@ left brings up the next workspace), set in the same row. It needs no
 permission beyond Accessibility. It does nothing while macOS three-finger
 drag is on. macOS's own three-finger swipe between full-screen apps, or
 between pages, still fires with it. The Settings row shows either conflict
-in red with a button to the right pane, and HyprMac shows a one-time
+in red with a button to the right pane, and HyprOsX shows a one-time
 notice for each kind it finds. Move the macOS swipe to four fingers (or
 two, for pages).
 
@@ -96,8 +96,8 @@ BetterTouchTool three-finger swipe and the built-in one would both fire,
 so use one or the other:
 
 ```sh
-open -g 'hyprmac://action/cycleWorkspace?delta=1'    # swipe left
-open -g 'hyprmac://action/cycleWorkspace?delta=-1'   # swipe right
+open -g 'hyprosx://action/cycleWorkspace?delta=1'    # swipe left
+open -g 'hyprosx://action/cycleWorkspace?delta=-1'   # swipe right
 ```
 
 These links step on the display under the cursor, as the Hypr keys do.
@@ -107,8 +107,8 @@ focus cycle. Scrolling up walks clockwise through the tiles and scrolling
 down walks counterclockwise:
 
 ```sh
-open -g 'hyprmac://action/cycleWindowFocus?delta=1'    # wheel up
-open -g 'hyprmac://action/cycleWindowFocus?delta=-1'   # wheel down
+open -g 'hyprosx://action/cycleWindowFocus?delta=1'    # wheel up
+open -g 'hyprosx://action/cycleWindowFocus?delta=-1'   # wheel down
 ```
 
 A tool that sends keystrokes can send Hypr+] and Hypr+[ instead, the
@@ -118,12 +118,12 @@ default keys for Focus Next Window and Focus Previous Window.
 from the table:
 
 ```sh
-open -g 'hyprmac://action/switchWorkspace?n=4'
-open -g 'hyprmac://action/toggleScratchpad'
+open -g 'hyprosx://action/switchWorkspace?n=4'
+open -g 'hyprosx://action/toggleScratchpad'
 ```
 
 ## Status bar links
 
-The two older links, `hyprmac://workspace?n=4` and
-`hyprmac://focus?workspace=4`, run with either this setting or the status
+The two older links, `hyprosx://workspace?n=4` and
+`hyprosx://focus?workspace=4`, run with either this setting or the status
 bar export on. See `docs/status-bar.md`.

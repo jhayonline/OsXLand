@@ -1,11 +1,11 @@
 # tools
 
-Standalone utilities outside the main HyprMac build.
+Standalone utilities outside the main HyprOsX build.
 
 ## space-test
 
 CLI for empirically testing private CGS / SkyLight Space-management APIs
-without launching HyprMac. Built when investigating whether cross-process
+without launching HyprOsX. Built when investigating whether cross-process
 Space moves are possible on macOS 26 Tahoe with SIP enabled. (Answer: no —
 Apple has stubbed every relevant API.)
 

@@ -1,7 +1,7 @@
 # Why workspaces are virtual
 
 CGS private APIs do not work for cross-display moves without disabling SIP,
-and yabai's approach needs SIP disabled for Dock.app injection. HyprMac uses
+and yabai's approach needs SIP disabled for Dock.app injection. HyprOsX uses
 AeroSpace's model instead: workspaces live entirely in userspace, and hidden
 windows park off to one side. `docs/architecture.md` "Workspaces" describes how.
 

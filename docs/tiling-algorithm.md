@@ -1,6 +1,6 @@
 # Tiling algorithm
 
-HyprMac uses a binary space partition (BSP) tree with dwindle layout.
+HyprOsX uses a binary space partition (BSP) tree with dwindle layout.
 This document is the algorithm walkthrough; for the orchestration
 surface that drives it, see `docs/architecture.md`.
 
@@ -203,7 +203,7 @@ window not admitted yet is never picked. Each arriving window ends a Hypr+F
 maximize on its new screen, as a newcomer does; a refusal that restores the
 trees brings the maximize back. It has no setting; 0.30 betas had it behind
 the Experimental switch "Swap across monitors", and the
-`HyprMacExperimental.swapAcrossMonitors` key it may have left is never read.
+`HyprOsXExperimental.swapAcrossMonitors` key it may have left is never read.
 
 The swap asks no app before its glide starts. The target comes from the
 focused window's tree (or the other screen's tree), judged by the trees'
@@ -353,7 +353,7 @@ A membership pass places each newcomer in this order:
 1. **Remembered slot.** A window that left for a poll or two goes back
    where it was (see **Ratio memory**). A window back after a verified close
    has no remembered slot and is placed like a new window.
-2. **The focused tile.** The window HyprMac last focused
+2. **The focused tile.** The window HyprOsX last focused
    (`TilingEngine.splitTargetSource`, wired to the focus border's window
    or else `FocusStateController.lastFocusedID`), when the pair fits there.
 3. **The walk.** The other leaves, deepest-right first.
@@ -391,7 +391,7 @@ beside <focused>` and `focused tile <focused> passed over: wid=<new> split
 <tile>`. The `.debug` lifecycle line `smart insert fit at depth <n>` gives
 the depth and slot size of every insert, probes included.
 
-A newcomer macOS gives the keyboard takes HyprMac's focus record once it is
+A newcomer macOS gives the keyboard takes HyprOsX's focus record once it is
 tiled (`ActionDispatcher.adoptFocusedNewcomer`, reason `new-window`). Without
 that, a second window opened from the keyboard split the old tile again,
 because the record only followed a hover or a click. It does not apply while
@@ -698,7 +698,7 @@ server trails the app by tens of ms, so a server capture taken right after
 another pass's write could return the frame from before that write, and a
 rollback would then restore the wrong one. So a window that gets its first
 mark in the middle of a pass is rolled back to the frame AX gave before the
-refusal, which is the frame HyprMac last laid it out at. The next capture
+refusal, which is the frame HyprOsX last laid it out at. The next capture
 reads the server. The lookup costs about 0.2 ms (p99 0.25 ms over 3980 calls
 on the hub) and runs once per suspect window per sample.
 
@@ -986,7 +986,7 @@ treated as evidence that writes completed.
 
 Any residual overlap reads as broken tiling. When two tiled windows overlap,
 the window server draws the lower window's drop shadow across the upper one,
-and HyprMac's dim overlay makes that visible.
+and HyprOsX's dim overlay makes that visible.
 
 ### Restoration correspondence is not tiled validity
 

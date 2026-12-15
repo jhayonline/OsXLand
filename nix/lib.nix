@@ -24,7 +24,7 @@ let
       value;
 
   # `SavedConfig.init(from:)` strictly requires the four keys after `version`
-  # on every load (`HyprMac/Persistence/ConfigStore.swift`); missing optional
+  # on every load (`HyprOsX/Persistence/ConfigStore.swift`); missing optional
   # keys fall back to `UserConfigDefaults`, and missing built-in keybinds are
   # injected at load time by `UserConfig.mergeNewDefaults`. `version` is the
   # current schema (`ConfigMigration.currentVersion`). Without it the file
@@ -48,7 +48,7 @@ let
       nullMatch = rule: isAttrs rule && rule ? match && rule.match == null;
     in
     if isList rules && any nullMatch rules then
-      throw "programs.hyprmac.settings.floatingRules: a rule has `match = null`. Leave `match` out for a rule that covers the whole app, or set `match.titleIs` or `match.titleContains`."
+      throw "programs.hyprosx.settings.floatingRules: a rule has `match = null`. Leave `match` out for a rule that covers the whole app, or set `match.titleIs` or `match.titleContains`."
     else
       settings;
 
@@ -92,7 +92,7 @@ let
       inherit menuBarStyle;
     }
     // optionalAttrs (cfg.updatesManagedExternally != null) {
-      HyprMacUpdatesManagedExternally = cfg.updatesManagedExternally;
+      HyprOsXUpdatesManagedExternally = cfg.updatesManagedExternally;
     };
 
   standardSystemPaths = [
@@ -146,12 +146,12 @@ let
         '';
         description = ''
           Configuration serialized directly to
-          `~/Library/Application Support/HyprMac/config.json` as a read-only
+          `~/Library/Application Support/HyprOsX/config.json` as a read-only
           `/nix/store` symlink.
 
           See `docs/keybinds-and-actions.md` for supported keys and the JSON
           keybind format. When left empty (`{}`), `config.json` is not managed
-          by Nix so HyprMac's in-app Settings remain writable.
+          by Nix so HyprOsX's in-app Settings remain writable.
         '';
       };
 
@@ -180,14 +180,14 @@ let
               };
             };
             statusExportEnabled = true;
-            statusHookCommand = "/etc/profiles/per-user/alice/bin/sketchybar --trigger hyprmac_change";
+            statusHookCommand = "/etc/profiles/per-user/alice/bin/sketchybar --trigger hyprosx_change";
             externalControlEnabled = true;
           }
         '';
         description = ''
           Per-machine monitor, status-bar export, and external-control
           configuration serialized directly to
-          `~/Library/Application Support/HyprMac/monitor-config.json` as a
+          `~/Library/Application Support/HyprOsX/monitor-config.json` as a
           read-only `/nix/store` symlink.
 
           See `docs/keybinds-and-actions.md`, `docs/status-bar.md`, and
@@ -200,7 +200,7 @@ let
         type = types.nullOr types.bool;
         default = null;
         description = ''
-          Whether to show HyprMac in the macOS Dock (`com.jhayonline.HyprMac`
+          Whether to show HyprOsX in the macOS Dock (`com.jhayonline.HyprOsX`
           `showDockIcon` preference). `null` leaves the preference unmanaged.
         '';
       };
@@ -215,7 +215,7 @@ let
         );
         default = null;
         description = ''
-          HyprMac's menu bar item (`com.jhayonline.HyprMac` `menuBarStyle`
+          HyprOsX's menu bar item (`com.jhayonline.HyprOsX` `menuBarStyle`
           preference): `"full"`, `"compact"` or `"hidden"`. `null` leaves the
           preference unmanaged.
         '';
@@ -225,10 +225,10 @@ let
         type = types.nullOr types.bool;
         default = null;
         description = ''
-          Turn off HyprMac's in-app updater for a copy something else updates,
-          such as Homebrew with `package = null` (`com.jhayonline.HyprMac`
-          `HyprMacUpdatesManagedExternally` preference). A copy installed from
-          the Nix store already has it off. Quit and reopen HyprMac after a
+          Turn off HyprOsX's in-app updater for a copy something else updates,
+          such as Homebrew with `package = null` (`com.jhayonline.HyprOsX`
+          `HyprOsXUpdatesManagedExternally` preference). A copy installed from
+          the Nix store already has it off. Quit and reopen HyprOsX after a
           switch that changes it. `null` leaves the preference unmanaged.
         '';
       };

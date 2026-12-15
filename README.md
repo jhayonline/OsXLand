@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/logo-light.png">
-  <img src="docs/readme/logo-light.png" width="340" alt="HyprMac">
+  <img src="docs/readme/logo-light.png" width="340" alt="HyprOsX">
 </picture>
 
 ### Tile your Mac from the keyboard.
@@ -22,9 +22,9 @@ Free, open source, and the first real job your Caps Lock key has ever had.
 **[<kbd> <br> Features <br> </kbd>](#what-it-does)**&nbsp;
 **[<kbd> <br> Keys <br> </kbd>](#the-five-keys-to-know)**&nbsp;
 **[<kbd> <br> Docs <br> </kbd>](#docs)**&nbsp;
-**[<kbd> <br> hyprmac.app <br> </kbd>][site]**
+**[<kbd> <br> hyprosx.app <br> </kbd>][site]**
 
-<a href="https://hyprmac.app/hyprmac-showreel.mp4">
+<a href="https://hyprosx.app/hyprosx-showreel.mp4">
   <img src="docs/readme/hero.webp" width="100%" alt="A messy desktop tiled with Hypr + P, then focus moving between windows, a switch to workspace 2 and back, and windows swapping">
 </a>
 
@@ -35,7 +35,7 @@ Free, open source, and the first real job your Caps Lock key has ever had.
 ## What it does
 
 If your Mac usually looks like a pile of windows stacked on top of each other, and the one you
-want is always at the bottom, HyprMac is for you. Hold one key, tap another, and the desktop
+want is always at the bottom, HyprOsX is for you. Hold one key, tap another, and the desktop
 does what you asked.
 
 <table>
@@ -99,14 +99,14 @@ and you can point keys at your own scripts.
 ## Install
 
 ```sh
-brew install --cask hyprmac
+brew install --cask hyprosx
 ```
 
-No Homebrew? Download **[HyprMac.dmg][dmg]**, open it, and drag HyprMac to Applications. Older
+No Homebrew? Download **[HyprOsX.dmg][dmg]**, open it, and drag HyprOsX to Applications. Older
 versions are on the [releases page][releases]. Using Nix or Home Manager on macOS? See
 [Nix and Home Manager](docs/nix.md).
 
-Then follow the [install guide](https://hyprmac.app/guides/install/) for first-run setup,
+Then follow the [install guide](https://hyprosx.app/guides/install/) for first-run setup,
 permissions, and the recommended macOS settings. On first launch, a short setup grants access,
 picks your Hypr key and sets a few choices. An optional tutorial, about 5 minutes, then teaches the
 keys on practice windows, so your own windows aren't touched.
@@ -118,12 +118,12 @@ try them early, turn on **Get beta updates** in Settings → General → Updates
 and you keep the beta you have until the next stable release updates you. **Download Stable**,
 shown there while you run a beta, goes back right away.
 
-Changes to how HyprMac already behaves can get a switch in Settings → Advanced → Experimental while
+Changes to how HyprOsX already behaves can get a switch in Settings → Advanced → Experimental while
 they're tried. They're on in betas and off in the first stable release that has them. The card only
 shows while there is a switch; 0.30.0 has none.
 
-From the first beta on, Homebrew has `brew install --cask zacharytgray/hyprmac/hyprmac@beta`
-(uninstall `hyprmac` first), and Nix has `packages.<system>.hyprmac-beta`.
+From the first beta on, Homebrew has `brew install --cask zacharytgray/hyprosx/hyprosx@beta`
+(uninstall `hyprosx` first), and Nix has `packages.<system>.hyprosx-beta`.
 
 **Requirements**
 
@@ -134,7 +134,7 @@ From the first beta on, Homebrew has `brew install --cask zacharytgray/hyprmac/h
 > [!IMPORTANT]
 > With Caps Lock as your Hypr key, leave Caps Lock set to **"⇪ Caps Lock"** in System Settings →
 > Keyboard → Keyboard Shortcuts → Modifier Keys. Do not set it to "No Action". The pane is per
-> keyboard, so check each one you use. HyprMac remaps Caps Lock to F18 itself.
+> keyboard, so check each one you use. HyprOsX remaps Caps Lock to F18 itself.
 
 <details>
 <summary><b>Choosing a different Hypr key</b></summary>
@@ -145,18 +145,18 @@ either side.
 
 - Still want Caps Lock now and then? Tap the Hypr key twice quickly. New installs have
   **Double-tap Hypr to toggle Caps Lock** on; older setups turn it on in Settings → Keys. It does not work in password fields,
-  where macOS hides keys from HyprMac. Pausing tiling also gives Caps Lock back.
+  where macOS hides keys from HyprOsX. Pausing tiling also gives Caps Lock back.
 - While an app holds secure input (a password field, or an app that leaves it on), macOS hides every key from
-  HyprMac, so Hypr shortcuts pause. Press Hypr then and HyprMac shows a notice that names the app.
+  HyprOsX, so Hypr shortcuts pause. Press Hypr then and HyprOsX shows a notice that names the app.
 - If Option or Command is your Hypr key, leave it on its default in the Modifier Keys pane too.
   Backslash and F13–F20 are not in that pane and need nothing.
-- If you pick the left Option or Command key, that key plus a key HyprMac uses goes to HyprMac.
+- If you pick the left Option or Command key, that key plus a key HyprOsX uses goes to HyprOsX.
   Type shortcuts like ⌘S or ⌘T with the right-hand key.
 - Shift and Control are not offered because many default shortcuts add them to Hypr. Tab and
   backtick are not offered because Hypr+Tab, Hypr+Shift+Tab, and Hypr+` are default shortcuts.
   A config that already uses one of these keys keeps working, and Settings → Keys says why it is
   no longer recommended.
-- macOS gives apps no way to read the Modifier Keys setting, so HyprMac shows a reminder in
+- macOS gives apps no way to read the Modifier Keys setting, so HyprOsX shows a reminder in
   onboarding and in Settings → Keys, with an Open Keyboard Settings button.
 
 </details>
@@ -201,7 +201,7 @@ either side.
   <tr>
     <td valign="top">
       <b>Saved layouts</b><br>
-      Save a layout for the displays you have connected. HyprMac restores it when you
+      Save a layout for the displays you have connected. HyprOsX restores it when you
       plug the same displays back in.
     </td>
     <td valign="top">
@@ -211,29 +211,29 @@ either side.
     </td>
     <td valign="top">
       <b>Your own tools</b><br>
-      Bind a key to any script. Drive HyprMac from Raycast or BetterTouchTool with
-      <code>hyprmac://</code> links. Feed sketchybar from <code>state.json</code>.
+      Bind a key to any script. Drive HyprOsX from Raycast or BetterTouchTool with
+      <code>hyprosx://</code> links. Feed sketchybar from <code>state.json</code>.
     </td>
   </tr>
 </table>
 
-HyprMac is a signed and notarized universal app. It updates itself through Sparkle.
+HyprOsX is a signed and notarized universal app. It updates itself through Sparkle.
 
 ## For Hyprland folks
 
 You'll feel at home. The differences are mostly macOS being macOS.
 
-| In Hyprland | In HyprMac |
+| In Hyprland | In HyprOsX |
 |-------------|------------|
 | Dwindle&nbsp;layout | BSP dwindle. New windows split the focused one, and <kbd>Hypr</kbd> + <kbd>J</kbd> flips the split direction. |
-| Workspaces | Ten virtual workspaces on keys 1–9 and 0. macOS has no public API for this, so HyprMac keeps its own and hides the other workspaces' windows when you switch. |
+| Workspaces | Ten virtual workspaces on keys 1–9 and 0. macOS has no public API for this, so HyprOsX keeps its own and hides the other workspaces' windows when you switch. |
 | Special&nbsp;workspace | The scratchpad, on <kbd>Hypr</kbd> + <kbd>S</kbd>. Named special workspaces are custom scratchpads: each holds its apps and has its own key. |
-| Fullscreen | <kbd>Hypr</kbd> + <kbd>F</kbd> fills the display over the workspace. Native macOS fullscreen spawns its own Space and wrecks the layout, so HyprMac does not use it. |
+| Fullscreen | <kbd>Hypr</kbd> + <kbd>F</kbd> fills the display over the workspace. Native macOS fullscreen spawns its own Space and wrecks the layout, so HyprOsX does not use it. |
 | `follow_mouse` | Focus follows mouse, on by default, with an adjustable hover rate. |
 | `SUPER` | The Hypr key. Caps Lock by default. |
-| `hyprland.conf` | Settings, saved as JSON at `~/Library/Application Support/HyprMac/config.json`. The schema is in [Keybinds and actions](docs/keybinds-and-actions.md). |
+| `hyprland.conf` | Settings, saved as JSON at `~/Library/Application Support/HyprOsX/config.json`. The schema is in [Keybinds and actions](docs/keybinds-and-actions.md). |
 | `exec`&nbsp;binds | Settings → Keys → Add → Command… binds a chord to any program or script. It runs directly, not through a shell, so keep pipes and redirects inside a script. |
-| `hyprctl`&nbsp;`dispatch` | [`hyprmac://action/…` links](docs/external-control.md), once you turn on "Allow other apps to control HyprMac". |
+| `hyprctl`&nbsp;`dispatch` | [`hyprosx://action/…` links](docs/external-control.md), once you turn on "Allow other apps to control HyprOsX". |
 
 Dragging works too. Drag a tiled window by its title bar onto another tile's edge to insert it
 there, or hold Hypr while dragging to swap the two. The tile can be on another monitor, and an
@@ -241,7 +241,7 @@ empty workspace there takes the window whole.
 
 ## Choosing a Mac tiler
 
-HyprMac is for you if you want Hyprland's dwindle layout, a Settings window instead of dotfiles,
+HyprOsX is for you if you want Hyprland's dwindle layout, a Settings window instead of dotfiles,
 and SIP left on, on macOS 13 or later on either chip. Other good tools fit other people:
 
 - [AeroSpace](https://github.com/nikitabobko/AeroSpace) for i3-style trees, a TOML config and a CLI.
@@ -251,7 +251,7 @@ and SIP left on, on macOS 13 or later on either chip. Other good tools fit other
   silicon with macOS 26 or later.
 - [Amethyst](https://github.com/ianyh/Amethyst) for xmonad-style layouts.
 
-The [full comparison](https://hyprmac.app/guides/macos-tiling-window-managers/) has a side-by-side
+The [full comparison](https://hyprosx.app/guides/macos-tiling-window-managers/) has a side-by-side
 table with a source for every claim.
 
 ## Reference
@@ -262,7 +262,7 @@ table with a source for every claim.
 
 Everything below is configurable in Settings → Keys. A default you delete stays
 deleted; Restore Default Keys in Settings → Keys brings missing ones back. The
-full reference lives at [hyprmac.app/guides/keybinds](https://hyprmac.app/guides/keybinds/).
+full reference lives at [hyprosx.app/guides/keybinds](https://hyprosx.app/guides/keybinds/).
 
 | Shortcut | Action |
 |----------|--------|
@@ -297,7 +297,7 @@ full reference lives at [hyprmac.app/guides/keybinds](https://hyprmac.app/guides
 <br>
 
 Settings → Workspaces → "Pin apps" sends an app to a workspace of your choice, or to a scratchpad.
-Every new window of a pinned app opens there, and HyprMac shows it. An app pinned to a scratchpad
+Every new window of a pinned app opens there, and HyprOsX shows it. An app pinned to a scratchpad
 also goes back there at launch and on **Hypr + R**, with the scratchpad left closed. If a pinned
 workspace is full, the window goes to the next one with room. **Hypr + R** (Retile all
 spaces) also moves a pinned app's open windows back to its workspace. An app that always floats
@@ -322,7 +322,7 @@ Give it a name, a key and its apps. Every window of those apps lives there.
 - An app has one home: a workspace, the main scratchpad or one custom scratchpad. Its card and
   "Pin apps" show the same thing.
 
-The key recorder won't save a shortcut that HyprMac or macOS already uses. It says what holds
+The key recorder won't save a shortcut that HyprOsX or macOS already uses. It says what holds
 it, like "Taken by macOS: Show Spotlight search". The Keys tab and the app launcher check the
 same way.
 
@@ -342,7 +342,7 @@ top of others, like picture in picture, are never tiled and need no rule.
 
 You always win: **Hypr + T** floats or tiles a window by hand whatever the rules say, Never tile
 included, and the rules leave that window alone until it closes. Only a window that can't take a
-tile shakes red. When HyprMac tries to tile a new window and can't, it floats it and asks once per
+tile shakes red. When HyprOsX tries to tile a new window and can't, it floats it and asks once per
 app whether to always float windows like it.
 
 An app's Open and Save panels float where the app puts them, so the tiles don't move for a window
@@ -355,7 +355,7 @@ windows of apps that live in the menu bar, like About This Mac. They float where
 them, stay in front of the tiles, and hovering doesn't focus them. Only standard windows tile.
 **Hypr + T** tiles a plain dialog, but a modal dialog or a palette that sits above other windows
 shakes red and stays floating. While an app's modal dialog is up, macOS keeps that app's keyboard
-on the dialog, and HyprMac doesn't fight it: moving focus to another app works as usual, and
+on the dialog, and HyprOsX doesn't fight it: moving focus to another app works as usual, and
 moving it to another window of the same app lands on the dialog.
 
 </details>
@@ -370,12 +370,12 @@ puts all of it back. Restore only moves windows that are open; it doesn't reopen
 and a saved window that isn't open is skipped. A HUD like the workspace switch one says whether
 the layout was saved, restored, or only partly restored.
 
-HyprMac also saves on its own just before your displays change, and restores when you return to
+HyprOsX also saves on its own just before your displays change, and restores when you return to
 a display setup it has saved. To restore at launch too, turn on "Restore saved layout at launch"
 in Settings → General → Startup.
 
-Saved layouts stay on this Mac in `~/Library/Application Support/HyprMac/layout-snapshots.json`.
-The file keeps window titles so it can tell windows apart. To clear it, quit HyprMac and delete
+Saved layouts stay on this Mac in `~/Library/Application Support/HyprOsX/layout-snapshots.json`.
+The file keeps window titles so it can tell windows apart. To clear it, quit HyprOsX and delete
 the file, plus `layout-snapshots.json.unreadable` if it exists. Setups with the same monitor
 models at the same resolutions share one saved layout, however they are arranged.
 
@@ -387,10 +387,10 @@ models at the same resolutions share one saved layout, however they are arranged
 
 Every setting, including the Hypr key itself, is in Settings. Search from the top of its
 sidebar. Most are saved as JSON at
-`~/Library/Application Support/HyprMac/config.json`. A config file HyprMac can't decode is
+`~/Library/Application Support/HyprOsX/config.json`. A config file HyprOsX can't decode is
 copied to `config.json.unreadable` before a save overwrites it.
 
-HyprMac lives in the menu bar and stays out of the Dock. Settings → General → Menu bar and Dock can add a
+HyprOsX lives in the menu bar and stays out of the Dock. Settings → General → Menu bar and Dock can add a
 Dock icon and pick the menu bar style. Full shows every workspace in use by number, the shown one
 as a filled badge. An S in an outlined square before them means windows are parked in the
 scratchpad; the square fills while the scratchpad is up. Compact shows one
@@ -398,12 +398,12 @@ workspace: the one you just switched to, then the focused window's workspace. Wi
 focused, it shows the workspace on the monitor under the pointer. The badge shows the workspace
 number, or its name from Workspace names when that is one Latin letter or digit (SF Symbols has
 badge symbols only for those). Any other name shows in full as text. Hidden removes the item.
-Opening HyprMac again from Spotlight or Finder, or clicking its Dock icon, opens Settings.
+Opening HyprOsX again from Spotlight or Finder, or clicking its Dock icon, opens Settings.
 
-HyprMac keeps itself up to date through Sparkle. It checks once a day and downloads a new
+HyprOsX keeps itself up to date through Sparkle. It checks once a day and downloads a new
 version in the background. A dot on the menu bar icon says one is ready, and the menu has
-"Restart to update". If you don't click it, the update installs when you quit HyprMac, or once
-the Mac has been idle for five minutes: HyprMac restarts and puts your workspaces back. Both
+"Restart to update". If you don't click it, the update installs when you quit HyprOsX, or once
+the Mac has been idle for five minutes: HyprOsX restarts and puts your workspaces back. Both
 are on for a new install. Settings → General → Updates turns either one off, and a choice you
 made in an older version is kept. The Accessibility permission carries over.
 
@@ -411,21 +411,21 @@ The Settings sidebar shows the running version and a "Check for Updates" button.
 update is waiting, the button becomes "Show Update" or "Restart to Update". That works with the
 menu bar item hidden.
 
-Homebrew installs update the same way, so `brew upgrade` leaves HyprMac alone unless you pass
+Homebrew installs update the same way, so `brew upgrade` leaves HyprOsX alone unless you pass
 `--greedy`. A copy installed by Nix is updated by Nix.
 
 If something else updates your copy, such as `brew upgrade --greedy`, an MDM, or a custom app
-folder, turn off the in-app updater and quit and reopen HyprMac:
+folder, turn off the in-app updater and quit and reopen HyprOsX:
 
 ```bash
-defaults write com.jhayonline.HyprMac HyprMacUpdatesManagedExternally -bool true
+defaults write com.jhayonline.HyprOsX HyprOsXUpdatesManagedExternally -bool true
 ```
 
 The menu and Settings → General → Updates then show "Updates are managed by your package
 manager", and the sidebar's "Check for Updates" button goes away. The Updates panel shows the
 command that turns the updater back on, with a "Copy command" button:
-`defaults delete com.jhayonline.HyprMac HyprMacUpdatesManagedExternally`, then quit and reopen
-HyprMac.
+`defaults delete com.jhayonline.HyprOsX HyprOsXUpdatesManagedExternally`, then quit and reopen
+HyprOsX.
 
 </details>
 
@@ -434,17 +434,17 @@ HyprMac.
 <br>
 
 ```sh
-git clone https://github.com/zacharytgray/HyprMac.git
-cd HyprMac
+git clone https://github.com/zacharytgray/HyprOsX.git
+cd HyprOsX
 
 brew install xcodegen
 xcodegen generate
 
 export DEVELOPMENT_TEAM=YOUR_TEAM_ID
-xcodebuild -project HyprMac.xcodeproj -scheme HyprMac -configuration Debug \
+xcodebuild -project HyprOsX.xcodeproj -scheme HyprOsX -configuration Debug \
   -derivedDataPath build DEVELOPMENT_TEAM=$DEVELOPMENT_TEAM build
 
-cp -r build/Build/Products/Debug/HyprMac.app /Applications/
+cp -r build/Build/Products/Debug/HyprOsX.app /Applications/
 ```
 
 </details>
@@ -453,8 +453,8 @@ cp -r build/Build/Products/Debug/HyprMac.app /Applications/
 
 macOS was not built to let other apps manage its windows, and every tiling window manager on the
 Mac is working against that. Some apps push back, and now and then a window will insist on doing
-its own thing. HyprMac is in active development and very usable day to day. When something
-misbehaves, [open an issue](https://github.com/zacharytgray/HyprMac/issues) and tell me about it.
+its own thing. HyprOsX is in active development and very usable day to day. When something
+misbehaves, [open an issue](https://github.com/zacharytgray/HyprOsX/issues) and tell me about it.
 
 When a window misbehaves, these usually fix it:
 
@@ -468,7 +468,7 @@ When a window misbehaves, these usually fix it:
 ## Why I built it
 
 I use Hyprland on Linux and wanted the same workflow on my Mac. Reaching for the mouse to find a
-window is a small cost paid hundreds of times a day, so I built HyprMac to remove it. I rely on
+window is a small cost paid hundreds of times a day, so I built HyprOsX to remove it. I rely on
 it every day.
 
 ## Docs
@@ -476,9 +476,9 @@ it every day.
 - [Architecture](docs/architecture.md): subsystems, ownership rules, threading
 - [Tiling algorithm](docs/tiling-algorithm.md): BSP dwindle, smart insert, two-pass layout
 - [Keybinds and actions](docs/keybinds-and-actions.md): the `Action` enum and its JSON schema
-- [Status bars](docs/status-bar.md): `state.json`, the change hook and `hyprmac://` links for sketchybar, turned on by hand in `monitor-config.json`
-- [Control from other apps](docs/external-control.md): `hyprmac://action/…` links for BetterTouchTool, Raycast and scripts
-- [Nix and Home Manager](docs/nix.md): flake package, overlay, and declarative `programs.hyprmac` setup on macOS
+- [Status bars](docs/status-bar.md): `state.json`, the change hook and `hyprosx://` links for sketchybar, turned on by hand in `monitor-config.json`
+- [Control from other apps](docs/external-control.md): `hyprosx://action/…` links for BetterTouchTool, Raycast and scripts
+- [Nix and Home Manager](docs/nix.md): flake package, overlay, and declarative `programs.hyprosx` setup on macOS
 - [Debugging](docs/debugging.md): Console filters, verbose logging, common recipes
 - [Release pipeline](docs/release.md): how a release is built, signed, and published
 
@@ -503,14 +503,14 @@ test gate:
 
 [MIT](LICENSE)
 
-[site]: https://hyprmac.app
-[demo]: https://hyprmac.app/hyprmac-demo-github.mp4
-[try]: https://hyprmac.app/#try
-[dmg]: https://github.com/zacharytgray/HyprMac/releases/latest/download/HyprMac.dmg
-[releases]: https://github.com/zacharytgray/HyprMac/releases
-[stargazers]: https://github.com/zacharytgray/HyprMac/stargazers
-[badge-release]: https://img.shields.io/github/v/release/zacharytgray/HyprMac?style=flat-square&label=release&labelColor=181a20&color=56d8f0
-[badge-downloads]: https://img.shields.io/github/downloads/zacharytgray/HyprMac/total?style=flat-square&label=downloads&labelColor=181a20&color=56d8f0
-[badge-stars]: https://img.shields.io/github/stars/zacharytgray/HyprMac?style=flat-square&label=stars&labelColor=181a20&color=56d8f0
+[site]: https://hyprosx.app
+[demo]: https://hyprosx.app/hyprosx-demo-github.mp4
+[try]: https://hyprosx.app/#try
+[dmg]: https://github.com/zacharytgray/HyprOsX/releases/latest/download/HyprOsX.dmg
+[releases]: https://github.com/zacharytgray/HyprOsX/releases
+[stargazers]: https://github.com/zacharytgray/HyprOsX/stargazers
+[badge-release]: https://img.shields.io/github/v/release/zacharytgray/HyprOsX?style=flat-square&label=release&labelColor=181a20&color=56d8f0
+[badge-downloads]: https://img.shields.io/github/downloads/zacharytgray/HyprOsX/total?style=flat-square&label=downloads&labelColor=181a20&color=56d8f0
+[badge-stars]: https://img.shields.io/github/stars/zacharytgray/HyprOsX?style=flat-square&label=stars&labelColor=181a20&color=56d8f0
 [badge-macos]: https://img.shields.io/badge/macOS-13%2B-56d8f0?style=flat-square&labelColor=181a20
-[badge-license]: https://img.shields.io/github/license/zacharytgray/HyprMac?style=flat-square&label=license&labelColor=181a20&color=56d8f0
+[badge-license]: https://img.shields.io/github/license/zacharytgray/HyprOsX?style=flat-square&label=license&labelColor=181a20&color=56d8f0

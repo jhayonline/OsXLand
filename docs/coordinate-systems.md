@@ -1,6 +1,6 @@
 # Coordinate systems
 
-macOS uses two coordinate systems with different origins. HyprMac
+macOS uses two coordinate systems with different origins. HyprOsX
 crosses the boundary constantly — every visible-tile rect, every
 mouse-position read, every NSPanel placement involves at least one
 conversion. This document is the reference for getting it right.
@@ -76,7 +76,7 @@ position when size is unknown.
 ## Monitor identity
 
 This is the source of bugs that look like "settings disappeared
-after I unplugged the monitor". HyprMac uses two different identity
+after I unplugged the monitor". HyprOsX uses two different identity
 schemes intentionally:
 
 - **User-facing per-monitor config** — keyed by

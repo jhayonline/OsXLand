@@ -3,17 +3,17 @@
 Every user-visible surface as it exists today (v0.7.0), with dimensions, current
 structure, and the source file behind it. Use this as the "before" map.
 
-Legend: **[NEW]** = already on the custom HyprMac design system. **[STOCK]** = still on
+Legend: **[NEW]** = already on the custom HyprOsX design system. **[STOCK]** = still on
 default macOS styling (redesign priority — see the inconsistency note in `README.md`).
 
 ---
 
 ## A. Menu bar dropdown  **[NEW]**
-`HyprMac/App/MenuBarView.swift` · width **280pt** · background `hyprBackground`
+`HyprOsX/App/MenuBarView.swift` · width **280pt** · background `hyprBackground`
 
 The primary always-available surface. `MenuBarExtra(.window)` style. Vertical stack:
 
-1. **Header** — `HYPRMAC` wordmark (mono, 2pt kerning) + a status line reading
+1. **Header** — `HYPROSX` wordmark (mono, 2pt kerning) + a status line reading
    "Tiling active" (cyan) or "Tiling paused" (tertiary), with a custom pill toggle on
    the right that enables/disables the whole app.
 2. **Workspaces panel** — a `HyprPanel` titled "Workspaces". One row per physical
@@ -22,7 +22,7 @@ The primary always-available surface. `MenuBarExtra(.window)` style. Vertical st
    states: active (cyan fill + border), occupied (elevated surface), empty (clear).
    A `◇` marker rides on badges whose workspace holds floating windows.
 3. **Actions** — hover-highlighted rows: "Settings…" (⌘,), "Retile all spaces",
-   "Check for updates…", divider, "Quit HyprMac" (⌘Q, red).
+   "Check for updates…", divider, "Quit HyprOsX" (⌘Q, red).
 
 ### The menu-bar label itself (the glyph in the system menu bar)
 `WorkspaceIndicatorLabel` in the same file. A compact **dot-grid** string, one symbol
@@ -36,13 +36,13 @@ data yet.
 ---
 
 ## B. Settings window  **[NEW]**
-`HyprMac/Settings/SettingsView.swift` · default **760×600**, min **720×560** · pinned `.floating`
+`HyprOsX/Settings/SettingsView.swift` · default **760×600**, min **720×560** · pinned `.floating`
 
 `NavigationSplitView` — custom sidebar (180–220pt, ideal 192) + detail pane.
 
-**Sidebar:** `HYPRMAC` wordmark + `v0.7.0` at top; then 4 tab items, each a row with a
+**Sidebar:** `HYPROSX` wordmark + `v0.7.0` at top; then 4 tab items, each a row with a
 2pt cyan left-edge active indicator + SF Symbol + label; a footer button showing the
-config file path (`~/Library/Application Support/HyprMac/config.json`) that reveals it
+config file path (`~/Library/Application Support/HyprOsX/config.json`) that reveals it
 in Finder.
 
 **Detail pane:** big page title (`hyprTitle`, 17pt semibold) + a scrollable stack of
@@ -50,7 +50,7 @@ in Finder.
 
 ### B1. General  `GeneralSettingsView.swift`
 Panels, top to bottom:
-- **Status** — HyprMac master enable toggle (+ "ACTIVE" cyan badge); Accessibility
+- **Status** — HyprOsX master enable toggle (+ "ACTIVE" cyan badge); Accessibility
   permission status with a "Grant" button when missing.
 - **Mouse** — focus-follows-mouse toggle; refresh-rate slider (60–240 Hz, 30 step)
   shown as a chip, disabled when FFM is off.
@@ -97,7 +97,7 @@ an `.app` then records a chord.
 ---
 
 ## C. Onboarding (first launch)  **[STOCK]**
-`HyprMac/Welcome/OnboardingView.swift` · window **520×440** floating, HUD vibrancy
+`HyprOsX/Welcome/OnboardingView.swift` · window **520×440** floating, HUD vibrancy
 
 5-page tutorial, manual page-swap with opacity transitions. Header = app icon (56pt) +
 "Getting Started" + subtitle. Pages:
@@ -111,7 +111,7 @@ Footer = `PaginationView` (Skip on left, dots, Next/"Let's Go!" on right). All s
 is stock: `.accentColor` SF Symbols, `.system` fonts, `.secondary` text.
 
 ## D. Welcome slideshow (post-install)  **[STOCK]**
-`HyprMac/Welcome/WelcomeSlideView.swift` · same 520×440 window
+`HyprOsX/Welcome/WelcomeSlideView.swift` · same 520×440 window
 
 4-page feature tour: Automatic Tiling, Virtual Workspaces, Essential Shortcuts (a mono
 grid of the 8 headline chords from `WelcomeContent.essentialKeybinds`), Mouse Features.
@@ -119,7 +119,7 @@ Uses the shared `FeaturePage` component (centered icon + title + description + d
 Same stock styling.
 
 ## E. What's New (post-update)  **[STOCK]**
-`HyprMac/Welcome/WhatsNewView.swift` · same window
+`HyprOsX/Welcome/WhatsNewView.swift` · same window
 
 Single scrolling page rendering `WhatsNewFeatures.current` (a curated array, updated per
 release — see `WelcomeContent.swift`). Each feature = SF Symbol + title + description.
@@ -132,7 +132,7 @@ release — see `WelcomeContent.swift`). Each feature = SF Symbol + title + desc
 ---
 
 ## F. Keybind overlay (Hypr+K)  **[STOCK]**
-`HyprMac/Core/KeybindOverlayController.swift` · **480pt** wide × ≤560, `.hudWindow` `.floating`
+`HyprOsX/Core/KeybindOverlayController.swift` · **480pt** wide × ≤560, `.hudWindow` `.floating`
 
 The most-used in-app reference. An `NSPanel` HUD toggled by Hypr+K. Scrolling list
 grouped by `KeybindCategory`; each group = an uppercase secondary header + a rounded
@@ -161,7 +161,7 @@ drawn elements and their current tuning:
 ---
 
 ## Component & token inventory (shared building blocks)
-`HyprMac/Settings/SettingsComponents.swift` + `HyprMac/Shared/DesignSystem.swift`
+`HyprOsX/Settings/SettingsComponents.swift` + `HyprOsX/Shared/DesignSystem.swift`
 
 - `HyprPanel(title, footer)` — rounded section container (radius 10, `hyprSurface`
   fill, 0.5pt separator border) with optional uppercase title + caption footer.

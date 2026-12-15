@@ -1,6 +1,6 @@
 # UI Overhaul — Implementation Plan
 
-Source of truth: `handoff/HyprMac-UI-Spec.md` + mockups in `handoff/HyprMac Overhaul.dc.html`
+Source of truth: `handoff/HyprOsX-UI-Spec.md` + mockups in `handoff/HyprOsX Overhaul.dc.html`
 (option ids 1a–1m, 2f/2g menu bar finals, 6d icon). Owner decisions locked in:
 
 - **Chrome scope**: apply the new default *colors only* — focus border default → `hyprCyan`,
@@ -67,7 +67,7 @@ New `Welcome/TourView.swift`; delete `OnboardingView.swift`, `WelcomeSlideView.s
 (WhatsNewFeatures + FeaturePage absorbed/restyled; `essentialKeybinds` dies with the slideshow).
 
 - Shell (520×440, reuse `WelcomeWindowController` in `App/WelcomeView.swift`): header
-  (30×30 `NSApp.applicationIconImage` + HYPRMAC wordmark mono kerned + right slot:
+  (30×30 `NSApp.applicationIconImage` + HYPROSX wordmark mono kerned + right slot:
   `n / 4` page counter for first-run, version chip for what's-new), content page,
   footer (Skip · dots · Next, or single right-aligned Continue for what's-new).
   Styled on-system with Hypr tokens (mockups 1k/1l) — solid `hyprBackground`, panels
@@ -79,9 +79,9 @@ New `Welcome/TourView.swift`; delete `OnboardingView.swift`, `WelcomeSlideView.s
   1. Hypr key hero — keycap graphic (rounded key, ⇪ CAPS LOCK, cyan glow ring), title
      "Caps Lock is your superpower", one-liner, **live try-it pill**: "Try it now — hold ⇪
      and press →" that flips to a ✓ confirmed state when the app sees a focusDirection action.
-     Hook: ActionDispatcher posts `Notification.Name.hyprMacActionDispatched` (userInfo
+     Hook: ActionDispatcher posts `Notification.Name.hyprOsXActionDispatched` (userInfo
      carries enough to identify focusDirection); Tour page observes. Follow the existing
-     notification-name pattern (`.hyprMacWorkspaceChanged` etc. in MenuBarView.swift).
+     notification-name pattern (`.hyprOsXWorkspaceChanged` etc. in MenuBarView.swift).
   2. Focus — cyan focus semantics (border, FFM, directional focus).
   3. Workspaces — Hypr+1-9 and Hypr+0 (workspace 10), glyph language.
   4. Finish — points at Hypr+K overlay.
@@ -128,7 +128,7 @@ footer panel ("Replay the tour" › + "Reset all settings…" red). About panel 
 ## Phase 5 — App icon (6d, assets already rendered)
 
 Regenerate `Resources/Assets.xcassets/AppIcon.appiconset/` from
-`handoff/assets-new/hyprmac-icon-1024-final.png` via sips (16/32/64/128/256/512/1024),
+`handoff/assets-new/hyprosx-icon-1024-final.png` via sips (16/32/64/128/256/512/1024),
 using the provided 256/64 exports for those exact sizes. Existing Contents.json slot
 mapping reused. `AppIcon.svg` is stale — flag, don't block on it.
 

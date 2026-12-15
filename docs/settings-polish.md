@@ -78,7 +78,7 @@ Apple's [WWDC25 window-corner slide at 7:30](https://developer.apple.com/videos/
 
 No numeric Golden Gate radius was verified. Apple's linked macOS 27 Figma kit returned HTTP 403, and the Sketch page exposed no downloadable layer geometry. This pass retains the existing 16-point fallback for macOS 26 and later and the existing 10-point compatibility fallback for earlier versions. The former is a documented Tahoe titlebar value, **not** a documented Golden Gate universal value; the latter was not independently measured in this pass. The reset button is therefore labelled **Suggested**, not **OS default**. A controlled measurement on Golden Gate is still needed before choosing a different automatic value.
 
-The MacBook's read-only OS inventory reports macOS 27.0, build 26A428. Its explicit 15-point HyprMac override remains untouched. A global manual correction remains useful, although one radius cannot perfectly match differently shaped windows simultaneously. There is no per-app override interface in this pass.
+The MacBook's read-only OS inventory reports macOS 27.0, build 26A428. Its explicit 15-point HyprOsX override remains untouched. A global manual correction remains useful, although one radius cannot perfectly match differently shaped windows simultaneously. There is no per-app override interface in this pass.
 
 ## Overlay glass
 
@@ -88,12 +88,12 @@ The transient overlays have one look: neutral glass, with no setting. These are 
 - **Before macOS 26.** The fallback is a behind-window `NSVisualEffectView` (`.popover`, always active), the lightest material that follows light and dark. It has the same tint drawn under the content, a hairline edge and an outside-only shadow.
 - **Tint.** Window background color, so light in light mode and dark in dark mode. It is 0.18 on the HUDs and 0.28 on Hypr+K and the overview (`OverlayGlassTint` in `DesignSystem.swift`).
 - **Labels.** Text uses system label styles, so it picks up the glass vibrancy. That includes the WORKSPACE caption, the section headers and ACTIVE. The overlay accent appears only on the search caret, the matched text and the Tutorial label. Failed status captions stay red. Key chips in the overlays use a translucent fill; Settings keeps its opaque chips.
-- **System settings.** HyprMac does not read or override the system Liquid Glass or Reduce Transparency settings. The SDK does not document whether `glassEffect` follows them.
+- **System settings.** HyprOsX does not read or override the system Liquid Glass or Reduce Transparency settings. The SDK does not document whether `glassEffect` follows them.
 - **Pinned headers.** A second material behind the pinned section headers would show as bands, so the headers get no fill. Each row is masked by one gradient laid over the list viewport. It is clear under the header text and solid 10 pt below the header, where a resting row's text starts. Arrow-key stops never dim a row. While more rows are below, the same gradient fades rows and headers over the last 32 pt, so the scroll cue survives.
 
 A branch build briefly wrote an `overlayStyle` key. It never shipped, so there is no migration; the key is ignored and the next save drops it.
 
-Offscreen snapshots (`HYPRMAC_RENDER_UI`) show the content over a stand-in wallpaper but cannot render the blur or Liquid Glass. Judge those live.
+Offscreen snapshots (`HYPROSX_RENDER_UI`) show the content over a stand-in wallpaper but cannot render the blur or Liquid Glass. Judge those live.
 
 ## Live-update boundary
 
@@ -103,7 +103,7 @@ Gap/padding, split limits, monitor enablement, and scratchpad region size still 
 
 ## Pause shortcut
 
-**Caps + P** is the default pause shortcut. While paused, the Hypr key goes back to macOS: Caps Lock loses its F18 remap and toggles Caps Lock again, and Tab, backtick and backslash type again (#94). With one of those as the Hypr key the shortcut cannot resume; resume from the menu bar, Settings or a `hyprmac://action/toggleTiling` link. With F13 to F20 or a modifier key as the Hypr key, the event tap still watches the key while paused, including when the app starts paused, so pause/resume and keyboard help remain available. Layout and mouse tracking stop. Repeated key-down events do not toggle tiling repeatedly. Existing custom bindings remain authoritative: if Caps + P is already occupied, the new action is not injected over it and can be assigned in Settings. The default-merge rules also apply to configuration reloads.
+**Caps + P** is the default pause shortcut. While paused, the Hypr key goes back to macOS: Caps Lock loses its F18 remap and toggles Caps Lock again, and Tab, backtick and backslash type again (#94). With one of those as the Hypr key the shortcut cannot resume; resume from the menu bar, Settings or a `hyprosx://action/toggleTiling` link. With F13 to F20 or a modifier key as the Hypr key, the event tap still watches the key while paused, including when the app starts paused, so pause/resume and keyboard help remain available. Layout and mouse tracking stop. Repeated key-down events do not toggle tiling repeatedly. Existing custom bindings remain authoritative: if Caps + P is already occupied, the new action is not injected over it and can be assigned in Settings. The default-merge rules also apply to configuration reloads.
 
 ## Control groups
 
@@ -111,10 +111,10 @@ Mark roundness, length, thickness, corner color and, in Corners mode, floating c
 
 ## Launch at login setup
 
-Onboarding's Make it yours step has an optional Turn On Launch at Login button; leaving it alone changes no login items. The button registers the current app through Apple's `SMAppService.mainApp`. An enabled service is confirmed from macOS status. If approval is required or registration fails, HyprMac opens Login Items and displays the remaining steps. General settings provides the same enable/status controls and a way to manage Login Items later. Returning from System Settings refreshes the status. The choice is local to this Mac and is not synced through UserConfig.
+Onboarding's Make it yours step has an optional Turn On Launch at Login button; leaving it alone changes no login items. The button registers the current app through Apple's `SMAppService.mainApp`. An enabled service is confirmed from macOS status. If approval is required or registration fails, HyprOsX opens Login Items and displays the remaining steps. General settings provides the same enable/status controls and a way to manage Login Items later. Returning from System Settings refreshes the status. The choice is local to this Mac and is not synced through UserConfig.
 
 Registration is tested with injected service actions so the suite does not modify real login items. Actual first-login launching and approval UI need a manual macOS check. References: [Apple SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) and [Login Items instructions](https://support.apple.com/en-ca/guide/mac-help/-mh15189/mac).
 
 ## Color swatches
 
-Each Appearance swatch is a button that opens the shared Colors panel (`ColorPanelRouter`). While a swatch holds it, the panel is a child window of Settings at Settings' level, so it stays in front with Settings. It is not a floating panel then, and it doesn't hide when HyprMac leaves the front. It opens touching Settings, level with the swatch, so the pointer never crosses a tile to reach it. A panel the user dragged elsewhere stays where they put it. When the swatch goes away (Settings closed, page switched), the panel closes, leaves Settings and gets its own settings back.
+Each Appearance swatch is a button that opens the shared Colors panel (`ColorPanelRouter`). While a swatch holds it, the panel is a child window of Settings at Settings' level, so it stays in front with Settings. It is not a floating panel then, and it doesn't hide when HyprOsX leaves the front. It opens touching Settings, level with the swatch, so the pointer never crosses a tile to reach it. A panel the user dragged elsewhere stays where they put it. When the swatch goes away (Settings closed, page switched), the panel closes, leaves Settings and gets its own settings back.

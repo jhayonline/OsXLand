@@ -1,4 +1,4 @@
-# HyprMac
+# HyprOsX
 
 Tiling window manager for macOS, inspired by Hyprland. It is an unsandboxed Swift/SwiftUI menu
 bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The Hypr key is
@@ -15,7 +15,7 @@ and multi-monitor support.
 
 ## Hard rules
 
-- `HyprMac.xcodeproj` is generated from `project.yml`. Run `xcodegen generate` after adding or
+- `HyprOsX.xcodeproj` is generated from `project.yml`. Run `xcodegen generate` after adding or
   removing files. Never hand-edit `project.pbxproj`. On a PR, regenerate and compare; stale
   hand-edited copies have dropped tests before.
 - `TilingEngine` owns the BSP trees. Nothing else mutates a tree.
@@ -28,27 +28,27 @@ and multi-monitor support.
   emptiness (menu bar, Hypr+F) ignores all hidden windows. Admission and move capacity ignore
   only hidden minus reserved. Suspect ghosts first on any occupancy bug.
 - With Caps Lock as the Hypr key, macOS Modifier Keys settings must leave Caps Lock as
-  "⇪ Caps Lock". Never advise "No Action"; it makes the key invisible to HyprMac.
+  "⇪ Caps Lock". Never advise "No Action"; it makes the key invisible to HyprOsX.
 - Keep the red shake error feedback (`FocusBorder.flashError`).
 - Never launch through the Xcode debugger. Accessibility is not granted there.
 - Intermittent bugs: no repro, no guess fix. Add `.notice` logs and confirm the cause first.
-- Debug and release share `~/Library/Application Support/HyprMac/`. Back it up before any
+- Debug and release share `~/Library/Application Support/HyprOsX/`. Back it up before any
   migration test.
-- Only one HyprMac runs per user, Debug or release. Quit the running copy before launching
+- Only one HyprOsX runs per user, Debug or release. Quit the running copy before launching
   another; a second copy waits 3 s and quits with one log line (`docs/debugging.md`).
 
 ## How to verify
 
 ```bash
 git diff --check
-plutil -lint HyprMac.xcodeproj/project.pbxproj
+plutil -lint HyprOsX.xcodeproj/project.pbxproj
 for s in scripts/*.sh; do bash -n "$s"; done
 bash scripts/test-release-pipeline.sh
 ./scripts/test-isolated.sh --debug-variant                # full suite, ~2 min
 ./scripts/test-isolated.sh --debug-variant BSPTreeTests   # one class
 ```
 
-The class argument must be a bare class name. A `HyprMacTests/` prefix runs 0 tests and exits
+The class argument must be a bare class name. A `HyprOsXTests/` prefix runs 0 tests and exits
 0, so check that `Executed N tests` is nonzero. Other traps, the Release universal build, and
 the analyzer are in `docs/testing.md`. `swiftlint` is not installed; do not claim a lint pass.
 Tests do not prove window behavior; say so if you did not check it live.
@@ -67,13 +67,13 @@ Tests do not prove window behavior; say so if you did not check it live.
 - `docs/tiling-algorithm.md`: dwindle, smart insert, layout passes, drag classification.
 - `docs/keybinds-and-actions.md`: Action wire format, frozen keys, decoder tolerance.
 - `docs/coordinate-systems.md`: NSScreen vs CG origins. Read it before frame math.
-- `docs/external-control.md`: `hyprmac://action/…` links for other apps; frozen link names.
-- `docs/status-bar.md`: `state.json`, the change hook and `hyprmac://` links for status bars.
+- `docs/external-control.md`: `hyprosx://action/…` links for other apps; frozen link names.
+- `docs/status-bar.md`: `state.json`, the change hook and `hyprosx://` links for status bars.
 - `docs/settings-polish.md`: hover rates, focus appearance defaults, window radius research.
 - `docs/desktop-switching-notes.md`: why workspaces are virtual.
 - `plans/2026-11-01-architecture-assessment.md`: known problems, likely bugs, the refactor
   path, and what not to do. Read it before a refactor.
 - Other `plans/`: dated plans. Their facts go stale.
 
-Top-level layout: `HyprMac/` app source, `HyprMacTests/` unit tests, `scripts/` build, test and
+Top-level layout: `HyprOsX/` app source, `HyprOsXTests/` unit tests, `scripts/` build, test and
 release scripts, `Casks/` Homebrew cask, `tools/` standalone SkyLight probe.

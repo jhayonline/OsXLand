@@ -10,14 +10,14 @@
 # escalation by keeping `strict: false` until those reductions land.
 
 included:
-  - HyprMac
-  - HyprMacTests
+  - HyprOsX
+  - HyprOsXTests
 
 excluded:
   - build
-  - HyprMac.xcodeproj
-  - HyprMac/PrivateAPI
-  - HyprMac/Resources
+  - HyprOsX.xcodeproj
+  - HyprOsX/PrivateAPI
+  - HyprOsX/Resources
 
 strict: false
 
@@ -45,9 +45,9 @@ opt_in_rules:
 # CFGetTypeID guards and would be too noisy to refactor case-by-case.
 force_unwrapping:
   excluded:
-    - HyprMac/Models/HyprWindow.swift
-    - HyprMac/Core/AccessibilityManager.swift
-    - HyprMac/Core/Orchestration/ActionDispatcher.swift
+    - HyprOsX/Models/HyprWindow.swift
+    - HyprOsX/Core/AccessibilityManager.swift
+    - HyprOsX/Core/Orchestration/ActionDispatcher.swift
 
 line_length:
   warning: 140
