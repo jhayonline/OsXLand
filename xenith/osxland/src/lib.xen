@@ -1,0 +1,132 @@
+grab { encode } from "std::json"
+
+export const SCHEMA: i32 = 1
+
+export enum Direction { Left, Right, Up, Down }
+
+export enum Mod { Super, Shift, Ctrl, Alt, Cmd }
+
+export enum Key {
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20,
+    Return, Space, Tab, Escape, Backspace,
+    ArrowLeft, ArrowRight, ArrowUp, ArrowDown,
+    Minus, Equal, Comma, Period, Slash, Semicolon, Quote, Grave, BracketLeft, BracketRight, Backslash
+}
+
+export function digit(n: i32) -> Key {
+    let digits: list<Key> = [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9]
+    return digits[n - (n / 10) * 10]
+}
+
+export struct Command { run: string, label: string = "" }
+
+export enum Action {
+    MoveFocus(Direction),
+    SwapWindow(Direction),
+    Resize(Direction),
+    MoveToMonitor(Direction),
+    CycleFocus(i32),
+    Workspace(i32),
+    MoveToWorkspace(i32),
+    MoveToWorkspaceAndFollow(i32),
+    CycleWorkspace(i32),
+    MoveToEmptyWorkspace,
+    ToggleFloating,
+    ToggleSplit,
+    Maximize,
+    Close,
+    FocusFloating,
+    FocusMenuBar,
+    Scratchpad,
+    MoveToScratchpad,
+    CustomScratchpad(i32),
+    ShowKeybinds,
+    Overview,
+    WindowRules,
+    PauseTiling,
+    SaveLayout,
+    RestoreLayout,
+    RetileAll,
+    App(string),
+    Exec(Command)
+}
+
+export struct Bind { mods: list<Mod>, key: Key, action: Action }
+
+export enum SuperKey {
+    CapsLock, Tab, Grave, Backslash,
+    F13, F14, F15, F16, F17, F18, F19, F20,
+    LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftCmd, RightCmd
+}
+
+export struct Input {
+    super_key: SuperKey = CapsLock,
+    double_tap_super_toggles_caps_lock: bool = false,
+    focus_follows_mouse: bool = true,
+    hover_rate_hz: i32 = 120,
+    swipe_between_workspaces: bool = true,
+    natural_swipe: bool = false
+}
+
+export struct General {
+    gaps_in: i32 = 8,
+    gaps_out: i32 = 8,
+    keep_cursor_on_workspace_switch: bool = false,
+    keep_floating_in_front: bool = false,
+    restore_layout_on_launch: bool = false
+}
+
+export enum FocusStyle { Lens, Corners, Off }
+
+export struct Decoration {
+    focus: FocusStyle = Lens,
+    focus_color: string = "#000000",
+    floating_color: Option<string> = None,
+    rounding: Option<i32> = None,
+    border: bool = false,
+    border_color: Option<string> = None,
+    flash_on_focus: bool = true,
+    animate: bool = true,
+    dim_inactive: bool = true,
+    dim_strength: float = 0.135,
+    fade_seconds: float = 0.13
+}
+
+export struct Notch {
+    enabled: bool = true,
+    open_on_hover: bool = true,
+    screenshots: bool = true
+}
+
+export struct Home { app: string, workspace: i32 }
+
+export struct Floating {
+    app: string,
+    float: bool = true,
+    title_is: Option<string> = None,
+    title_contains: Option<string> = None
+}
+
+export struct Rules {
+    homes: list<Home> = [],
+    floating: list<Floating> = [],
+    never_tile: list<string> = ["com.apple.FaceTime", "com.apple.systempreferences"]
+}
+
+export struct Config {
+    schema: i32 = 1,
+    input: Input = {},
+    general: General = {},
+    decoration: Decoration = {},
+    notch: Notch = {},
+    binds: list<Bind> = [],
+    rules: Rules = {},
+    workspace_names: map<string, string> = {}
+}
+
+export function emit(config: Config) -> i32 {
+    echo(encode(config))
+    return 0
+}
