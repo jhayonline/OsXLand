@@ -1,0 +1,98 @@
+# The Xenith config
+
+OsXLand's config is a Xenith program. This file is the contract between OsXLand and the
+`osxland` Xenith library (`xenith/osxland/`). Xenith's side is in
+`~/software/personal/rs/xenith/OSXLAND.md`.
+
+## Where things live
+
+| What | Path |
+| --- | --- |
+| The config | `~/.config/osxland/` (`$XDG_CONFIG_HOME/osxland`, or `$OSXLAND_CONFIG_DIR`) |
+| Its entry file | `~/.config/osxland/src/main.xen` |
+| The library | `~/Library/Application Support/OsXLand/xenith/osxland`, copied from the app bundle at every load when it differs |
+| The library's source | `xenith/osxland/` in this repo, bundled as the `osxland` folder resource |
+
+The config's `xenith.toml` names the library with a path dependency. The menu bar item
+**Create Xenith Config** writes both files from the current settings, so switching changes nothing.
+Once the config exists the item becomes **Open Xenith Config**.
+
+## How a load works
+
+`XenithConfigCoordinator` watches `~/.config` with FSEvents and reloads when a `.xen` or `.toml` file
+under the config changes. It ignores `target/` and dotfiles (editor swap files). A load, in
+`XenithConfigLoader`:
+
+1. No `xenith.toml`: the config is absent, and OsXLand uses `config.json` as before.
+2. `xenith` not on the search path: a banner says to install it.
+3. `xenith --version` below 0.4.0: a banner says to run `brew upgrade xenith`.
+4. `xenith build --message-format json` in the config folder, with a 60 s limit. A compile error
+   becomes a banner such as `main.xen:7:20: unknown field ... (did you mean gaps_out?)`.
+5. The built program runs with `XENITH_MESSAGE_FORMAT=json` and a 5 s limit. Its stdout is the
+   document below.
+6. `XenithConfigDocument` decodes it and `XenithTranslation` turns it into `XenithSettings`. A bad
+   bind, rule or colour is dropped and named in a yellow banner; the rest applies.
+
+Any failure keeps the last good settings. A rebuild after an edit takes about 0.2 s; the first ever
+build about 1 to 3 s.
+
+`UserConfig.applyXenith` sets the settings without saving them, and `reloadFromDisk` applies them
+again, so a `config.json` change can't undo the Xenith config. While a Xenith config exists, its
+fields win over the Settings window. Settings the config doesn't cover yet (scratchpad names,
+monitors, focus corner sizes, menu bar indicator, overlay appearance) still come from `config.json`.
+
+## The document, schema 1
+
+`encode` writes field names as keys, a `None` field is left out, a unit variant is `"Name"` and a
+variant with a value is `{"Name": value}`. Every section is always present because the library
+gives every field a default.
+
+```json
+{"schema":1,
+ "input":{"super_key":"CapsLock","double_tap_super_toggles_caps_lock":false,"focus_follows_mouse":true,
+          "hover_rate_hz":120,"swipe_between_workspaces":true,"natural_swipe":false},
+ "general":{"gaps_in":8,"gaps_out":8,"keep_cursor_on_workspace_switch":false,
+            "keep_floating_in_front":false,"restore_layout_on_launch":false},
+ "decoration":{"focus":"Lens","focus_color":"#000000","floating_color":"#888888","rounding":12,
+               "border":false,"border_color":"#ffffff","flash_on_focus":true,"animate":true,
+               "dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
+ "notch":{"enabled":true,"open_on_hover":true,"screenshots":true},
+ "binds":[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}},
+          {"mods":["Super"],"key":"Return","action":{"App":"Ghostty"}},
+          {"mods":["Super"],"key":"F","action":"Maximize"},
+          {"mods":["Super","Shift"],"key":"Return","action":{"Exec":{"run":"open -na Ghostty","label":"New terminal"}}}],
+ "rules":{"homes":[{"app":"com.spotify.client","workspace":9}],
+          "floating":[{"app":"com.apple.finder","float":true,"title_contains":"Info"}],
+          "never_tile":["com.apple.FaceTime","com.apple.systempreferences"]},
+ "workspace_names":{"1":"code"}}
+```
+
+- `mods` is a list of `Super`, `Shift`, `Ctrl`, `Alt`, `Cmd`.
+- `key` is a `Key` variant name: `A`–`Z`, `Digit0`–`Digit9`, `F1`–`F20`, `Return`, `Space`, `Tab`,
+  `Escape`, `Backspace`, the `Arrow*` keys and the punctuation names in the library.
+- An app (`App`, `homes`, `floating`, `never_tile`) is a bundle id, or a name looked up in
+  `/Applications`, `/System/Applications` and `~/Applications`.
+- A schema newer than `XenithConfigDocument.supportedSchema` is refused, and the last good config stays.
+
+### Actions
+
+| Xenith | OsXLand `Action` |
+| --- | --- |
+| `MoveFocus(d)`, `SwapWindow(d)`, `Resize(d)`, `MoveToMonitor(d)` | `focusDirection`, `swapDirection`, `resizeDirection`, `moveWindowToMonitor` |
+| `CycleFocus(n)`, `CycleWorkspace(n)` | `cycleWindowFocus`, `cycleWorkspace` |
+| `Workspace(n)`, `MoveToWorkspace(n)`, `MoveToWorkspaceAndFollow(n)` | `switchWorkspace`, `moveToWorkspace`, `moveToWorkspaceAndFollow` (1–10) |
+| `MoveToEmptyWorkspace` | `moveToNextEmptyWorkspace` |
+| `ToggleFloating`, `ToggleSplit`, `Maximize`, `Close` | `toggleFloating`, `toggleSplit`, `toggleMaximize`, `closeWindow` |
+| `FocusFloating`, `FocusMenuBar` | `focusFloating`, `focusMenuBar` |
+| `Scratchpad`, `MoveToScratchpad`, `CustomScratchpad(n)` | `toggleScratchpad`, `moveToScratchpad`, `toggleCustomScratchpad` |
+| `ShowKeybinds`, `Overview`, `WindowRules` | `showKeybinds`, `showWorkspaceOverview`, `showWindowRules` |
+| `PauseTiling`, `SaveLayout`, `RestoreLayout`, `RetileAll` | `toggleTiling`, `saveLayout`, `restoreLayout`, `retileAll` |
+| `App(name)` | `launchApp(bundleID:)` |
+| `Exec({ run, label })` | `runCommand(label:command:)`, no shell, as in `CommandRunner` |
+
+## Changing the schema
+
+Add a field with a default in `lib.xen`, decode it in `XenithConfigDocument`, map it in
+`XenithTranslation` and `UserConfig.assignXenith`, and write it in `XenithStarter`. A field that
+removes or changes meaning needs `schema` raised and `supportedSchema` raised with it. The
+`Action` JSON wire keys in `config.json` are a separate contract and stay frozen.
