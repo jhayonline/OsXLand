@@ -7,7 +7,7 @@ class AppLauncherManager {
                 app.unhide()
             }
 
-            let windows = Self.axWindows(of: app.processIdentifier)
+            let windows = Self.axWindows(of: app.processIdentifier).filter(Self.isWindow)
             for window in windows where Self.isMinimized(window) {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, false as CFTypeRef)
             }
@@ -63,6 +63,12 @@ class AppLauncherManager {
         guard AXUIElementCopyAttributeValue(appRef, kAXWindowsAttribute as CFString, &windowsRef) == .success,
               let windows = windowsRef as? [AXUIElement] else { return [] }
         return windows
+    }
+
+    private static func isWindow(_ element: AXUIElement) -> Bool {
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success
+            && (role as? String) == kAXWindowRole
     }
 
     private static func isMinimized(_ window: AXUIElement) -> Bool {
