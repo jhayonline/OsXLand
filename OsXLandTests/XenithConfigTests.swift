@@ -1,0 +1,154 @@
+import Carbon.HIToolbox
+import XCTest
+@testable import OsXLand
+
+final class XenithConfigTests: XCTestCase {
+    private func document(binds: String = "[]", rules: String? = nil, extra: String = "") -> String {
+        let rulesJSON = rules ?? #"{"homes":[],"floating":[],"never_tile":["com.apple.FaceTime"]}"#
+        return """
+        {"schema":1,
+         "input":{"super_key":"CapsLock","double_tap_super_toggles_caps_lock":false,"focus_follows_mouse":true,
+                  "hover_rate_hz":120,"swipe_between_workspaces":true,"natural_swipe":false},
+         "general":{"gaps_in":6,"gaps_out":10,"keep_cursor_on_workspace_switch":false,
+                    "keep_floating_in_front":false,"restore_layout_on_launch":false},
+         "decoration":{"focus":"Lens","focus_color":"#000000","rounding":12,"border":false,"flash_on_focus":true,
+                       "animate":true,"dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
+         "notch":{"enabled":true,"open_on_hover":true,"screenshots":true},
+         "binds":\(binds),
+         "rules":\(rulesJSON),
+         "workspace_names":{"1":"code","42":"nope"}\(extra)}
+        """
+    }
+
+    private func translate(_ json: String,
+                           apps: [String: String] = ["Ghostty": "com.mitchellh.ghostty"]) throws -> (XenithSettings, [String]) {
+        let doc = try XenithConfigDocument.decode(Data(json.utf8))
+        return XenithTranslation.settings(from: doc, resolveApp: { apps[$0] })
+    }
+
+    func testSectionsBecomeSettings() throws {
+        let (s, problems) = try translate(document())
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(s.gapSize, 6)
+        XCTAssertEqual(s.outerPadding, 10)
+        XCTAssertEqual(s.windowCornerRadius, 12)
+        XCTAssertEqual(s.focusBracketStyle, .lens)
+        XCTAssertEqual(s.focusBracketColorHex, "000000")
+        XCTAssertNil(s.floatingBorderColorHex)
+        XCTAssertEqual(s.superKey, .capsLock)
+        XCTAssertEqual(s.swipeDirection, .inverted)
+        XCTAssertEqual(s.excludedBundleIDs, ["com.apple.FaceTime"])
+        XCTAssertEqual(s.workspaceNames, ["1": "code"])
+    }
+
+    func testModsAsAListBecomeModifierFlags() throws {
+        let binds = #"[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}}]"#
+        let (s, problems) = try translate(document(binds: binds))
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(s.keybinds, [Keybind(keyCode: UInt16(kVK_ANSI_H), modifiers: [.superKey, .shift],
+                                            action: .swapDirection(.left))])
+    }
+
+    func testEveryActionShapeTranslates() throws {
+        let binds = """
+        [{"mods":["Super"],"key":"H","action":{"MoveFocus":"Left"}},
+         {"mods":["Super"],"key":"Digit1","action":{"Workspace":1}},
+         {"mods":["Super","Shift"],"key":"Digit0","action":{"MoveToWorkspace":10}},
+         {"mods":["Super"],"key":"Return","action":{"App":"Ghostty"}},
+         {"mods":["Super","Ctrl"],"key":"Return","action":{"App":"com.apple.Safari"}},
+         {"mods":["Super","Shift"],"key":"Return","action":{"Exec":{"run":"open -na Ghostty","label":""}}},
+         {"mods":["Super"],"key":"F","action":"Maximize"},
+         {"mods":["Super"],"key":"Slash","action":"ShowKeybinds"},
+         {"mods":["Super","Alt"],"key":"S","action":{"CustomScratchpad":2}},
+         {"mods":["Super","Cmd"],"key":"Tab","action":{"CycleWorkspace":-1}}]
+        """
+        let (s, problems) = try translate(document(binds: binds))
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(s.keybinds.map(\.action), [
+            .focusDirection(.left), .switchWorkspace(1), .moveToWorkspace(10),
+            .launchApp(bundleID: "com.mitchellh.ghostty"), .launchApp(bundleID: "com.apple.Safari"),
+            .runCommand(label: "open -na Ghostty", command: "open -na Ghostty"),
+            .toggleMaximize, .showKeybinds, .toggleCustomScratchpad(2), .cycleWorkspace(-1),
+        ])
+        XCTAssertEqual(s.keybinds[9].modifiers, [.superKey, .command])
+    }
+
+    func testABadBindIsDroppedAndNamedWhileTheRestApply() throws {
+        let binds = """
+        [{"mods":["Super"],"key":"H","action":{"MoveFocus":"Left"}},
+         {"mods":["Super"],"key":"H","action":"Close"},
+         {"mods":["Super"],"key":"B","action":{"App":"NoSuchApp"}},
+         {"mods":["Super"],"key":"Digit1","action":{"Workspace":11}},
+         {"mods":["Super"],"key":"T","action":{"Teleport":1}},
+         {"mods":["Super"],"key":"J","action":{"MoveFocus":"Down"}}]
+        """
+        let (s, problems) = try translate(document(binds: binds))
+        XCTAssertEqual(s.keybinds.map(\.action), [.focusDirection(.left), .focusDirection(.down)])
+        XCTAssertEqual(problems, [
+            "bind 5: this OsXLand doesn't know its action",
+            "bind 2: Super+H is already bound by bind 1",
+            "bind 3: no app named NoSuchApp",
+            "bind 4: workspace 11 is not 1–10",
+        ])
+    }
+
+    func testRulesResolveAppsAndTitles() throws {
+        let rules = """
+        {"homes":[{"app":"Ghostty","workspace":2},{"app":"Missing","workspace":3},{"app":"com.x.y","workspace":0}],
+         "floating":[{"app":"com.apple.finder","float":true,"title_contains":"Info"},
+                     {"app":"com.apple.Notes","float":false}],
+         "never_tile":[]}
+        """
+        let (s, problems) = try translate(document(rules: rules))
+        XCTAssertEqual(s.windowRules, [WindowRule(bundleID: "com.mitchellh.ghostty", workspace: 2)])
+        XCTAssertEqual(s.floatingRules, [
+            FloatingRule(bundleID: "com.apple.finder", action: .float, match: .titleContains("Info")),
+            FloatingRule(bundleID: "com.apple.Notes", action: .tile, match: nil),
+        ])
+        XCTAssertEqual(problems, ["home for Missing: no such app", "home for com.x.y: workspace 0 is not 1–10"])
+    }
+
+    func testANewerSchemaIsRefused() {
+        let json = document().replacingOccurrences(of: #""schema":1"#, with: #""schema":2"#)
+        XCTAssertThrowsError(try XenithConfigDocument.decode(Data(json.utf8)))
+    }
+
+    func testABadColourIsNamed() throws {
+        let json = document().replacingOccurrences(of: ##""focus_color":"#000000""##, with: ##""focus_color":"black""##)
+        let (s, problems) = try translate(json)
+        XCTAssertNil(s.focusBracketColorHex)
+        XCTAssertEqual(problems, ["focus_color: black is not a colour like #1A2B3C"])
+    }
+
+    func testBuildReportReadsDiagnosticsAndTheSummary() {
+        let output = """
+        {"type":"diagnostic","severity":"error","code":"XEN0001","message":"unknown field `gaps_ot` of `General`","file":"/Users/me/.config/osxland/src/main.xen","line":7,"column":20,"end_line":7,"end_column":27,"note":null,"help":"did you mean `gaps_out`?"}
+        {"type":"diagnostic","severity":"error","code":"XEN0002","message":"second","file":null,"line":null,"column":null,"end_line":null,"end_column":null,"note":null,"help":null}
+        {"type":"build","success":false}
+        """
+        let report = XenithBuildReport.parse(output)
+        XCTAssertFalse(report.success)
+        XCTAssertEqual(report.failureMessage,
+                       "main.xen:7:20: unknown field `gaps_ot` of `General` (did you mean `gaps_out`?) (+1 more)")
+        let ok = XenithBuildReport.parse(#"{"type":"build","success":true,"fresh":true,"executable":"/x/osxland"}"#)
+        XCTAssertTrue(ok.success)
+        XCTAssertEqual(ok.executable, "/x/osxland")
+    }
+
+    func testVersionCheck() {
+        XCTAssertEqual(XenithConfigLoader.version(in: "xenith 0.4.0 (edition 2027)"), [0, 4, 0])
+        XCTAssertTrue([0, 3, 9].lexicographicallyPrecedes(XenithConfigLoader.minimumVersion))
+        XCTAssertFalse([0, 4, 0].lexicographicallyPrecedes(XenithConfigLoader.minimumVersion))
+        XCTAssertNil(XenithConfigLoader.version(in: "garbage"))
+    }
+
+    func testOnlyConfigSourcesTriggerAReload() {
+        let dir = "/Users/me/.config/osxland"
+        XCTAssertTrue(XenithConfigCoordinator.matters(dir + "/src/main.xen", in: dir))
+        XCTAssertTrue(XenithConfigCoordinator.matters(dir + "/xenith.toml", in: dir))
+        XCTAssertTrue(XenithConfigCoordinator.matters(dir, in: dir))
+        XCTAssertFalse(XenithConfigCoordinator.matters(dir + "/target/host/debug/osxland", in: dir))
+        XCTAssertFalse(XenithConfigCoordinator.matters(dir + "/src/.main.xen.swp", in: dir))
+        XCTAssertFalse(XenithConfigCoordinator.matters("/Users/me/.config/osxlandish/a.xen", in: dir))
+    }
+}
