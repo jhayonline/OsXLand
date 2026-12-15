@@ -55,6 +55,7 @@ enum NotchPresentation: Equatable {
     case capture
     case drop
     case hud
+    case notice
 }
 
 struct NotchLayout: Equatable {
@@ -69,6 +70,8 @@ struct NotchLayout: Equatable {
     static let captureMinWidth: CGFloat = 480
     static let dropExtraHeight: CGFloat = 104
     static let dropMinWidth: CGFloat = 400
+    static let noticeExtraHeight: CGFloat = 76
+    static let noticeMinWidth: CGFloat = 560
 
     var hudEarWidth: CGFloat { geometry.kind == .hardware ? 112 : 84 }
 
@@ -93,6 +96,9 @@ struct NotchLayout: Equatable {
                           height: rest.height + Self.dropExtraHeight)
         case .hud:
             return CGSize(width: rest.width + 2 * hudEarWidth, height: rest.height)
+        case .notice:
+            return CGSize(width: max(rest.width + 260, Self.noticeMinWidth),
+                          height: rest.height + Self.noticeExtraHeight)
         }
     }
 
@@ -116,7 +122,7 @@ struct NotchLayout: Equatable {
     }
 
     func panelFrame() -> CGRect {
-        let open = [shapeFrame(.expanded), shapeFrame(.capture), shapeFrame(.drop)]
+        let open = [shapeFrame(.expanded), shapeFrame(.capture), shapeFrame(.drop), shapeFrame(.notice)]
         let margin: CGFloat = 24
         let width = open.map(\.width).max()! + 2 * margin
         let height = open.map(\.height).max()! + margin

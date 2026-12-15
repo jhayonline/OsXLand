@@ -127,12 +127,27 @@ final class XenithConfigCoordinator {
 final class ConfigNoticeController {
     enum Kind { case info, warning, error }
 
+    static var presenter: ((Kind, String) -> Bool)?
+    static var soundsEnabled = true
+
     private var panel: NSPanel?
     private var hideWork: DispatchWorkItem?
+
+    static func lifetime(_ kind: Kind) -> TimeInterval { kind == .info ? 1.6 : 8 }
+
+    static func soundName(_ kind: Kind) -> String? {
+        switch kind {
+        case .info: return nil
+        case .warning: return "Funk"
+        case .error: return "Basso"
+        }
+    }
 
     func show(_ kind: Kind, _ text: String) {
         mainThreadOnly()
         close()
+        if Self.soundsEnabled, let name = Self.soundName(kind) { NSSound(named: NSSound.Name(name))?.play() }
+        if Self.presenter?(kind, text) == true { return }
         let hosting = NSHostingView(rootView: ConfigNoticeView(kind: kind, text: text))
         let size = hosting.fittingSize
         let screen = NSScreen.main ?? NSScreen.screens.first
@@ -158,8 +173,7 @@ final class ConfigNoticeController {
         panel = p
         let work = DispatchWorkItem { [weak self] in self?.fadeOut() }
         hideWork = work
-        let lifetime: TimeInterval = kind == .info ? 1.6 : 8
-        DispatchQueue.main.asyncAfter(deadline: .now() + lifetime, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.lifetime(kind), execute: work)
     }
 
     func close() {

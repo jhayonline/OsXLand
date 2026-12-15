@@ -78,3 +78,46 @@ final class NotchLevelsTests: XCTestCase {
         XCTAssertEqual(n.presentation(hasContent: true), open)
     }
 }
+
+final class NotchNoticeTests: XCTestCase {
+    func testANoticeOpensTheNotchAndLeavesOnItsOwn() {
+        var n = NotchInteraction()
+        let before = n.presentation(hasContent: true)
+        XCTAssertEqual(n.handle(.noticeShown(8)).last, .start(.noticeEnd, after: 8))
+        XCTAssertEqual(n.presentation(hasContent: true), .notice)
+        XCTAssertEqual(n.presentation(hasContent: false), .notice, "shows on a screen with no content too")
+        _ = n.handle(.timerFired(.noticeEnd))
+        XCTAssertEqual(n.presentation(hasContent: true), before)
+    }
+
+    func testANoticeWaitsWhileThePointerIsOnIt() {
+        var n = NotchInteraction()
+        _ = n.handle(.noticeShown(8))
+        XCTAssertEqual(n.handle(.pointerEntered), [.cancel(.noticeEnd)])
+        XCTAssertEqual(n.handle(.timerFired(.noticeEnd)), [])
+        XCTAssertEqual(n.presentation(hasContent: true), .notice)
+        XCTAssertEqual(n.handle(.pointerExited), [.start(.noticeEnd, after: NotchInteraction.noticeLinger)])
+        XCTAssertEqual(n.handle(.clicked), [.cancel(.noticeEnd)], "a click dismisses it")
+        XCTAssertEqual(n.presentation(hasContent: true), .compact)
+    }
+
+    func testANoticeTakesOverTheOpenNotchButNotADrop() {
+        var n = NotchInteraction()
+        _ = n.handle(.toggled)
+        _ = n.handle(.noticeShown(8))
+        XCTAssertEqual(n.phase, .noticing)
+        var d = NotchInteraction()
+        _ = d.handle(.fileDragEntered)
+        _ = d.handle(.noticeShown(8))
+        XCTAssertEqual(d.phase, .dropping)
+    }
+
+    func testOnlyWarningsAndErrorsMakeASound() {
+        XCTAssertNil(ConfigNoticeController.soundName(.info))
+        XCTAssertNotNil(ConfigNoticeController.soundName(.warning))
+        XCTAssertNotNil(ConfigNoticeController.soundName(.error))
+        for kind in [ConfigNoticeController.Kind.warning, .error] {
+            XCTAssertNotNil(NSSound(named: NSSound.Name(ConfigNoticeController.soundName(kind)!)), "a system sound")
+        }
+    }
+}

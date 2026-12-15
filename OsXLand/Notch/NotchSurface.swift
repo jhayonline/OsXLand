@@ -259,6 +259,15 @@ final class NotchSurface: NotchDropHandler {
         refreshPresentation()
     }
 
+    func showNotice(_ notice: NotchNotice) -> Bool {
+        let effects = interaction.handle(.noticeShown(notice.lifetime))
+        guard interaction.phase == .noticing else { return false }
+        model.notice = notice
+        apply(effects)
+        refreshPresentation()
+        return true
+    }
+
     func showHUD(_ hud: NotchHUD) {
         model.hud = hud
         apply(interaction.handle(.hudShown(hud.duration)))
@@ -304,7 +313,7 @@ final class NotchSurface: NotchDropHandler {
     }
 
     private var isLive: Bool {
-        model.content != nil || model.presentation == .capture || model.presentation == .drop || model.presentation == .hud
+        model.content != nil || [.capture, .drop, .hud, .notice].contains(model.presentation)
     }
 
     func dragOver(_ info: NSDraggingInfo) -> NSDragOperation {
@@ -424,12 +433,12 @@ final class NotchSurface: NotchDropHandler {
                 self.model.captureCountdown = nil
             }
         }
-        if next == .expanded || next == .capture || next == .drop {
+        if [.expanded, .capture, .drop, .notice].contains(next) {
             OwnPanelTracker.shared.track(panel)
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
-        if geometry.kind == .pill, model.content == nil, next != .capture, next != .drop, next != .hud {
+        if geometry.kind == .pill, model.content == nil, ![.capture, .drop, .hud, .notice].contains(next) {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()

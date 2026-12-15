@@ -166,6 +166,18 @@ All in `OsXLand/Notch/`.
   charge shows "Charged", and on battery crossing 20, 10 or 5 % shows "Low
   battery", each for 3.5 s. Unplugging is quiet.
 
+## Notices
+
+- Every `ConfigNoticeController` message (config problems and errors, a window
+  that couldn't tile, missing Accessibility) goes to the notch while it runs:
+  it opens on the pointer's screen with the text in bright yellow (warning),
+  bright red (error) or green (info). The old banner below the menu bar is
+  the fallback when the notch is off or a file drag is over it.
+- Warnings play the Funk sound and errors Basso, either way, so a message
+  isn't missed when you're looking elsewhere. Info is silent.
+- A notice stays 8 s (info 1.6 s), waits while the pointer is on it, and a
+  click dismisses it. It takes over the open notch or a screenshot card.
+
 ## Window rules
 
 - The panel is fixed-size, large enough for the expanded switcher, and never

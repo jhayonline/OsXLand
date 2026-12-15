@@ -154,6 +154,13 @@ final class NotchController {
         surface?.toggleOpen()
     }
 
+    func showNotice(_ kind: ConfigNoticeController.Kind, _ text: String) -> Bool {
+        guard isRunning, let surface = surfaceUnderPointer() else { return false }
+        let shown = surface.showNotice(NotchNotice(kind: kind, text: text))
+        hyprLog(.notice, .notch, "\(kind) \(shown ? "shown in the notch" : "left to the banner"): \(text)")
+        return shown
+    }
+
     private func showHUD(_ hud: NotchHUD) {
         surfaceUnderPointer()?.showHUD(hud)
     }

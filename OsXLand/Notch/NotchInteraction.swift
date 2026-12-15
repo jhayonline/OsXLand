@@ -8,6 +8,7 @@ struct NotchInteraction: Equatable {
         case capturing
         case dropping
         case showingLevel
+        case noticing
     }
 
     enum Timer: Equatable, Hashable {
@@ -16,6 +17,7 @@ struct NotchInteraction: Equatable {
         case exitGrace
         case captureEnd
         case hudEnd
+        case noticeEnd
     }
 
     enum Event: Equatable {
@@ -32,6 +34,8 @@ struct NotchInteraction: Equatable {
         case fileDragLeft
         case hudShown(TimeInterval)
         case toggled
+        case noticeShown(TimeInterval)
+        case noticeDismissed
     }
 
     enum Effect: Equatable {
@@ -44,6 +48,7 @@ struct NotchInteraction: Equatable {
     static let exitGrace: TimeInterval = 0.3
     static let captureDuration: TimeInterval = 6
     static let captureLinger: TimeInterval = 2.5
+    static let noticeLinger: TimeInterval = 1.5
 
     private(set) var phase: Phase = .resting
     private(set) var pointerInside = false
@@ -58,6 +63,8 @@ struct NotchInteraction: Equatable {
             switch phase {
             case .dropping:
                 return []
+            case .noticing:
+                return [.cancel(.noticeEnd)]
             case .expanded:
                 return [.cancel(.exitGrace)]
             case .capturing:
@@ -69,6 +76,9 @@ struct NotchInteraction: Equatable {
         case .pointerExited:
             pointerInside = false
             if phase == .dropping { return [] }
+            if phase == .noticing {
+                return [.start(.noticeEnd, after: Self.noticeLinger)]
+            }
             if phase == .capturing {
                 return [.start(.captureEnd, after: Self.captureLinger)]
             }
@@ -78,6 +88,10 @@ struct NotchInteraction: Equatable {
             return [.cancel(.hoverDwell)]
 
         case .clicked:
+            if phase == .noticing {
+                phase = .resting
+                return [.cancel(.noticeEnd)]
+            }
             guard phase != .expanded, phase != .capturing, phase != .dropping else { return [] }
             return expand()
 
@@ -90,6 +104,8 @@ struct NotchInteraction: Equatable {
                 return []
             case .capturing:
                 return expand() + [.cancel(.captureEnd)]
+            case .noticing:
+                return expand() + [.cancel(.noticeEnd)]
             case .resting, .peeking, .showingLevel:
                 return expand() + [.cancel(.hudEnd)]
             }
@@ -101,7 +117,7 @@ struct NotchInteraction: Equatable {
 
         case .workspaceChanged:
             switch phase {
-            case .expanded, .capturing, .dropping, .showingLevel:
+            case .expanded, .capturing, .dropping, .showingLevel, .noticing:
                 return []
             case .resting, .peeking:
                 phase = .peeking
@@ -122,10 +138,11 @@ struct NotchInteraction: Equatable {
             return []
 
         case .contentCleared:
-            if phase != .capturing, phase != .dropping { phase = .resting }
+            if phase != .capturing, phase != .dropping, phase != .noticing { phase = .resting }
             return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace)]
 
         case .captureArrived:
+            if phase == .noticing { return [] }
             phase = .capturing
             let countdown: Effect = pointerInside
                 ? .cancel(.captureEnd)
@@ -153,9 +170,25 @@ struct NotchInteraction: Equatable {
             case .resting, .peeking, .showingLevel:
                 phase = .showingLevel
                 return [.cancel(.peekEnd), .start(.hudEnd, after: duration)]
-            case .expanded, .capturing, .dropping:
+            case .expanded, .capturing, .dropping, .noticing:
                 return []
             }
+
+        case .noticeShown(let duration):
+            guard phase != .dropping else { return [] }
+            phase = .noticing
+            return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace), .cancel(.captureEnd),
+                    .cancel(.hudEnd), pointerInside ? .cancel(.noticeEnd) : .start(.noticeEnd, after: duration)]
+
+        case .timerFired(.noticeEnd):
+            guard phase == .noticing, !pointerInside else { return [] }
+            phase = .resting
+            return []
+
+        case .noticeDismissed:
+            guard phase == .noticing else { return [] }
+            phase = .resting
+            return [.cancel(.noticeEnd)]
 
         case .timerFired(.hudEnd):
             if phase == .showingLevel { phase = .resting }
@@ -181,6 +214,7 @@ struct NotchInteraction: Equatable {
     func presentation(hasContent: Bool) -> NotchPresentation {
         if phase == .dropping { return .drop }
         if phase == .showingLevel { return .hud }
+        if phase == .noticing { return .notice }
         if phase == .capturing { return .capture }
         guard hasContent else { return .rest }
         switch phase {
@@ -190,6 +224,7 @@ struct NotchInteraction: Equatable {
         case .capturing: return .capture
         case .dropping: return .drop
         case .showingLevel: return .hud
+        case .noticing: return .notice
         }
     }
 }

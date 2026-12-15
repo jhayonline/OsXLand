@@ -9,6 +9,7 @@ final class NotchViewModel: ObservableObject {
     @Published var artwork: NSImage?
     @Published var agenda: NotchAgenda?
     @Published var hud: NotchHUD?
+    @Published var notice: NotchNotice?
     @Published var showsMedia = true
     @Published var showsCalendar = true
     var onMediaCommand: (MediaCommand) -> Void = { _ in }
@@ -116,7 +117,13 @@ struct NotchView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.presentation == .hud, let hud = model.hud {
+        if model.presentation == .notice, let notice = model.notice {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: layout.geometry.rest.height)
+                NotchNoticeRow(notice: notice)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        } else if model.presentation == .hud, let hud = model.hud {
             NotchLevelRow(hud: hud, earWidth: layout.hudEarWidth, middle: layout.geometry.rest.width)
                 .frame(height: layout.geometry.rest.height)
                 .transition(.opacity)
@@ -162,7 +169,7 @@ struct NotchView: View {
                         }
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                case .rest, .compact, .capture, .drop, .hud:
+                case .rest, .compact, .capture, .drop, .hud, .notice:
                     EmptyView()
                 }
                 Spacer(minLength: 0)
