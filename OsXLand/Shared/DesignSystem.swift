@@ -117,6 +117,10 @@ final class ClickThroughPanel: NSPanel {
         sharingType = .none
     }
 
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .mouseEntered, .mouseExited, .cursorUpdate: return
