@@ -1,7 +1,8 @@
 # HyprOsX
 
-Fork of [HyprMac](https://github.com/zacharytgray/HyprMac) (MIT), growing into a full desktop
-environment: Hyprland-style tiling plus a dynamic notch. `upstream` is the HyprMac remote for pulling fixes.
+Built from [HyprMac](https://github.com/zacharytgray/HyprMac) 0.30.1 (MIT), growing into a full
+desktop environment: Hyprland-style tiling plus a dynamic notch. Upstream history is not
+carried over; HyprOsX is diverging with its own UI.
 
 Tiling window manager for macOS, inspired by Hyprland. It is an unsandboxed Swift/SwiftUI menu
 bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The Hypr key is
