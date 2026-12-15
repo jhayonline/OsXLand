@@ -32,7 +32,7 @@ struct XenithSettings: Equatable {
     var floatingRules: [FloatingRule]
     var excludedBundleIDs: Set<String>
     var workspaceNames: [String: String]
-    var launchAtLogin: Bool
+    var launchAtLogin: Bool?
     var externalControlEnabled: Bool
     var focusBracketRadius: CGFloat?
     var focusBracketThickness: CGFloat?

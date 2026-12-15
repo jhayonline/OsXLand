@@ -75,7 +75,7 @@ export struct General {
     keep_cursor_on_workspace_switch: bool = false,
     keep_floating_in_front: bool = false,
     restore_layout_on_launch: bool = false,
-    launch_at_login: bool = false,
+    launch_at_login: Option<bool> = None,
     accept_links: bool = false
 }
 

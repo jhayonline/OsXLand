@@ -48,6 +48,9 @@ function main() -> i32 {
 }
 ```
 
+`launch_at_login` is left alone unless the config sets it: `general: { launch_at_login:
+Some(true) }` turns it on, `Some(false)` turns it off, and leaving it out keeps whatever macOS has.
+
 Save it and OsXLand reloads within a second. With no config there are no keybinds, and a banner
 under the notch says where to write one. SUPER + / lists the binds the config set.
 

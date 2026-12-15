@@ -55,7 +55,7 @@ final class XenithConfigCoordinator {
             Self.log.notice("config applied: \(settings.keybinds.count) binds, \(problems.count) problems")
             config?.applyXenith(settings)
             var problems = problems
-            if let login = LaunchAtLogin.apply(settings.launchAtLogin) { problems.append(login) }
+            if let wanted = settings.launchAtLogin, let login = LaunchAtLogin.apply(wanted) { problems.append(login) }
             if let first = problems.first {
                 let more = problems.count > 1 ? " (+\(problems.count - 1) more)" : ""
                 notice.show(.warning, first + more)

@@ -16,7 +16,7 @@ struct XenithConfigDocument: Decodable, Equatable {
         var keepCursorOnWorkspaceSwitch: Bool
         var keepFloatingInFront: Bool
         var restoreLayoutOnLaunch: Bool
-        var launchAtLogin: Bool
+        var launchAtLogin: Bool?
         var acceptLinks: Bool
     }
 

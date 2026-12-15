@@ -12,7 +12,7 @@ final class XenithConfigTests: XCTestCase {
                   "hover_rate_hz":120,"swipe_between_workspaces":true,"natural_swipe":false},
          "general":{"gaps_in":6,"gaps_out":10,"keep_cursor_on_workspace_switch":false,
                     "keep_floating_in_front":false,"restore_layout_on_launch":false,
-                    "launch_at_login":false,"accept_links":false},
+                    "accept_links":false},
          "decoration":{"focus":"Lens","focus_color":"#000000","rounding":12,"border":false,"flash_on_focus":true,
                        "animate":true,"dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
          "notch":{"enabled":true,"open_on_hover":true,"screenshots":true},
@@ -45,6 +45,16 @@ final class XenithConfigTests: XCTestCase {
         XCTAssertEqual(s.swipeDirection, .inverted)
         XCTAssertEqual(s.excludedBundleIDs, ["com.apple.FaceTime"])
         XCTAssertEqual(s.workspaceNames, ["1": "code"])
+    }
+
+    func testLaunchAtLoginIsLeftAloneUnlessTheConfigSetsIt() throws {
+        XCTAssertNil(try translate(document()).0.launchAtLogin)
+        let on = document().replacingOccurrences(of: #""accept_links":false"#,
+                                                 with: #""accept_links":false,"launch_at_login":true"#)
+        XCTAssertEqual(try translate(on).0.launchAtLogin, true)
+        let off = document().replacingOccurrences(of: #""accept_links":false"#,
+                                                  with: #""accept_links":false,"launch_at_login":false"#)
+        XCTAssertEqual(try translate(off).0.launchAtLogin, false)
     }
 
     func testModsAsAListBecomeModifierFlags() throws {
