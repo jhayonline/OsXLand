@@ -73,6 +73,11 @@ struct XenithConfigDocument: Decodable, Equatable {
         var onChange: String?
     }
 
+    struct Animations: Decodable, Equatable {
+        var workspaceSwitch: String = "Cut"
+        var workspaceSwitchMs: Int = 220
+    }
+
     struct Floating: Decodable, Equatable {
         var app: String
         var float: Bool
@@ -105,10 +110,11 @@ struct XenithConfigDocument: Decodable, Equatable {
     var monitors: [Monitor]
     var overlay: Overlay
     var status: Status
+    var animations: Animations
 
     private enum Keys: String, CodingKey {
         case schema, input, general, decoration, notch, binds, rules, workspaceNames
-        case scratchpads, monitors, overlay, status
+        case scratchpads, monitors, overlay, status, animations
     }
 
     static let supportedSchema = 1
@@ -137,6 +143,7 @@ struct XenithConfigDocument: Decodable, Equatable {
         monitors = try c.decode([Monitor].self, forKey: .monitors)
         overlay = try c.decode(Overlay.self, forKey: .overlay)
         status = try c.decode(Status.self, forKey: .status)
+        animations = try c.decodeIfPresent(Animations.self, forKey: .animations) ?? Animations()
         let raw = try c.decode([RawBind].self, forKey: .binds)
         var binds: [Bind] = []
         var unread: [Int] = []

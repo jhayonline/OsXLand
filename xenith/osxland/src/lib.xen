@@ -139,6 +139,10 @@ export struct Monitor {
 
 export struct Status { export_state: bool = false, on_change: Option<string> = None }
 
+export enum Transition { Cut, Slide }
+
+export struct Animations { workspace_switch: Transition = Cut, workspace_switch_ms: i32 = 220 }
+
 export struct Config {
     schema: i32 = 1,
     input: Input = {},
@@ -151,7 +155,8 @@ export struct Config {
     scratchpads: Scratchpads = {},
     monitors: list<Monitor> = [],
     overlay: Overlay = {},
-    status: Status = {}
+    status: Status = {},
+    animations: Animations = {}
 }
 
 export function emit(config: Config) -> i32 {

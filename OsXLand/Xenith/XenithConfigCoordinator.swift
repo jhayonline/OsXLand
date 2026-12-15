@@ -56,6 +56,11 @@ final class XenithConfigCoordinator {
             config?.applyXenith(settings)
             var problems = problems
             if let wanted = settings.launchAtLogin, let login = LaunchAtLogin.apply(wanted) { problems.append(login) }
+            if let slide = Self.slideProblem(settings, macOS14: ProcessInfo.processInfo.isOperatingSystemAtLeast(
+                OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0)),
+                                            screenRecording: CGPreflightScreenCaptureAccess()) {
+                problems.append(slide)
+            }
             if let first = problems.first {
                 let more = problems.count > 1 ? " (+\(problems.count - 1) more)" : ""
                 notice.show(.warning, first + more)
@@ -90,6 +95,15 @@ final class XenithConfigCoordinator {
         FSEventStreamSetDispatchQueue(stream, .main)
         FSEventStreamStart(stream)
         self.stream = stream
+    }
+
+    static func slideProblem(_ settings: XenithSettings, macOS14: Bool, screenRecording: Bool) -> String? {
+        guard settings.workspaceSlideSeconds != nil else { return nil }
+        if !macOS14 { return "workspace_switch: Slide needs macOS 14; switching without it" }
+        if !screenRecording {
+            return "workspace_switch: Slide needs Screen Recording: System Settings → Privacy & Security → Screen Recording"
+        }
+        return nil
     }
 
     static func absentMessage(_ directory: URL) -> String {

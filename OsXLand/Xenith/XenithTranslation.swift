@@ -45,6 +45,7 @@ struct XenithSettings: Equatable {
     var overlayAccentHex: String?
     var statusExportEnabled: Bool
     var statusHookCommand: String?
+    var workspaceSlideSeconds: TimeInterval?
 
     struct Monitors: Equatable {
         var workspaces: [String: [Int]]
@@ -187,8 +188,27 @@ enum XenithTranslation {
             overlayAppearance: ["System": .system, "Light": .light, "Dark": .dark][doc.overlay.appearance] ?? .system,
             overlayAccentHex: doc.overlay.accent.flatMap { hex($0, "overlay accent", &problems) },
             statusExportEnabled: doc.status.exportState,
-            statusHookCommand: doc.status.onChange.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 })
+            statusHookCommand: doc.status.onChange.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 },
+            workspaceSlideSeconds: workspaceSlide(doc.animations, &problems))
         return (settings, problems)
+    }
+
+    static let slideMilliseconds = 50...1000
+
+    static func workspaceSlide(_ a: XenithConfigDocument.Animations, _ problems: inout [String]) -> TimeInterval? {
+        switch a.workspaceSwitch {
+        case "Cut":
+            return nil
+        case "Slide":
+            let ms = min(slideMilliseconds.upperBound, max(slideMilliseconds.lowerBound, a.workspaceSwitchMs))
+            if ms != a.workspaceSwitchMs {
+                problems.append("workspace_switch_ms: \(a.workspaceSwitchMs) is outside \(slideMilliseconds.lowerBound)–\(slideMilliseconds.upperBound); using \(ms)")
+            }
+            return TimeInterval(ms) / 1000
+        default:
+            problems.append("workspace_switch: \(a.workspaceSwitch) is not Cut or Slide; using Cut")
+            return nil
+        }
     }
 
     static func scratchpadID(number: Int) -> ScratchpadID? {

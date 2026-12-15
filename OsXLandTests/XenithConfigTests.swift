@@ -57,6 +57,44 @@ final class XenithConfigTests: XCTestCase {
         XCTAssertEqual(try translate(off).0.launchAtLogin, false)
     }
 
+    func testWorkspaceSwitchCutsUnlessTheConfigAsksForASlide() throws {
+        XCTAssertNil(try translate(document()).0.workspaceSlideSeconds)
+        let cut = document(extra: #","animations":{"workspace_switch":"Cut","workspace_switch_ms":300}"#)
+        XCTAssertNil(try translate(cut).0.workspaceSlideSeconds)
+        let slide = document(extra: #","animations":{"workspace_switch":"Slide","workspace_switch_ms":300}"#)
+        let (settings, problems) = try translate(slide)
+        XCTAssertEqual(settings.workspaceSlideSeconds, 0.3)
+        XCTAssertEqual(problems, [])
+    }
+
+    func testASlideDurationOutsideTheRangeIsClampedAndNamed() throws {
+        let slow = document(extra: #","animations":{"workspace_switch":"Slide","workspace_switch_ms":5000}"#)
+        let (settings, problems) = try translate(slow)
+        XCTAssertEqual(settings.workspaceSlideSeconds, 1.0)
+        XCTAssertEqual(problems.count, 1)
+        XCTAssertTrue(problems[0].contains("workspace_switch_ms"))
+        let quick = document(extra: #","animations":{"workspace_switch":"Slide","workspace_switch_ms":0}"#)
+        XCTAssertEqual(try translate(quick).0.workspaceSlideSeconds, 0.05)
+    }
+
+    func testAnUnknownTransitionCutsAndIsNamed() throws {
+        let odd = document(extra: #","animations":{"workspace_switch":"Spin","workspace_switch_ms":200}"#)
+        let (settings, problems) = try translate(odd)
+        XCTAssertNil(settings.workspaceSlideSeconds)
+        XCTAssertEqual(problems.count, 1)
+    }
+
+    func testASlideNamesWhatItIsMissing() throws {
+        let slide = try translate(document(extra: #","animations":{"workspace_switch":"Slide","workspace_switch_ms":220}"#)).0
+        XCTAssertNil(XenithConfigCoordinator.slideProblem(slide, macOS14: true, screenRecording: true))
+        XCTAssertTrue(XenithConfigCoordinator.slideProblem(slide, macOS14: true, screenRecording: false)?
+            .contains("Screen Recording") == true)
+        XCTAssertTrue(XenithConfigCoordinator.slideProblem(slide, macOS14: false, screenRecording: true)?
+            .contains("macOS 14") == true)
+        let cut = try translate(document()).0
+        XCTAssertNil(XenithConfigCoordinator.slideProblem(cut, macOS14: false, screenRecording: false))
+    }
+
     func testFinderIsFoundByName() {
         XCTAssertEqual(InstalledApps.bundleID(for: "Finder"), "com.apple.finder")
     }
