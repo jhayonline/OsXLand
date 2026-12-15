@@ -394,8 +394,10 @@ final class CreatedWalkGateTests: XCTestCase {
         XCTAssertTrue(isNew)
         let first = reason([created(50016)], known: [50016], live: [50016])
         XCTAssertNil(first)
-        XCTAssertEqual(gate.decide(entry: entry, reason: first), .lookAgain(after: 0.3),
-                       "a second look where the blind retry walked")
+        XCTAssertEqual(gate.decide(entry: entry, reason: first), .lookAgain(after: 0.17),
+                       "a second look at the old 0.2 s debounce")
+        XCTAssertEqual(gate.decide(entry: entry, reason: nil), .lookAgain(after: 0.3),
+                       "a third look where the blind retry walked")
         XCTAssertEqual(gate.decide(entry: entry, reason: nil), .letGo(pid: pid, windowIDs: [50016]))
         XCTAssertTrue(gate.entries.isEmpty)
     }
@@ -410,19 +412,35 @@ final class CreatedWalkGateTests: XCTestCase {
                        "the watch keeps its blind retry, as the create poll had")
     }
 
-    func testAWindowThatShowsLateWalksAtTheSecondLook() {
+    func testTheFirstLookComesSoonSoANewWindowIsTiledQuickly() {
+        XCTAssertLessThanOrEqual(CreatedWalkGate.firstLook, 0.05)
+        XCTAssertEqual(CreatedWalkGate.lookDelays.reduce(0, +), 0.5, accuracy: 0.001,
+                       "the last look still comes where the blind retry walked")
+    }
+
+    func testAWindowThatShowsByTheOldDebounceKeepsItsBlindRetry() {
+        var gate = CreatedWalkGate()
+        let (entry, _) = gate.note(pid: pid, created: created(52677), now: 10)
+        XCTAssertEqual(gate.decide(entry: entry, reason: nil), .lookAgain(after: 0.17))
+        XCTAssertEqual(gate.decide(entry: entry, reason: reason([created(52677)], unknown: [52677])),
+                       .walk(pid: pid, since: 10, blindRetry: true, reason: "unknown on screen [52677]"))
+    }
+
+    func testAWindowThatShowsLateWalksAtTheLastLook() {
         var gate = CreatedWalkGate()
         let (entry, _) = gate.note(pid: pid, created: created(52676), now: 10)
-        XCTAssertEqual(gate.decide(entry: entry, reason: reason([created(52676)])), .lookAgain(after: 0.3))
+        XCTAssertEqual(gate.decide(entry: entry, reason: reason([created(52676)])), .lookAgain(after: 0.17))
+        XCTAssertEqual(gate.decide(entry: entry, reason: nil), .lookAgain(after: 0.3))
         let second = reason([created(52676)], unknown: [52676])
         XCTAssertEqual(gate.decide(entry: entry, reason: second),
                        .walk(pid: pid, since: 10, blindRetry: false, reason: "unknown on screen [52676]"),
                        "the blind retry is spent: later retries need evidence")
     }
 
-    func testAWindowThatShowsAfterBothLooksIsLeftToTheListTick() {
+    func testAWindowThatShowsAfterEveryLookIsLeftToTheListTick() {
         var gate = CreatedWalkGate()
         let (entry, _) = gate.note(pid: pid, created: created(60001), now: 10)
+        _ = gate.decide(entry: entry, reason: nil)
         _ = gate.decide(entry: entry, reason: nil)
         XCTAssertEqual(gate.decide(entry: entry, reason: nil), .letGo(pid: pid, windowIDs: [60001]))
         var watch = UnseenWindowWatch()
@@ -451,11 +469,11 @@ final class CreatedWalkGateTests: XCTestCase {
         var gate = CreatedWalkGate()
         let a = gate.note(pid: pid, created: created(1), now: 10)
         let b = gate.note(pid: pid, created: created(2), now: 10.002)
-        let c = gate.note(pid: pid, created: created(3), now: 10.04)
+        let c = gate.note(pid: pid, created: created(3), now: 10.025)
         XCTAssertTrue(a.isNew)
         XCTAssertEqual([b.entry, c.entry], [a.entry, a.entry])
         XCTAssertFalse(b.isNew || c.isNew)
-        let d = gate.note(pid: pid, created: created(4), now: 10.1)
+        let d = gate.note(pid: pid, created: created(4), now: 10.04)
         XCTAssertTrue(d.isNew)
         let e = gate.note(pid: 99, created: created(5), now: 10.01)
         XCTAssertTrue(e.isNew, "another app looks on its own")

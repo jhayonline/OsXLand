@@ -261,9 +261,12 @@ These types decompose what would otherwise be a monolithic
   the stale press (a missed mouse-up) so the poll can run.
   A window create walks only when a look says a walk can do something
   (`CreatedWalkGate`). Most creates can't: 673 of 799 create walks on a
-  MacBook found nothing. The look runs at the old 0.2 s debounce, with a
-  burst sharing one look, and again 0.3 s later, where the create poll's
-  blind retry ran. It reads the on-screen ids, describes only the ones
+  MacBook found nothing. The first look runs 30 ms after the event, so a new
+  window is tiled before it has sat at the app's own spot for long (it had
+  shown there for about 0.2 s). Creates before that look share it. Looks
+  follow at the old 0.2 s debounce and at 0.5 s, where the create poll's
+  blind retry ran. A walk from either of the first two looks keeps the blind
+  retry. It reads the on-screen ids, describes only the ones
   discovery does not hold, and checks the event's own element. It walks for
   an on-screen window of the app that discovery neither knows nor filtered
   out, on any layer the walk reads (0, 3 and 8, so dialogs and file panels

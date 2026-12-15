@@ -215,8 +215,9 @@ struct CreatedWindow {
 }
 
 struct CreatedWalkGate {
-    static let firstLook: TimeInterval = 0.2
-    static let secondLook: TimeInterval = DiscoveryFollowUp.backoff[0]
+    static let lookDelays: [TimeInterval] = [0.03, 0.17, DiscoveryFollowUp.backoff[0]]
+    static var firstLook: TimeInterval { lookDelays[0] }
+    static let blindLooks = 2
 
     struct Entry {
         let pid: pid_t
@@ -237,7 +238,7 @@ struct CreatedWalkGate {
 
     mutating func note(pid: pid_t, created: CreatedWindow, now: TimeInterval) -> (entry: Int, isNew: Bool) {
         if let (id, _) = entries.first(where: {
-            $0.value.pid == pid && $0.value.look == 1 && $0.value.due - now >= DiscoveryFollowUp.minimumLook
+            $0.value.pid == pid && $0.value.look == 1 && $0.value.due > now
         }) {
             entries[id]?.created.append(created)
             return (id, false)
@@ -251,12 +252,13 @@ struct CreatedWalkGate {
         guard var entry = entries[id] else { return nil }
         if let reason {
             entries[id] = nil
-            return .walk(pid: entry.pid, since: entry.since, blindRetry: entry.look == 1, reason: reason)
+            return .walk(pid: entry.pid, since: entry.since, blindRetry: entry.look <= Self.blindLooks, reason: reason)
         }
-        if entry.look == 1 {
-            entry.look = 2
+        if entry.look < Self.lookDelays.count {
+            let delay = Self.lookDelays[entry.look]
+            entry.look += 1
             entries[id] = entry
-            return .lookAgain(after: Self.secondLook)
+            return .lookAgain(after: delay)
         }
         entries[id] = nil
         return .letGo(pid: entry.pid, windowIDs: entry.created.compactMap(\.windowID).sorted())
