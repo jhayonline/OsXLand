@@ -2885,7 +2885,7 @@ class WindowManager {
     ]
 
     /// The tutorial ended: OsXLand's own panels it may have opened close
-    /// with it (the SUPER+K list, the SUPER+I rules, the workspace overview).
+    /// with it (the SUPER+/ list, the SUPER+I rules, the workspace overview).
     func closeOwnPanels() {
         keybindOverlay.close()
         windowRulesOverlay.close(restoringFocus: false)

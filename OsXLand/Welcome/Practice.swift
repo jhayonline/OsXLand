@@ -30,7 +30,7 @@ protocol PracticeHost: AnyObject {
     func practiceWindows(pid: pid_t) -> [PracticeWindowState]
     /// float one practice window, as SUPER+T would
     func floatPracticeWindow(pid: pid_t, number: Int) -> Bool
-    /// SUPER+K's search text, "" when the list is closed
+    /// SUPER+/'s search text, "" when the list is closed
     func keybindSearchText() -> String
     /// every rule that names `bundleID`, from SUPER+I or Settings
     func removeRules(bundleID: String)
@@ -38,7 +38,7 @@ protocol PracticeHost: AnyObject {
     func setBottomInset(_ inset: CGFloat?, workspace: Int)
     /// SUPER+I on `bundleID`'s windows starts on its app tile row; nil stops it
     func preselectTileRule(for bundleID: String?)
-    /// close the SUPER+K list, the SUPER+I rules and the workspace overview
+    /// close the SUPER+/ list, the SUPER+I rules and the workspace overview
     func closeOsXLandPanels()
 }
 
@@ -176,7 +176,7 @@ final class PracticeSession: ObservableObject {
     @Published private(set) var workspace: Int?
     /// the front app is the helper
     @Published private(set) var helperIsFront = false
-    /// SUPER+K's search text while the list is open
+    /// SUPER+/'s search text while the list is open
     @Published private(set) var keybindSearch = ""
 
     /// where the practice windows live, and a second empty one for lesson 3;
@@ -330,7 +330,7 @@ final class PracticeSession: ObservableObject {
             PracticeSession.commandNotification, object: nil, userInfo: ["open": number], deliverImmediately: true)
     }
 
-    /// OsXLand's own panels a lesson may have opened (SUPER+K, SUPER+I, the
+    /// OsXLand's own panels a lesson may have opened (SUPER+/, SUPER+I, the
     /// overview) close when the tutorial does.
     func closeOsXLandPanels() { host?.closeOsXLandPanels() }
 

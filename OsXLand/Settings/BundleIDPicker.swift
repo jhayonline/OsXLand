@@ -26,7 +26,7 @@ struct CommandPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField("Label (shown in SUPER+K)", text: $label)
+            TextField("Label (shown in SUPER+/)", text: $label)
                 .textFieldStyle(.roundedBorder)
             TextField("Command", text: $command)
                 .textFieldStyle(.roundedBorder)

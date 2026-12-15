@@ -58,7 +58,7 @@ struct MakeItYoursView: View {
             step: OnboardingStep.makeItYours,
             completed: completed,
             counter: OnboardingStep.makeItYours.counterLabel,
-            note: "Later: menu bar → Tutorial, \(config.superKey.displayName)+K, or Settings → General",
+            note: "Later: menu bar → Tutorial, \(config.superKey.displayName)+/, or Settings → General",
             canContinue: true,
             exit: onBack.map { StageAction(title: "Back", action: $0) },
             secondary: StageAction(title: "Skip for Now", action: onSkipTutorial),
@@ -145,7 +145,7 @@ struct MakeItYoursView: View {
                               selection: menuBarStyle) { menuBarStyle = $0 }
                     if menuBarStyle == .hidden {
                         // what the app really offers with no menu bar item
-                        Label("Without it, open OsXLand again from Spotlight or Applications to get Settings. \(config.superKey.displayName)+K has the tutorial.",
+                        Label("Without it, open OsXLand again from Spotlight or Applications to get Settings. \(config.superKey.displayName)+/ has the tutorial.",
                               systemImage: "info.circle")
                             .font(.system(size: 11))
                             .foregroundStyle(TutorialStageColor.cyan)

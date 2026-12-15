@@ -148,7 +148,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     // MARK: live chords (B12)
 
     func testTheHeaderShowsTheDefaultChordForThisList() {
-        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["SUPER", "K"])
+        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["SUPER", "/"])
     }
 
     func testTheHeaderFollowsARebind() throws {

@@ -23,6 +23,16 @@ extension Keybind {
         binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: .superKey,
                              action: .focusDirection(.down)))
 
+        // super + h j k l: focus direction, the vim way
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_H), modifiers: .superKey,
+                             action: .focusDirection(.left)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .superKey,
+                             action: .focusDirection(.down)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .superKey,
+                             action: .focusDirection(.up)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_L), modifiers: .superKey,
+                             action: .focusDirection(.right)))
+
         // super + ] / super + [: focus the next or previous tile, clockwise
         binds.append(Keybind(keyCode: UInt16(kVK_ANSI_RightBracket), modifiers: .superKey,
                              action: .cycleWindowFocus(1)))
@@ -38,6 +48,16 @@ extension Keybind {
                              action: .swapDirection(.up)))
         binds.append(Keybind(keyCode: UInt16(kVK_DownArrow), modifiers: [.superKey, .shift],
                              action: .swapDirection(.down)))
+
+        // super + shift + h j k l: swap direction, the vim way
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_H), modifiers: [.superKey, .shift],
+                             action: .swapDirection(.left)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: [.superKey, .shift],
+                             action: .swapDirection(.down)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: [.superKey, .shift],
+                             action: .swapDirection(.up)))
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_L), modifiers: [.superKey, .shift],
+                             action: .swapDirection(.right)))
 
         // super + 1-9,0: switch workspace N / shifted: move window to workspace N
         let numKeys: [UInt16] = [
@@ -101,12 +121,12 @@ extension Keybind {
         binds.append(Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .superKey,
                              action: .toggleFloating))
 
-        // super + j: toggle split direction (transpose)
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .superKey,
+        // super + e: toggle split direction (transpose); j is focus down
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_E), modifiers: .superKey,
                              action: .toggleSplit))
 
-        // super + k: show keybinds
-        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_K), modifiers: .superKey,
+        // super + /: show keybinds, the ? key; k is focus up
+        binds.append(Keybind(keyCode: UInt16(kVK_ANSI_Slash), modifiers: .superKey,
                              action: .showKeybinds))
 
         // super + i: window rules for the focused window
@@ -160,8 +180,22 @@ extension Keybind {
 }
 
 extension Keybind {
-    /// Every default's `Action.defaultKeyName`.
-    static let defaultKeyNames: Set<String> = Set(defaults.map(\.action.defaultKeyName))
+    /// Every default's name, see `defaultName(of:)`.
+    static let defaultKeyNames: Set<String> = Set(defaults.map(defaultName(of:)))
+
+    /// Whether `bind` is the first default for its action. Later ones are
+    /// alternate chords for the same action, like SUPER+H next to SUPER+←.
+    static func isPrimaryDefault(_ bind: Keybind) -> Bool {
+        defaults.first { "\($0.action)" == "\(bind.action)" } == bind
+    }
+
+    /// A default's name in config.json's `offeredDefaultKeys`. The first
+    /// default for an action goes by `Action.defaultKeyName`; an alternate
+    /// chord adds its key code, as in "focusDirection(left)@4", so it is
+    /// offered on its own.
+    static func defaultName(of bind: Keybind) -> String {
+        isPrimaryDefault(bind) ? bind.action.defaultKeyName : "\(bind.action.defaultKeyName)@\(bind.keyCode)"
+    }
 }
 
 extension Action {

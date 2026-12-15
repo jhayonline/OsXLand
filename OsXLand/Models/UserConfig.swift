@@ -529,8 +529,10 @@ class UserConfig: ObservableObject {
         let takenChords = Set(saved.map { "\($0.modifiers.rawValue)-\($0.keyCode)" })
         var merged = saved
         for bind in Keybind.defaults {
-            if let offered, offered.contains(bind.action.defaultKeyName) { continue }
-            guard !savedActions.contains("\(bind.action)") else { continue }
+            if let offered, offered.contains(Keybind.defaultName(of: bind)) { continue }
+            // an alternate chord (SUPER+H beside SUPER+←) still goes in when
+            // the action has a key: the chord alone decides
+            guard !Keybind.isPrimaryDefault(bind) || !savedActions.contains("\(bind.action)") else { continue }
             guard !takenChords.contains("\(bind.modifiers.rawValue)-\(bind.keyCode)") else {
                 hyprLog(.notice, .config, "default keybind for \(bind.action) not injected — chord already bound by user")
                 continue

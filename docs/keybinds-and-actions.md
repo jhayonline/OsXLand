@@ -436,7 +436,7 @@ on an app row or Forget applies it at once. A click on a title row picks it
 and opens the field, like the arrow keys; a second click on the row (its ↩
 chip included) or Return applies it. SUPER+I again closes it, and so does moving on: a
 click elsewhere, another app coming forward, any other OsXLand action, or the
-window going away. It is the same glass card, type and key chips as SUPER+K,
+window going away. It is the same glass card, type and key chips as SUPER+/,
 and it never activates OsXLand: a non-activating key panel takes the keys,
 and closing hands focus back to the window. A new
 rule goes ahead of the app's older ones. Forget removes the rule that decides
@@ -805,11 +805,11 @@ launchers and commands included, after keeping a copy of the file.
 The workspace number keys carry three families: SUPER+N switches,
 SUPER+Shift+N moves the window, and SUPER+Ctrl+Shift+N moves it and
 follows. `testEveryDefaultUsesUniqueChord` keeps every default on its own
-chord. The SUPER+K overlay and Settings → Keys fold each complete family
+chord. The SUPER+/ overlay and Settings → Keys fold each complete family
 into one row (`KeybindOverlayGrouping.workspaceRun`); a family with a
 customized key is listed bind by bind.
 
-No screen shows a fixed chord for a bindable action. The SUPER+K overlay's
+No screen shows a fixed chord for a bindable action. The SUPER+/ overlay's
 header shows the bind for `showKeybinds` (`KeybindOverlayContent.openChord`),
 and the hints under Settings rows (`ShortcutHint`: pause, save and restore a
 layout, the scratchpad, window rules) show the user's own bind. With no bind
@@ -855,7 +855,7 @@ menu shortcuts can't be read; macOS has no API for either.
 `runCommand(label:command:)` binds a chord to a program of the
 user's choosing. The payload is two strings: `command` is the
 command line, and `label` is the name shown in the settings list and
-the `SUPER+K` overlay. An empty label falls back to `Run <program
+the `SUPER+/` overlay. An empty label falls back to `Run <program
 basename>`. `command` is required — a keybind without it is skipped
 by the per-element tolerance in `SavedConfig`. A missing `label`
 decodes as `""`.

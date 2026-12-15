@@ -245,7 +245,7 @@ struct AppearanceSettingsView: View {
     private var overlaysCard: some View {
         SettingsCard("Overlays") {
             SettingsRow("Overlay look", icon: "circle.lefthalf.filled",
-                        subtitle: "SUPER+K, the window rules card, the HUDs and the menu bar panel.") {
+                        subtitle: "SUPER+/, the window rules card, the HUDs and the menu bar panel.") {
                 SettingsSegmented(options: OverlayAppearance.allCases.map { ($0, $0.displayName) },
                                   selection: $config.overlayAppearance)
             }

@@ -271,7 +271,7 @@ final class StageSession: ObservableObject {
 
     /// The part of `close` that must also run when OsXLand quits.
     func cleanUp() {
-        // the SUPER+K list or the SUPER+I rules a lesson opened go first, before
+        // the SUPER+/ list or the SUPER+I rules a lesson opened go first, before
         // the practice ends and the desk goes back
         practice.closeOsXLandPanels()
         // back on the user's own workspace first: resuming re-tiles the
@@ -376,7 +376,7 @@ final class StageSession: ObservableObject {
     /// Esc on a lesson asks "Leave the tutorial?" in the card while a
     /// practice window or the stage has the keys; Esc again keeps going.
     /// Onboarding and the finish have no Esc, and Esc in OsXLand's own
-    /// panels (SUPER+K, SUPER+I) or another app stays theirs.
+    /// panels (SUPER+/, SUPER+I) or another app stays theirs.
     static func escAsksToLeave(screen: StageScreen, keyCode: UInt16,
                                onStage: Bool, helperIsFront: Bool) -> Bool {
         guard keyCode == 53, case let .tutorial(lesson) = screen, lesson != .finish else { return false }
@@ -391,7 +391,7 @@ final class StageSession: ObservableObject {
     // The card never takes keys. A practice window's keys go to the helper,
     // seen here as global events; the stage's, while it's in front
     // (practice blocked, lesson 1), are local ones. While the stage covers
-    // the screen another app can still be active behind it, as after SUPER+K
+    // the screen another app can still be active behind it, as after SUPER+/
     // closes; its Esc is the tutorial's too.
     private func addEscMonitor() {
         if escMonitor == nil {

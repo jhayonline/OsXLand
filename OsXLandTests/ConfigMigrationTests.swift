@@ -1,6 +1,7 @@
 import XCTest
 @testable import OsXLand
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 // ConfigMigrationTests pin the persistence-layer contracts:
@@ -551,6 +552,22 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(cycleBinds(UserConfig.mergeDefaults(saved: deleted, offered: all)), [focusPrevious])
     }
 
+    // the vim keys sit beside the arrows: a config that has the arrows still
+    // gets them, each on its own name, but never over a chord the user took
+    func testAlternateChordsArriveBesideTheirActionsOnFreeChords() {
+        let vim = Keybind.defaults.filter { !Keybind.isPrimaryDefault($0) }
+        XCTAssertEqual(vim.count, 8, "SUPER and SUPER+Shift with H J K L")
+        let older = Keybind.defaults.filter { Keybind.isPrimaryDefault($0) }
+        let olderNames = Set(older.map(Keybind.defaultName(of:)))
+        let mine = Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .superKey, action: .toggleSplit)
+        let saved = older.filter { $0.chordKey != mine.chordKey } + [mine]
+        let merged = UserConfig.mergeDefaults(saved: saved, offered: olderNames)
+        XCTAssertEqual(Set(merged.map { $0.chordKey }), Set((saved + vim).map { $0.chordKey }))
+        XCTAssertTrue(merged.contains(mine), "SUPER+J stays the user's")
+        XCTAssertEqual(merged.filter { $0.chordKey == mine.chordKey }.count, 1)
+        XCTAssertTrue(Keybind.defaultKeyNames.contains("focusDirection(left)@\(kVK_ANSI_H)"))
+    }
+
     func testDeletedOlderDefaultStaysDeleted() {
         let saved = Keybind.defaults.filter { $0 != windowRules }
         XCTAssertEqual(UserConfig.mergeDefaults(saved: saved, offered: Keybind.defaultKeyNames), saved)
@@ -956,4 +973,8 @@ final class ConfigMigrationTests: XCTestCase {
             _ = NSColor.fromHex(h)
         }
     }
+}
+
+private extension Keybind {
+    var chordKey: String { "\(modifiers.rawValue)-\(keyCode)" }
 }

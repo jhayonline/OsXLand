@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Action {
     /// Whether a keybind row for this action gets the ○ floating marker, in
-    /// the SUPER+K list and in Settings. Sending a window to the scratchpad
+    /// the SUPER+/ list and in Settings. Sending a window to the scratchpad
     /// floats it only while "Tile sent windows" is off, so that row follows
     /// the setting (`UserConfig.scratchpadTileByDefault`).
     func showsFloatingMarker(scratchpadTilesSentWindows: Bool) -> Bool {

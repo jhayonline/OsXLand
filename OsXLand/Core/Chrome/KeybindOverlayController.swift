@@ -1,5 +1,5 @@
 // HUD panel listing every active keybind, grouped by category. Toggled
-// via `SUPER+K`. Spotlight-style borderless panel — takes keyboard input
+// via `SUPER+/`. Spotlight-style borderless panel — takes keyboard input
 // (type-to-filter, arrows to scroll, esc to close) without activating the app.
 
 import Cocoa
@@ -584,7 +584,7 @@ struct KeybindOverlayView: View {
             Text("Keybinds")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.hudPrimary)
-            // the user's own chord for this list, not a fixed SUPER+K
+            // the user's own chord for this list, not a fixed SUPER+/
             if let chord = KeybindOverlayContent.openChord(in: keybinds) {
                 HStack(spacing: 3) {
                     ForEach(Array(chord.enumerated()), id: \.offset) { _, label in

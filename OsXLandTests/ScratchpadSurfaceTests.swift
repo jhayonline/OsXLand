@@ -2,7 +2,7 @@ import XCTest
 @testable import OsXLand
 
 // what custom scratchpads look like from outside the layer: state.json, the
-// state dump, the overview footer and the SUPER+K row.
+// state dump, the overview footer and the SUPER+/ row.
 // a user with no custom scratchpad sees each exactly as before.
 
 final class ScratchpadSurfaceTests: XCTestCase {
@@ -123,7 +123,7 @@ final class ScratchpadSurfaceTests: XCTestCase {
         XCTAssertEqual(WorkspaceOverviewPresentation.filteredScratchpadGroups(groups, query: "zzz"), [])
     }
 
-    // MARK: SUPER+K
+    // MARK: SUPER+/
 
     func testTheKeyReadsToggleAndItsName() throws {
         let binds = Keybind.defaults + [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))]

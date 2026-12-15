@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import OsXLand
 
-// the overlay glass: its tint constants and the pinned-header fade in SUPER+K
+// the overlay glass: its tint constants and the pinned-header fade in SUPER+/
 final class OverlayGlassTests: XCTestCase {
 
     func testGlassTintsStayNeutralAndSubtle() {

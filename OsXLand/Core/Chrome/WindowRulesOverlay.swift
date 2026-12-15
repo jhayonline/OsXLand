@@ -118,7 +118,7 @@ final class WindowRulesOverlayModel: ObservableObject {
     }
 }
 
-/// The overlay's card: the same glass, type and chips as SUPER+K, compact.
+/// The overlay's card: the same glass, type and chips as SUPER+/, compact.
 struct WindowRulesOverlayView: View {
     @ObservedObject var model: WindowRulesOverlayModel
     let icon: NSImage?

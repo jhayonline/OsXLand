@@ -100,7 +100,7 @@ see [debugging.md](debugging.md#super-ended-early-after-a-control-shortcut-81).
 
 `--preview-overlays` shows every transient overlay with sample data in its
 real panel: the switch HUD (a number and a custom name), the fullscreen HUD, a
-saved and a failed status HUD, SUPER+K scrolled under a header, and the
+saved and a failed status HUD, SUPER+/ scrolled under a header, and the
 workspace overview. It quits after 90 seconds. It starts no window manager,
 event tap, AX or tiling, and it only reads the config. It is not shut out by
 a running OsXLand. Quit the running OsXLand first anyway, or both menu bar

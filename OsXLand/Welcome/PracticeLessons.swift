@@ -528,7 +528,7 @@ struct FinishView: View {
             step: TutorialLesson.finish,
             completed: completed,
             counter: TutorialLesson.finish.counterLabel,
-            note: "The tutorial is in the menu bar, \(config.superKey.displayName)+K and Settings → General",
+            note: "The tutorial is in the menu bar, \(config.superKey.displayName)+/ and Settings → General",
             canContinue: true,
             next: StageAction(title: "Done", action: onDone)
         ) {

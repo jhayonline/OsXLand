@@ -386,7 +386,7 @@ final class DefaultKeybindsTests: XCTestCase {
 
         XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_P)))
         XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_P, isRepeat: true)))
-        XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_K)))
+        XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_Slash)))
         XCTAssertNotNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_W)))
         XCTAssertNotNil(manager.handleEvent(.keyDown, chord(kVK_ANSI_F)))
 

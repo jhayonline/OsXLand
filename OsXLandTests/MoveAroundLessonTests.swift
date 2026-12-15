@@ -179,7 +179,7 @@ final class MoveAroundLessonTests: XCTestCase {
                       "practice blocked: the stage has the keys")
         XCTAssertTrue(StageSession.escAsksToLeave(screen: lesson, keyCode: 53, onStage: false, helperIsFront: true))
         XCTAssertFalse(StageSession.escAsksToLeave(screen: lesson, keyCode: 53, onStage: false, helperIsFront: false),
-                       "SUPER+K, SUPER+I or another app keep their Esc")
+                       "SUPER+/, SUPER+I or another app keep their Esc")
         XCTAssertFalse(StageSession.escAsksToLeave(screen: lesson, keyCode: 36, onStage: true, helperIsFront: false))
         XCTAssertFalse(StageSession.escAsksToLeave(screen: .onboarding(.superKey), keyCode: 53,
                                                     onStage: true, helperIsFront: false))
@@ -406,7 +406,7 @@ final class MoveAroundLessonTests: XCTestCase {
             default: stage.escPressed(); stage.leaveEarly()
             }
             XCTAssertEqual(practiceOverAtClose, true, exit)
-            XCTAssertGreaterThan(panelsClosedAtClose, 0, "SUPER+K or SUPER+I left open closes before the desk restore: \(exit)")
+            XCTAssertGreaterThan(panelsClosedAtClose, 0, "SUPER+/ or SUPER+I left open closes before the desk restore: \(exit)")
         }
         // OsXLand quitting mid-lesson runs the same cleanup
         let host = FakeHost()

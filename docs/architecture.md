@@ -206,7 +206,7 @@ live for the entire app lifetime. The process-wide singletons are
 | `CursorManager` | Cursor warp via `CGWarpMouseCursorPosition` + reassociate dance. |
 | `AppLauncherManager` | Launch-or-focus path for the `launchApp` action. |
 | `CommandRunner` | Runs the `runCommand` action's command line directly through `Process` — tokenize, resolve the program, launch. Never a shell. |
-| `KeybindOverlayController` | HUD panel listing every active keybind (`SUPER+K`). |
+| `KeybindOverlayController` | HUD panel listing every active keybind (`SUPER+/`). |
 | `ScratchpadController` | The scratchpad layer: windows on a scratchpad's pseudo-workspace, parked until summoned. One layer is up at a time (`activeID`, from `WorkspaceManager.visibleScratchpad`). The summoned set, last shown frames, shown screen and focus before the show belong to that layer; the MRU is kept per `ScratchpadID`. `members(of:)` is a scratchpad's assigned windows, parked or not; `summonedIDs` is what is on screen; `contains` means "in any scratchpad". Showing one while another is up swaps them: the other parks, the scrim stays, and focus before the first show is kept for the put-away. A window of an app a scratchpad owns is adopted there (`adoptPinned`, which `enroll`s and then parks or shows), and a new one brings its layer up. A swap parks the old layer only after the new one is lit above the scrim, so the scrim never shows empty, and `show` refuses a scratchpad with no member on screen. A custom scratchpad's key (`pressKey`, the tables in `ScratchpadKeyPlan.swift`) brings its strays back and shows, or revives its apps and waits on `pendingSummon` for a returning window. `reconcileHomes` moves windows whose app moved to another scratchpad there, and releases the rest left in a custom scratchpad their app no longer lives in onto the workspace under the cursor; `ConfigUpdateCoordinator.onScratchpadHomes` runs it when a custom scratchpad's apps change. |
 | `ScratchpadID` | Names a scratchpad by its pseudo-workspace number: main is 0, custom ones start at 101, and 11 to 100 is no scratchpad. `isScratchpad(_:)` answers "any scratchpad" from the number alone; code that means "this one" compares IDs. Nothing compares a workspace number to 0. Custom ones come from `config.scratchpads` (`docs/keybinds-and-actions.md`). |
 | `WorkspaceOverviewController` | The overview panel (`SUPER+O`), the workspace-switch HUD and the status HUD. |
@@ -1567,10 +1567,10 @@ While paused the event tap also stops swallowing the SUPER key.
 `SuperKey.keepsShortcutsWhilePaused` splits the choices:
 
 - Caps Lock, Tab, backtick and backslash are not SUPER at all while paused.
-  They type or toggle again, and SUPER+P, SUPER+K and SUPER+O do not run.
+  They type or toggle again, and SUPER+P, SUPER+/ and SUPER+O do not run.
   Resume from the menu bar, Settings or a link.
 - F13 to F20 and the modifier keys pass through to macOS and are still
-  watched, so SUPER+P, SUPER+K and SUPER+O keep working.
+  watched, so SUPER+P, SUPER+/ and SUPER+O keep working.
 
 Exit paths:
 
@@ -1841,7 +1841,7 @@ config.json that was there when `UserConfig` loaded it
 Upgraders never see SUPER key or Make it yours, so onboarding can't change
 their settings. Every launch then writes `hasSeenOnboarding` and
 `lastSeenVersion`. The tutorial (`StageSession.tutorial`) opens from the
-menu bar, SUPER+K's Tutorial button and Settings → General's Replay the
+menu bar, SUPER+/'s Tutorial button and Settings → General's Replay the
 tutorial, all through `AppDelegate.showTutorial`. It runs on the OsXLand
 Practice helper's windows (`Contents/Helpers`) and leaves the user's own
 windows alone. Practice starts only on an empty workspace of the pointer's
@@ -1873,7 +1873,7 @@ is left alone, and settings picked in Make it yours stay. A desk left by a
 crash is dropped at the next launch.
 Esc on a lesson asks first, in the card: "Leave the tutorial? You can pick
 up here later." Keep Going (Return) or Esc again carries on; Leave exits.
-Esc in SUPER+K or SUPER+I only closes that panel. Leaving early (Leave, Skip
+Esc in SUPER+/ or SUPER+I only closes that panel. Leaving early (Leave, Skip
 Tutorial, or OsXLand quitting mid-lesson) keeps the lesson in local
 defaults (`tutorialResumeLesson`, never the synced config), and the
 tutorial opens there next time with a Start over link. Done clears it.

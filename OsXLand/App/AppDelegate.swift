@@ -343,7 +343,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    /// The menu bar, SUPER+K and Settings → General open the tutorial here.
+    /// The menu bar, SUPER+/ and Settings → General open the tutorial here.
     func showTutorial() {
         hyprLog(.debug, .lifecycle, "tutorial requested")
         // back at the lesson a run was left on, if one was

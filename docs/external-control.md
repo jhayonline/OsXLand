@@ -41,7 +41,7 @@ While a display transition is pending, a workspace action, `restoreLayout` and
 | `cycleWindowFocus?delta=1` | focus the next tile clockwise on this workspace, wrapping (`-1` for counterclockwise) |
 | `toggleFloating` | float or tile the focused window |
 | `toggleSplit` | flip the split direction |
-| `showKeybinds` | open the keybind list (SUPER+K) |
+| `showKeybinds` | open the keybind list (SUPER+/) |
 | `showWorkspaceOverview` | open the workspace overview |
 | `focusMenuBar` | move the pointer to the menu bar |
 | `focusFloating` | cycle focus through floating windows |

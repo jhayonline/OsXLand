@@ -17,13 +17,13 @@ The SUPER key is Caps Lock out of the box. Hold it like a modifier.
 
 | Keys | What happens |
 |------|--------------|
-| <kbd>SUPER</kbd> + <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between windows |
-| <kbd>SUPER</kbd> + <kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Swap windows around |
+| <kbd>SUPER</kbd> + <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> or arrows | Move between windows |
+| <kbd>SUPER</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> or arrows | Swap windows around |
 | <kbd>SUPER</kbd> + <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> | Jump to workspace 1–9, or 10 |
 | <kbd>SUPER</kbd> + <kbd>Return</kbd> | Open Terminal |
-| <kbd>SUPER</kbd> + <kbd>K</kbd> | Show every keybind |
+| <kbd>SUPER</kbd> + <kbd>/</kbd> | Show every keybind |
 
-Most people have these down in a few minutes. Forgot one? <kbd>SUPER</kbd> + <kbd>K</kbd> lists
+Most people have these down in a few minutes. Forgot one? <kbd>SUPER</kbd> + <kbd>/</kbd> lists
 every shortcut, and you can type to filter it. When you want more, every keybind is remappable
 and you can point keys at your own scripts.
 
@@ -52,7 +52,7 @@ You'll feel at home. The differences are mostly macOS being macOS.
 
 | In Hyprland | In OsXLand |
 |-------------|------------|
-| Dwindle&nbsp;layout | BSP dwindle. New windows split the focused one, and <kbd>SUPER</kbd> + <kbd>J</kbd> flips the split direction. |
+| Dwindle&nbsp;layout | BSP dwindle. New windows split the focused one, and <kbd>SUPER</kbd> + <kbd>E</kbd> flips the split direction. |
 | Workspaces | Ten virtual workspaces on keys 1–9 and 0. macOS has no public API for this, so OsXLand keeps its own and hides the other workspaces' windows when you switch. |
 | Special&nbsp;workspace | The scratchpad, on <kbd>SUPER</kbd> + <kbd>S</kbd>. Named special workspaces are custom scratchpads: each holds its apps and has its own key. |
 | Fullscreen | <kbd>SUPER</kbd> + <kbd>F</kbd> fills the display over the workspace. Native macOS fullscreen spawns its own Space and wrecks the layout, so OsXLand does not use it. |
