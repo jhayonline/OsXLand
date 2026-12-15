@@ -918,6 +918,7 @@ struct SavedConfig: Codable {
     var focusBorderFlash: Bool? = nil
     var showNotch: Bool? = nil
     var notchOpensOnHover: Bool? = nil
+    var notchShowsScreenshots: Bool? = nil
     var doubleTapHyprTogglesCapsLock: Bool? = nil
     // custom scratchpads. nil when there are none, so a config without one
     // is written as before. an older build drops it on save; UserConfig
@@ -969,6 +970,7 @@ extension SavedConfig {
         case focusBorderFlash
         case showNotch
         case notchOpensOnHover
+        case notchShowsScreenshots
         case doubleTapHyprTogglesCapsLock
         case scratchpads
         case offeredDefaultKeys
@@ -1051,6 +1053,7 @@ extension SavedConfig {
         self.focusBorderFlash = Self.tolerant(c, .focusBorderFlash)
         self.showNotch = Self.tolerant(c, .showNotch)
         self.notchOpensOnHover = Self.tolerant(c, .notchOpensOnHover)
+        self.notchShowsScreenshots = Self.tolerant(c, .notchShowsScreenshots)
         self.doubleTapHyprTogglesCapsLock = Self.tolerant(c, .doubleTapHyprTogglesCapsLock)
         self.scratchpads = Self.tolerantScratchpads(c)
         self.offeredDefaultKeys = Self.tolerant(c, .offeredDefaultKeys)

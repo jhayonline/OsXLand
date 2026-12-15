@@ -224,8 +224,15 @@ struct AppearanceSettingsView: View {
             }
             if config.showNotch {
                 SettingsRow("Open on hover", icon: "cursorarrow.motionlines",
-                            subtitle: "Off: click the notch to open the workspace switcher.", divider: false) {
+                            subtitle: "Off: click the notch to open the workspace switcher.") {
                     Toggle("", isOn: $config.notchOpensOnHover)
+                        .toggleStyle(HyprToggleStyle())
+                        .labelsHidden()
+                }
+                SettingsRow("Screenshot preview", icon: "camera.viewfinder",
+                            subtitle: "A new screenshot drops down from the notch, ready to copy, open, drag or delete.",
+                            divider: false) {
+                    Toggle("", isOn: $config.notchShowsScreenshots)
                         .toggleStyle(HyprToggleStyle())
                         .labelsHidden()
                 }

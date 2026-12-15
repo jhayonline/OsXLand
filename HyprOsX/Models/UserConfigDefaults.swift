@@ -60,6 +60,7 @@ enum UserConfigDefaults {
     // the dynamic notch, and opening its switcher by hovering
     static let showNotch: Bool = true
     static let notchOpensOnHover: Bool = true
+    static let notchShowsScreenshots: Bool = true
     static let focusBracketStyle: FocusBracketStyle = .rounded
     static let focusBracketColor: NSColor = .black
     static let focusBracketRadius: CGFloat = 20

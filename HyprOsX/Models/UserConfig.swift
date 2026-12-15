@@ -121,6 +121,10 @@ class UserConfig: ObservableObject {
     @Published var notchOpensOnHover: Bool {
         didSet { persistRuntimeChange() }
     }
+    // a new screenshot drops down from the notch with copy, open, show and delete
+    @Published var notchShowsScreenshots: Bool {
+        didSet { persistRuntimeChange() }
+    }
     // hex string like "007AFF" — nil means brand cyan
     @Published var focusBorderColorHex: String? {
         didSet { persistRuntimeChange() }
@@ -393,6 +397,7 @@ class UserConfig: ObservableObject {
             self.focusBorderFlash = saved.focusBorderFlash ?? UserConfigDefaults.focusBorderFlash
             self.showNotch = saved.showNotch ?? UserConfigDefaults.showNotch
             self.notchOpensOnHover = saved.notchOpensOnHover ?? UserConfigDefaults.notchOpensOnHover
+            self.notchShowsScreenshots = saved.notchShowsScreenshots ?? UserConfigDefaults.notchShowsScreenshots
             self.focusBorderColorHex = saved.focusBorderColorHex
             self.floatingBorderColorHex = saved.floatingBorderColorHex
             self.focusBracketStyle = saved.focusBracketStyle ?? UserConfigDefaults.focusBracketStyle
@@ -440,6 +445,7 @@ class UserConfig: ObservableObject {
             self.focusBorderFlash = UserConfigDefaults.focusBorderFlash
             self.showNotch = UserConfigDefaults.showNotch
             self.notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
+            self.notchShowsScreenshots = UserConfigDefaults.notchShowsScreenshots
             self.focusBorderColorHex = nil
             self.floatingBorderColorHex = nil
             self.focusBracketStyle = UserConfigDefaults.focusBracketStyle
@@ -648,6 +654,7 @@ class UserConfig: ObservableObject {
             focusBorderFlash: focusBorderFlash,
             showNotch: showNotch,
             notchOpensOnHover: notchOpensOnHover,
+            notchShowsScreenshots: notchShowsScreenshots,
             doubleTapHyprTogglesCapsLock: doubleTapHyprTogglesCapsLock,
             scratchpads: scratchpads.isEmpty ? nil : scratchpads,
             // every default has been offered once a load is done. names a
@@ -690,6 +697,7 @@ class UserConfig: ObservableObject {
         focusBorderFlash = UserConfigDefaults.focusBorderFlash
         showNotch = UserConfigDefaults.showNotch
         notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
+        notchShowsScreenshots = UserConfigDefaults.notchShowsScreenshots
         focusBorderColorHex = nil
         floatingBorderColorHex = nil
         overlayAccentHex = nil
@@ -762,6 +770,7 @@ class UserConfig: ObservableObject {
         focusBorderFlash = UserConfigDefaults.focusBorderFlash
         showNotch = UserConfigDefaults.showNotch
         notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
+        notchShowsScreenshots = UserConfigDefaults.notchShowsScreenshots
         focusBorderColorHex = nil
         floatingBorderColorHex = nil
         overlayAccentHex = nil
@@ -898,6 +907,7 @@ class UserConfig: ObservableObject {
         focusBorderFlash = saved.focusBorderFlash ?? UserConfigDefaults.focusBorderFlash
         showNotch = saved.showNotch ?? UserConfigDefaults.showNotch
         notchOpensOnHover = saved.notchOpensOnHover ?? UserConfigDefaults.notchOpensOnHover
+        notchShowsScreenshots = saved.notchShowsScreenshots ?? UserConfigDefaults.notchShowsScreenshots
         focusBorderColorHex = saved.focusBorderColorHex
         floatingBorderColorHex = saved.floatingBorderColorHex
         focusBracketStyle = saved.focusBracketStyle ?? UserConfigDefaults.focusBracketStyle
