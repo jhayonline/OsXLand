@@ -74,6 +74,7 @@ testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
 - `docs/status-bar.md`: `state.json`, the change hook and `hyprosx://` links for status bars.
 - `docs/settings-polish.md`: hover rates, focus appearance defaults, window radius research.
 - `docs/desktop-switching-notes.md`: why workspaces are virtual.
+- `docs/notch.md`: the dynamic notch, its files, how it hooks into `WindowManager`.
 - `plans/2026-11-01-architecture-assessment.md`: known problems, likely bugs, the refactor
   path, and what not to do. Read it before a refactor.
 - Other `plans/`: dated plans. Their facts go stale.
