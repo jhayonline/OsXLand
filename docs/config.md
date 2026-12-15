@@ -93,7 +93,7 @@ gives every field a default.
  "decoration":{"focus":"Lens","focus_color":"#000000","floating_color":"#888888","rounding":12,
                "border":false,"border_color":"#ffffff","flash_on_focus":true,"animate":true,
                "dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
- "notch":{"enabled":true,"open_on_hover":true,"screenshots":true},
+ "notch":{"enabled":true,"open_on_hover":true,"screenshots":true,"airdrop":true},
  "binds":[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}},
           {"mods":["Super"],"key":"Return","action":{"App":"Ghostty"}},
           {"mods":["Super"],"key":"F","action":"Maximize"},

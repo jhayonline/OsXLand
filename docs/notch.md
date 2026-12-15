@@ -23,13 +23,16 @@ All in `OsXLand/Notch/`.
   and the widths of `auxiliaryTopLeftArea` / `auxiliaryTopRightArea`, else a
   pill inside the menu bar) and sizes each presentation. Pure, tested.
 - `NotchInteraction.swift`: the state machine (resting, peeking, expanded,
-  capturing).
+  capturing, dropping).
   It returns timers to start or cancel instead of running them, so every rule
   is tested without waiting. Pure, tested.
 - `NotchContent.swift`: one screen's content, built from `StatusSnapshot`, the
   same snapshot the status bar export writes. Pure, tested.
 - `NotchView.swift`: the SwiftUI shape and views.
 - `NotchCaptureView.swift`: the screenshot card and its animations.
+- `NotchDropView.swift`: the AirDrop drop target.
+- `NotchAirDrop.swift`: hands files to the AirDrop share sheet and reads file
+  URLs off a drag pasteboard.
 - `ScreenshotWatcher.swift`: finds new screenshots, loads them, and carries
   out the card's actions. The folder scan and save-folder lookup are pure and
   tested.
@@ -67,6 +70,27 @@ All in `OsXLand/Notch/`.
   the card to show at once.
 - Copy puts PNG and TIFF data and the file URL on one pasteboard item. Delete
   moves the file to the Trash. Edit opens it in its default app (Preview).
+  AirDrop (the waves button) opens the AirDrop sheet for that screenshot.
+
+## AirDrop
+
+- Drag files from any app to the notch and it opens into a drop target. Drop
+  them and the AirDrop sheet opens with those files. Move away and it closes,
+  back to a screenshot card if one was up.
+- `NotchController` notices a file drag without hooking any app: on mouse down
+  it notes the drag pasteboard's `changeCount`, and while the button is held a
+  new count with file URLs on it means a file drag started. Only file URLs
+  count, so text, images from a browser and file promises (Photos, Mail) don't
+  open it. A drag that starts on the notch (a screenshot pulled out) is
+  ignored. The drag ends on mouse up, or on a move with no button held.
+- The drop zone is the open drop shape, or the compact notch while closed, so
+  a drag reaching the housing opens it. The panel takes mouse events only
+  while the drag is over it, then `NotchHostingView` accepts `.fileURL`.
+- The AirDrop sheet needs OsXLand in front, so `NotchAirDrop` activates it and
+  gives focus back to the app that was in front when the sheet closes. With
+  Wi-Fi or Bluetooth off the service refuses: a beep and a log line.
+- `notch: { airdrop: false }` in the config turns off both the button and the
+  drop target.
 
 ## Window rules
 
@@ -90,7 +114,8 @@ All in `OsXLand/Notch/`.
 - Over a fullscreen app on a display without a housing the pill may not show,
   since `statusBar + 1` can sit below a fullscreen Space. SkyLight would fix
   that if it matters.
-- No media, HUDs or other activities yet besides screenshots.
+- No media, HUDs or other activities yet besides screenshots and AirDrop.
+- AirDrop (the button and dropping files) is not yet checked live.
 - The screenshot card shows live on a notched MacBook (checked 2026-12-15).
   Dragging the thumbnail into another app works too. Copy, Edit, Show and
   Delete are not confirmed yet.
