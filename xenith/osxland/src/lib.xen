@@ -101,7 +101,8 @@ export struct Decoration {
 export struct Notch {
     enabled: bool = true,
     open_on_hover: bool = true,
-    screenshots: bool = true
+    screenshots: bool = true,
+    airdrop: bool = true
 }
 
 export struct Home { app: string, workspace: i32 = 0, scratchpad: Option<i32> = None }

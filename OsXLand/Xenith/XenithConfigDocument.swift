@@ -41,6 +41,17 @@ struct XenithConfigDocument: Decodable, Equatable {
         var enabled: Bool
         var openOnHover: Bool
         var screenshots: Bool
+        var airdrop: Bool
+
+        private enum Keys: String, CodingKey { case enabled, openOnHover, screenshots, airdrop }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            enabled = try c.decode(Bool.self, forKey: .enabled)
+            openOnHover = try c.decode(Bool.self, forKey: .openOnHover)
+            screenshots = try c.decode(Bool.self, forKey: .screenshots)
+            airdrop = try c.decodeIfPresent(Bool.self, forKey: .airdrop) ?? true
+        }
     }
 
     struct Home: Decodable, Equatable {
