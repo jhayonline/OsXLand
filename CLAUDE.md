@@ -61,7 +61,7 @@ testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
 
 - `docs/testing.md`: test harness traps, headless tests, Release build, analyzer, testing the
   update flow against a fake feed.
-- `docs/laptop-debug-deployment.md`: `build-debug.sh` and the MacBook redeploy recipe.
+- `docs/laptop-debug-deployment.md`: `build-debug.sh` and the Debug app redeploy recipe.
 - `docs/debugging.md`: log subsystems, `/usr/bin/log`, file log, debug recipes.
 - `docs/release.md`: stable and beta channels, build numbers, What's New step,
   `scripts/release.sh`, failure recovery.

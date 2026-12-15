@@ -1,7 +1,7 @@
-# MacBook debug deployment
+# Debug app deployment
 
-All repository work runs on the Mac mini hub. The MacBook (`zachbook-pro`)
-only runs the signed Debug app for live-behavior tests.
+How to build the signed Debug app and install it for live-behavior tests, on
+this Mac or on a second test Mac.
 
 ## Build
 
@@ -14,15 +14,16 @@ only runs the signed Debug app for live-behavior tests.
   hash for the same source.
 - It needs a cached Sparkle.xcframework, by default at
   `build/audit-harness/Sparkle.xcframework`. `build/` is ignored, so copy it
-  into a fresh worktree. It also needs `rg` and the Developer ID identity.
+  into a fresh worktree. It also needs `rg`, plus `DEVELOPMENT_TEAM` and `HYPROSX_SIGN_ID` naming your
+  Developer ID identity.
 
 ## Redeploy
 
 The Debug app lives at `/Applications/HyprOsX Debug.app`.
 
-1. Build on the hub. Note the executable sha256 and `HyprOsXSourceRevision`.
-2. Tar only the one app, scp it to the MacBook, extract into a staging
-   directory, and run `codesign --verify --deep --strict` on it.
+1. Build it. Note the executable sha256 and `HyprOsXSourceRevision`.
+2. Deploying to another Mac: tar only the one app, copy it over, extract into a
+   staging directory, and run `codesign --verify --deep --strict` on it.
 3. Stop every running HyprOsX, Debug and release. Only one copy runs per
    user, so a copy left running makes the new one quit at launch. Find each
    exact pid with `pgrep -f` on the full executable path

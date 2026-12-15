@@ -73,8 +73,8 @@ xcodebuild -project HyprOsX.xcodeproj -scheme HyprOsX -configuration Debug \
 Lint: `.swiftlint.yml` exists, but `swiftlint` is not installed on the hub and
 the last recorded baseline already had errors. Do not claim a lint pass.
 
-Tests do not prove window behavior. For behavior changes, run the Debug app on
-the MacBook ([laptop-debug-deployment.md](laptop-debug-deployment.md)).
+Tests do not prove window behavior. For behavior changes, run the Debug app
+([laptop-debug-deployment.md](laptop-debug-deployment.md)).
 
 ## Testing the update flow
 
