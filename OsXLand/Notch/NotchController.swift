@@ -23,6 +23,7 @@ final class NotchController {
     private let battery = BatteryMonitor()
     private let keys = MediaKeyTap()
     private var features: NotchFeatures?
+    private var lockObserver: NSObjectProtocol?
     private var keyHandles: MediaKeyTap.Handles?
 
     private var surfaces: [CGDirectDisplayID: NotchSurface] = [:]
@@ -60,6 +61,9 @@ final class NotchController {
         applyFeatures()
         updateScreenshotWatcher()
         updateReceiveWatcher()
+        lockObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { [weak self] _ in self?.screenLocked() }
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
     }
 
@@ -74,6 +78,8 @@ final class NotchController {
         volume.stop()
         battery.stop()
         keys.stop()
+        if let lockObserver { DistributedNotificationCenter.default().removeObserver(lockObserver) }
+        lockObserver = nil
         features = nil
         keyHandles = nil
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
@@ -159,6 +165,22 @@ final class NotchController {
         let shown = surface.showNotice(NotchNotice(kind: kind, text: text))
         hyprLog(.notice, .notch, "\(kind) \(shown ? "shown in the notch" : "left to the banner"): \(text)")
         return shown
+    }
+
+    private func screenLocked() {
+        for surface in surfaces.values {
+            for window in surface.lockScreenWindows where window.isVisible { LockScreenSpace.adopt(window) }
+        }
+        for delay in [0.5, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.isRunning else { return }
+                for (id, surface) in self.surfaces {
+                    for window in surface.lockScreenWindows {
+                        hyprLog(.notice, .notch, "locked +\(delay)s display \(id): \(LockScreenSpace.describe(window))")
+                    }
+                }
+            }
+        }
     }
 
     private func showHUD(_ hud: NotchHUD) {

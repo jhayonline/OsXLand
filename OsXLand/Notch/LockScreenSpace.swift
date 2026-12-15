@@ -49,6 +49,28 @@ enum LockScreenSpace {
         return space
     }()
 
+    private typealias CopySpaces = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+
+    private static let copySpaces: CopySpaces? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SLSCopySpacesForWindows") else { return nil }
+        return unsafeBitCast(symbol, to: CopySpaces.self)
+    }()
+
+    static func describe(_ window: NSWindow) -> String {
+        let number = window.windowNumber
+        var spaces = "?"
+        if let calls, let copySpaces, number > 0,
+           let list = copySpaces(calls.main(), 7, [NSNumber(value: number)] as CFArray)?.takeRetainedValue() as? [NSNumber] {
+            spaces = list.map(\.stringValue).joined(separator: ",")
+        }
+        let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(max(0, number))) as? [[String: Any]])?.first
+        let onScreen = info?[kCGWindowIsOnscreen as String] as? Bool ?? false
+        let layer = info?[kCGWindowLayer as String] as? Int ?? -1
+        let alpha = info?[kCGWindowAlpha as String] as? Double ?? -1
+        return "window \(number) visible \(window.isVisible) onscreen \(onScreen) layer \(layer) alpha \(alpha) "
+            + "occluded \(!window.occlusionState.contains(.visible)) spaces [\(spaces)] lock space \(space.map(String.init) ?? "none")"
+    }
+
     private static var reported: Set<Int> = []
 
     static func adopt(_ window: NSWindow) {

@@ -14,6 +14,7 @@ final class NotchPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
+        canBecomeVisibleWithoutLogin = true
         isMovable = false
         isReleasedWhenClosed = false
         animationBehavior = .none
@@ -217,6 +218,8 @@ final class NotchSurface: NotchDropHandler {
         apply(interaction.handle(.captureDismissed))
         refreshPresentation()
     }
+
+    var lockScreenWindows: [NSWindow] { [panel, catcher] }
 
     func show() {
         panel.orderFrontRegardless()
