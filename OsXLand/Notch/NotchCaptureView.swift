@@ -27,13 +27,14 @@ struct NotchCaptureCard: View {
                                        tint: copiedID == front.id ? .green : nil, order: 0) {
                                 copy(front)
                             }
-                            ActionPill(symbol: "pencil.tip.crop.circle", title: "Edit", order: 1) {
+                            ActionPill(symbol: front.origin == .airDrop ? "arrow.up.forward.app" : "pencil.tip.crop.circle",
+                                       title: front.origin == .airDrop ? "Open" : "Edit", order: 1) {
                                 onAction(.open, front)
                             }
                             ActionPill(symbol: "folder", title: "Show", order: 2) {
                                 onAction(.reveal, front)
                             }
-                            if showsAirDrop {
+                            if showsAirDrop, front.origin == .screenshot {
                                 ActionPill(symbol: NotchAirDropTarget.symbol, title: nil, order: 3) {
                                     onAction(.airDrop, front)
                                 }
@@ -142,7 +143,7 @@ private struct CapturePrint: View {
         }
         .onTapGesture(perform: onOpen)
         .onDrag { NSItemProvider(contentsOf: capture.url) ?? NSItemProvider() }
-        .help("Click to edit, or drag it into any app")
+        .help(capture.origin == .airDrop ? "Click to open, or drag it into any app" : "Click to edit, or drag it into any app")
         .onAppear(perform: develop)
         .onChange(of: rippleToken) { token in
             guard token > 0 else { return }
@@ -173,8 +174,10 @@ private struct CaptureDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Screenshot")
+            Text(title)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .truncationMode(.middle)
                 .foregroundStyle(.white)
                 .offset(x: shown ? 0 : 14)
                 .opacity(shown ? 1 : 0)
@@ -191,8 +194,13 @@ private struct CaptureDetails: View {
         .onAppear { shown = true }
     }
 
+    private var title: String {
+        capture.origin == .airDrop ? capture.url.lastPathComponent : "Screenshot"
+    }
+
     private var subtitle: String {
         var parts: [String] = []
+        if capture.origin == .airDrop { parts.append("AirDrop") }
         if capture.pixelSize.width > 0 {
             parts.append("\(Int(capture.pixelSize.width)) × \(Int(capture.pixelSize.height))")
         }

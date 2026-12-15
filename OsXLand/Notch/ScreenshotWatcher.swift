@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import QuickLookThumbnailing
 
 enum ScreenshotLocation {
     static func resolve(configured: String?, home: URL) -> URL {
@@ -136,15 +137,59 @@ final class ScreenshotWatcher {
 }
 
 struct NotchCapture: Identifiable, Equatable {
+    enum Origin: Equatable {
+        case screenshot
+        case airDrop
+    }
+
     let id = UUID()
     let url: URL
     let thumbnail: NSImage
     let pixelSize: CGSize
     let byteCount: Int64
+    var origin: Origin = .screenshot
 
     static func == (a: NotchCapture, b: NotchCapture) -> Bool { a.id == b.id }
 
-    var format: String { url.pathExtension.uppercased() }
+    var format: String {
+        let ext = url.pathExtension.uppercased()
+        return ext.isEmpty ? (isFolder ? "Folder" : "File") : ext
+    }
+
+    var isFolder: Bool { url.hasDirectoryPath || (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+
+    static func load(_ url: URL, origin: Origin) -> NotchCapture? {
+        switch origin {
+        case .screenshot:
+            return load(url)
+        case .airDrop:
+            if var image = load(url) {
+                image.origin = .airDrop
+                return image
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
+            return NotchCapture(url: url, thumbnail: fileThumbnail(url), pixelSize: .zero,
+                                byteCount: bytes, origin: .airDrop)
+        }
+    }
+
+    static let thumbnailWait: TimeInterval = 2
+
+    static func fileThumbnail(_ url: URL) -> NSImage {
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 300, height: 200),
+                                                   scale: 2, representationTypes: .thumbnail)
+        let done = DispatchSemaphore(value: 0)
+        var made: NSImage?
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { thumbnail, _ in
+            made = thumbnail?.nsImage
+            done.signal()
+        }
+        if done.wait(timeout: .now() + thumbnailWait) == .timedOut {
+            QLThumbnailGenerator.shared.cancel(request)
+        }
+        return made ?? NSWorkspace.shared.icon(forFile: url.path)
+    }
 
     static func load(_ url: URL) -> NotchCapture? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

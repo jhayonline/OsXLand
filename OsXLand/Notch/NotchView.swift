@@ -146,12 +146,12 @@ struct NotchView: View {
 
     private var captureRow: some View {
         HStack(spacing: 0) {
-            Image(systemName: "camera.viewfinder")
+            Image(systemName: model.captures.first?.origin == .airDrop ? NotchAirDropTarget.symbol : "camera.viewfinder")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: layout.earWidth + 14)
             if isPill {
-                Text("Screenshot")
+                Text(model.captures.first?.origin == .airDrop ? "AirDrop" : "Screenshot")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.75))
                     .frame(maxWidth: .infinity)
