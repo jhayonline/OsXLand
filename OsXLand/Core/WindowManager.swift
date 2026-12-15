@@ -34,8 +34,7 @@ class WindowManager {
     private var swipeSwitchObservation: AnyCancellable?
     private var floatingRuleSync: FloatingRuleSync?
     private(set) lazy var floatingRuleCommands = FloatingRuleCommands(config: config)
-    let windowRulesOverlay = WindowRulesOverlayController()
-    let failedTilePrompt = FailedTilePromptController()
+    private let failedTileNotice = ConfigNoticeController()
     let superMisses = SuperMissResponder()
     private let failedTilePolicy = FailedTilePromptPolicy(defaults: .standard)
     let swipeConflictNotice = SwipeConflictNoticeController()
@@ -657,15 +656,6 @@ class WindowManager {
         actionDispatcher.saveLayout = { [weak self] in self?.saveLayoutSnapshot(manual: true) }
         actionDispatcher.restoreLayout = { [weak self] in self?.restoreLayoutSnapshot(manual: true) }
         actionDispatcher.retileAll = { [weak self] in self?.retileAllRequested() }
-        actionDispatcher.showWindowRules = { [weak self] in
-            guard let self else { return }
-            if self.windowRulesOverlay.isShowing {
-                self.windowRulesOverlay.close()
-                return
-            }
-            guard let focused = self.focusResolver.currentFocusedWindow() else { return }
-            self.showWindowRules(for: focused.windowID)
-        }
         floatingRuleCommands.window = { [weak self] id in
             guard let self, self.stateCache.knownWindowIDs.contains(id),
                   !self.stateCache.hiddenWindowIDs.contains(id) else { return nil }
@@ -673,22 +663,6 @@ class WindowManager {
         }
         floatingRuleCommands.isFloating = { [weak self] id in self?.stateCache.floatingWindowIDs.contains(id) ?? false }
         floatingRuleCommands.clearManualChoice = { [weak self] id in self?.floatingController.forgetManualChoice(id) }
-        failedTilePrompt.chooseRules = { [weak self] id in self?.showWindowRules(for: id) }
-        windowRulesOverlay.restoreFocus = { [weak self] id in
-            guard let self, let window = self.stateCache.cachedWindows[id] else { return }
-            window.focus()
-            self.focusController.recordFocus(id, reason: "rules-overlay-closed")
-        }
-        windowRulesOverlay.perform = { [weak self] row, match, id in
-            guard let commands = self?.floatingRuleCommands else { return }
-            switch row {
-            case .floatApp: commands.setAppRule(id, action: .float)
-            case .tileApp: commands.setAppRule(id, action: .tile)
-            case .floatTitle: if let match { commands.setTitleRule(id, match: match, action: .float) }
-            case .tileTitle: if let match { commands.setTitleRule(id, match: match, action: .tile) }
-            case .forget: commands.forget(id)
-            }
-        }
         floatingRuleCommands.refuse = { [weak self] window, message in
             guard let self, let frame = window.frame ?? self.stateCache.cachedWindows[window.windowID]?.frame else {
                 NSSound.beep()
@@ -1930,7 +1904,6 @@ class WindowManager {
 
     func handleAction(_ action: Action) {
         discovery.endSessionInterruption(evidence: "action")
-        if action != .showWindowRules { windowRulesOverlay.noteOtherAction() }
         let decision = ActionPolicy.decide(action,
                                            displayTransitionPending: displayTransitionPending,
                                            scratchpadVisible: scratchpad.isVisible)
@@ -2154,7 +2127,6 @@ class WindowManager {
 
     func closeOwnPanels() {
         keybindOverlay.close()
-        windowRulesOverlay.close(restoringFocus: false)
         workspaceOverview.close()
     }
 
@@ -2789,7 +2761,6 @@ class WindowManager {
             unreadableWindowIDs: accessibility.unreadableWindowIDs
         )
         if changes.heldForInterruption { return }
-        windowRulesOverlay.noteWindowsGone(changes.goneIDs.union(changes.fullyForgottenIDs))
         adoptRecreatedElements(allWindows)
         if let wait = discovery.secondsUntilAHoldEnds {
             pollingScheduler.schedule(after: wait + 0.05, trigger: .hold)
@@ -3529,15 +3500,9 @@ class WindowManager {
                   let bundleID else { return }
             self.failedTilePolicy.markAsked(bundleID)
             let appName = NSRunningApplication(processIdentifier: window.ownerPID)?.localizedName ?? bundleID
-            self.failedTilePrompt.show(windowID: id, appName: appName, frame: window.frame)
+            hyprLog(.notice, .floating, "failed tile: \(id) \(appName)")
+            self.failedTileNotice.show(.warning, FailedTilePromptPolicy.message(appName: appName, bundleID: bundleID))
         }
-    }
-
-    func showWindowRules(for id: CGWindowID) {
-        guard isRunning, let info = floatingRuleCommands.info(for: id) else { return }
-        let window = stateCache.cachedWindows[id]
-        let icon = window.flatMap { NSRunningApplication(processIdentifier: $0.ownerPID)?.icon }
-        windowRulesOverlay.show(info, ownerPID: window?.ownerPID, over: window?.frame, icon: icon)
     }
 
     @objc private func retileAllRequested() {

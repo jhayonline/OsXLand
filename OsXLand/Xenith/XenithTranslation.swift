@@ -265,7 +265,7 @@ enum XenithTranslation {
                 "ToggleSplit": .toggleSplit, "Maximize": .toggleMaximize, "Close": .closeWindow,
                 "FocusFloating": .focusFloating, "FocusMenuBar": .focusMenuBar, "Scratchpad": .toggleScratchpad,
                 "MoveToScratchpad": .moveToScratchpad, "ShowKeybinds": .showKeybinds,
-                "Overview": .showWorkspaceOverview, "WindowRules": .showWindowRules, "PauseTiling": .toggleTiling,
+                "Overview": .showWorkspaceOverview, "PauseTiling": .toggleTiling,
                 "SaveLayout": .saveLayout, "RestoreLayout": .restoreLayout, "RetileAll": .retileAll,
             ]
             return plain[name].map { .success($0) } ?? .failure(ActionProblem("unknown action \(name)"))
