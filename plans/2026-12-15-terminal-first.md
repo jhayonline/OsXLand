@@ -6,7 +6,11 @@ OsXLand drops its menu bar item, Settings window and onboarding screens and is
 driven the way Hyprland is: a config file and a command-line tool. Decisions
 made with the owner:
 
-- Config language: **Lua**, in `~/.config/osxland/osxland.lua`.
+- Config language: **Xenith**, the owner's own language
+  (`~/software/personal/rs/xenith`). OsXLand depends on it on purpose; it is
+  Xenith's flagship user. Lua was the first pick and was dropped. What
+  OsXLand needs from the language is in `OSXLAND.md` in the Xenith repo,
+  which the Xenith session works through.
 - The **notch stays**, configured from the file. It also shows config errors.
 - First run: **no setup screens**. A terminal message, plus the one
   System Settings step macOS requires (Accessibility).
@@ -37,46 +41,42 @@ A command-line tool, like `hyprctl`, talking to the running app.
 - Tests: request parsing and the Hyprland-name mapping are pure and tested;
   the socket round trip gets one integration test.
 
-## Phase 2: the Lua config
+## Phase 2: the Xenith config
 
-- Lua 5.4 (MIT) is vendored as C sources and built as a static library
-  target from `project.yml`. Nothing to install.
-- The file runs in a Lua state with only `string`, `table`, `math`, `utf8` and
-  `os.getenv`: no `io`, no `os.execute`, no loading native code. `require`
-  works for other files under `~/.config/osxland/`.
-- Sketch of the API, final names settled while building it:
+Xenith is compiled (Cranelift, linked with the system `cc`) and has no
+interpreter, so the config is a small Xenith program, as xmonad's is a
+Haskell one.
 
-  ```lua
-  osxland.config {
-    super = "capslock",
-    general = { gaps_in = 8, gaps_out = 8, focus_follows_mouse = true },
-    decoration = { rounding = 10, border_color = "#00d5ff", dim_inactive = 0.2 },
-    notch = { enabled = true, open_on_hover = true, screenshots = true },
-  }
-
-  osxland.bind("SUPER", "H", "movefocus", "l")
-  osxland.bind("SUPER SHIFT", "H", "swapwindow", "l")
-  for i = 1, 9 do
-    osxland.bind("SUPER", tostring(i), "workspace", i)
-    osxland.bind("SUPER SHIFT", tostring(i), "movetoworkspace", i)
-  end
-
-  osxland.rule({ app = "com.apple.finder" }, { float = true })
-  osxland.workspace(3, { name = "chat", monitor = "DELL U2720Q" })
-  osxland.exec_once("open -a Ghostty")
-  ```
-
-- Saving the file reloads it live. A bad file never applies: the last good
-  config stays, the notch shows the error in red with the file and line, and
-  `osxlandctl reload` prints it.
-- The Lua file becomes the single source of settings. `config.json` stops
-  being written; `osxlandctl config export` writes a commented `osxland.lua`
+- `~/.config/osxland/` is a Xenith project (`xenith.toml`, `src/main.xen`).
+- On save, OsXLand runs `xenith build` there, runs the program, and reads the
+  one JSON document it prints to stdout: the whole config, with a
+  `"schema": 1` field. That JSON is the only contract with Xenith; OsXLand
+  never links Xenith or reads Xenith source.
+- OsXLand ships a Xenith module `osxland` (`grab { bind, config, rule, emit }
+  from "osxland"`) that builds the JSON, so configs never write it by hand.
+  It lives in this repo and is installed to
+  `~/Library/Application Support/OsXLand/xenith/osxland/`.
+- A failed build never applies: the last good config stays, and Xenith's
+  diagnostic (file, line, message, help) shows in the notch and in
+  `osxlandctl reload`.
+- Measured 2026-12-15 with xenith 0.1.0: the first ever build took about 3 s,
+  a rebuild after an edit 0.17 s. Live reload is fine.
+- Xenith must be installed (`brew install xenith`, which the cask depends on)
+  and so must Xcode Command Line Tools, for `cc`. `osxlandctl status` checks
+  both.
+- The Xenith features this needs, in priority order, are in the Xenith repo's
+  `OSXLAND.md`. The blocking ones: importing a library module from outside
+  the project (with analyzer support), JSON diagnostics, interpolating any
+  expression, integer literals that take their type from context, and
+  struct field defaults. Read its checklist before starting this phase.
+- The JSON schema becomes the single source of settings. `config.json` stops
+  being written; `osxlandctl config export` writes a commented `main.xen`
   from today's settings once, so nothing is lost. Per-Mac display settings
-  (`monitor-config.json`) move into `osxland.monitor { … }` blocks keyed by
-  display name.
-- The first launch with no `osxland.lua` writes a commented starter file.
-- `docs/config.md` becomes the reference for every option, like the Hyprland
-  wiki.
+  (`monitor-config.json`) move into the config, keyed by display name,
+  with `OSXLAND_HOSTNAME` for per-Mac branches.
+- The first launch with no config writes a commented starter project.
+- `docs/config.md` documents the schema and the `osxland` module, like the
+  Hyprland wiki.
 
 ## Phase 3: remove the UI
 
