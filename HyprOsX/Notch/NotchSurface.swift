@@ -36,7 +36,35 @@ final class NotchPanel: NSPanel {
 }
 
 private final class NotchHostingView: NSHostingView<NotchView> {
+    /// The pointer moved or left while over the panel. While the panel takes
+    /// mouse events, moves over it reach HyprOsX instead of the global
+    /// monitor, so without this a pointer leaving the shape for the panel's
+    /// empty corners would never be seen leaving.
+    var onPointerMove: () -> Void = {}
+    private var tracking: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        // activeAlways: the panel is never key, and still has to hear moves
+        let area = NSTrackingArea(rect: bounds,
+                                  options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        onPointerMove()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onPointerMove()
+    }
 }
 
 final class NotchSurface {
@@ -58,7 +86,9 @@ final class NotchSurface {
             // workspace shows in it at once
             self?.refreshPresentation()
         }
-        panel.contentView = NotchHostingView(rootView: NotchView(model: model))
+        let host = NotchHostingView(rootView: NotchView(model: model))
+        panel.contentView = host
+        host.onPointerMove = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
     }
 
     var geometry: NotchGeometry { model.layout.geometry }
@@ -104,6 +134,7 @@ final class NotchSurface {
         let inside = model.content != nil && model.layout.hitFrame(model.presentation).contains(point)
         guard inside != pointerInside else { return }
         pointerInside = inside
+        hyprLog(.debug, .notch, "pointer \(inside ? "entered" : "left") notch on display \(displayID)")
         // take clicks only over the shape, so the menu bar and windows
         // under the panel's empty corners keep working
         panel.ignoresMouseEvents = !inside
