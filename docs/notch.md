@@ -33,6 +33,8 @@ All in `OsXLand/Notch/`.
 - `NotchDropView.swift`: the AirDrop drop target.
 - `NotchAirDrop.swift`: hands files to the AirDrop share sheet and reads file
   URLs off a drag pasteboard.
+- `AirDropReceiveWatcher.swift`: finds files received by AirDrop in Downloads.
+  The quarantine and freshness checks are pure and tested.
 - `ScreenshotWatcher.swift`: finds new screenshots, loads them, and carries
   out the card's actions. The folder scan and save-folder lookup are pure and
   tested.
@@ -77,20 +79,31 @@ All in `OsXLand/Notch/`.
 - Drag files from any app to the notch and it opens into a drop target. Drop
   them and the AirDrop sheet opens with those files. Move away and it closes,
   back to a screenshot card if one was up.
-- `NotchController` notices a file drag without hooking any app: on mouse down
-  it notes the drag pasteboard's `changeCount`, and while the button is held a
-  new count with file URLs on it means a file drag started. Only file URLs
-  count, so text, images from a browser and file promises (Photos, Mail) don't
-  open it. A drag that starts on the notch (a screenshot pulled out) is
-  ignored. The drag ends on mouse up, or on a move with no button held.
-- The drop zone is the open drop shape, or the compact notch while closed, so
-  a drag reaching the housing opens it. The panel takes mouse events only
-  while the drag is over it, then `NotchHostingView` accepts `.fileURL`.
+- macOS doesn't deliver mouse events to other apps' monitors during a drag, so
+  the notch can't watch for one. Instead a small panel (the catcher) sits
+  under the notch panel exactly over the housing, black on a hardware notch
+  and almost clear over a pill. It takes mouse events, so it is a drag
+  destination, and forwards hover through its own tracking area. A drag of
+  file URLs from another app (`draggingSource == nil`) entering it opens the
+  drop target. Text, images from a browser and file promises (Photos, Mail)
+  don't open it, and nor does a screenshot pulled out of the notch.
+- While the target is open the notch panel takes mouse events and accepts
+  `.fileURL` too, and a 30 Hz timer reads the pointer and button: it closes
+  when the pointer leaves the drop shape, or 0.5 s after the button is up
+  with no drop (the grace lets a drop land first).
 - The AirDrop sheet needs OsXLand in front, so `NotchAirDrop` activates it and
   gives focus back to the app that was in front when the sheet closes. With
   Wi-Fi or Bluetooth off the service refuses: a beep and a log line.
-- `notch: { airdrop: false }` in the config turns off both the button and the
-  drop target.
+- Files received by AirDrop get the screenshot card, titled with the file's
+  name and with Open in place of Edit. macOS saves them to Downloads with a
+  `com.apple.quarantine` value whose agent field is `sharingd`; the watcher
+  takes such a file when its date added (not its creation date, which keeps
+  the sender's) is under 60 s old, waits until its size stops changing, and
+  shows it. Non-images get a Quick Look thumbnail, or the file's icon. The
+  macOS Accept prompt and "AirDrop Complete" banner can't be replaced and
+  still show. Watching Downloads makes macOS ask once for access to it.
+- `notch: { airdrop: false }` in the config turns off the button, the drop
+  target and the received card.
 
 ## Window rules
 
@@ -115,7 +128,8 @@ All in `OsXLand/Notch/`.
   since `statusBar + 1` can sit below a fullscreen Space. SkyLight would fix
   that if it matters.
 - No media, HUDs or other activities yet besides screenshots and AirDrop.
-- AirDrop (the button and dropping files) is not yet checked live.
+- AirDrop: sending from the notch was seen working (2026-12-15). The received
+  card was checked with tagged test files, not a real transfer.
 - The screenshot card shows live on a notched MacBook (checked 2026-12-15).
   Dragging the thumbnail into another app works too. Copy, Edit, Show and
   Delete are not confirmed yet.
