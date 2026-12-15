@@ -13,7 +13,7 @@ follows from the code, but nobody has seen it happen.
 
 ## Verdict
 
-HyprOsX does not need a rewrite. Its large files are not its main problem.
+OsXLand does not need a rewrite. Its large files are not its main problem.
 
 `TilingEngine.swift` (3778 lines) is big mostly because macOS window behavior is
 hard. Its rules hold: nothing outside `Tiling/` mutates a tree. Its tests use
@@ -249,7 +249,7 @@ Common checks for every step:
 
 ```bash
 git diff --check
-plutil -lint HyprOsX.xcodeproj/project.pbxproj
+plutil -lint OsXLand.xcodeproj/project.pbxproj
 for s in scripts/*.sh; do bash -n "$s"; done
 bash scripts/test-release-pipeline.sh
 ./scripts/test-isolated.sh --debug-variant    # nonzero Executed N, 0 failures
@@ -312,7 +312,7 @@ Things this phase found:
 | Step | Change | Why |
 |---|---|---|
 | 2.1 | Table test of all 24 `Action` wire keys, encode and decode | `toggleScratchpad`, `moveToScratchpad`, `resizeDirection`, `toggleTiling`, `showWorkspaceOverview` have no literal assertion. A rename would still round-trip, against a hard rule |
-| 2.2 | Fix the harness trap: delete `home/Library/Application Support/HyprOsX` and `home/Library/Mobile Documents` before xctest, and set the iCloud flag false for the whole xctest process. `UserConfig.shared` and other suites also inherit it | "Isolated" tests read the hub's real prefs and inherit `iCloudSyncEnabled = 1`. So the isolated `config.json` is a symlink, and `restore` deletes only the link. Confirmed on this worktree after a full run |
+| 2.2 | Fix the harness trap: delete `home/Library/Application Support/OsXLand` and `home/Library/Mobile Documents` before xctest, and set the iCloud flag false for the whole xctest process. `UserConfig.shared` and other suites also inherit it | "Isolated" tests read the hub's real prefs and inherit `iCloudSyncEnabled = 1`. So the isolated `config.json` is a symlink, and `restore` deletes only the link. Confirmed on this worktree after a full run |
 | 2.3 | `release.sh` fails on `Executed 0 tests`, and checks that the What's New test name matches the new version | Today it passes on zero tests, and bumping a version with old notes passes the gate |
 | 2.4 | Pin `resetToDefaults` end state and direct `subtract` tests | Cover steps 3.5 and 4.4 |
 | 2.5 | Characterization tests, each with a pure extraction in the same commit, following the existing static pattern: settle decisions, action gates and scratchpad table, `currentFocusedWindow` order, `isSelectableInCurrentContext`, dock affordance | The next phases depend on them |
@@ -347,7 +347,7 @@ Status on 2026-11-02: done, with these limits. None of it is checked live yet.
 ### Phase 4: make config safe (**Fix**)
 
 Do this before larger moves, since it is the only area that can lose user data.
-Back up `~/Library/Application Support/HyprOsX/` before each live test.
+Back up `~/Library/Application Support/OsXLand/` before each live test.
 
 | Step | Change | Check |
 |---|---|---|
@@ -443,16 +443,16 @@ the queue is empty.
 real input on test windows: all of phase 5's checks again, a real refused drop, Hypr+F and back
 (windows not taller than the screen), and a menu surviving a bare Hypr press all pass. The first drag
 of a just-floated window came up about 75 pt short horizontally in three runs; later drags were
-within 5 pt, and HyprOsX wrote no frame. Not known whether real input does this. Only `WindowManager.swift` stays
+within 5 pt, and OsXLand wrote no frame. Not known whether real input does this. Only `WindowManager.swift` stays
 at the top of `Core/`. The SkyLight declarations lost `private` when they moved to `PrivateAPI/`.
 
 Second live run at `c40f478`, 2026-11-02. iCloud: edits on the hub reached the laptop in about 10
 seconds through a real atomic replace, the watcher re-armed each time, including once when the file
 was missing at the first re-arm, the link stayed intact, and nothing was written back. `brctl evict`
-refuses while HyprOsX runs, because the watcher holds the file open. A virtual display (private
+refuses while OsXLand runs, because the watcher holds the file open. A virtual display (private
 `CGVirtualDisplay`) gave a real plug and unplug: workspaces moved over and back, no window was lost,
 and the built-in layout restored in place. A cross-monitor drop with no room was refused and restored
-with the red shake. The "short first drag" was the window stopping at x=0, not a HyprOsX write.
+with the red shake. The "short first drag" was the window stopping at x=0, not a OsXLand write.
 
 Third live run at `c40f478`, 2026-11-03, docked on two real displays, with a portrait one left of
 primary. Passed: cross-monitor drops both ways with the preview, keybind move to a monitor, a floater

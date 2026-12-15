@@ -7,15 +7,15 @@ Plan for branch `fix/layout-fit-authority`. Written at `67cf0c6` (v0.30.0-beta.4
 the code, but nobody has seen it happen. "Reviewer note" marks a place where this plan keeps
 the binding design but thinks part of it is wrong, with the reason.
 
-Abbreviations: `TE` = `HyprOsX/Tiling/TilingEngine.swift`, `WM` = `HyprOsX/Core/WindowManager.swift`,
-`WO` = `HyprOsX/Core/Workspace/WorkspaceOrchestrator.swift`,
-`FWC` = `HyprOsX/Core/Focus/FloatingWindowController.swift`,
-`AD` = `HyprOsX/Core/Orchestration/ActionDispatcher.swift`,
-`AR` = `HyprOsX/Core/Orchestration/AdmissionRecovery.swift`,
-`TDT` = `HyprOsX/Tiling/TiledDragTransaction.swift`,
-`FRP` = `HyprOsX/Tiling/FrameReadbackPoller.swift`,
-`LR` = `HyprOsX/Core/Workspace/LayoutRestorer.swift`,
-`LSS` = `HyprOsX/Persistence/LayoutSnapshotStore.swift`.
+Abbreviations: `TE` = `OsXLand/Tiling/TilingEngine.swift`, `WM` = `OsXLand/Core/WindowManager.swift`,
+`WO` = `OsXLand/Core/Workspace/WorkspaceOrchestrator.swift`,
+`FWC` = `OsXLand/Core/Focus/FloatingWindowController.swift`,
+`AD` = `OsXLand/Core/Orchestration/ActionDispatcher.swift`,
+`AR` = `OsXLand/Core/Orchestration/AdmissionRecovery.swift`,
+`TDT` = `OsXLand/Tiling/TiledDragTransaction.swift`,
+`FRP` = `OsXLand/Tiling/FrameReadbackPoller.swift`,
+`LR` = `OsXLand/Core/Workspace/LayoutRestorer.swift`,
+`LSS` = `OsXLand/Persistence/LayoutSnapshotStore.swift`.
 
 ---
 
@@ -180,7 +180,7 @@ Verified as stated (sample): `TE:125-128`, `AR:291-292`, `TE:1581-1593`, `TE:332
 
 ### 3.1 `LayoutFit` API
 
-New file `HyprOsX/Tiling/LayoutFit.swift`. Pure: no AX, no engine state, no logging. It never
+New file `OsXLand/Tiling/LayoutFit.swift`. Pure: no AX, no engine state, no logging. It never
 mutates the tree it is given. It works on a clone, made lazily, only when it has to change
 something.
 
@@ -710,7 +710,7 @@ For 15:28:06 it would have read:
 - After each phase: the full verify block, then a fresh Opus review of the diff (given the code,
   not this plan's conclusion). Fix what it finds before the commit.
 - A new source or test file needs `xcodegen generate`. Never hand-edit `project.pbxproj`. Compare
-  `git diff --stat HyprOsX.xcodeproj` with the files you added.
+  `git diff --stat OsXLand.xcodeproj` with the files you added.
 - Commit subjects are plain past or present tense. No session or transcript links anywhere.
 - Record the suite total (tests, skipped, failures) at 67cf0c6 before P1. Each commit body gives
   the new total, and lists every existing assertion it changed and why.
@@ -721,14 +721,14 @@ For 15:28:06 it would have read:
 ```bash
 git diff --check
 xcodegen generate            # only when files were added or removed
-plutil -lint HyprOsX.xcodeproj/project.pbxproj
+plutil -lint OsXLand.xcodeproj/project.pbxproj
 for s in scripts/*.sh; do bash -n "$s"; done
 bash scripts/test-release-pipeline.sh
 ./scripts/test-isolated.sh --debug-variant                 # full suite
 ./scripts/test-isolated.sh --debug-variant <BareClassName> # each new or changed class
 ```
 
-A class argument must be a bare class name. A `HyprOsXTests/` prefix runs 0 tests and exits 0, so
+A class argument must be a bare class name. A `OsXLandTests/` prefix runs 0 tests and exits 0, so
 check that `Executed N tests` is nonzero. `swiftlint` is not installed; do not claim a lint pass.
 Tests do not prove window behavior. Each commit body says whether the change was checked live.
 
@@ -742,9 +742,9 @@ Tests do not prove window behavior. Each commit body says whether the change was
 ### P1: snapshot key fix (D5)
 
 - **Goal:** no save, restore or handoff under a key with an unnamed display. Clean old keys once.
-- **Files:** `HyprOsX/Persistence/LayoutSnapshotStore.swift`, `HyprOsX/Core/WindowManager.swift`
-  (the seven call sites), `HyprOsX/Persistence/RelaunchHandoff.swift`,
-  `HyprOsXTests/LayoutSnapshotStoreTests.swift`, `HyprOsXTests/RelaunchHandoffTests.swift`.
+- **Files:** `OsXLand/Persistence/LayoutSnapshotStore.swift`, `OsXLand/Core/WindowManager.swift`
+  (the seven call sites), `OsXLand/Persistence/RelaunchHandoff.swift`,
+  `OsXLandTests/LayoutSnapshotStoreTests.swift`, `OsXLandTests/RelaunchHandoffTests.swift`.
 - **Tests first** (`LayoutSnapshotStoreTests`, temp `fileURL`; `SyntheticScreen` subclass with
   `localizedName` `""` and `"  "`):
   - `testAnEmptyNameMakesTheKeyUnnamed` (single screen, `:1920x1080`, `"  :1920x1080"`)
@@ -769,9 +769,9 @@ Tests do not prove window behavior. Each commit body says whether the change was
 
 - **Goal:** a `.notice` line whenever a floor is recorded from a readback equal to the window's
   size before the write.
-- **Files:** `HyprOsX/Tiling/FrameReadbackPoller.swift`, `HyprOsX/Tiling/TilingEngine.swift`
-  (`reconcile`, new `logFloorFromUnchangedSize`), `HyprOsXTests/FrameReadbackPollerTests.swift`,
-  `HyprOsXTests/TilingEngineVerifiedLayoutTests.swift`.
+- **Files:** `OsXLand/Tiling/FrameReadbackPoller.swift`, `OsXLand/Tiling/TilingEngine.swift`
+  (`reconcile`, new `logFloorFromUnchangedSize`), `OsXLandTests/FrameReadbackPollerTests.swift`,
+  `OsXLandTests/TilingEngineVerifiedLayoutTests.swift`.
 - **Tests first:**
   - `FrameReadbackPollerTests.testObservationCarriesThePreWriteSize`: anchored on
     `testAPositionFirstRefusalIsMarkedSoItNeverBecomesTheAppsHint` (`:139-151`), the `Ghostty` fake
@@ -787,7 +787,7 @@ Tests do not prove window behavior. Each commit body says whether the change was
     behavior, so P8 can change it on purpose.
 - **Docs:** `docs/debugging.md` "Declared size limits from WindowServer" (`:582-627`): add the line
   next to `declared vs enforced`, and one sentence beside the position-first note (`:318-326`). Add
-  the `HyprOsXFrameWriteTrace` pairing from "Frame write tracing" (`:173`).
+  the `OsXLandFrameWriteTrace` pairing from "Frame write tracing" (`:173`).
 - **Exit:** suite green; no behavior change (no existing assertion changes).
 
 ### L1: live, on the hub, before any fit code
@@ -803,7 +803,7 @@ commit body. L1b's result decides P8: cause confirmed, or "no repro", which mean
 ### P2: `LayoutFit`, pure, no wiring
 
 - **Goal:** the type in 3.1-3.5 with exhaustive unit tests. Nothing calls it yet.
-- **Files:** new `HyprOsX/Tiling/LayoutFit.swift`; new `HyprOsXTests/LayoutFitTests.swift`;
+- **Files:** new `OsXLand/Tiling/LayoutFit.swift`; new `OsXLandTests/LayoutFitTests.swift`;
   `xcodegen generate`.
 - **Tests first** (`LayoutFitTests`; plain `BSPTree`s of `makeWindow` windows, no engine, no
   screens; floors given by a dictionary closure):
@@ -1044,7 +1044,7 @@ commit body. L1b's result decides P8: cause confirmed, or "no repro", which mean
   `keepingPreShape` is a test seam; `NewcomerRefusal` remains for the startup path. Two last fixes
   (a cross-screen swap drop routed by the tree that holds it; the maximize end leaving out drops)
   have no test that reaches them.
-- **Start from** the first P3 diff, kept at `~/Scratch/hyprosx-layout-fit/p3-full/`.
+- **Start from** the first P3 diff, kept at `~/Scratch/osxland-layout-fit/p3-full/`.
 - **Tests:** the visible retest that refuses (rollback, shake, no overlap); the parked-tenant case (no
   tenant written on screen); a refused rollback reaching the no-fit outcome; an accepted retest
   clearing the stale floor for the next press.
@@ -1103,36 +1103,36 @@ The hub is `zacharys-mac-mini`: macOS 15, one display, 1920x1080, usable `0,25,1
 `Built-in Display` (from `hmt screens`), so the key is `Built-in Display:1920x1080`. Check it again
 with `hmt screens` before writing the snapshot.
 
-Tools: `~/Scratch/hyprosx-macbook-tests/bin/hmt` and `HMTest.app` (built by `build-tools.sh`).
+Tools: `~/Scratch/osxland-macbook-tests/bin/hmt` and `HMTest.app` (built by `build-tools.sh`).
 `hmt app <pid> open <title> <w> <h> <minW> <minH>` opens a resizable window with that
 `contentMinSize`. `hmt wins <pid>` reads frames. The harness scripts in
-`~/Scratch/hyprosx-min-hint-live/` (`lib.sh`, `backup.sh`, `cleanup.sh`, `hold-lock.py`) are the
+`~/Scratch/osxland-min-hint-live/` (`lib.sh`, `backup.sh`, `cleanup.sh`, `hold-lock.py`) are the
 newest template.
 
 ### Safety recipe (every live run)
 
-1. **Lock.** `mkdir ~/Scratch/hyprosx-hub-lock || exit 1`, then write an owner file with the branch
+1. **Lock.** `mkdir ~/Scratch/osxland-hub-lock || exit 1`, then write an owner file with the branch
    and time. If `mkdir` fails, someone else holds it: wait and retry. Never remove a lock you did
    not take. Never chain the lock with `;`.
-2. **Back up.** `tar` the real `~/Library/Application Support/HyprOsX/`. Save
-   `hidutil property --get UserKeyMapping`. `defaults export com.jhayonline.HyprOsX.debug` and
-   `com.jhayonline.HyprOsX` to files (note if one is missing). Copy the iCloud `config.json` and its
+2. **Back up.** `tar` the real `~/Library/Application Support/OsXLand/`. Save
+   `hidutil property --get UserKeyMapping`. `defaults export com.jhayonline.OsXLand.debug` and
+   `com.jhayonline.OsXLand` to files (note if one is missing). Copy the iCloud `config.json` and its
    mtime. `winsnap save`.
-3. **Scratch home `H`.** Create `$H/Library/Application Support/HyprOsX`,
-   `$H/Library/Mobile Documents/com~apple~CloudDocs/HyprOsX`, `$H/Library/Logs/HyprOsX`. Copy
+3. **Scratch home `H`.** Create `$H/Library/Application Support/OsXLand`,
+   `$H/Library/Mobile Documents/com~apple~CloudDocs/OsXLand`, `$H/Library/Logs/OsXLand`. Copy
    `config.json` to both config spots. Edit it: `windowRules = []`, and `excludedBundleIDs` plus every
    running foreground bundle except `com.jhayonline.hmtest`.
-4. **External control.** Copy `monitor-config.json` into `$H/Library/Application Support/HyprOsX/` with
+4. **External control.** Copy `monitor-config.json` into `$H/Library/Application Support/OsXLand/` with
    `"externalControlEnabled": true`. Without it every link is ignored.
-5. **Instance lock holder.** `python3 hold-lock.py "$HOME/Library/Application Support/HyprOsX/instance.lock" &`,
+5. **Instance lock holder.** `python3 hold-lock.py "$HOME/Library/Application Support/OsXLand/instance.lock" &`,
    so a stray real-home copy started by a link quits.
-6. **One HyprOsX at a time.** `pgrep -xl "HyprOsX Debug"; pgrep -xl HyprOsX` must be empty before
+6. **One OsXLand at a time.** `pgrep -xl "OsXLand Debug"; pgrep -xl OsXLand` must be empty before
    launch.
-7. **Launch.** `CFFIXED_USER_HOME=$H nohup "$APP/Contents/MacOS/HyprOsX Debug" >> out/stdout.log 2>&1 &`.
-   Wait for `first poll` in `$H/Library/Logs/HyprOsX/com.jhayonline.HyprOsX.debug.log`.
-8. **Drive by links only.** `open -g -a "$APP" "hyprosx://action/<name>"`. Use ws4 and ws5. Never
+7. **Launch.** `CFFIXED_USER_HOME=$H nohup "$APP/Contents/MacOS/OsXLand Debug" >> out/stdout.log 2>&1 &`.
+   Wait for `first poll` in `$H/Library/Logs/OsXLand/com.jhayonline.OsXLand.debug.log`.
+8. **Drive by links only.** `open -g -a "$APP" "osxland://action/<name>"`. Use ws4 and ws5. Never
    switch to ws1 before quitting: it focuses Messages.
-9. **Quit.** `open -a Finder` first. Quit test apps. `kill -TERM <exact HyprOsX pid>`. Never
+9. **Quit.** `open -a Finder` first. Quit test apps. `kill -TERM <exact OsXLand pid>`. Never
    `kill -9`. Kill the lock holder.
 10. **Restore and verify.** Import both defaults domains. `winsnap restore`. `diff -r` the real App
     Support against the backup. Compare the iCloud `config.json`. `hidutil property --get UserKeyMapping`
@@ -1141,14 +1141,14 @@ newest template.
 ### Builds
 
 - **67cf0c6 build** for L1a: `scripts/build-debug.sh` on a clean checkout of 67cf0c6 (this
-  worktree before P1). Copy `HyprOsX Debug.app` into `~/Scratch/hyprosx-layout-fit/67cf0c6/`.
+  worktree before P1). Copy `OsXLand Debug.app` into `~/Scratch/osxland-layout-fit/67cf0c6/`.
 - **P1b build** for L1b, **P7 build** for L2: the same way, into their own folders.
-- Per-run output (logs, `hmt wins` dumps) stays in `~/Scratch/hyprosx-layout-fit/runs/<date>-<item>/`.
+- Per-run output (logs, `hmt wins` dumps) stays in `~/Scratch/osxland-layout-fit/runs/<date>-<item>/`.
   Nothing from a run goes into the repo.
 
 ### L1a: the overlap on 67cf0c6
 
-1. Before launch, write `$H/Library/Application Support/HyprOsX/layout-snapshots.json`. It is loaded
+1. Before launch, write `$H/Library/Application Support/OsXLand/layout-snapshots.json`. It is loaded
    once at init (`LSS:181-184`).
 
    ```json
@@ -1197,7 +1197,7 @@ newest template.
   After a move out of the hide-corner sliver it either puts its old size back (revert, H2) or applies
   the new size late (defer, H1). It must not use a temporary `minSize`, which would show in the
   declared limits.
-- Steps: harness as above, plus `defaults write com.jhayonline.HyprOsX.debug HyprOsXFrameWriteTrace -bool YES`
+- Steps: harness as above, plus `defaults write com.jhayonline.OsXLand.debug OsXLandFrameWriteTrace -bool YES`
   (export before, import after). Open two `SizeHold` windows on ws4, stacked. `switchWorkspace?n=5`. Make
   the next reveal narrower: `restoreLayout` with a side-by-side snapshot, or move a third window to
   ws4. `switchWorkspace?n=4`.
@@ -1324,7 +1324,7 @@ A revert that removes or adds a file needs `xcodegen generate` in the same commi
 
 | # | Question | Default in this plan |
 |---|---|---|
-| Q1 | Retile All (Hypr+R): automatic or user policy? It is a key press, but its pass is a retile of every visible workspace. Automatic can float a window | **Provisional, pending Zach:** automatic. Retile All is the user asking HyprOsX to fix the layout, so a refusal with a shake would leave him stuck |
+| Q1 | Retile All (Hypr+R): automatic or user policy? It is a key press, but its pass is a retile of every visible workspace. Automatic can float a window | **Provisional, pending Zach:** automatic. Retile All is the user asking OsXLand to fix the layout, so a refusal with a shake would leave him stuck |
 | Q2 | Seeded floors only steer, and only when something must move. Is that the meaning of "rank otherwise-fitting shapes and ratios"? | **Provisional, pending Zach:** yes, as in 3.2. Seeded guesses stay advisory, as today |
 | Q3 | Should a move's user policy allow automatic axis flips in the destination (ladder step 2), which rearranges tiles the user did not touch? | **Provisional, pending Zach:** yes, steps 1-2. Moves keep the user-action rule: never a user pin, never a float, else refuse with a shake |
 | Q4 | Arrival order: drop newcomers before dropping user pins or rebuilding incumbents? | Decided by the coordinator: yes (3.6) |

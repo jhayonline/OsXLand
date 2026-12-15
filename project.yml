@@ -1,4 +1,4 @@
-name: HyprOsX
+name: OsXLand
 options:
   bundleIdPrefix: com.jhayonline
   deploymentTarget:
@@ -13,38 +13,38 @@ packages:
 
 settings:
   base:
-    SWIFT_OBJC_BRIDGING_HEADER: HyprOsX/PrivateAPI/HyprOsX-Bridging-Header.h
+    SWIFT_OBJC_BRIDGING_HEADER: OsXLand/PrivateAPI/OsXLand-Bridging-Header.h
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     SWIFT_VERSION: "5.9"
 
 schemes:
-  HyprOsX:
+  OsXLand:
     build:
       targets:
-        HyprOsX: all
-        HyprOsXTests: [test]
+        OsXLand: all
+        OsXLandTests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - HyprOsXTests
-  HyprOsX Debug:
+        - OsXLandTests
+  OsXLand Debug:
     build:
       targets:
-        HyprOsX Debug: all
+        OsXLand Debug: all
     run:
       config: Debug
 
 targets:
-  HyprOsX:
+  OsXLand:
     type: application
     platform: macOS
     sources:
-      - HyprOsX
+      - OsXLand
     dependencies:
       - package: Sparkle
-      - target: HyprOsX Practice
+      - target: OsXLand Practice
         embed: true
         codeSign: true
         copy:
@@ -52,27 +52,27 @@ targets:
           subpath: Contents/Helpers
     settings:
       base:
-        INFOPLIST_FILE: HyprOsX/Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.HyprOsX
+        INFOPLIST_FILE: OsXLand/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.OsXLand
         MARKETING_VERSION: "0.30.1"
         CURRENT_PROJECT_VERSION: "300199"
         CODE_SIGN_IDENTITY: "Apple Development"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
-        CODE_SIGN_ENTITLEMENTS: HyprOsX/HyprOsX.entitlements
+        CODE_SIGN_ENTITLEMENTS: OsXLand/OsXLand.entitlements
         ENABLE_HARDENED_RUNTIME: false
         OTHER_LDFLAGS:
           - "-F/System/Library/PrivateFrameworks"
           - "-framework"
           - "SkyLight"
 
-  HyprOsX Debug:
+  OsXLand Debug:
     type: application
     platform: macOS
     sources:
-      - HyprOsX
+      - OsXLand
     dependencies:
-      - target: HyprOsX Practice
+      - target: OsXLand Practice
         embed: true
         codeSign: true
         copy:
@@ -80,18 +80,18 @@ targets:
           subpath: Contents/Helpers
     settings:
       base:
-        INFOPLIST_FILE: HyprOsX/Info.plist
-        PRODUCT_NAME: HyprOsX Debug
-        PRODUCT_MODULE_NAME: HyprOsX
-        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.HyprOsX.debug
+        INFOPLIST_FILE: OsXLand/Info.plist
+        PRODUCT_NAME: OsXLand Debug
+        PRODUCT_MODULE_NAME: OsXLand
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.OsXLand.debug
         MARKETING_VERSION: "0.30.1"
         CURRENT_PROJECT_VERSION: "82.1"
-        HYPROSX_SOURCE_REVISION: unknown
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG HYPROSX_DEBUG_VARIANT"
+        OSXLAND_SOURCE_REVISION: unknown
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG OSXLAND_DEBUG_VARIANT"
         CODE_SIGN_IDENTITY: "Developer ID Application"
         CODE_SIGN_STYLE: Manual
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
-        CODE_SIGN_ENTITLEMENTS: HyprOsX/HyprOsX-Release.entitlements
+        CODE_SIGN_ENTITLEMENTS: OsXLand/OsXLand-Release.entitlements
         ENABLE_HARDENED_RUNTIME: true
         OTHER_LDFLAGS:
           - "-F/System/Library/PrivateFrameworks"
@@ -99,17 +99,17 @@ targets:
           - "SkyLight"
 
   # the tutorial's practice windows, embedded in Contents/Helpers
-  HyprOsX Practice:
+  OsXLand Practice:
     type: application
     platform: macOS
     sources:
-      - HyprOsXPractice
+      - OsXLandPractice
     settings:
       base:
-        PRODUCT_NAME: HyprOsX Practice
-        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.HyprOsX.practice
+        PRODUCT_NAME: OsXLand Practice
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.OsXLand.practice
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: HyprOsX Practice
+        INFOPLIST_KEY_CFBundleDisplayName: OsXLand Practice
         INFOPLIST_KEY_NSPrincipalClass: NSApplication
         MARKETING_VERSION: "0.30.1"
         CURRENT_PROJECT_VERSION: "1"
@@ -120,18 +120,18 @@ targets:
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
         ENABLE_HARDENED_RUNTIME: false
 
-  HyprOsXTests:
+  OsXLandTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - HyprOsXTests
+      - OsXLandTests
     dependencies:
-      - target: HyprOsX
+      - target: OsXLand
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.HyprOsXTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.OsXLandTests
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_ALLOWED: "YES"
         ENABLE_HARDENED_RUNTIME: false
-        SWIFT_OBJC_BRIDGING_HEADER: HyprOsX/PrivateAPI/HyprOsX-Bridging-Header.h
+        SWIFT_OBJC_BRIDGING_HEADER: OsXLand/PrivateAPI/OsXLand-Bridging-Header.h

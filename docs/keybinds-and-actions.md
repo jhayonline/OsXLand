@@ -235,7 +235,7 @@ cards edit it, one rule per app:
   the pointer (see the initial assignment paragraphs under "Forced
   insertion" in `docs/tiling-algorithm.md`).
   A full pinned workspace spills onward, like any admission. If the pin
-  sent the window somewhere else, HyprOsX switches to that workspace and
+  sent the window somewhere else, OsXLand switches to that workspace and
   focuses the window afterwards, the Hyprland default. With several such
   windows in one pass it follows the focused one.
 - **Reopened windows.** Some apps (Mail, Teams, Mimestream, Slack) reuse a
@@ -333,7 +333,7 @@ that kind of fact (`Models/ScratchpadDefinition.swift`):
   scratchpad with no apps beeps with a HUD. The key ignores autorepeat and
   waits out a display transition. An activation by one of the up
   scratchpad's apps never dismisses it, so a launch does not close the
-  layer. It has no `hyprosx://` link.
+  layer. It has no `osxland://` link.
 - **Hypr+Shift+S** (`ScratchpadSend`) stays a toggle. A window on a
   workspace goes to its app's custom scratchpad, banner "→ <Name>", else to
   main as before (an app pinned to a workspace too). A member on screen in
@@ -383,7 +383,7 @@ those are never managed and already float.
 **Precedence**, highest first: Quick Look previews and windows on a disabled
 monitor (always float, outside rules); the user's own choice for that window
 (below); a window rule, the first that matches in list order; the app's rule;
-HyprOsX's automatic logic (a window whose size AX can't set floats). A hand
+OsXLand's automatic logic (a window whose size AX can't set floats). A hand
 edit that puts an app in `excludedBundleIDs` and gives it an app tile rule
 floats it, as before tile rules existed. Settings never makes that state:
 picking one removes the other.
@@ -407,7 +407,7 @@ user tiled by hand tiled. A window floated by hand goes back to tiling on
 Retile All, as it always did. The choice is forgotten when the window closes
 (fully forgotten, its app quit, or reopened after a verified close).
 
-A tile rule never tiles a window HyprOsX can't resize. At admission it stays
+A tile rule never tiles a window OsXLand can't resize. At admission it stays
 floating with one `.notice` line; from the overlay or the menu it gets the red
 shake and no rule is saved. The same precedence answers at every place that
 asked about Never tile: admission (`WindowDiscoveryService.admitNew`), startup
@@ -435,9 +435,9 @@ Tab switches is/contains. Until then, the title rows say "edit title…". A clic
 on an app row or Forget applies it at once. A click on a title row picks it
 and opens the field, like the arrow keys; a second click on the row (its ↩
 chip included) or Return applies it. Hypr+I again closes it, and so does moving on: a
-click elsewhere, another app coming forward, any other HyprOsX action, or the
+click elsewhere, another app coming forward, any other OsXLand action, or the
 window going away. It is the same glass card, type and key chips as Hypr+K,
-and it never activates HyprOsX: a non-activating key panel takes the keys,
+and it never activates OsXLand: a non-activating key panel takes the keys,
 and closing hands focus back to the window. A new
 rule goes ahead of the app's older ones. Forget removes the rule that decides
 the window: a title rule, the app tile rule, or the app from Never tile. Any
@@ -445,10 +445,10 @@ rule set here for a window also drops the user's hand choice for it: it is the
 newest word. Hypr+I is added for existing configs by `mergeNewDefaults` only
 when the chord is free; no `ConfigMigration` step is involved.
 
-**After a failed tile.** When HyprOsX tried to tile a new window, failed, and
+**After a failed tile.** When OsXLand tried to tile a new window, failed, and
 floated it in place (`AdmissionRecovery`), it offers once per app, a moment
 later: "<App> window couldn't tile. Always float windows like this?" with
-"Choose…" (the overlay on that window) and "Not now". It is HyprOsX's own
+"Choose…" (the overlay on that window) and "Not now". It is OsXLand's own
 panel, takes no focus, needs no notification permission, and hides after
 10 s. Not shown when the window tiled meanwhile, a rule covers it, or the user
 toggled it; not for a window that is simply not resizable. Asked apps are kept
@@ -469,9 +469,9 @@ disabled monitor keep what they have. A window on a hidden workspace changes
 state now and shows it on reveal.
 
 **Windows that hide on close.** Mail and Teams keep a closed window's id and
-show it again on reopen, so HyprOsX sees it return, not arrive. Back after a
+show it again on reopen, so OsXLand sees it return, not arrive. Back after a
 verified close, it gets the current rules like a new window: a rule that
-floats it floats it, a tile rule tiles it when HyprOsX can resize it, and the
+floats it floats it, a tile rule tiles it when OsXLand can resize it, and the
 late-title re-check starts again, so a rule added while it was closed counts.
 With no rule it keeps what it had: one a since-removed float rule floated
 stays floating until Hypr+T or Retile All. A window back from a minimize,
@@ -568,7 +568,7 @@ A case added later is frozen at the key it first shipped with, such as
 `moveToNextEmptyWorkspace`, `moveToWorkspaceAndFollow`, `retileAll` or
 `cycleWindowFocus`.
 
-The `hyprosx://action/<name>` link names (`ExternalCommand.actionNames`,
+The `osxland://action/<name>` link names (`ExternalCommand.actionNames`,
 `docs/external-control.md`) are a second frozen list. They use the Swift
 case names, not these wire keys, and `ExternalCommandTests` pins them.
 
@@ -688,10 +688,10 @@ on the old version, and updates `ConfigMigrationTests` and
 
 Two on-disk files:
 
-- `~/Library/Application Support/HyprOsX/config.json` — main config.
+- `~/Library/Application Support/OsXLand/config.json` — main config.
   Synced via iCloud Drive when the user enables sync (resolves to
-  a symlink into `~/Library/Mobile Documents/com~apple~CloudDocs/HyprOsX/`).
-- `~/Library/Application Support/HyprOsX/monitor-config.json` —
+  a symlink into `~/Library/Mobile Documents/com~apple~CloudDocs/OsXLand/`).
+- `~/Library/Application Support/OsXLand/monitor-config.json` —
   per-machine settings. Local only, never synced.
   `maxSplitsPerMonitor`, `disabledMonitors`,
   `outerPaddingPerMonitor`, `workspaceMonitors` and
@@ -702,12 +702,12 @@ Two on-disk files:
   too, set in Settings → Advanced → Other apps (see [status-bar.md](status-bar.md)).
   So does `externalControlEnabled`, which the same card turns on and off
   (see [external-control.md](external-control.md)).
-  HyprOsX watches this file too and reloads it on change.
+  OsXLand watches this file too and reloads it on change.
 
-A file HyprOsX can't decode is copied to `<name>.unreadable` before a save
+A file OsXLand can't decode is copied to `<name>.unreadable` before a save
 overwrites it. A file that exists but won't open is not overwritten at all: the
 save is skipped until it opens again. `<name>.replaced` holds
-what iCloud set up or a reset replaced, including Keys → Reset keybinds and every section's reset. Reading never touches the file: HyprOsX
+what iCloud set up or a reset replaced, including Keys → Reset keybinds and every section's reset. Reading never touches the file: OsXLand
 runs on defaults until a save would replace it. With iCloud sync on, a launch
 that can't read the linked file holds `config.json` saves instead. A launch can
 also replace a regular local file with the link, keeping it as `<name>.replaced`.
@@ -825,7 +825,7 @@ Show Spotlight search", or "Taken by a macOS shortcut" when the holder has no
 name we trust. The checks run in this order:
 
 1. A key on its own needs Hypr, Control, Option or Command. Bare F-keys pass.
-2. Another HyprOsX bind on the same chord.
+2. Another OsXLand bind on the same chord.
 3. A macOS shortcut that is on. A Hypr chord can't clash unless the Hypr key is
    a real modifier (left Command and so on); then it stands in for that
    modifier.
@@ -835,7 +835,7 @@ bind's chord never blocks, and saved binds are never rewritten.
 
 `Core/Input/SystemShortcuts.swift` reads macOS shortcuts with
 `CopySymbolicHotKeys`, keeping entries that are on and have a key. It reads
-again when a sheet opens and when HyprOsX becomes active. The API gives no
+again when a sheet opens and when OsXLand becomes active. The API gives no
 names, so a chord is named from `com.apple.symbolichotkeys` (shortcuts the user
 moved or turned off) and the `named` table of default chords. Each id in that
 table was checked on macOS 15.8.3 by turning it off and on and watching its
@@ -846,7 +846,7 @@ fixed list adds the app menu chords (Quit, Close Window, Copy, Lock Screen,
 Force Quit and so on).
 
 If `CopySymbolicHotKeys` fails, the read returns nil, the failure is logged
-(`input`, notice), the sheet shows a muted line, and only HyprOsX binds are
+(`input`, notice), the sheet shows a muted line, and only OsXLand binds are
 checked. Another app's global hotkeys (Raycast, Alfred) and the front app's own
 menu shortcuts can't be read; macOS has no API for either.
 
@@ -907,8 +907,8 @@ awkward.
 
 No default bind adds Option or Command on top of Hypr, and Apple
 keyboards have both on each side, so both sides are offered. With a
-left-hand key as Hypr, that key plus any key HyprOsX binds goes to
-HyprOsX instead of the app: ⌘S, ⌘T, ⌘W and ⌘1–9, or ⌥← and ⌥→. Unbound
+left-hand key as Hypr, that key plus any key OsXLand binds goes to
+OsXLand instead of the app: ⌘S, ⌘T, ⌘W and ⌘1–9, or ⌥← and ⌥→. Unbound
 chords pass through unchanged. `HyprKey.leftModifierNote` says this under
 the picker and points to the right-hand key for those shortcuts.
 
@@ -937,7 +937,7 @@ Control for older configs.
 
 `doubleTapHyprTogglesCapsLock` in `config.json` is the
 toggle of the same name in Settings → Keys. With Caps Lock as the Hypr key
-there is otherwise no way to turn Caps Lock on while HyprOsX is active.
+there is otherwise no way to turn Caps Lock on while OsXLand is active.
 A new install starts with it on: no `config.json`, and no
 `hasSeenOnboarding` or `lastSeenVersion` in defaults. An upgrader who never
 changed a setting has no `config.json` either, and keeps it off. Every
@@ -959,7 +959,7 @@ choice.
   anyway (see "Caps Lock remap" in `architecture.md`).
 - It does not work while secure input is on (a password field, or an app
   that leaves secure input on). macOS delivers no key events to the event
-  tap then, so HyprOsX never sees the taps. The Settings text says so.
+  tap then, so OsXLand never sees the taps. The Settings text says so.
 - Mouse buttons are not in the tap's event mask, so a click between two
   taps does not start over.
 
@@ -977,8 +977,8 @@ silently rather than crashing.
 
 ## Config key reference
 
-Every key HyprOsX reads from its two config files. "Range" is what Settings
-offers; a hand-edited value outside it is noted where HyprOsX treats it
+Every key OsXLand reads from its two config files. "Range" is what Settings
+offers; a hand-edited value outside it is noted where OsXLand treats it
 differently. A missing optional key uses its default. "File only" means no
 Settings control writes it. Tabs and panels are named as Settings shows them.
 
@@ -1041,7 +1041,7 @@ Settings shows them.
 | `outerPaddingPerMonitor` | object, name → `top`/`left`/`bottom`/`right` | each side optional | none (`outerPadding`) | Monitors → Room for a bar or Dock |
 | `workspaceMonitorsPerDisplaySet` | array of `{displays, workspaceMonitors}` | workspaces 1–10 | none | Monitors → Workspaces on this display |
 | `workspaceMonitors` | object, name → workspaces | 1–10 | none (formula homes) | File only; the fallback for display sets with no entry. Monitors notes when the file has one |
-| `externalControlEnabled` | boolean | — | `false` | Advanced → Other apps → Allow other apps to control HyprOsX |
+| `externalControlEnabled` | boolean | — | `false` | Advanced → Other apps → Allow other apps to control OsXLand |
 | `statusExportEnabled` | boolean | — | `false` | Advanced → Other apps → Status bar export (see [status-bar.md](status-bar.md)) |
 | `statusHookCommand` | string | — | none | Advanced → Other apps → Run after each change, while the export is on |
 
@@ -1051,20 +1051,20 @@ Legacy keys, read for a one-time migration and never written:
 
 ### Per-Mac preferences
 
-Per-Mac options that are not in either file live in HyprOsX's preferences
-(`com.jhayonline.HyprOsX`), never synced. iCloud sync and the update switches
+Per-Mac options that are not in either file live in OsXLand's preferences
+(`com.jhayonline.OsXLand`), never synced. iCloud sync and the update switches
 live there too.
 
 | Key | Type | Range | Default | Changed in Settings |
 | --- | --- | --- | --- | --- |
 | `showDockIcon` | boolean | — | `false` | General → Menu bar and Dock → Show in Dock |
 | `menuBarStyle` | string | `full`, `compact`, `hidden` | `full` | General → Menu bar and Dock → Menu bar item |
-| `HyprOsXVerboseLogging` | boolean | — | `false` | Advanced → Files and logging → Detailed logging. Never reset |
-| `HyprOsXUpdatesManagedExternally` | boolean | — | `false` | `defaults` only; read at launch. `true` turns off the in-app updater for a copy something else updates (see README) |
+| `OsXLandVerboseLogging` | boolean | — | `false` | Advanced → Files and logging → Detailed logging. Never reset |
+| `OsXLandUpdatesManagedExternally` | boolean | — | `false` | `defaults` only; read at launch. `true` turns off the in-app updater for a copy something else updates (see README) |
 
 ## Hand-editing config.json
 
-Config lives at `~/Library/Application Support/HyprOsX/config.json`
+Config lives at `~/Library/Application Support/OsXLand/config.json`
 (delete to reset to defaults). Keybind entries look like:
 
 ```json
@@ -1075,13 +1075,13 @@ Config lives at `~/Library/Application Support/HyprOsX/config.json`
 open, so an edit in place shows at once. Every two seconds it also checks
 which file each path reaches, so an atomic save, a re-pointed link (Home
 Manager, Stow, chezmoi) or a swapped folder is picked up too. If an edit does
-not show up, restart HyprOsX.
+not show up, restart OsXLand.
 
-A config file HyprOsX can't write, such as a link into the Nix store, still
+A config file OsXLand can't write, such as a link into the Nix store, still
 loads. Settings shows a read-only notice, and changes made there last until
-the next reload. HyprOsX never replaces a read-only file, even in a writable
+the next reload. OsXLand never replaces a read-only file, even in a writable
 folder. The iCloud switch stays off while the config is read-only, or while
-another tool's link or linked folder puts it where it is. If an edit leaves the file unreadable, HyprOsX keeps
+another tool's link or linked folder puts it where it is. If an edit leaves the file unreadable, OsXLand keeps
 its current settings. A copy of the broken file goes to `config.json.unreadable`
 before the next save replaces it. A restart with the broken file runs on
 defaults. Example — bind Hypr+B to launch Safari:
@@ -1106,7 +1106,7 @@ Example — bind Hypr+5 to an interactive screenshot:
 the modifiers in the chord (see `Models/Keybind.swift`): `1` Hypr, `2`
 Shift, `4` Option, `8` Control, `16` Command. Hypr+Shift = `3`,
 Hypr+Ctrl = `9`, Hypr+Ctrl+Shift = `11`. An object such as
-`{ "rawValue": 1 }` does not decode, and HyprOsX drops that keybind.
+`{ "rawValue": 1 }` does not decode, and OsXLand drops that keybind.
 `KeybindDecoderToleranceTests.testDocumentedJSONExamplesDecode` decodes
 every JSON example in this file.
 

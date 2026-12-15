@@ -2,7 +2,7 @@
 
 > **Provenance.** Clean-room study notes, made 2026-12-15. An agent read DynamicNotch's source
 > (GPLv3, https://github.com/jackson-storm/DynamicNotch) and wrote these notes in prose only:
-> no code, and none of DynamicNotch's own type, function or file names. HyprOsX's
+> no code, and none of DynamicNotch's own type, function or file names. OsXLand's
 > implementation is written from these notes, without its authors having DynamicNotch's source
 > open. Apple API names (public and private) and numbers are facts and appear as such. Items
 > marked "uncertain" were not verified.
@@ -184,15 +184,15 @@ registration (re-registered at 0.2, 0.6 and 1.0 s, and after unlock).
   drag positions; plus a drag-to-top snap with a preview panel (borderless, non-activating,
   `.floating`, `ignoresMouseEvents`, `[.canJoinAllSpaces, .transient, .ignoresCycle,
   .fullScreenAuxiliary]`, radius 16, 16% black, 3 pt white border at 60%, fades 0.14 s / 0.12 s).
-- **For HyprOsX:** the tiling engine owns window frames, so it just reserves a top inset on any
+- **For OsXLand:** the tiling engine owns window frames, so it just reserves a top inset on any
   display showing a floating pill. No event tap fighting other apps. On notched displays the
-  notch sits in the menu bar band, so no inset is needed. HyprOsX already has its own drop
+  notch sits in the menu bar band, so no inset is needed. OsXLand already has its own drop
   previews.
 
 ## Permissions & requirements
 
 - The bare surface needs no permission (global mouse/scroll monitors don't need Accessibility).
-  The constrainer needs Accessibility. HyprOsX already has it.
+  The constrainer needs Accessibility. OsXLand already has it.
 - Not sandboxed, hardened runtime; private frameworks via dlopen. Activation policy switched at
   runtime between `.regular` and `.accessory`. Gates the aux-area API on macOS 12.
 
@@ -218,7 +218,7 @@ registration (re-registered at 0.2, 0.6 and 1.0 s, and after unlock).
   1.25 s). Better: one explicit, testable state machine with cancellable timers.
 - Screen scaling hard-coded to a 1440 pt reference. Lock-screen surface is a duplicate window
   mirroring the same model (flicker risk, duplicated logic).
-- **For HyprOsX:** make the surface a client of the WM's layout (reserved rect per display);
+- **For OsXLand:** make the surface a client of the WM's layout (reserved rect per display);
   drive the morph with one animatable shape (width, height, both radii) in a window sized to
   the bounding box; keep pointer handling in one place (tracking area, local monitors when
   active, global mouse-down only while expanded).

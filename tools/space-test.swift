@@ -1,5 +1,5 @@
 // Standalone CLI for iterating on Space-move private API approaches
-// without launching HyprOsX. Build:
+// without launching OsXLand. Build:
 //   swiftc -F/System/Library/PrivateFrameworks -framework SkyLight \
 //     tools/space-test.swift -o tools/space-test
 //

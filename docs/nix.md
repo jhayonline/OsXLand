@@ -2,20 +2,20 @@
 
 The flake and Home Manager module are community-maintained. They package the
 signed, notarized release DMG, so Accessibility trust survives updates. Version
-and SHA-256 come from `Casks/hyprosx.rb`. Managed config files need HyprOsX
+and SHA-256 come from `Casks/osxland.rb`. Managed config files need OsXLand
 0.25.0 or later; older builds don't reload a re-pointed link. This flake lands
 only after a release that includes that support, so the cask pins 0.25.0 or
 later from the start.
 
 ## Install
 
-Add `github:jhayonline/HyprOsX` as a flake input. Then either add
-`inputs.hyprosx.packages.${pkgs.stdenv.hostPlatform.system}.hyprosx` to
+Add `github:jhayonline/OsXLand` as a flake input. Then either add
+`inputs.osxland.packages.${pkgs.stdenv.hostPlatform.system}.osxland` to
 nix-darwin's `environment.systemPackages` (or use `overlays.default` and
-`pkgs.hyprosx`), or import `inputs.hyprosx.homeManagerModules.default`:
+`pkgs.osxland`), or import `inputs.osxland.homeManagerModules.default`:
 
 ```nix
-programs.hyprosx = {
+programs.osxland = {
   enable = true;
   launchd.enable = true;               # start at login; off by default
   extraPackages = [ pkgs.sketchybar ]; # PATH for runCommand and the status hook
@@ -23,7 +23,7 @@ programs.hyprosx = {
   menuBarStyle = "compact";            # "full", "compact" or "hidden"
   # updatesManagedExternally = true;   # only for a copy Nix didn't install
 
-  # becomes ~/Library/Application Support/HyprOsX/config.json
+  # becomes ~/Library/Application Support/OsXLand/config.json
   settings = {
     gapSize = 10;
     focusFollowsMouse = true;
@@ -69,14 +69,14 @@ is added at load when your `keybinds` leave that chord free.
 `version = 2`, `keybinds = [ ]`, `gapSize = 8`, `outerPadding = 8` and
 `enabled = true` for any you leave out. Set `settings.version` to override the
 schema version. Missing built-in keybinds are added at load on free chords.
-A config HyprOsX can save remembers which defaults it offered, so one you
+A config OsXLand can save remembers which defaults it offered, so one you
 delete stays deleted. A read-only Nix config is never saved, so every load
 adds any default missing from `keybinds`. To drop one, bind its chord to
 something else.
 
 `showDockIcon`, `menuBarStyle` and `updatesManagedExternally` are per-Mac
 preferences, not config keys. Nix sets them on every switch, so a change in
-Settings lasts until the next one. `showMenuBarIcon` is deprecated: HyprOsX reads it only once, on its first
+Settings lasts until the next one. `showMenuBarIcon` is deprecated: OsXLand reads it only once, on its first
 launch. The module now writes it as `menuBarStyle`, `true` as `"full"` and
 `false` as `"hidden"`, and warns. Use `menuBarStyle` instead.
 
@@ -90,37 +90,37 @@ to. Running straight from the store path can hit the macOS 26.3 code signature
 problem Home Manager
 [worked around](https://github.com/nix-community/home-manager/commit/e82d4a4ecd18363aa2054cbaa3e32e4134c3dbf4).
 
-The launchd agent restarts HyprOsX after a crash, but not after you quit it. It
+The launchd agent restarts OsXLand after a crash, but not after you quit it. It
 runs the copied app when `copyApps` is on, and the store path otherwise. The
-agent hasn't been tested by the HyprOsX maintainers.
+agent hasn't been tested by the OsXLand maintainers.
 
-Only one copy of HyprOsX runs at a time: a second copy quits as it starts. So
-you can turn on `launchd.enable` while HyprOsX is open, and the agent can't
+Only one copy of OsXLand runs at a time: a second copy quits as it starts. So
+you can turn on `launchd.enable` while OsXLand is open, and the agent can't
 double up with the in-app "Launch at login". One of the two is enough. With
 both on, the Settings window may open at login, because the login item's launch
 reaches the copy the agent already started; this hasn't been checked on a real
 login. A Debug build you made yourself counts as a copy too, so quit the Nix
-one before you run it. The single copy needs a HyprOsX version after 0.25.1. On 0.25.1 and
-earlier, keep "Launch at login" off, and quit HyprOsX before the switch that
+one before you run it. The single copy needs a OsXLand version after 0.25.1. On 0.25.1 and
+earlier, keep "Launch at login" off, and quit OsXLand before the switch that
 first turns on `launchd.enable`.
 
-After a switch that updates HyprOsX, quit it and open it again. With `copyApps`
+After a switch that updates OsXLand, quit it and open it again. With `copyApps`
 the agent isn't restarted, so the old version keeps running.
 
 ## Beta
 
-`packages.<system>.hyprosx-beta` installs the latest beta. It reads its version and SHA-256 from
-`Casks/hyprosx@beta.rb` on `main`, which the release script writes with each beta. Until the
-first beta ships, that file doesn't exist and the flake has no `hyprosx-beta`. Use it as the
+`packages.<system>.osxland-beta` installs the latest beta. It reads its version and SHA-256 from
+`Casks/osxland@beta.rb` on `main`, which the release script writes with each beta. Until the
+first beta ships, that file doesn't exist and the flake has no `osxland-beta`. Use it as the
 Home Manager module's `package`:
 
 ```nix
-programs.hyprosx.package = inputs.hyprosx.packages.${pkgs.stdenv.hostPlatform.system}.hyprosx-beta;
+programs.osxland.package = inputs.osxland.packages.${pkgs.stdenv.hostPlatform.system}.osxland-beta;
 ```
 
 A Nix install never shows the in-app "Get beta updates" switch; picking the package is the
-switch. `hyprosx-beta` stays on the last beta until the next one ships, even after a newer
-stable. Switch back to `hyprosx` when you want stable again.
+switch. `osxland-beta` stays on the last beta until the next one ships, even after a newer
+stable. Switch back to `osxland` when you want stable again.
 
 ## Read-only behavior
 
@@ -129,13 +129,13 @@ can still save it. A non-empty one becomes a read-only link into `/nix/store`:
 
 - Settings shows a read-only notice. Changes made there apply until the next
   reload, and aren't saved.
-- HyprOsX reloads both files within about two seconds of a switch. No restart.
+- OsXLand reloads both files within about two seconds of a switch. No restart.
 - The iCloud sync switch stays off.
-- In-app updates are off when HyprOsX runs from the store, "Nix Apps" or
+- In-app updates are off when OsXLand runs from the store, "Nix Apps" or
   "Home Manager Apps". Update through Nix. A copy elsewhere, for example one
   from Homebrew with `package = null`, can turn them off with
-  `updatesManagedExternally = true` (the `HyprOsXUpdatesManagedExternally`
-  preference). Quit and reopen HyprOsX after the switch.
+  `updatesManagedExternally = true` (the `OsXLandUpdatesManagedExternally`
+  preference). Quit and reopen OsXLand after the switch.
 
 ## An existing config file
 
@@ -150,7 +150,7 @@ back at the path, which you can then move aside as above.
 
 ## Caps Lock
 
-HyprOsX remaps Caps Lock to F18 itself through `hidutil`, and takes the
+OsXLand remaps Caps Lock to F18 itself through `hidutil`, and takes the
 mapping out again while tiling is paused. With nix-darwin's
 `system.keyboard.enableKeyMapping`, don't turn on `remapCapsLockToControl`,
 `remapCapsLockToEscape` or `swapCapsLockAndEscape` while `hyprKey` is

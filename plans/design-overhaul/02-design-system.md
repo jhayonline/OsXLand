@@ -1,13 +1,13 @@
 # 02 — Current Design System (tokens + rules)
 
-Verbatim from `HyprOsX/Shared/DesignSystem.swift` (the settings-window design system).
+Verbatim from `OsXLand/Shared/DesignSystem.swift` (the settings-window design system).
 This is the "after" for the Settings window and the "target to unify toward" for
 everything else — or the starting point a redesign evolves from.
 
 ## Design intent (from the source comments)
 
 > Chassis colors defer to `NSColor` system semantics so light/dark behavior matches the
-> rest of macOS. The HyprOsX signature accents (cyan + magenta) appear in exactly four
+> rest of macOS. The OsXLand signature accents (cyan + magenta) appear in exactly four
 > places: focus border, active sidebar item, key recorder pulse, "Hypr Key" badge.
 
 The character is **mono/technical, flat, restrained**. Monospace for anything
@@ -35,7 +35,7 @@ homage.
 | `hyprMagenta` | `#E84BCB` | `#B7228F` |
 
 Cyan is the workhorse accent (active states, toggles-on, badges). Magenta is the
-secondary signature — paired with cyan it's the "HyprOsX gradient" identity, but it is
+secondary signature — paired with cyan it's the "OsXLand gradient" identity, but it is
 barely used in the current UI (mostly reserved for the focus-border/brand moment). **A
 redesign has room to make magenta earn its place or drop it.**
 
@@ -50,7 +50,7 @@ redesign has room to make magenta earn its place or drop it.**
 | `hyprMonoSm` | 11pt medium monospaced |
 | `hyprMonoXs` | 10pt medium monospaced |
 
-Wordmark `HYPROSX` is `hyprMono` with 2pt kerning. Chords/bundle-ids/versions all go
+Wordmark `OSXLAND` is `hyprMono` with 2pt kerning. Chords/bundle-ids/versions all go
 mono. This mono-for-data / sans-for-prose split is a defining trait.
 
 ## Spacing (`HyprSpacing`)

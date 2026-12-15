@@ -22,8 +22,8 @@ OUT=${2:-"$ROOT/build/update-test"}
 PORT=${UPDATE_TEST_PORT:-18765}
 BUILD_DIR="$ROOT/build/update-test.noindex"
 SPEC="$BUILD_DIR/project.yml"
-APP="$BUILD_DIR/Build/Products/Debug/HyprOsX Debug.app"
-SIGN_ID="${HYPROSX_SIGN_ID:?Set HYPROSX_SIGN_ID to your Developer ID Application identity}"
+APP="$BUILD_DIR/Build/Products/Debug/OsXLand Debug.app"
+SIGN_ID="${OSXLAND_SIGN_ID:?Set OSXLAND_SIGN_ID to your Developer ID Application identity}"
 OLD_VERSION=0.0.1
 OLD_BUILD=1
 NEW_VERSION=99.0.0
@@ -42,8 +42,8 @@ cp "$ROOT/project.yml" "$SPEC"
 perl -0pi -e 's/packages:\n  Sparkle:\n    url: https:\/\/github\.com\/sparkle-project\/Sparkle\n    from: "2\.6\.0"\n\n//' "$SPEC"
 SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/- package: Sparkle/- framework: $ENV{SPARKLE_FRAMEWORK}/g' "$SPEC"
 # the debug target already lists the practice app, so sparkle joins that list
-SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/(  HyprOsX Debug:\n    type: application\n    platform: macOS\n    sources:\n      - HyprOsX\n    dependencies:\n)/$1      - framework: $ENV{SPARKLE_FRAMEWORK}\n/' "$SPEC"
-ROOT="$ROOT" perl -0pi -e 's{(?<=: )HyprOsX/}{$ENV{ROOT}/HyprOsX/}g; s{(?m)^(\s+- )(HyprOsX|HyprOsXPractice)$}{$1$ENV{ROOT}/$2}g; s{(?m)^(\s+- )HyprOsXTests$}{$1$ENV{ROOT}/HyprOsXTests}g' "$SPEC"
+SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/(  OsXLand Debug:\n    type: application\n    platform: macOS\n    sources:\n      - OsXLand\n    dependencies:\n)/$1      - framework: $ENV{SPARKLE_FRAMEWORK}\n/' "$SPEC"
+ROOT="$ROOT" perl -0pi -e 's{(?<=: )OsXLand/}{$ENV{ROOT}/OsXLand/}g; s{(?m)^(\s+- )(OsXLand|OsXLandPractice)$}{$1$ENV{ROOT}/$2}g; s{(?m)^(\s+- )OsXLandTests$}{$1$ENV{ROOT}/OsXLandTests}g' "$SPEC"
 test "$(grep -c -F "framework: $SPARKLE_FRAMEWORK" "$SPEC")" = 2
 xcodegen generate --spec "$SPEC" --project "$BUILD_DIR" >/dev/null
 
@@ -61,17 +61,17 @@ PY
 
 build_app() {
     local version=$1 build=$2 dest=$3
-    # DEBUG without HYPROSX_DEBUG_VARIANT: Sparkle stays in, and so does the
+    # DEBUG without OSXLAND_DEBUG_VARIANT: Sparkle stays in, and so does the
     # file log and the test hook
     xcodebuild \
-        -project "$BUILD_DIR/HyprOsX.xcodeproj" \
-        -scheme "HyprOsX Debug" \
+        -project "$BUILD_DIR/OsXLand.xcodeproj" \
+        -scheme "OsXLand Debug" \
         -configuration Debug \
         -derivedDataPath "$BUILD_DIR" \
         -destination 'generic/platform=macOS' \
         ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
         MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
-        HYPROSX_SOURCE_REVISION="update-test-$version" \
+        OSXLAND_SOURCE_REVISION="update-test-$version" \
         SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG' \
         CODE_SIGNING_ALLOWED=NO \
         build >"$BUILD_DIR/xcodebuild-$version.log" 2>&1 || {
@@ -106,9 +106,9 @@ build_app() {
         codesign --force --sign "$SIGN_ID" --options runtime "$dylib"
     done < <(find "$dest/Contents/MacOS" -name '*.dylib' -print0)
     codesign --force --sign "$SIGN_ID" --options runtime \
-        --entitlements "$ROOT/HyprOsX/HyprOsX-Release.entitlements" "$dest"
+        --entitlements "$ROOT/OsXLand/OsXLand-Release.entitlements" "$dest"
     codesign --verify --deep --strict "$dest"
-    test "$(plutil -extract CFBundleIdentifier raw "$plist")" = 'com.jhayonline.HyprOsX.debug'
+    test "$(plutil -extract CFBundleIdentifier raw "$plist")" = 'com.jhayonline.OsXLand.debug'
     test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
     test -d "$dest/Contents/Frameworks/Sparkle.framework"
 }
@@ -116,7 +116,7 @@ build_app() {
 # item <version> <build> [channel]: zip and sign that build, print its appcast item
 item() {
     local version=$1 build=$2 channel=${3:-}
-    local app="$BUILD_DIR/new-$version/HyprOsX Debug.app" archive="HyprOsXDebug-$version.zip"
+    local app="$BUILD_DIR/new-$version/OsXLand Debug.app" archive="OsXLandDebug-$version.zip"
     mkdir -p "$BUILD_DIR/new-$version"
     build_app "$version" "$build" "$app"
     ditto -c -k --sequesterRsrc --keepParent "$app" "$OUT/feed/$archive"
@@ -150,7 +150,7 @@ feed() {
         echo '<?xml version="1.0" standalone="yes"?>'
         echo '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">'
         echo '    <channel>'
-        echo '        <title>HyprOsX update test</title>'
+        echo '        <title>OsXLand update test</title>'
         printf '%s\n' "$@"
         echo '    </channel>'
         echo '</rss>'
@@ -159,30 +159,30 @@ feed() {
 
 if [[ "$CHANNELS" == 1 ]]; then
     # build numbers worked out from the version, as release.sh does
-    build_app 0.0.1 199 "$OUT/old/HyprOsX Debug.app"
+    build_app 0.0.1 199 "$OUT/old/OsXLand Debug.app"
     STABLE=$(item 0.0.2 299)
     BETA=$(item 0.1.0-beta.1 10001 beta)
     FINAL=$(item 0.1.0 10099)
     mkdir -p "$OUT/old-beta"
-    cp -R "$BUILD_DIR/new-0.1.0-beta.1/HyprOsX Debug.app" "$OUT/old-beta/"
+    cp -R "$BUILD_DIR/new-0.1.0-beta.1/OsXLand Debug.app" "$OUT/old-beta/"
     feed appcast.xml "$BETA" "$STABLE"
     feed appcast-with-final.xml "$FINAL" "$BETA" "$STABLE"
     cp "$OUT/feed/appcast.xml" "$OUT/feed/appcast-stable-and-beta.xml"
     rm -f "$OUT/feed-private-key"
     cp "$ROOT/scripts/update-test-feed.py" "$OUT/feed/serve.py"
-    echo "stable app: $OUT/old/HyprOsX Debug.app (0.0.1, build 199)"
-    echo "beta app:   $OUT/old-beta/HyprOsX Debug.app (0.1.0-beta.1, build 10001)"
+    echo "stable app: $OUT/old/OsXLand Debug.app (0.0.1, build 199)"
+    echo "beta app:   $OUT/old-beta/OsXLand Debug.app (0.1.0-beta.1, build 10001)"
     echo "feed:       $OUT/feed on port $PORT: stable 0.0.2 and beta 0.1.0-beta.1."
     echo "            copy appcast-with-final.xml over appcast.xml to add the final 0.1.0"
     exit 0
 fi
 
-build_app "$OLD_VERSION" "$OLD_BUILD" "$OUT/old/HyprOsX Debug.app"
-NEW_APP="$BUILD_DIR/new/HyprOsX Debug.app"
+build_app "$OLD_VERSION" "$OLD_BUILD" "$OUT/old/OsXLand Debug.app"
+NEW_APP="$BUILD_DIR/new/OsXLand Debug.app"
 mkdir -p "$BUILD_DIR/new"
 build_app "$NEW_VERSION" "$NEW_BUILD" "$NEW_APP"
 
-ARCHIVE="HyprOsXDebug-$NEW_VERSION.zip"
+ARCHIVE="OsXLandDebug-$NEW_VERSION.zip"
 ditto -c -k --sequesterRsrc --keepParent "$NEW_APP" "$OUT/feed/$ARCHIVE"
 SIGNATURE=$(python3 - "$OUT/feed-private-key" "$OUT/feed/$ARCHIVE" <<'PY'
 import base64, sys
@@ -197,7 +197,7 @@ cat >"$OUT/feed/appcast.xml" <<XML
 <?xml version="1.0" standalone="yes"?>
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
-        <title>HyprOsX update test</title>
+        <title>OsXLand update test</title>
         <item>
             <title>$NEW_VERSION</title>
             <pubDate>$(date -R)</pubDate>
@@ -212,5 +212,5 @@ cat >"$OUT/feed/appcast.xml" <<XML
 XML
 cp "$ROOT/scripts/update-test-feed.py" "$OUT/feed/serve.py"
 
-echo "old app:  $OUT/old/HyprOsX Debug.app ($OLD_VERSION)"
+echo "old app:  $OUT/old/OsXLand Debug.app ($OLD_VERSION)"
 echo "feed:     $OUT/feed (serves $NEW_VERSION on port $PORT)"

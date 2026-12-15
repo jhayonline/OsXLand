@@ -3,7 +3,7 @@
 ## The test gate
 
 `scripts/test-isolated.sh` is the test gate for contributors and for
-`scripts/release.sh`. It generates a separate project that builds HyprOsX as a
+`scripts/release.sh`. It generates a separate project that builds OsXLand as a
 testable library. It never starts the window manager or reads live settings.
 Home, cache, and tmp are redirected under `build/sizing/isolated-tests/`. The
 test run itself takes about 35 seconds. The build comes on top of that. Each
@@ -30,7 +30,7 @@ and needs no `DYLD_*` variables.
 ## Traps
 
 - The second argument goes straight to `xctest -XCTest`. It must start with
-  a bare class name. A `HyprOsXTests/` prefix runs 0 tests and still exits 0.
+  a bare class name. A `OsXLandTests/` prefix runs 0 tests and still exits 0.
   Always check that `Executed N tests` shows a nonzero N and `0 failures`.
 - After config schema or `Action` changes, also run
   `KeybindDecoderToleranceTests` and `ConfigMigrationTests` by name.
@@ -40,7 +40,7 @@ and needs no `DYLD_*` variables.
 The hub runs tests with no display. Tests that need a real `NSScreen` throw
 `XCTSkip`, so skips are expected. Engine tests still run: they pass a
 synthetic screen through `DisplayManager(screenSource:)`. New test screens
-subclass `SyntheticScreen` in `HyprOsXTests/BSPTestSupport.swift`, never
+subclass `SyntheticScreen` in `OsXLandTests/BSPTestSupport.swift`, never
 `NSScreen` directly: on macOS 26 and 27 AppKit traps on `localizedName`,
 `isEqual:`, `deviceDescription` and `backingScaleFactor` of a detached
 `NSScreen`, and `SyntheticScreen` answers those four (a unique screen number
@@ -48,8 +48,8 @@ from 1000 up, scale 1, identity equality). Override `frame` and
 `visibleFrame` as before. Examples: `TilingEngineTiledDragTests`,
 `FullscreenWorkspaceOrchestratorTests`.
 
-Snapshot tests render only on request: `HYPROSX_RENDER_UI=<dir>` for
-`InterfaceSnapshotTests`, `HYPROSX_RENDER_OVERVIEW=1` for
+Snapshot tests render only on request: `OSXLAND_RENDER_UI=<dir>` for
+`InterfaceSnapshotTests`, `OSXLAND_RENDER_OVERVIEW=1` for
 `WorkspaceOverviewPresentationTests`.
 
 ## Other builds
@@ -57,16 +57,16 @@ Snapshot tests render only on request: `HYPROSX_RENDER_UI=<dir>` for
 Release universal build, unsigned (resolves Sparkle over the network):
 
 ```bash
-xcodebuild -project HyprOsX.xcodeproj -scheme HyprOsX -configuration Release \
+xcodebuild -project OsXLand.xcodeproj -scheme OsXLand -configuration Release \
   -derivedDataPath build/release-check ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO build
-lipo -archs build/release-check/Build/Products/Release/HyprOsX.app/Contents/MacOS/HyprOsX
+lipo -archs build/release-check/Build/Products/Release/OsXLand.app/Contents/MacOS/OsXLand
 ```
 
 Static analyzer:
 
 ```bash
-xcodebuild -project HyprOsX.xcodeproj -scheme HyprOsX -configuration Debug \
+xcodebuild -project OsXLand.xcodeproj -scheme OsXLand -configuration Debug \
   -derivedDataPath build/analyze CODE_SIGNING_ALLOWED=NO build analyze
 ```
 
@@ -84,24 +84,24 @@ appcast, the real EdDSA key or a GitHub release.
 `./scripts/build-update-test.sh /path/to/Sparkle.xcframework` builds into
 `build/update-test/`:
 
-- `old/HyprOsX Debug.app`, version 0.0.1. It has the debug bundle id, so it
+- `old/OsXLand Debug.app`, version 0.0.1. It has the debug bundle id, so it
   uses the Debug app's Accessibility grant and its own defaults domain, but
-  it is built with Sparkle and without `HYPROSX_DEBUG_VARIANT`.
+  it is built with Sparkle and without `OSXLAND_DEBUG_VARIANT`.
 - `feed/`, a fake appcast offering version 99.0.0, the signed archive, and
   `serve.py`. The key is made for that run and thrown away.
 
-On the MacBook, back up `~/Library/Application Support/HyprOsX/`, quit the
-running HyprOsX, copy both folders over, and run the test app from a folder
+On the MacBook, back up `~/Library/Application Support/OsXLand/`, quit the
+running OsXLand, copy both folders over, and run the test app from a folder
 outside `/Applications`. Quit every copy first, release or Debug: the test
 app shares the single-instance lock (`instance.lock`), so beside another
 copy it exits at launch with one log line and nothing on screen. Check
-`ps` for a lone HyprOsX and `hidutil property --get UserKeyMapping` after
+`ps` for a lone OsXLand and `hidutil property --get UserKeyMapping` after
 each launch.
 
 ```bash
 /usr/bin/python3 feed/serve.py &              # 127.0.0.1:18765
-defaults write com.jhayonline.HyprOsX.debug updateIdleInstallSeconds 20
-/usr/bin/open 'old/HyprOsX Debug.app'
+defaults write com.jhayonline.OsXLand.debug updateIdleInstallSeconds 20
+/usr/bin/open 'old/OsXLand Debug.app'
 ```
 
 Use the system Python for the feed. On macOS 27 a Homebrew Python opens the
@@ -112,12 +112,12 @@ answers it.
   menu bar shows the dot, and the install runs once the Mac has been idle
   for 20 seconds. The file log has `update:` and `relaunch handoff` lines.
   The bottom of the Settings sidebar shows "Restart to Update".
-- `defaults write com.jhayonline.HyprOsX.debug SUAutomaticallyUpdate -bool false`
+- `defaults write com.jhayonline.OsXLand.debug SUAutomaticallyUpdate -bool false`
   gives the window path instead. `serve.py --appcast-delay 8` makes the
   launch check finish late, so the find takes the scheduled path: a dot and
   no window. The Settings sidebar shows "Show Update".
 - A `DEBUG` build runs the menu's update row on the distributed
-  notification `com.jhayonline.HyprOsX.test.activateUpdate`, for driving it
+  notification `com.jhayonline.OsXLand.test.activateUpdate`, for driving it
   over SSH.
 
 Afterwards delete the test folders and the `SU*` and
@@ -130,8 +130,8 @@ app again.
 builds the beta channel's test instead, with build numbers worked out from the
 versions as `release.sh` does:
 
-- `old/HyprOsX Debug.app`, stable 0.0.1 (build 199).
-- `old-beta/HyprOsX Debug.app`, 0.1.0-beta.1 (build 10001).
+- `old/OsXLand Debug.app`, stable 0.0.1 (build 199).
+- `old-beta/OsXLand Debug.app`, 0.1.0-beta.1 (build 10001).
 - `feed/appcast.xml`, a stable 0.0.2 (build 299) and the beta 0.1.0-beta.1
   with `<sparkle:channel>beta</sparkle:channel>`. A copy is kept as
   `appcast-stable-and-beta.xml`.
@@ -139,10 +139,10 @@ versions as `release.sh` does:
   Copy it over `appcast.xml` to publish the final.
 
 Turn off automatic installs first
-(`defaults write com.jhayonline.HyprOsX.debug SUAutomaticallyUpdate -bool false`),
+(`defaults write com.jhayonline.OsXLand.debug SUAutomaticallyUpdate -bool false`),
 so a find shows Sparkle's window and installs nothing. Each check logs
 `update: found <version> (<build>) on <channel>, beta updates on|off` or
-`update: none found`. The switch is `HyprOsXBetaUpdates` in the debug domain;
+`update: none found`. The switch is `OsXLandBetaUpdates` in the debug domain;
 quit, `defaults write` it, and launch again, or flip it in Settings, which
 checks again at once.
 
@@ -154,7 +154,7 @@ checks again at once.
 | `old-beta` | off | with final | 0.1.0 |
 | `old-beta` | off | stable and beta | none |
 
-Delete `HyprOsXBetaUpdates` with the `SU*` keys afterwards.
+Delete `OsXLandBetaUpdates` with the `SU*` keys afterwards.
 
 ## Live acceptance checklist
 
@@ -181,7 +181,7 @@ Borders and scratchpad:
    hide and show the layer, and check the choice holds. Repeat with the default
    off, and with a layer too full for another tile.
 
-Custom scratchpads (back up `~/Library/Application Support/HyprOsX/` first):
+Custom scratchpads (back up `~/Library/Application Support/OsXLand/` first):
 
 - Make one in Settings → Workspaces with one app and a key. With the app not
   running, press the key: the app launches and the layer comes up with its
@@ -193,7 +193,7 @@ Custom scratchpads (back up `~/Library/Application Support/HyprOsX/` first):
 - With it up, Hypr+S swaps to main with no scrim flash, and the key swaps back.
   Hypr+Shift+3 moves a member out; the key brings it back. Hypr+Shift+S on a
   member sitting on a workspace sends it home with "→ <Name>".
-- Sleep and wake, a monitor unplug, a HyprOsX quit and relaunch, and Retile All
+- Sleep and wake, a monitor unplug, a OsXLand quit and relaunch, and Retile All
   with a member moved out: windows park again and tile in the inset region.
 - Record a taken chord in the key sheet, the Keys tab and the app launcher: each
   refuses it and names the holder. Cmd+Space is refused while Spotlight's

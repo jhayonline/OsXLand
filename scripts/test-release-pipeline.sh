@@ -24,8 +24,8 @@ grep -q 'ARCHS="arm64 x86_64"' "$SCRIPT"
 grep -q 'ONLY_ACTIVE_ARCH=NO' "$SCRIPT"
 grep -q 'lipo -archs' "$SCRIPT"
 grep -q 'find "$APP_PATH/Contents/Helpers" -maxdepth 1 -name' "$SCRIPT"
-grep -q 'git commit -m "Released HyprOsX v\$NEW_VERSION"' "$SCRIPT"
-grep -q 'git -C "$TEMP_TAP" commit -m "Updated HyprOsX to v\$NEW_VERSION"' "$SCRIPT"
+grep -q 'git commit -m "Released OsXLand v\$NEW_VERSION"' "$SCRIPT"
+grep -q 'git -C "$TEMP_TAP" commit -m "Updated OsXLand to v\$NEW_VERSION"' "$SCRIPT"
 if grep -Eq 'read .*Keychain password' "$SCRIPT"; then
     echo "release pipeline still requires an interactive secret prompt" >&2
     exit 1
@@ -37,7 +37,7 @@ fi
 
 clean_line=$(grep -n 'release must start from a clean $BRANCH checkout' "$SCRIPT" | cut -d: -f1)
 bump_line=$(grep -n 'sed -i.*MARKETING_VERSION' "$SCRIPT" | cut -d: -f1)
-commit_line=$(grep -n 'git commit -m "Released HyprOsX v\$NEW_VERSION"' "$SCRIPT" | cut -d: -f1)
+commit_line=$(grep -n 'git commit -m "Released OsXLand v\$NEW_VERSION"' "$SCRIPT" | cut -d: -f1)
 push_line=$(grep -n 'git push origin "\$RELEASE_COMMIT:refs/heads/\$BRANCH"' "$SCRIPT" | cut -d: -f1)
 tag_line=$(grep -n 'git tag -a "v\$NEW_VERSION"' "$SCRIPT" | cut -d: -f1)
 tag_push_line=$(grep -n 'git push origin "refs/tags/v\$NEW_VERSION"' "$SCRIPT" | cut -d: -f1)
@@ -65,8 +65,8 @@ if grep -q '\.delta"' "$APPCAST"; then
     echo "appcast lists delta updates that are never uploaded" >&2
     exit 1
 fi
-CASK="$(dirname "$SCRIPT")/../Casks/hyprosx.rb"
-grep -qF 'url "https://github.com/jhayonline/HyprOsX/releases/download/v#{version}/HyprOsX.dmg"' "$CASK"
+CASK="$(dirname "$SCRIPT")/../Casks/osxland.rb"
+grep -qF 'url "https://github.com/jhayonline/OsXLand/releases/download/v#{version}/OsXLand.dmg"' "$CASK"
 if grep -Eq 'notarytool .*\|\| true|stapler .*\|\| true|codesign .*\|\| true|spctl .*\|\| true' "$SCRIPT"; then
     echo "release verification failures can still be swallowed" >&2
     exit 1
@@ -109,8 +109,8 @@ grep -q 'APPCAST_FLAGS+=(--channel beta)' "$SCRIPT"
 grep -q 'RELEASE_FLAGS+=(--prerelease)' "$SCRIPT"
 [[ "$(grep -c -- '--prerelease' "$SCRIPT")" -eq 1 ]] || fail "line $LINENO"
 grep -q 'git worktree add --detach "$MAIN_WORKTREE" origin/main' "$SCRIPT"
-grep -q 'git -C "$TEMP_TAP" commit -m "Updated HyprOsX Beta to v\$NEW_VERSION"' "$SCRIPT"
-grep -q 's/conflicts_with cask: "hyprosx@beta"/conflicts_with cask: "hyprosx"/' "$SCRIPT"
+grep -q 'git -C "$TEMP_TAP" commit -m "Updated OsXLand Beta to v\$NEW_VERSION"' "$SCRIPT"
+grep -q 's/conflicts_with cask: "osxland@beta"/conflicts_with cask: "osxland"/' "$SCRIPT"
 main_push_line=$(grep -n 'git -C "$MAIN_WORKTREE" push origin' "$SCRIPT" | cut -d: -f1)
 tap_push_line=$(grep -n 'git -C "$TEMP_TAP" push origin' "$SCRIPT" | cut -d: -f1)
 [[ "$release_line" -lt "$main_push_line" && "$main_push_line" -lt "$tap_push_line" ]] || fail "line $LINENO"
@@ -120,11 +120,11 @@ grep -q 'elif \[\[ "$HOTFIX" == 0 \]\]; then' "$SCRIPT"
 grep -q 'APPCAST_FLAGS+=(--phased-rollout-interval "$PHASED_ROLLOUT_INTERVAL")' "$SCRIPT"
 
 # the stable and beta casks refuse to install over each other
-grep -qF 'conflicts_with cask: "hyprosx@beta"' "$CASK"
-BETA_CASK="$(dirname "$SCRIPT")/../Casks/hyprosx@beta.rb"
+grep -qF 'conflicts_with cask: "osxland@beta"' "$CASK"
+BETA_CASK="$(dirname "$SCRIPT")/../Casks/osxland@beta.rb"
 if [[ -f "$BETA_CASK" ]]; then
-    grep -q '^cask "hyprosx@beta" do$' "$BETA_CASK"
-    grep -qF 'conflicts_with cask: "hyprosx"' "$BETA_CASK"
+    grep -q '^cask "osxland@beta" do$' "$BETA_CASK"
+    grep -qF 'conflicts_with cask: "osxland"' "$BETA_CASK"
     grep -q 'version "[0-9.]*-beta\.[0-9]*"' "$BETA_CASK"
 fi
 # the feed holds only stable items and beta items
@@ -134,7 +134,7 @@ if grep '<sparkle:channel>' "$APPCAST" | grep -qv '<sparkle:channel>beta</sparkl
 fi
 
 # run release.sh's appcast check on small feeds
-CHECK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/hyprosx-appcast-check.XXXXXX")
+CHECK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/osxland-appcast-check.XXXXXX")
 trap 'rm -rf "$CHECK_DIR"' EXIT
 sed -n "/^python3 -I - .*<<'PY'\$/,/^PY\$/p" "$SCRIPT" | sed '1d;$d' >"$CHECK_DIR/check.py"
 grep -q 'dropped' "$CHECK_DIR/check.py"
@@ -208,17 +208,17 @@ git -C "$PF/tap-seed" commit -q --allow-empty -m seed
 git -C "$PF/tap-seed" push -q "$PF/tap.git" main
 git init -q --bare -b main "$PF/origin.git"
 git init -q -b main "$PF/seed"
-mkdir -p "$PF/seed/Casks" "$PF/seed/docs" "$PF/seed/HyprOsX/App"
-cat >"$PF/seed/Casks/hyprosx.rb" <<'RB'
-cask "hyprosx" do
+mkdir -p "$PF/seed/Casks" "$PF/seed/docs" "$PF/seed/OsXLand/App"
+cat >"$PF/seed/Casks/osxland.rb" <<'RB'
+cask "osxland" do
   version "0.29.1"
-  url "https://github.com/jhayonline/HyprOsX/releases/download/v#{version}/HyprOsX.dmg"
-  conflicts_with cask: "hyprosx@beta"
+  url "https://github.com/jhayonline/OsXLand/releases/download/v#{version}/OsXLand.dmg"
+  conflicts_with cask: "osxland@beta"
 end
 RB
 echo '<rss/>' >"$PF/seed/docs/appcast.xml"
-echo '    static let betaChannel = "beta"' >"$PF/seed/HyprOsX/App/UpdateState.swift"
-echo '    func allowedChannels(for updater: SPUUpdater) -> Set<String> {' >"$PF/seed/HyprOsX/App/UpdateController.swift"
+echo '    static let betaChannel = "beta"' >"$PF/seed/OsXLand/App/UpdateState.swift"
+echo '    func allowedChannels(for updater: SPUUpdater) -> Set<String> {' >"$PF/seed/OsXLand/App/UpdateController.swift"
 git -C "$PF/seed" add -A
 git -C "$PF/seed" commit -q -m main
 git -C "$PF/seed" push -q "$PF/origin.git" main main:next
@@ -243,8 +243,8 @@ check_preflight fail "is not at origin/next" origin/next "$PF/tap.git"
 git -C "$PF/work" push -q origin HEAD:next
 check_preflight pass "" origin/next "$PF/tap.git"
 # main from before the beta switch: plain cask, no channel code
-sed -i '' '/conflicts_with/d' "$PF/seed/Casks/hyprosx.rb"
-git -C "$PF/seed" rm -q HyprOsX/App/UpdateState.swift
+sed -i '' '/conflicts_with/d' "$PF/seed/Casks/osxland.rb"
+git -C "$PF/seed" rm -q OsXLand/App/UpdateState.swift
 git -C "$PF/seed" commit -q -am "old main"
 git -C "$PF/seed" push -q "$PF/origin.git" main
 check_preflight fail "isn't channel-aware" origin/next "$PF/tap.git"

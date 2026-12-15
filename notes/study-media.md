@@ -2,7 +2,7 @@
 
 > **Provenance.** Clean-room study notes, made 2026-12-15. An agent read DynamicNotch's source
 > (GPLv3, https://github.com/jackson-storm/DynamicNotch) and wrote these notes in prose only:
-> no code, and none of DynamicNotch's own type or function names. HyprOsX's implementation is
+> no code, and none of DynamicNotch's own type or function names. OsXLand's implementation is
 > written from these notes, without its authors having DynamicNotch's source open. Apple API
 > names, third-party project names, public endpoints and numbers are facts and appear as such.
 > Items marked "uncertain" were not verified.
@@ -247,13 +247,13 @@ of the three apps and it's running:
 ## Permissions & requirements
 
 - Not sandboxed (needed to run `/usr/bin/perl` with an arbitrary framework path); hardened
-  runtime on. HyprOsX is already unsandboxed.
+  runtime on. OsXLand is already unsandboxed.
 - No `com.apple.security.automation.apple-events` entitlement despite the hardened runtime, so
   AppleScript to Music/Spotify probably fails in signed releases (untested inference). We need
   that entitlement if we use AppleScript.
 - NSAppleEventsUsageDescription is set; the first script to each app triggers the Automation
   prompt.
-- Media-key fallback needs post-event (Accessibility) access. HyprOsX already has Accessibility.
+- Media-key fallback needs post-event (Accessibility) access. OsXLand already has Accessibility.
 - Network: HTTPS to lrclib.net; HTTP to localhost:26538.
 - MediaRemote reading needs no prompt via the perl route.
 
@@ -280,7 +280,7 @@ of the three apps and it's running:
 - Audio routes: no listeners; set errors not surfaced.
 - No multi-session handling, no browser-specific logic.
 
-**Ideas for HyprOsX:**
+**Ideas for OsXLand:**
 - Use upstream mediaremote-adapter (BSD-3) with attribution. Self-test with `test` at start,
   restart with exponential backoff, keep one persistent helper for streaming and commands.
 - Stream with `--no-artwork`; fetch artwork with `get` only when the content item ID changes.

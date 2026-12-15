@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds a Debug HyprOsX for this Mac only, signed with a self-signed
-# "HyprOsX Local" certificate made on first run. Signed ad hoc instead, every
+# Builds a Debug OsXLand for this Mac only, signed with a self-signed
+# "OsXLand Local" certificate made on first run. Signed ad hoc instead, every
 # rebuild would look like a new app to macOS and lose its Accessibility
 # permission; with one certificate, the permission is granted once.
 #
@@ -8,11 +8,11 @@
 # not an Apple certificate, so a build signed with it runs only on the Mac that
 # built it. For a build to share, use build-debug.sh or release.sh.
 #
-# Usage: scripts/build-local.sh      → build/local/Build/Products/Debug/HyprOsX.app
+# Usage: scripts/build-local.sh      → build/local/Build/Products/Debug/OsXLand.app
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-IDENTITY="HyprOsX Local"
+IDENTITY="OsXLand Local"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 if ! security find-certificate -c "$IDENTITY" "$KEYCHAIN" >/dev/null 2>&1; then
@@ -42,13 +42,13 @@ EOF
 fi
 
 xcodegen generate --spec "$ROOT/project.yml" --project "$ROOT" --quiet
-xcodebuild -project "$ROOT/HyprOsX.xcodeproj" -scheme HyprOsX -configuration Debug \
+xcodebuild -project "$ROOT/OsXLand.xcodeproj" -scheme OsXLand -configuration Debug \
     -derivedDataPath "$ROOT/build/local" \
     CODE_SIGN_IDENTITY="$IDENTITY" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
     OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
     build -quiet
 
-APP="$ROOT/build/local/Build/Products/Debug/HyprOsX.app"
+APP="$ROOT/build/local/Build/Products/Debug/OsXLand.app"
 codesign --verify --deep --strict "$APP"
 codesign -dr - "$APP" 2>&1 | grep -q 'certificate leaf' \
     || { echo "error: $APP is not signed with \"$IDENTITY\"" >&2; exit 1; }

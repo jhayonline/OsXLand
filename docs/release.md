@@ -1,6 +1,6 @@
 # Release pipeline
 
-`scripts/release.sh` is the single entry point for a HyprOsX release. It tests,
+`scripts/release.sh` is the single entry point for a OsXLand release. It tests,
 builds, signs, notarizes, publishes, updates Sparkle, and updates Homebrew. The
 script stops on the first failed command; it does not offer a bypass for a
 failed test, signature, notarization, or Gatekeeper check.
@@ -10,7 +10,7 @@ work.
 
 ## Channels
 
-HyprOsX has two update channels in one feed, `docs/appcast.xml` on `main`:
+OsXLand has two update channels in one feed, `docs/appcast.xml` on `main`:
 
 - **Stable**, the default. Released from `main`. Its appcast items have no
   channel, and each one rolls out over about 3.5 days.
@@ -18,7 +18,7 @@ HyprOsX has two update channels in one feed, `docs/appcast.xml` on `main`:
   Released from `next` with `--beta`. Its items carry
   `<sparkle:channel>beta</sparkle:channel>`, and only an app whose
   `allowedChannels(for:)` returns `["beta"]` sees them. Its GitHub release is a
-  prerelease, so `/releases/latest/download/HyprOsX.dmg` always gives stable.
+  prerelease, so `/releases/latest/download/OsXLand.dmg` always gives stable.
 
 A beta version reads `0.30.0-beta.1` everywhere, the app included. Its final
 is `0.30.0`. What's New shows once per base version, so all of 0.30.0's betas
@@ -52,7 +52,7 @@ the same day. Version bumps for betas stay on `next`: the Nix check compares
 
 A change to existing behavior (focus, placement, tiling) ships behind a
 switch in Settings → Advanced → Experimental. Add an `ExperimentalFeature` to
-`ExperimentalFeature.all` in `HyprOsX/App/ExperimentalFeature.swift` with an
+`ExperimentalFeature.all` in `OsXLand/App/ExperimentalFeature.swift` with an
 id, title, one-sentence summary, icon and `introducedIn` (`"0.30"`), and gate
 the change on `ExperimentalSettings.shared.isOn(_:)`. The card and its search
 entries appear once the list has one. The list is empty in 0.30.0: its beta
@@ -62,7 +62,7 @@ became always on.
 The default follows the build: on in any beta, off in the first stable of
 `introducedIn` (0.30.x), and on from the next minor version (0.31.0-beta.1
 and 0.31.0). A switch is stored in UserDefaults
-(`HyprOsXExperimental.<id>`) only once the user flips it, and that choice
+(`OsXLandExperimental.<id>`) only once the user flips it, and that choice
 then beats the default. Never rename a shipped id. Keep two or three at a
 time; once a switch has been on for everyone for a cycle, drop it and keep
 the behavior. A dropped switch's stored key is left alone and never read;
@@ -70,7 +70,7 @@ there is no cleanup step. Don't reuse its id.
 
 ## Before you release: What's New
 
-Update `WhatsNewFeatures.current` in `HyprOsX/Welcome/WelcomeContent.swift`
+Update `WhatsNewFeatures.current` in `OsXLand/Welcome/WelcomeContent.swift`
 from `git log v<previous>..HEAD --oneline`. List user-facing changes only.
 Each entry needs an SF Symbol, a short title, a one-line description, and a
 tint (`.cyan` by default, `.magenta` for floating or scratchpad). Add
@@ -96,15 +96,15 @@ for that version.
 
 Before a beta builds or pushes anything, `beta_preflight` checks what its
 last step needs. `origin/next` must exist and match the checkout. `origin/main`
-must have `docs/appcast.xml`, a channel-aware `Casks/hyprosx.rb` (with
-`conflicts_with cask: "hyprosx@beta"`) and the beta channel code. The tap must
+must have `docs/appcast.xml`, a channel-aware `Casks/osxland.rb` (with
+`conflicts_with cask: "osxland@beta"`) and the beta channel code. The tap must
 clone and accept a dry-run push. It lists every gap and stops. So the stable
 release with the beta switch has to be on `main` before the first beta.
 
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export DEVELOPMENT_TEAM=<your Apple team ID>
-export HYPROSX_SIGN_ID="Developer ID Application: <Your Name> (<team ID>)"
+export OSXLAND_SIGN_ID="Developer ID Application: <Your Name> (<team ID>)"
 ./scripts/release.sh <version> [release-notes-file]           # stable, from main
 ./scripts/release.sh --hotfix <version> [release-notes-file]  # stable, no phased rollout
 ./scripts/release.sh --beta <x.y.z-beta.N> [release-notes-file] # beta, from next
@@ -126,9 +126,9 @@ Pick a `<version>` above the current `MARKETING_VERSION` in `project.yml`.
 - `xcodegen`, `xcodebuild`, `xcrun`, `hdiutil`, `codesign`, `spctl`, `lipo`,
   `gh`, and `git` on `PATH`.
 - Your Apple team (`DEVELOPMENT_TEAM`) and its Developer ID Application identity
-  (`HYPROSX_SIGN_ID`) in the login keychain.
-- A `notarytool` keychain profile named `HyprOsX`.
-- `gh` authenticated for `jhayonline/HyprOsX`.
+  (`OSXLAND_SIGN_ID`) in the login keychain.
+- A `notarytool` keychain profile named `OsXLand`.
+- `gh` authenticated for `jhayonline/OsXLand`.
 - Permission to push `main`, the final tag, and the Homebrew tap.
 
 Commit all release content before starting. The pipeline intentionally refuses
@@ -165,17 +165,17 @@ The pipeline re-signs Sparkle's nested code, signs the app last with the Release
 entitlements, and verifies the signature. It then creates the DMG, submits it
 to Apple, staples and validates the ticket, mounts the DMG read-only, and runs
 both `codesign` and Gatekeeper verification against the packaged app. It then
-copies the stapled `HyprOsX-<version>.dmg` to
-`build/appcast-staging/HyprOsX.dmg` and validates that copy's ticket as well.
+copies the stapled `OsXLand-<version>.dmg` to
+`build/appcast-staging/OsXLand.dmg` and validates that copy's ticket as well.
 That copy is the only DMG the release uploads. The versioned file in `dist/` is
 a local record only.
 
 ### 5. Generate and validate update metadata
 
 Sparkle's `generate_appcast` runs on `build/appcast-staging/`, which holds only
-`HyprOsX.dmg` and a copy of `docs/appcast.xml` from `origin/main`, for both
+`OsXLand.dmg` and a copy of `docs/appcast.xml` from `origin/main`, for both
 channels. It adds a signed entry whose
-download URL is `releases/download/v<version>/HyprOsX.dmg`. It leaves older
+download URL is `releases/download/v<version>/OsXLand.dmg`. It leaves older
 entries alone because their archives are not in that folder. Do not point it at
 `dist/`: with older DMGs beside the new one, it rewrites every old entry's URL
 to the new tag, and those files do not exist there. It runs with
@@ -194,12 +194,12 @@ may drop beta builds below its own build number, except the newest beta. Beta
 users see stable items too, so the new stable replaces them. The pipeline
 prints the dropped builds. A stable release also updates
 the in-repository Homebrew cask with the DMG SHA-256 and verifies the new
-version, hash, and `v#{version}/HyprOsX.dmg` URL.
+version, hash, and `v#{version}/OsXLand.dmg` URL.
 
 ### 6. Commit, push the branch, and publish the final tag
 
 After fetching `origin` again and confirming it has not moved, the script
-creates the `Released HyprOsX v<version>` commit, pushes that exact commit to
+creates the `Released OsXLand v<version>` commit, pushes that exact commit to
 `main` (stable) or `next` (beta), creates the annotated tag on that final
 commit, and pushes the tag. A stable tag contains the final project version,
 appcast, and cask metadata. A beta tag contains only the version: the feed
@@ -210,29 +210,29 @@ and the beta cask go to `main` in step 8.
 The script creates the release from the already-pushed tag with `--verify-tag`
 and uses either the supplied notes file or generated notes. A beta is created
 with `--prerelease`, which keeps it out of GitHub's "latest". It uploads one
-asset, `HyprOsX.dmg`. The Sparkle appcast and the Homebrew cask point at it
+asset, `OsXLand.dmg`. The Sparkle appcast and the Homebrew cask point at it
 under `releases/download/v<version>/`, and
-`https://github.com/jhayonline/HyprOsX/releases/latest/download/HyprOsX.dmg`
+`https://github.com/jhayonline/OsXLand/releases/latest/download/OsXLand.dmg`
 stays a permanent download link. Releases up to v0.23.0 also carry
-`HyprOsX-<version>.dmg`, the same bytes. Leave those assets alone; the
+`OsXLand-<version>.dmg`, the same bytes. Leave those assets alone; the
 v0.23.0 appcast entry and older casks still point at them.
 
 ### 8. Update the feed on `main` and the Homebrew tap
 
-A stable release clones `jhayonline/homebrew-hyprosx` into a temporary
-directory, copies the validated cask, commits `Updated HyprOsX to v<version>`,
+A stable release clones `jhayonline/homebrew-osxland` into a temporary
+directory, copies the validated cask, commits `Updated OsXLand to v<version>`,
 and pushes that commit to the tap's `main` branch.
 
 A beta first checks out `origin/main` in a temporary worktree. It stops if
 `main`'s appcast or casks changed since step 5. It copies the new appcast,
-writes `Casks/hyprosx@beta.rb` from `main`'s `Casks/hyprosx.rb` (new name,
-version and hash, `conflicts_with cask: "hyprosx"`), commits `Published HyprOsX
+writes `Casks/osxland@beta.rb` from `main`'s `Casks/osxland.rb` (new name,
+version and hash, `conflicts_with cask: "osxland"`), commits `Published OsXLand
 v<version> to the beta channel`, and pushes it to `main`. This runs after the
 GitHub release exists, so the feed never points at a missing DMG. It then
 copies both casks to the tap, so `conflicts_with` holds both ways there, and
-commits `Updated HyprOsX Beta to v<version>`.
+commits `Updated OsXLand Beta to v<version>`.
 
-The official `Homebrew/homebrew-cask` `hyprosx` cask is bumped by Homebrew's
+The official `Homebrew/homebrew-cask` `osxland` cask is bumped by Homebrew's
 bot from the appcast. Its `livecheck` must skip items with a channel, or the
 bot would ship a beta to every Homebrew user. That filter has to be merged
 there before the first beta.
@@ -251,7 +251,7 @@ state first.
   do not rebuild different bytes under the same version.
 - **After the tag was pushed but before the GitHub Release:** verify that the
   tag points to the release commit, then create the GitHub Release from that
-  existing tag and upload `build/appcast-staging/HyprOsX.dmg`, the stable copy of the exact
+  existing tag and upload `build/appcast-staging/OsXLand.dmg`, the stable copy of the exact
   notarized DMG. Do not upload the versioned file.
 - **After the GitHub Release but before the tap push:** verify the published
   DMG hash, then update the tap with the already-validated cask.
@@ -265,7 +265,7 @@ replace them to make a rerun pass. If published artifacts are wrong, fix the
 cause and ship a new patch version.
 
 Useful diagnostics include the tail printed from the test or build log and
-`xcrun notarytool log <submission-id> --keychain-profile HyprOsX` for a failed
+`xcrun notarytool log <submission-id> --keychain-profile OsXLand` for a failed
 notarization.
 
 ## Manual acceptance

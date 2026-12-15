@@ -58,11 +58,11 @@ Hypr+K overlay group by these.
 
 ## In-use visual language (Surface B — drawn on top of other apps)
 
-HyprOsX has almost no window of its own during normal use. What the user sees is
+OsXLand has almost no window of its own during normal use. What the user sees is
 ephemeral chrome painted over their real apps. This is the app's *feel*. Current
 elements and their tuning (all overridable pieces noted):
 
-### Focus border  `HyprOsX/Core/FocusBorder.swift`
+### Focus border  `OsXLand/Core/FocusBorder.swift`
 A colored outline hugging the focused window (follows the window's actual corner
 radius). Behavior:
 - **Active** 2pt stroke, 0.08 fill alpha — during/just-after a focus action.
@@ -75,13 +75,13 @@ radius). Behavior:
 - Color = user's **focus color** (defaults to macOS system accent, *not* `hyprCyan`) —
   configurable in Settings > Tiling. Fade duration is user-controlled (0–1000ms).
 
-### Focus brackets  `HyprOsX/Core/FocusBrackets.swift`
+### Focus brackets  `OsXLand/Core/FocusBrackets.swift`
 Corner brackets that appear **inside** the focused window while the Hypr key is held (a
 "you're in command mode" affordance). 14pt legs, 4.5pt stroke with a 7pt outline for
 contrast, inset 14pt from the edges, arcs tangent to the inset corners. Scale-in 0.10s /
 fade-out 0.12s, with a small 6pt initial offset. Uses the focus color.
 
-### Dimming overlay  `HyprOsX/Core/DimmingOverlay.swift`
+### Dimming overlay  `OsXLand/Core/DimmingOverlay.swift`
 Per-tile black layers that darken every window except the focused one. Default intensity
 0.2 (5–60% configurable), the focused tile's layer stays at opacity 0. Fades in lockstep
 with the focus border via the shared chrome-fade duration. Toggleable.
@@ -90,7 +90,7 @@ with the focus border via the shared chrome-fade duration. Toggleable.
 The dot-grid string (`● ◆ ○ ◇ ·`) described in [`01-ui-inventory.md`](01-ui-inventory.md#a-menu-bar-dropdown--new).
 It's the ambient, always-on status readout. Terse and information-dense by design.
 
-### Scratchpad  `HyprOsX/Core/ScratchpadController.swift`
+### Scratchpad  `OsXLand/Core/ScratchpadController.swift`
 A quasimodal layer: Hypr+S summons a set of floating windows over a **0.45-intensity dim
 scrim**; click-outside / Cmd-Tab / workspace-switch dismisses it (re-parks the windows
 off-screen). Hypr+Shift+S stashes the focused window into it; Hypr+Shift+T ejects one
@@ -107,7 +107,7 @@ instant.
 
 ## Design implications for Surface B
 
-- The **focus color defaults to the OS system accent, not the HyprOsX cyan** — so the
+- The **focus color defaults to the OS system accent, not the OsXLand cyan** — so the
   brand accent and the in-use accent can silently diverge. A redesign should decide
   whether the in-use chrome should default to the brand accent (cyan) so the whole
   product reads as one system, while still letting power users override.

@@ -1,5 +1,5 @@
 {
-  description = "HyprOsX — tiling window manager for macOS inspired by Hyprland";
+  description = "OsXLand — tiling window manager for macOS inspired by Hyprland";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -22,8 +22,8 @@
       mkPackage = pkgs: pkgs.callPackage ./nix/package.nix { };
 
       # the release script writes this cask with the first beta. until then the
-      # flake has no hyprosx-beta package and still evaluates
-      betaCask = ./Casks + "/hyprosx@beta.rb";
+      # flake has no osxland-beta package and still evaluates
+      betaCask = ./Casks + "/osxland@beta.rb";
       hasBeta = builtins.pathExists betaCask;
       mkBetaPackage = pkgs: pkgs.callPackage ./nix/package.nix { caskFile = betaCask; };
 
@@ -31,18 +31,18 @@
         { pkgs, lib, ... }:
         {
           imports = [ ./nix/hm-module.nix ];
-          programs.hyprosx.package = lib.mkDefault (
-            self.packages.${pkgs.stdenv.hostPlatform.system}.hyprosx or (mkPackage pkgs)
+          programs.osxland.package = lib.mkDefault (
+            self.packages.${pkgs.stdenv.hostPlatform.system}.osxland or (mkPackage pkgs)
           );
         };
     in
     {
       overlays.default = _final: prev: {
-        hyprosx = mkPackage prev;
+        osxland = mkPackage prev;
       };
 
       homeManagerModules = {
-        hyprosx = hmModule;
+        osxland = hmModule;
         default = hmModule;
       };
 
@@ -50,13 +50,13 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          hyprosx = mkPackage pkgs;
+          osxland = mkPackage pkgs;
         in
         {
-          inherit hyprosx;
-          default = hyprosx;
+          inherit osxland;
+          default = osxland;
         }
-        // nixpkgs.lib.optionalAttrs hasBeta { hyprosx-beta = mkBetaPackage pkgs; }
+        // nixpkgs.lib.optionalAttrs hasBeta { osxland-beta = mkBetaPackage pkgs; }
       );
 
       checks = forAllSystems (
@@ -66,7 +66,7 @@
         in
         import ./nix/checks.nix {
           inherit pkgs;
-          inherit (self.packages.${system}) hyprosx;
+          inherit (self.packages.${system}) osxland;
         }
       );
     };

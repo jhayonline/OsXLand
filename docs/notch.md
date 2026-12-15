@@ -1,6 +1,6 @@
 # The notch
 
-HyprOsX draws a live surface at the top of every enabled screen. On a MacBook
+OsXLand draws a live surface at the top of every enabled screen. On a MacBook
 it grows out of the camera housing; on any other display it is a small pill in
 the middle of the menu bar. It shows the workspace that screen is on and the
 focused app, peeks a strip of workspace marks after a switch, and opens into a
@@ -11,13 +11,13 @@ Settings → Appearance → Notch turns it off (`showNotch`), makes it open on
 click only (`notchOpensOnHover`), or turns the screenshot preview off
 (`notchShowsScreenshots`). All three are in `config.json`.
 
-The notch is written for HyprOsX from scratch. It is not derived from
+The notch is written for OsXLand from scratch. It is not derived from
 DynamicNotch's code; see `notes/study-notch-window.md` for how that project
 was studied and why the code was not used.
 
 ## Files
 
-All in `HyprOsX/Notch/`.
+All in `OsXLand/Notch/`.
 
 - `NotchGeometry.swift`: measures a screen (housing from `safeAreaInsets.top`
   and the widths of `auxiliaryTopLeftArea` / `auxiliaryTopRightArea`, else a
@@ -37,7 +37,7 @@ All in `HyprOsX/Notch/`.
 - `NotchController.swift`: one surface per display, rebuilt on
   `didChangeScreenParametersNotification`, mouse monitors, change coalescing.
 
-## How it fits into HyprOsX
+## How it fits into OsXLand
 
 - `WindowManager` owns the controller. It calls `notch.noteChange()` at the
   same points that feed the status bar export (`refreshWorkspaceOverview`,
@@ -48,7 +48,7 @@ All in `HyprOsX/Notch/`.
   content: the housing stays bare and a pill hides.
 - Workspace buttons call `WindowManager.handleAction(.switchWorkspace(n))`,
   the same path as a keybind.
-- The notch starts with tiling and stops with it, so pausing HyprOsX clears it.
+- The notch starts with tiling and stops with it, so pausing OsXLand clears it.
 
 ## Screenshots
 

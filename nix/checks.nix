@@ -1,18 +1,18 @@
 {
   pkgs,
-  hyprosx,
+  osxland,
   projectYml ? ../project.yml,
 }:
 let
   inherit (pkgs) lib;
-  hyprosxLib = import ./lib.nix { inherit lib; };
+  osxlandLib = import ./lib.nix { inherit lib; };
 
   assertEq =
     name: actual: expected:
     if actual == expected then
       true
     else
-      throw "hyprosx check '${name}' failed:\n  actual:   ${builtins.toJSON actual}\n  expected: ${builtins.toJSON expected}";
+      throw "osxland check '${name}' failed:\n  actual:   ${builtins.toJSON actual}\n  expected: ${builtins.toJSON expected}";
 
   projectText = builtins.readFile projectYml;
   projectVersionMatch = builtins.match ".*MARKETING_VERSION:[[:space:]]*\"([0-9A-Za-z._+-]+)\".*" projectText;
@@ -23,20 +23,20 @@ let
       builtins.head projectVersionMatch;
 in
 {
-  package = hyprosx;
+  package = osxland;
 
   version-sync =
-    assert assertEq "cask version matches project.yml MARKETING_VERSION" hyprosx.version projectVersion;
-    pkgs.runCommand "hyprosx-version-sync" { } ''
-      printf '%s\n' ${lib.escapeShellArg hyprosx.version} > "$out"
+    assert assertEq "cask version matches project.yml MARKETING_VERSION" osxland.version projectVersion;
+    pkgs.runCommand "osxland-version-sync" { } ''
+      printf '%s\n' ${lib.escapeShellArg osxland.version} > "$out"
     '';
 
   lib-json =
-    assert assertEq "empty settings returns null" (hyprosxLib.buildConfigJson { }) null;
-    assert assertEq "all-null settings returns null" (hyprosxLib.buildConfigJson { a = null; }) null;
-    assert assertEq "empty monitorSettings returns null" (hyprosxLib.buildMonitorConfigJson { }) null;
+    assert assertEq "empty settings returns null" (osxlandLib.buildConfigJson { }) null;
+    assert assertEq "all-null settings returns null" (osxlandLib.buildConfigJson { a = null; }) null;
+    assert assertEq "empty monitorSettings returns null" (osxlandLib.buildMonitorConfigJson { }) null;
     assert assertEq "partial settings populates the version and the 4 strict SavedConfig core keys"
-      (hyprosxLib.buildConfigJson {
+      (osxlandLib.buildConfigJson {
         gapSize = 14;
         dropped = null;
       })
@@ -48,11 +48,11 @@ in
         enabled = true;
       };
     assert assertEq "settings.version overrides the default"
-      (hyprosxLib.buildConfigJson { version = 3; }).version
+      (osxlandLib.buildConfigJson { version = 3; }).version
       3;
     assert assertEq "a floating rule with match = null fails evaluation"
       (builtins.tryEval (
-        builtins.deepSeq (hyprosxLib.buildConfigJson {
+        builtins.deepSeq (osxlandLib.buildConfigJson {
           floatingRules = [
             {
               bundleID = "us.zoom.xos";
@@ -64,7 +64,7 @@ in
       )).success
       false;
     assert assertEq "a floating rule with no match stays an app rule"
-      (hyprosxLib.buildConfigJson {
+      (osxlandLib.buildConfigJson {
         floatingRules = [
           {
             bundleID = "us.zoom.xos";
@@ -79,7 +79,7 @@ in
         }
       ];
     assert assertEq "nulls stripped recursively in lists and nested attrsets"
-      (hyprosxLib.filterNullsRecursive {
+      (osxlandLib.filterNullsRecursive {
         items = [
           1
           null
@@ -96,7 +96,7 @@ in
         ];
       };
     assert assertEq "showMenuBarIcon maps to menuBarStyle"
-      (hyprosxLib.buildUserDefaults {
+      (osxlandLib.buildUserDefaults {
         showDockIcon = null;
         menuBarStyle = null;
         updatesManagedExternally = null;
@@ -104,7 +104,7 @@ in
       })
       { menuBarStyle = "hidden"; };
     assert assertEq "menuBarStyle wins over showMenuBarIcon"
-      (hyprosxLib.buildUserDefaults {
+      (osxlandLib.buildUserDefaults {
         showDockIcon = true;
         menuBarStyle = "compact";
         updatesManagedExternally = null;
@@ -115,14 +115,14 @@ in
         menuBarStyle = "compact";
       };
     assert assertEq "updatesManagedExternally writes the defaults key"
-      (hyprosxLib.buildUserDefaults {
+      (osxlandLib.buildUserDefaults {
         showDockIcon = null;
         menuBarStyle = null;
         updatesManagedExternally = true;
         showMenuBarIcon = null;
       })
-      { HyprOsXUpdatesManagedExternally = true; };
-    pkgs.runCommand "hyprosx-lib-json-check" { } ''
+      { OsXLandUpdatesManagedExternally = true; };
+    pkgs.runCommand "osxland-lib-json-check" { } ''
       touch "$out"
     '';
 }

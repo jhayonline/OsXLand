@@ -3,7 +3,7 @@
   stdenvNoCC,
   fetchurl,
   _7zz,
-  caskFile ? ../Casks/hyprosx.rb,
+  caskFile ? ../Casks/osxland.rb,
   version ? null,
   sha256 ? null,
 }:
@@ -27,14 +27,14 @@ let
     if sha256 != null then sha256 else extractField "sha256" "[0-9a-f]{64}";
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "hyprosx";
+  pname = "osxland";
   version = resolvedVersion;
 
   strictDeps = true;
   __structuredAttrs = true;
 
   src = fetchurl {
-    url = "https://github.com/jhayonline/HyprOsX/releases/download/v${finalAttrs.version}/HyprOsX.dmg";
+    url = "https://github.com/jhayonline/OsXLand/releases/download/v${finalAttrs.version}/OsXLand.dmg";
     sha256 = resolvedSha256;
   };
 
@@ -43,7 +43,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # symlinks and the Developer ID signature.
   nativeBuildInputs = [ _7zz ];
 
-  sourceRoot = "HyprOsX.app";
+  sourceRoot = "OsXLand.app";
 
   dontPatch = true;
   dontConfigure = true;
@@ -57,7 +57,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    appDir="$out/Applications/HyprOsX.app"
+    appDir="$out/Applications/OsXLand.app"
     mkdir -p "$appDir"
     cp -PR . "$appDir"
 
@@ -69,8 +69,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    appDir="$out/Applications/HyprOsX.app"
-    test -x "$appDir/Contents/MacOS/HyprOsX"
+    appDir="$out/Applications/OsXLand.app"
+    test -x "$appDir/Contents/MacOS/OsXLand"
     test -f "$appDir/Contents/Info.plist"
 
     if [[ -x /usr/bin/codesign ]]; then
@@ -82,8 +82,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Tiling window manager for macOS inspired by Hyprland";
-    homepage = "https://github.com/jhayonline/HyprOsX";
-    changelog = "https://github.com/jhayonline/HyprOsX/releases/tag/v${finalAttrs.version}";
+    homepage = "https://github.com/jhayonline/OsXLand";
+    changelog = "https://github.com/jhayonline/OsXLand/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     platforms = lib.platforms.darwin;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];

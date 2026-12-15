@@ -1,8 +1,8 @@
-# HyprOsX Architecture
+# OsXLand Architecture
 
-HyprOsX is a keyboard-driven tiling window manager for macOS. One
+OsXLand is a keyboard-driven tiling window manager for macOS. One
 physical key acts as the "Hypr" modifier. It defaults to Caps Lock,
-which HyprOsX remaps to F18 at the IOKit driver level through
+which OsXLand remaps to F18 at the IOKit driver level through
 `hidutil`; every other choice is a key the event tap already sees.
 Hotkeys feed into a thin orchestration layer that delegates to focused
 subsystems for tiling, focus, workspaces, floating, drag, and
@@ -14,7 +14,7 @@ This document is the structural narrative.
 ## Module layout
 
 ```
-HyprOsX/
+OsXLand/
 ├── App/                      lifecycle, settings shell, menu bar
 ├── Core/
 │   ├── Chrome/               focus border and brackets, dim, drop preview, overlays
@@ -46,7 +46,7 @@ windows through an injected `FrameSizingIO`, which the engine supplies.
 ```mermaid
 flowchart TD
     Keys(["Hypr key chords"]) --> Hotkey["HotkeyManager"]
-    Links(["Menu bar, hyprosx:// links"]) --> WM
+    Links(["Menu bar, osxland:// links"]) --> WM
     Mouse(["Mouse and NSWorkspace events"]) --> WM
     AppEvents(["AX events"]) --> AXN
 
@@ -168,19 +168,19 @@ live for the entire app lifetime. The process-wide singletons are
 | `TiledDragController` | Capture and drop wiring for `TiledDragHandler`, the live drop preview, and what a finished drop owes. |
 | `TiledDragFeedbackCoordinator` | Holds a degraded drop's error until a later layout settles it. |
 | `FloatingDimDragTracker` | Keeps the dim's carve and the floater outline on a floater while it is dragged. `FloaterDragFollow` decides which of the two follow. Reads the floater's frame from the window list (`WindowStacking.bounds(of:)`) on every drag event, not from AX. The cursor delta off the press stands in only when a read misses: the window server holds a dragged window under the menu bar and above the Dock, and an app that drags its own window lags the cursor. |
-| `ChromeFrameFollow` | Moves the chrome with a window that moved or resized: the app's own move, another tool's AX write, a drag, or a frame HyprOsX wrote landing late. `AXNotificationService` hands it each move and resize. One follow per run loop turn reads the window list for each window with chrome; a window the list still shows at the old spot is read again a frame later, up to six times. A full refresh (occlusion, dim) runs 0.12 s after the last move. No timer runs between events. |
-| `DockAffordance` | What an outside app activation (Cmd-Tab, a Dock click) does when none of that app's windows are on screen: switch to the workspace of the window macOS made key, else the app's lowest hidden one. `UserActivationFocus` in the same file names the window HyprOsX focuses after it: the key window, on a switch and on the same workspace alike. A switch's remembered tile never replaces it (#123), and a bare Hypr press keeps it, even with the cursor on another screen. The switch passes the app's pid (`activatedPID`). Right before it focuses its pick, it asks that app for its key window again (`UserActivationFocus.switchKey`, #126). When that is the pick, macOS already made it key, and the switch writes no focus: a write there took the keyboard back from a pop-up the app made key a moment later. When the app made another window key meanwhile (a pop-up it opened as it came forward, or a new window), the switch neither focuses nor raises the pick, and the window keeps the keyboard and stays in front. An admitted window counts only while it is on screen. A window not admitted yet always counts: an app can make a new window key about 20 ms before the window list shows it, and a switch that waited for the list took the keyboard back. With no key window, or one parked on a hidden workspace, the switch focuses the pick as before. An admitted window takes the record and border at once; one not yet admitted takes them on admission (`new-pop-up`, `new-window`). Applies to any window the app made key, not only pop-ups. The cursor goes where that focus lands (`UserActivationFocus.switchWarp`): onto an admitted kept window instead of the pick. Left on the pick, it sat over the window behind the pop-up, and hover focus took that window on the next small move. Admitted here means HyprOsX gave the window a workspace. The switch's walk also reads a window the app just opened, and a new tile's frame there is where the app put it before HyprOsX tiled it. A kept window not yet admitted has no settled frame, so the switch warps onto the pick and leaves a claim (`WorkspaceOrchestrator.switchCursorClaim`). The app's next window to turn key (`adoptFocusedNewcomer`: the kept window, a late pop-up, a new window) takes the cursor, but only while it is still where the switch put it (`UserActivationFocus.newKeyCursor`). The window the switch warped onto counts too, unless the cursor is still on it. A user who moved it keeps it. Another switch, or another app coming forward, drops the claim. The keep-cursor setting applies as before: when the switch warps onto no window, nothing is claimed. A Hypr+number switch has no `activatedPID` and is unchanged. |
-| `WorkspaceManager` | HyprOsX's ten virtual workspaces, screen↔workspace mapping, home-screen affinity. |
+| `ChromeFrameFollow` | Moves the chrome with a window that moved or resized: the app's own move, another tool's AX write, a drag, or a frame OsXLand wrote landing late. `AXNotificationService` hands it each move and resize. One follow per run loop turn reads the window list for each window with chrome; a window the list still shows at the old spot is read again a frame later, up to six times. A full refresh (occlusion, dim) runs 0.12 s after the last move. No timer runs between events. |
+| `DockAffordance` | What an outside app activation (Cmd-Tab, a Dock click) does when none of that app's windows are on screen: switch to the workspace of the window macOS made key, else the app's lowest hidden one. `UserActivationFocus` in the same file names the window OsXLand focuses after it: the key window, on a switch and on the same workspace alike. A switch's remembered tile never replaces it (#123), and a bare Hypr press keeps it, even with the cursor on another screen. The switch passes the app's pid (`activatedPID`). Right before it focuses its pick, it asks that app for its key window again (`UserActivationFocus.switchKey`, #126). When that is the pick, macOS already made it key, and the switch writes no focus: a write there took the keyboard back from a pop-up the app made key a moment later. When the app made another window key meanwhile (a pop-up it opened as it came forward, or a new window), the switch neither focuses nor raises the pick, and the window keeps the keyboard and stays in front. An admitted window counts only while it is on screen. A window not admitted yet always counts: an app can make a new window key about 20 ms before the window list shows it, and a switch that waited for the list took the keyboard back. With no key window, or one parked on a hidden workspace, the switch focuses the pick as before. An admitted window takes the record and border at once; one not yet admitted takes them on admission (`new-pop-up`, `new-window`). Applies to any window the app made key, not only pop-ups. The cursor goes where that focus lands (`UserActivationFocus.switchWarp`): onto an admitted kept window instead of the pick. Left on the pick, it sat over the window behind the pop-up, and hover focus took that window on the next small move. Admitted here means OsXLand gave the window a workspace. The switch's walk also reads a window the app just opened, and a new tile's frame there is where the app put it before OsXLand tiled it. A kept window not yet admitted has no settled frame, so the switch warps onto the pick and leaves a claim (`WorkspaceOrchestrator.switchCursorClaim`). The app's next window to turn key (`adoptFocusedNewcomer`: the kept window, a late pop-up, a new window) takes the cursor, but only while it is still where the switch put it (`UserActivationFocus.newKeyCursor`). The window the switch warped onto counts too, unless the cursor is still on it. A user who moved it keeps it. Another switch, or another app coming forward, drops the claim. The keep-cursor setting applies as before: when the switch warps onto no window, nothing is claimed. A Hypr+number switch has no `activatedPID` and is unchanged. |
+| `WorkspaceManager` | OsXLand's ten virtual workspaces, screen↔workspace mapping, home-screen affinity. |
 | `TilingEngine` | One BSP tree per `(workspace, screen)`, verified sizing, smart insert, keyboard swap, and candidate drag commit. |
 | `FloatingWindowController` | Float / tile toggle, cycle, raise-behind (with `RaiseBehindThrottle`), the click re-raise, auto-float predicate, and the live re-apply of a float or tile rule change (`applyRuleChange`). |
 | `FloatingRuleCommands` | The rule edits behind the window rules overlay (Hypr+I) and the failed-tile prompt. Each acts on the window id it was opened for. Edits the config only; `WindowManager` watches the rule lists and re-applies (see "Float and tile rules"). |
 | `WindowRulesOverlayController` | The Hypr+I card over one window. `WindowRulesOverlayModel` holds its rows and keyboard and click state. |
 | `FailedTilePromptController` | The once-per-app offer after admission recovery floated a new window in place. `FailedTilePromptPolicy` decides. |
-| `ScreenRecordingAccess` | Screen Recording for Keep floating windows in front, as onboarding, Settings and What's New show it: granted, not granted, or granted but waiting on a reopen (a fresh `--check-screen-recording` copy of the binary answers that). Holds the Reopen HyprOsX hook `AppDelegate.reopen` sets. |
-| `OwnPanelTracker` | HyprOsX's own panels (menu bar panel, rules overlay); hover focus pauses while one is visible. |
+| `ScreenRecordingAccess` | Screen Recording for Keep floating windows in front, as onboarding, Settings and What's New show it: granted, not granted, or granted but waiting on a reopen (a fresh `--check-screen-recording` copy of the binary answers that). Holds the Reopen OsXLand hook `AppDelegate.reopen` sets. |
+| `OwnPanelTracker` | OsXLand's own panels (menu bar panel, rules overlay); hover focus pauses while one is visible. |
 | `UniversalControlHold` | Where Universal Control has the keyboard, from its notify key (`…universalcontrol.inputstate`, bit 0x1), or from it being the front app until that key publishes. While the keys are on the other device, hover moves only the dim, border and record; the front switch waits. A click here hands the keys back and lands as usual; a hand-back with no click fronts hover's pick (debugging.md, "Keys go nowhere after Universal Control"). |
-| `MouseTrackingManager` | Focus-follows-mouse, refocus-under-cursor, menu and popup suppression. Hover and clicks stop at a HyprOsX window that takes the click (Settings, the Colors panel); click-through chrome and stand-ins are looked through. |
-| `TrackpadSwipeTap`, `SwipePicker`, `SwipeRing`, `SwipeDirection`, `TrackpadGestureSettings` | Settings → Mouse → Swipe between workspaces. A listen-only session tap on gesture events, installed only while the switch is on and HyprOsX runs (pause and quit remove it, and cancel a swipe in flight). Three non-resting fingers moving mostly sideways past a 4% dead zone start a pick on the focused display (`WorkspaceStatusPresenter.focusedScreen`, the compact badge's rule). `SwipePicker` (pure, no AppKit; constants and reasons in `SwipePicker.Tuning`) turns finger travel into steps: detents with hysteresis, and velocity gain up to 1.6× once the overview shows. The overview stays hidden until the swipe is clearly a pick: past the 0.2 s flick window with fingers down, and either slow for 0.15 s or two steps out and still heading out (a timer covers still fingers that send no frames). A lift before that is a flick: at most one step, switched straight along `workspaceOverviewRing` with no overview, and a flick out and back switches nothing. Once shown (`WorkspaceOverviewController.beginSwipe`), every finger up opens what is shown. Both go through `performUserAction(.switchWorkspace)` and so every gate. `SwipeRing` walks the overview's cards in their order (1–10) and wraps. `SwipeDirection` (Natural: the cards move with the fingers; Inverted: the selection does) turns the steps. Lift on the current workspace, Esc, a fourth finger, or a display change (`screenParametersChanged`, or the display gone at lift) switch nothing. With macOS three-finger drag on it does nothing. `TrackpadGestureSettings` reads both trackpad domains for the Settings row's red conflict line and for `SwipeConflictNotice`, a one-time HUD per conflict kind (UserDefaults `SwipeConflictNoticesShown`), checked at launch, on activation and when the stage closes, never while onboarding or the tutorial shows. Needs only Accessibility, like the physical Caps Lock read. |
+| `MouseTrackingManager` | Focus-follows-mouse, refocus-under-cursor, menu and popup suppression. Hover and clicks stop at a OsXLand window that takes the click (Settings, the Colors panel); click-through chrome and stand-ins are looked through. |
+| `TrackpadSwipeTap`, `SwipePicker`, `SwipeRing`, `SwipeDirection`, `TrackpadGestureSettings` | Settings → Mouse → Swipe between workspaces. A listen-only session tap on gesture events, installed only while the switch is on and OsXLand runs (pause and quit remove it, and cancel a swipe in flight). Three non-resting fingers moving mostly sideways past a 4% dead zone start a pick on the focused display (`WorkspaceStatusPresenter.focusedScreen`, the compact badge's rule). `SwipePicker` (pure, no AppKit; constants and reasons in `SwipePicker.Tuning`) turns finger travel into steps: detents with hysteresis, and velocity gain up to 1.6× once the overview shows. The overview stays hidden until the swipe is clearly a pick: past the 0.2 s flick window with fingers down, and either slow for 0.15 s or two steps out and still heading out (a timer covers still fingers that send no frames). A lift before that is a flick: at most one step, switched straight along `workspaceOverviewRing` with no overview, and a flick out and back switches nothing. Once shown (`WorkspaceOverviewController.beginSwipe`), every finger up opens what is shown. Both go through `performUserAction(.switchWorkspace)` and so every gate. `SwipeRing` walks the overview's cards in their order (1–10) and wraps. `SwipeDirection` (Natural: the cards move with the fingers; Inverted: the selection does) turns the steps. Lift on the current workspace, Esc, a fourth finger, or a display change (`screenParametersChanged`, or the display gone at lift) switch nothing. With macOS three-finger drag on it does nothing. `TrackpadGestureSettings` reads both trackpad domains for the Settings row's red conflict line and for `SwipeConflictNotice`, a one-time HUD per conflict kind (UserDefaults `SwipeConflictNoticesShown`), checked at launch, on activation and when the stage closes, never while onboarding or the tutorial shows. Needs only Accessibility, like the physical Caps Lock read. |
 | `TiledFocusRouter` | Focus for hover, Hypr+Arrow, Hypr keydown and the focus invariant. Puts floaters an old tile covers back on top, then focuses and lifts the target. |
 | `WindowStacking` | Rules over the CG window list: the frontmost app's open popup, pointer hit-test, floaters above or below a tile, the tiles covering each floater, and the rect-strip `subtract` that `FocusBorder` shares. Pure apart from `onScreen()` and `bounds(of:)`, which read the list. `bounds(of:)` returns one window's current frame. |
 | `TiledDragHandler` | Owns captured press/release state, cancellation, and verified cache updates. |
@@ -216,15 +216,15 @@ live for the entire app lifetime. The process-wide singletons are
 | `WindowAdmissionFilter` | Decides which AX windows discovery keeps, and which float as pop-ups (see "Pop-ups" and "Quick Look previews"). |
 | `TabSwitchPairing` | Pairs a window that left with one of the same app that took its frame: a native tab switch. Discovery reports it in `WindowChanges.tabSwitches`, and `TilingEngine.handOverLeaf` hands the leaf over (`docs/tiling-algorithm.md`, "Native tabs"). |
 | `DestroyRecheck` | Bounded re-poll after a destroy notification whose poll saw nothing gone: up to 2 more polls, 0.35 s apart. |
-| `KeyConflict`, `SystemShortcuts` | The check every chord recorder runs before Save (the scratchpad key sheet, the Keys tab, the app launcher). A taken chord can't be saved, and the caption names its holder: a HyprOsX bind or a macOS shortcut. `SystemShortcuts` reads the macOS list. See "Shortcut conflicts" in `docs/keybinds-and-actions.md`. |
+| `KeyConflict`, `SystemShortcuts` | The check every chord recorder runs before Save (the scratchpad key sheet, the Keys tab, the app launcher). A taken chord can't be saved, and the caption names its holder: a OsXLand bind or a macOS shortcut. `SystemShortcuts` reads the macOS list. See "Shortcut conflicts" in `docs/keybinds-and-actions.md`. |
 | `SettingsWindow`, `SettingsRoute` | Opens Settings from AppKit code (a reopen, What's New). `show(_:at:)` picks a section and scrolls to a `SettingsAnchor` in it. |
-| `ExternalCommand` | Parses `hyprosx://` links (`docs/external-control.md`). `WindowManager.handleExternalURL` runs them. |
+| `ExternalCommand` | Parses `osxland://` links (`docs/external-control.md`). `WindowManager.handleExternalURL` runs them. |
 | `LoginItemController` | Launch at login through `SMAppService.mainApp`. |
-| `SingleInstance` | Lets one copy run per user, release or Debug. A second copy quits in `HyprOsXApp.init` (see "Single instance"). |
+| `SingleInstance` | Lets one copy run per user, release or Debug. A second copy quits in `OsXLandApp.init` (see "Single instance"). |
 | `UpdateController` | Owns the Sparkle updater and is its delegate (see "Updates"). Not in the debug variant. |
 | `UpdateState` | The pending-update notice the menu bar shows, plus `IdleInstallPolicy` and `UpdateWindows`. No Sparkle, so every variant builds it. |
 | `ExperimentalFeature`, `ExperimentalSettings` | The switches in Settings → Advanced → Experimental. `ExperimentalFeature.all` is the one list the card, its search entries and the checks read; the card hides while it's empty. A check calls `ExperimentalSettings.shared.isOn(_:)`. See "Experimental switches" in `docs/release.md`. |
-| `RelaunchHandoffStore` | Owns `relaunch-handoff.json`: where every window was when an update quit HyprOsX. Read once at the next launch. |
+| `RelaunchHandoffStore` | Owns `relaunch-handoff.json`: where every window was when an update quit OsXLand. Read once at the next launch. |
 | `FrameReadbackPoller` | Runs candidate, adjusted and restoration passes over `FrameSizingAttempt` and classifies the readback into conflicts and min-size evidence. |
 
 Tiled drags use `TiledDragHandler`. `ProbeFrame` is a Debug-only `--probe-frame` diagnostic.
@@ -244,7 +244,7 @@ These types decompose what would otherwise be a monolithic
 - **`SuppressionRegistry`** is a tiny date-gated key-value store for
   short-lived "don't react to X for Y seconds" flags
   (`activation-switch`, `mouse-focus`, `workspace-transition`). It also
-  holds one-shot notes (`expectActivation`), so an app activation HyprOsX
+  holds one-shot notes (`expectActivation`), so an app activation OsXLand
   caused is not read as the user's.
 - **`PollingScheduler`** owns a slow (10s) reconcile timer plus a
   coalescing token that funnels event-driven `schedule(after:)` requests
@@ -388,7 +388,7 @@ accepts the pass in place when they do. Only a pass that has to reshape
 pays for the judge. The `took=` field of its `layout fit:` line says how
 long that took.
 
-The menu bar calls `handleAction` directly, and `hyprosx://action` links call `performUserAction`.
+The menu bar calls `handleAction` directly, and `osxland://action` links call `performUserAction`.
 A `togglesplit`, keyboard resize or keyboard swap the engine refuses and
 rolls back gets one red shake from `ActionDispatcher`, on the window that did not fit
 (`docs/tiling-algorithm.md`, "A refused layout key"). Background passes never shake.
@@ -559,7 +559,7 @@ workspace already showing keeps the window that has focus there. When focus
 is on another monitor, it takes the same remembered floater or tile instead,
 ahead of the first tile. Neither has
 a setting; 0.30 betas had them behind the Experimental switch "Return to the
-window you left", and the `HyprOsXExperimental.returnToLeftWindow` key it
+window you left", and the `OsXLandExperimental.returnToLeftWindow` key it
 may have left is never read. A floater whose reveal kept its saved frame (its app could
 not say whether it is in full screen) is still parked, so the switch skips it
 and takes the usual pick. `stop()` puts such a floater back on its saved frame
@@ -600,17 +600,17 @@ needs. `Info.plist` turns automatic checks and automatic installs on for
 a new install; a choice already stored in the user's defaults wins.
 
 - **The updater's windows float.** Sparkle opens its windows at the
-  normal level, and a scheduled check opens them without making HyprOsX
+  normal level, and a scheduled check opens them without making OsXLand
   active. Among tiles that put the window behind the focused tile, and
   every later raise buried it further. `UpdateWindows` lifts each one to
   `Constants.interfaceWindowLevel`, the level Settings and the overlays
   use, and orders it front. That level is above every tile and floater
   and outside the two layers discovery reads.
-- **Discovery never walks HyprOsX itself**
-  (`AccessibilityManager.isWalked`). With Show in Dock on HyprOsX is a
+- **Discovery never walks OsXLand itself**
+  (`AccessibilityManager.isWalked`). With Show in Dock on OsXLand is a
   regular app, and a normal-level updater window would otherwise be
   tiled like any other.
-- **A scheduled find is a notice, not a window.** HyprOsX implements
+- **A scheduled find is a notice, not a window.** OsXLand implements
   Sparkle's gentle reminders: `UpdateState.shared.notice` becomes
   `.available`, the menu bar item shows `MenuBarUpdateDot` (a bullet;
   a menu bar label takes one image and one line of text, nothing
@@ -652,7 +652,7 @@ Sparkle relaunch (`updaterWillRelaunchApplication`) first calls
 each monitor's visible workspace, the focused window, every regular
 workspace's tree, every floater with its workspace and frame, and the
 scratchpad's members. Windows are saved by window id and owning pid.
-The other apps keep running across HyprOsX's relaunch, so the ids stay
+The other apps keep running across OsXLand's relaunch, so the ids stay
 valid, and they are exact where a layout snapshot's bundle id and title
 are a best guess.
 
@@ -666,7 +666,7 @@ of the trees the launch tile put them in and moves them through
 id-based refs for the tiled windows. A scratchpad member comes back by
 the tile-by-default rule, not with its old slot.
 
-The updater starts in `HyprOsXApp.init`, right after the single-instance
+The updater starts in `OsXLandApp.init`, right after the single-instance
 guard: `UpdateController.shared` is first touched there, never as a
 property default. Sparkle starts the new version only once the old
 process is gone, so the relaunch takes the lock without waiting.
@@ -779,7 +779,7 @@ reconcile under an unchanged key and does not restore.
 
 The snapshot file keeps each tiled window's raw title, on this Mac
 only. Deleting `layout-snapshots.json` (and any `.unreadable` copy)
-while HyprOsX is quit clears every snapshot.
+while OsXLand is quit clears every snapshot.
 
 ## Suppression timing
 
@@ -832,7 +832,7 @@ move's own hold is `.other`.
 
 All window management runs on the main thread. `DebugLogFile` and
 `StatusFilePublisher` write on their own serial queues and touch no window
-state. The CGEventTap lives on its own dedicated thread (`HyprOsX.EventTap`). It
+state. The CGEventTap lives on its own dedicated thread (`OsXLand.EventTap`). It
 is an *active* tap — macOS holds all system keyboard input until the
 hosting run loop services the callback — so it must never share a run
 loop with the synchronous AX work on main. The callback is O(1) chord
@@ -845,7 +845,7 @@ still fire on the main run loop. `FocusBorder`, `FocusBrackets`,
 `CursorManager`, `MouseTrackingManager` and `AXNotificationService` call
 `mainThreadOnly()` on entry so an off-main caller crashes loudly in DEBUG.
 
-There is no `async/await` in HyprOsX today.
+There is no `async/await` in OsXLand today.
 
 ## Logging
 
@@ -853,15 +853,15 @@ Two-tier `os.Logger`-backed logging in `Shared/Log.swift`:
 
 - **Trace** (`.debug` / `.info`) — developer-only, gated by build
   configuration. Emits in DEBUG by default; in Release only when the
-  `HyprOsXVerboseLogging` `UserDefault` is set, for support sessions.
+  `OsXLandVerboseLogging` `UserDefault` is set, for support sessions.
 - **Diagnostic** (`.notice` / `.warning` / `.error` / `.fault`) —
   always emits via `os.Logger`. Visible in Console.app filtered by
   subsystem and any of the categories in `LogCategory`. The subsystem is the
-  bundle id: `com.jhayonline.HyprOsX`, or `com.jhayonline.HyprOsX.debug` for the
+  bundle id: `com.jhayonline.OsXLand`, or `com.jhayonline.OsXLand.debug` for the
   Debug app.
 
-Debug builds, and Release with `HyprOsXVerboseLogging` set, also write every
-line to `~/Library/Logs/HyprOsX/` through `DebugLogFile`.
+Debug builds, and Release with `OsXLandVerboseLogging` set, also write every
+line to `~/Library/Logs/OsXLand/` through `DebugLogFile`.
 
 See `docs/debugging.md` for filter recipes and the verbose-logging
 toggle.
@@ -910,7 +910,7 @@ Three rules key on one exact code and stay raw where they are:
 - Failure payloads such as `writeFailed(id, error)` and `readFailed(id, error)`
   keep the raw code for the logs. The classifier decides only the branch.
 
-Some codes are made up by HyprOsX, not answered by an app. A pass's IO answers
+Some codes are made up by OsXLand, not answered by an app. A pass's IO answers
 -25202 for an id missing from its map (`FrameSizingIO`, `ProbeFrame`). A swap
 names a window that did not answer with -25204. A failed `AXValueCreate` gives
 -25201. A refused write that the window server judges off target fails as
@@ -920,7 +920,7 @@ wrong type (`AXFrameWriteBatch`). These still go through the same rules today.
 
 ## Workspaces
 
-HyprOsX maintains ten virtual workspaces in userspace. macOS native
+OsXLand maintains ten virtual workspaces in userspace. macOS native
 Spaces are bypassed — use one native Space per monitor. Inactive
 workspaces park their windows at a single global hide position: 1 px
 inside the bottom-right corner of the **rightmost** monitor (a 1 px
@@ -1402,7 +1402,7 @@ dispatcher forgets the old choice.
 Open and Save panels. An app's `NSOpenPanel` or `NSSavePanel` floats on
 admission (reason `.filePanel`), where the app put it. There is no
 setting; 0.30 betas had an Experimental switch, and the
-`HyprOsXExperimental.floatFilePanels` key it may have left in UserDefaults
+`OsXLandExperimental.floatFilePanels` key it may have left in UserDefaults
 is never read. The panel reports `AXStandardWindow`, so its AX identifier
 (`open-panel`, `save-panel`; `HyprWindow.isFilePanel`) is the only sign.
 `FloatingAdmissionPolicy.floatsAsFilePanel` reads it once, at first sight,
@@ -1446,7 +1446,7 @@ and the monitor identity contract (user-facing config keys by
 
 `UserConfig` (the `@Published` SwiftUI-observable surface) →
 `ConfigStore` (raw I/O + iCloud sync) → JSON on disk at
-`~/Library/Application Support/HyprOsX/config.json`.
+`~/Library/Application Support/OsXLand/config.json`.
 
 Config safety, all in `ConfigStore`:
 
@@ -1454,10 +1454,10 @@ Config safety, all in `ConfigStore`:
 |---|---|
 | File missing | Defaults. Normal on a first run |
 | File unreadable (truncated, garbage, wrong type in a core field) | Log a `.warning` with the reason, never the values. At launch use defaults; while running keep current settings. The file is left alone, since a read mid sync can look unreadable |
-| Any save over a file that exists but won't open | Skip the save and log a `.warning`, so nothing replaces bytes HyprOsX could not copy. iCloud setup and repair stop the same way |
+| Any save over a file that exists but won't open | Skip the save and log a `.warning`, so nothing replaces bytes OsXLand could not copy. iCloud setup and repair stop the same way |
 | Any save over a file that doesn't decode | Copy it to `<name>.unreadable` first, for `config.json` and `monitor-config.json`. If the copy fails, the save is skipped |
 | Any save | Atomic, written to the real file behind a symlink so the iCloud link survives. A failure is logged with its error code and the old file stays |
-| Any save to a file or folder HyprOsX can't write | Skipped. `access(W_OK)` on the resolved file and its folder, so a 0444 file in a writable folder isn't renamed over. Settings shows a read-only notice |
+| Any save to a file or folder OsXLand can't write | Skipped. `access(W_OK)` on the resolved file and its folder, so a 0444 file in a writable folder isn't renamed over. Settings shows a read-only notice |
 | Something that isn't a regular file at the path (a pipe) | Unreadable, checked with one `stat` before the read, so launch can't block on it |
 | A file iCloud hasn't downloaded (`SF_DATALESS`) | Not read on the main thread. It counts as unreadable, so a link to it holds saves. A background read brings it down, and owners reload when it lands |
 | A link or linked folder another tool made (Nix, Stow, chezmoi) | Saves go through it if it's writable. The iCloud switch never replaces or moves it, and turns back off, at launch or when the watcher sees the path change |
@@ -1512,7 +1512,7 @@ The on-disk JSON wire format for keybinds is frozen — see
 
 `hidutil`'s `UserKeyMapping` is one system-wide list. Users with their
 own system-wide mappings (from a LaunchAgent or a script) share it with
-HyprOsX, so
+OsXLand, so
 `KeyRemapper` never writes the whole list from scratch. It reads the list
 through IOKit (`IOHIDEventSystemClientCopyProperty`), changes only its own
 Caps Lock → F18 entry, and writes the result with `hidutil property --set`.
@@ -1522,7 +1522,7 @@ The rules are the pure `KeyMappingMerge`, pinned by `KeyRemapperTests`:
   Repeated launches never add a second copy, and a list that already
   matches is not written.
 - Remove (at quit, on pause, when the Hypr key changes away from Caps
-  Lock, and at launch when it is not Caps Lock or HyprOsX starts paused)
+  Lock, and at launch when it is not Caps Lock or OsXLand starts paused)
   takes out only that entry. It never writes `[]` over other entries.
 - A user entry whose source is Caps Lock (Caps Lock → Escape, say)
   cannot coexist with ours. While Caps Lock is the Hypr key, ours takes
@@ -1532,7 +1532,7 @@ The rules are the pure `KeyMappingMerge`, pinned by `KeyRemapperTests`:
   was. If something else has mapped Caps Lock by then, or ours is already
   gone, the hold is dropped instead. Taking over, putting back and
   dropping each log at `.notice`.
-- A list with an entry HyprOsX can't reproduce exactly (not a plain
+- A list with an entry OsXLand can't reproduce exactly (not a plain
   src/dst pair of whole numbers) is left alone. Nothing is written, and
   the skip logs at `.error`. With Caps Lock as the Hypr key, that leaves
   the Hypr key dead until the list is fixed.
@@ -1545,9 +1545,9 @@ format. A missing property (nothing set since boot) reads as an empty
 list. If that read ever came back empty while our entry was set, remove
 would write nothing and leave F18 in place.
 
-The entry is in the list only while Caps Lock is the Hypr key and HyprOsX
+The entry is in the list only while Caps Lock is the Hypr key and OsXLand
 is active (`KeyRemapper.wantsRemap`). Pausing, from the menu bar, Settings,
-Hypr+P, a `hyprosx://action/toggleTiling` link or a config file change,
+Hypr+P, a `osxland://action/toggleTiling` link or a config file change,
 removes it, so Caps Lock is a plain Caps Lock while paused (#94) and a held
 user mapping such as Caps Lock → Escape is back in place. Resuming installs
 it again. All of these go through `ConfigUpdateCoordinator.onEnabled`.
@@ -1558,7 +1558,7 @@ just stopped being Caps Lock, so a lock left on while paused or before
 launch could not be turned off otherwise. An install that writes nothing
 leaves the lock alone.
 
-While HyprOsX is active the only way to Caps Lock is the optional double
+While OsXLand is active the only way to Caps Lock is the optional double
 tap of the Hypr key (`doubleTapHyprTogglesCapsLock`, on for new installs, off for configs saved
 before it existed; see
 "Hypr key" in `keybinds-and-actions.md`).
@@ -1578,7 +1578,7 @@ Exit paths:
 |---|---|
 | Quit (menu, Sparkle relaunch, logout) | Removed in `applicationWillTerminate` |
 | SIGTERM (`kill`, launchd, the deploy recipe) | `AppDelegate.quitCleanlyOnSIGTERM` turns it into a normal quit, so it is removed and hidden windows come back on screen. A hung main thread no longer dies on SIGTERM |
-| SIGKILL, a crash | Left in place. The next launch removes it if Caps Lock is no longer the Hypr key or HyprOsX starts paused, and the next quit or pause removes it otherwise. A restart of the Mac clears the whole list. By hand: quit HyprOsX, then `hidutil property --set '{"UserKeyMapping":[]}'` (this clears every mapping in the list) |
+| SIGKILL, a crash | Left in place. The next launch removes it if Caps Lock is no longer the Hypr key or OsXLand starts paused, and the next quit or pause removes it otherwise. A restart of the Mac clears the whole list. By hand: quit OsXLand, then `hidutil property --set '{"UserKeyMapping":[]}'` (this clears every mapping in the list) |
 
 The Debug and Release apps have separate defaults domains, so each holds
 its own displaced entry. Running one after the other while an entry is
@@ -1624,8 +1624,8 @@ an identical list, put the list over a keyboard's own mapping. So
 `KeyRemapper.update` reads every keyboard before a write. A keyboard whose
 copy differs from the list gets its own mapping back right after the
 write, exactly as it was, so install, remove and the wake check change
-only HyprOsX's entry. A keyboard with no copy isn't one of them; the write
-gives it the list. An own mapping HyprOsX can't parse is replaced, and
+only OsXLand's entry. A keyboard with no copy isn't one of them; the write
+gives it the list. An own mapping OsXLand can't parse is replaced, and
 that logs at `.error`.
 
 A put-back is confirmed by reading it back. One the keyboard refuses stays
@@ -1633,7 +1633,7 @@ owed in `PendingOwnMappings`. Every later check (the 4 s arrival check,
 wake, unlock, session active, paused or not) and every later write try it
 again. Only reading it back, or the keyboard going away (its own mapping
 goes with its service), clears it. The store lives in memory: a put-back
-still owed when HyprOsX quits is lost.
+still owed when OsXLand quits is lost.
 
 Checked on the hub (macOS 15.8, 2026-11-23): an unentitled process can set
 and read back one keyboard's copy, and the set leaves the other keyboard
@@ -1654,7 +1654,7 @@ the next arrow went through as a plain arrow.
 
 `PhysicalKeyMonitor` reads the key itself. It opens every keyboard through
 `IOHIDManager` without seizing it, with input values matched to Caps Lock
-only (page 7, usage 0x39), so no other key reaches HyprOsX. The pure
+only (page 7, usage 0x39), so no other key reaches OsXLand. The pure
 `PhysicalKeyHoldState` tracks which keyboards hold it: held on two, one up,
 still held; the holding keyboard unplugged counts as released.
 `HotkeyManager` takes the reader through `PhysicalCapsLockReading`, so tests
@@ -1670,12 +1670,12 @@ drive it with a fake.
   keyboard is opened and the tap behaves as before.
 - Reading a keyboard needs ListenEvent access, the one System Settings
   lists as Input Monitoring. macOS grants it to an app that has
-  Accessibility, so HyprOsX never asks for it and shows no UI for it.
+  Accessibility, so OsXLand never asks for it and shows no UI for it.
   Confirmed on macOS 27.2.1 with the Debug app: after
   `tccutil reset ListenEvent`, with no Input Monitoring entry at all, the
   check said granted and `IOHIDManagerOpen` succeeded. Accessibility off
   made the check say denied; back on, granted again and the monitor
-  started. HyprOsX never calls `IOHIDRequestAccess`.
+  started. OsXLand never calls `IOHIDRequestAccess`.
 - If the open fails, it logs once per error code and the tap keeps the
   old behavior. The health check retries quietly.
 - Missed ups can't leave Hypr stuck for long: a tap interruption, sleep,
@@ -1698,7 +1698,7 @@ that time (or up to 50 ms before the press), the press missed. On a MacBook,
   If the tap is off, it turns the tap back on. If the remap is gone, it
   calls `KeyRemapper.reassertHyprKey`.
 - With Secure Event Input on, macOS gives no event tap any key. The app
-  still gets the key. HyprOsX can't override this. The check needs the
+  still gets the key. OsXLand can't override this. The check needs the
   keyboard reader to see the press; whether IOHIDManager still sees keys
   under secure input is not yet confirmed on a real keyboard. Instead `SecureInputNoticeController` shows "Keyboard
   shortcuts are paused while <App> has secure input on" once per run of
@@ -1712,7 +1712,7 @@ that time (or up to 50 ms before the press), the press missed. On a MacBook,
 
 ## Single instance
 
-Two copies of HyprOsX must never run together. Each has its own event tap
+Two copies of OsXLand must never run together. Each has its own event tap
 and tiling engine, so they move the same windows against each other, and
 the first to quit takes the Hypr key remap away from the other. That holds
 for the release beside the Debug app too: they are the same window manager
@@ -1723,20 +1723,20 @@ running app only when the launch goes through it and names the same bundle
 path. Then the running app gets a reopen, which shows Settings. These all
 start a second process instead:
 
-- a launchd agent that runs `Contents/MacOS/HyprOsX` directly, as the Home
+- a launchd agent that runs `Contents/MacOS/OsXLand` directly, as the Home
   Manager module's does (`docs/nix.md`), while a login item or a hand
   launch has already started the app
 - a copy at another path with the same bundle id
-- the Debug app (`com.jhayonline.HyprOsX.debug`) beside the release
+- the Debug app (`com.jhayonline.OsXLand.debug`) beside the release
 - `open -n`, or the binary run from a shell
 
 `LSMultipleInstancesProhibited` does not stop a directly run binary, so
 `Info.plist` does not set it.
 
-`SingleInstance.claimOrExit()` is the first thing `HyprOsXApp.init` does,
+`SingleInstance.claimOrExit()` is the first thing `OsXLandApp.init` does,
 before Sparkle, the menu bar item or `AppDelegate` exist. It takes an
 exclusive, non-blocking `flock` on
-`~/Library/Application Support/HyprOsX/instance.lock` and keeps the
+`~/Library/Application Support/OsXLand/instance.lock` and keeps the
 descriptor open for the life of the process. Every build uses that one
 file. Both apps are unsandboxed, so both resolve the same folder.
 
@@ -1745,7 +1745,7 @@ label; the lock is the `flock`. A copy that can't get the lock reads the
 label, logs one `.notice` under `lifecycle` and calls `exit(0)`:
 
 ```
-HyprOsX is already running (com.jhayonline.HyprOsX, pid 4321); this copy (com.jhayonline.HyprOsX.debug) is quitting
+OsXLand is already running (com.jhayonline.OsXLand, pid 4321); this copy (com.jhayonline.OsXLand.debug) is quitting
 ```
 
 Nothing is shown, and the running copy is not told. A Debug build also
@@ -1759,10 +1759,10 @@ writes the line to the file log.
 | A launchd agent started the second copy | Exit code 0 is a successful exit, so `KeepAlive = { SuccessfulExit = false; }` does not start it again |
 | The Debug app beside the release | They share the lock, so whichever started first runs and the other quits. To switch, quit the running copy first (`docs/laptop-debug-deployment.md`) |
 | Both are login items | The kernel picks one at login. Keep "Launch at login" on in one of them only |
-| An XCTest host (any `XCTest…` environment variable) | Not guarded and no lock taken, so hosted tests run while any HyprOsX is open, and a HyprOsX can start while they run. The isolated harness never runs `HyprOsXApp.init` |
+| An XCTest host (any `XCTest…` environment variable) | Not guarded and no lock taken, so hosted tests run while any OsXLand is open, and a OsXLand can start while they run. The isolated harness never runs `OsXLandApp.init` |
 | `--check-accessibility`, `--request-accessibility`, `--check-input-monitoring` (Debug app), `--preview-overlays`, `--probe-frame` (`DEBUG` builds) | Not guarded and no lock taken. They answer and quit without starting the window manager, and are meant to run beside it. A new one-shot flag must be added to `SingleInstance.isOneShotDiagnostic` |
-| The lock file can't be opened or locked (a read-only folder, a file system without `flock`) | The copy runs unguarded and logs a `.notice`. A broken lock must never keep HyprOsX from starting |
-| A command HyprOsX starts (`runCommand`, the status hook, `hidutil`) | The descriptor is opened `O_CLOEXEC`, so a child can't inherit the lock and hold it after HyprOsX quits |
+| The lock file can't be opened or locked (a read-only folder, a file system without `flock`) | The copy runs unguarded and logs a `.notice`. A broken lock must never keep OsXLand from starting |
+| A command OsXLand starts (`runCommand`, the status hook, `hidutil`) | The descriptor is opened `O_CLOEXEC`, so a child can't inherit the lock and hold it after OsXLand quits |
 
 The lock is per user, since the folder is in the home directory. Two users
 on one Mac each run their own copy.
@@ -1774,7 +1774,7 @@ on one Mac each run their own copy.
   `AppDelegate.applicationDidFinishLaunching` checks it. Without it, the
   stage opens at its Access step (`Welcome/AccessStep.swift`, see "First
   launch, updates and the tutorial") and AppDelegate polls once a second;
-  a grant starts HyprOsX with no relaunch.
+  a grant starts OsXLand with no relaunch.
   Grant, on the Access step or in Settings → General, never fires the
   system prompt:
   `AccessibilityDragHelper` (`App/AccessibilityDragHelper.swift`) opens the
@@ -1783,8 +1783,8 @@ on one Mac each run their own copy.
   window is the largest one of System Settings in the window list, so the
   password dialog doesn't pull the panel away. The link is sent
   again when that window first shows, since a System Settings still
-  launching can drop it and open on Wi-Fi. The panel's HyprOsX icon drags
-  the app bundle's file URL, so dropping it on the list adds HyprOsX
+  launching can drop it and open on Wi-Fi. The panel's OsXLand icon drags
+  the app bundle's file URL, so dropping it on the list adds OsXLand
   switched on. It follows the window while System Settings is in front.
   The flow ends on the grant, or gives up on the panel's ×, when System
   Settings quits, or after 15 s with no System Settings window on screen.
@@ -1792,7 +1792,7 @@ on one Mac each run their own copy.
   that pressed Grant stays on screen, moved beside System
   Settings when its window first shows, and says it is waiting, with Open
   Again in place of Grant: a user who looked away comes back to it. On the
-  grant the panel goes at once, and the rest waits 1 s so HyprOsX can be
+  grant the panel goes at once, and the rest waits 1 s so OsXLand can be
   seen landing in the list: then that window comes to the front with the
   check, and System Settings quits if Grant launched it; a second Grant
   after × still counts that launch. The Access step's own poll leaves the
@@ -1810,11 +1810,11 @@ on one Mac each run their own copy.
   Control, which older configs may still use (see "Hypr key" in
   `docs/keybinds-and-actions.md`). Shift, Tab, backtick, backslash and
   F13–F20 are not in that pane. macOS exposes no supported way to read or change this,
-  so HyprOsX never claims it is verified: `HyprKeySystemGuidance`
+  so OsXLand never claims it is verified: `HyprKeySystemGuidance`
   supplies the copy and the deep link shown in onboarding's Hypr key step,
   the tutorial's first lesson, and Settings → Keys.
 
-HyprOsX runs without disabling SIP, but is not App Store compatible —
+OsXLand runs without disabling SIP, but is not App Store compatible —
 it uses private SkyLight APIs (`_SLPSSetFrontProcessWithOptions`,
 `SLPSPostEventRecordTo`, and the `SLSWindowQuery…` calls behind
 `DeclaredSizeLimits`, which only feed logs), a private AX API
@@ -1842,7 +1842,7 @@ Upgraders never see Hypr key or Make it yours, so onboarding can't change
 their settings. Every launch then writes `hasSeenOnboarding` and
 `lastSeenVersion`. The tutorial (`StageSession.tutorial`) opens from the
 menu bar, Hypr+K's Tutorial button and Settings → General's Replay the
-tutorial, all through `AppDelegate.showTutorial`. It runs on the HyprOsX
+tutorial, all through `AppDelegate.showTutorial`. It runs on the OsXLand
 Practice helper's windows (`Contents/Helpers`) and leaves the user's own
 windows alone. Practice starts only on an empty workspace of the pointer's
 screen that tiles at least four windows (Max splits, and the display tiling
@@ -1874,7 +1874,7 @@ crash is dropped at the next launch.
 Esc on a lesson asks first, in the card: "Leave the tutorial? You can pick
 up here later." Keep Going (Return) or Esc again carries on; Leave exits.
 Esc in Hypr+K or Hypr+I only closes that panel. Leaving early (Leave, Skip
-Tutorial, or HyprOsX quitting mid-lesson) keeps the lesson in local
+Tutorial, or OsXLand quitting mid-lesson) keeps the lesson in local
 defaults (`tutorialResumeLesson`, never the synced config), and the
 tutorial opens there next time with a Start over link. Done clears it.
 Each lesson can start on its own: practice opens its windows, and a
@@ -1898,7 +1898,7 @@ this list is the index.
 - **1 px hide-corner sliver** — hidden workspace windows leave a
   one-pixel visible corner. macOS limitation.
 - **Floating windows can sit behind tiled windows** — without SIP
-  disabled, HyprOsX cannot reliably set another process's window
+  disabled, OsXLand cannot reliably set another process's window
   level. `Hypr+Shift+T` cycles and raises floaters, and `raiseBehind` runs
   on app activation and after discovery. It raises only floaters a tile
   overlaps, stands down while the frontmost app has a menu open, and cools a
@@ -1916,7 +1916,7 @@ this list is the index.
   pinned axis, the width pass can turn that split and leave the height pass
   nothing to adjust. Smart insert pins the axis, but a turn or a move to a
   screen of the other orientation drops the automatic pins
-  (`BSPTree.dropAutomaticSplitOverrides`). `HyprOsXTests/BSPTreeTests.swift`
+  (`BSPTree.dropAutomaticSplitOverrides`). `OsXLandTests/BSPTreeTests.swift`
   skips this case.
 - **Squishy-sibling swap rejection** — when a swap squishes a
   sibling app that has no AX-reported or readback-confirmed minimum
@@ -1954,4 +1954,4 @@ These are not bugs:
 - `docs/desktop-switching-notes.md` — why workspaces are virtual.
 - `docs/testing.md` — test harness traps, headless runs, Release build.
 - `docs/status-bar.md` — `state.json`, hook, status links.
-- `docs/external-control.md` — `hyprosx://action` links.
+- `docs/external-control.md` — `osxland://action` links.

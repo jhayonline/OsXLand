@@ -1,8 +1,8 @@
 # Debugging
 
-HyprOsX logs through `os.Logger`. The subsystem is the running app's
-bundle id: `com.jhayonline.HyprOsX` for release and
-`com.jhayonline.HyprOsX.debug` for the Debug app. The recipes below use
+OsXLand logs through `os.Logger`. The subsystem is the running app's
+bundle id: `com.jhayonline.OsXLand` for release and
+`com.jhayonline.OsXLand.debug` for the Debug app. The recipes below use
 the release id; swap in the debug id when reading the Debug app. This
 document covers how to read the logs, how to enable verbose logging in
 Release builds for support sessions, and the smaller knobs available
@@ -14,10 +14,10 @@ Quick rules:
   especially over SSH.
 - Only `.notice` and above persist. `.debug` lines show up only in a
   live stream started before the repro:
-  `/usr/bin/log stream --level debug --predicate 'subsystem == "com.jhayonline.HyprOsX.debug"'`.
+  `/usr/bin/log stream --level debug --predicate 'subsystem == "com.jhayonline.OsXLand.debug"'`.
 - Debug builds also keep a file log at
-  `~/Library/Logs/HyprOsX/<bundle id>.log` (see below).
-- The running build's source is `HyprOsXSourceRevision` in the app's
+  `~/Library/Logs/OsXLand/<bundle id>.log` (see below).
+- The running build's source is `OsXLandSourceRevision` in the app's
   Info.plist. `scripts/build-debug.sh` fills it in as
   `<sha12>+<content hash>`; other builds leave it empty or `unknown`.
 - Intermittent bugs: no repro, no guess fix. Add `.notice` logs at the
@@ -36,7 +36,7 @@ Two tiers, defined in `Shared/Log.swift`:
 - **Trace** — `.debug`, `.info`. Developer-only. In DEBUG builds,
   emits when the level is at or above `LogConfig.traceMinimum` and
   the category is in `LogConfig.enabledCategories`. In Release,
-  emits only when the `HyprOsXVerboseLogging` `UserDefault` is
+  emits only when the `OsXLandVerboseLogging` `UserDefault` is
   set.
 
 `privacy: .public` is applied to every message, so nothing in a log
@@ -72,10 +72,10 @@ without scrolling through everything.
 Open Console.app, set the device dropdown to your Mac, and apply
 these filters via Action → Search.
 
-### Everything HyprOsX
+### Everything OsXLand
 
 ```
-subsystem:com.jhayonline.HyprOsX
+subsystem:com.jhayonline.OsXLand
 ```
 
 ### One category
@@ -83,13 +83,13 @@ subsystem:com.jhayonline.HyprOsX
 Replace `tiling` with the category you want.
 
 ```
-subsystem:com.jhayonline.HyprOsX category:tiling
+subsystem:com.jhayonline.OsXLand category:tiling
 ```
 
 ### Errors and warnings only
 
 ```
-subsystem:com.jhayonline.HyprOsX category:any messageType:error,fault,default
+subsystem:com.jhayonline.OsXLand category:any messageType:error,fault,default
 ```
 
 (`messageType:default` covers `.notice`. `messageType:debug` covers both
@@ -100,27 +100,27 @@ Save the filter via Action → Save Search so it lands in the sidebar.
 ## Streaming to a file
 
 ```
-/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.HyprOsX"'
+/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.OsXLand"'
 ```
 
 Use `--level debug` for trace logs (DEBUG builds, or Release with the
 verbose toggle below). Pipe through `tee` to keep a copy:
 
 ```
-/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.HyprOsX"' | tee hyprosx.log
+/usr/bin/log stream --level info --predicate 'subsystem == "com.jhayonline.OsXLand"' | tee osxland.log
 ```
 
 Predicate variants:
 
 ```
 # one category
---predicate 'subsystem == "com.jhayonline.HyprOsX" && category == "tiling"'
+--predicate 'subsystem == "com.jhayonline.OsXLand" && category == "tiling"'
 
 # multiple categories
---predicate 'subsystem == "com.jhayonline.HyprOsX" && (category == "tiling" || category == "discovery")'
+--predicate 'subsystem == "com.jhayonline.OsXLand" && (category == "tiling" || category == "discovery")'
 
 # warnings and above only
---predicate 'subsystem == "com.jhayonline.HyprOsX" && (messageType == error || messageType == fault)'
+--predicate 'subsystem == "com.jhayonline.OsXLand" && (messageType == error || messageType == fault)'
 ```
 
 ## Debug builds keep a file log
@@ -134,7 +134,7 @@ Path (one file per bundle id, so the debug app and a release build
 never share):
 
 ```
-~/Library/Logs/HyprOsX/com.jhayonline.HyprOsX.debug.log
+~/Library/Logs/OsXLand/com.jhayonline.OsXLand.debug.log
 ```
 
 One line per call, format stable:
@@ -154,19 +154,19 @@ So the log costs at most ~40 MB on disk.
 Tail it from another machine:
 
 ```bash
-tail -f ~/Library/Logs/HyprOsX/com.jhayonline.HyprOsX.debug.log
+tail -f ~/Library/Logs/OsXLand/com.jhayonline.OsXLand.debug.log
 ```
 
 `WindowManager.start()` logs the exact path at `.notice`, so
 `log show` tells you which file the running instance is writing to:
 
 ```bash
-/usr/bin/log show --predicate 'subsystem BEGINSWITH "com.jhayonline.HyprOsX"' --last 5m | rg 'file log:'
+/usr/bin/log show --predicate 'subsystem BEGINSWITH "com.jhayonline.OsXLand"' --last 5m | rg 'file log:'
 ```
 
 The switch is `LogConfig.persistentFileLog` in `Shared/Log.swift`. It
 defaults to `true` under `#if DEBUG`; in Release it follows the same
-`HyprOsXVerboseLogging` user default as trace logging (below). If the
+`OsXLandVerboseLogging` user default as trace logging (below). If the
 directory or the file cannot be created the log disables itself
 silently — one `.notice` says so and the app runs unchanged.
 
@@ -192,7 +192,7 @@ logs no trace line; it appears only in typed results. The line shapes:
   `complete=true` means all three setters returned success; it is
   evidence that the writes were issued, not proof the app applied them.
   A window that never got past the EnhancedUI bracket logs `steps=none`.
-  With `HyprOsXFrameWriteTrace` on (see below), the line ends with
+  With `OsXLandFrameWriteTrace` on (see below), the line ends with
   `frames=<step>→<frame>,…`.
 - `frame readback: wid=<id> phase=<…> sample=<n> actual=(x,y,w,h)
   delta=(dw,dh) dx=<>,dy=<> onTarget=<bool> at=<n>ms` — one per
@@ -327,7 +327,7 @@ refusal stays the panel's the same way, and its line ends
 `shared=false filePanel=true`. So does a window that declares one fixed size
 (min equal to max), `shared=false fixedSize=true`.
 
-With `defaults write <bundle id> HyprOsXFrameWriteTrace -bool YES` (off by
+With `defaults write <bundle id> OsXLandFrameWriteTrace -bool YES` (off by
 default in every build, since the reads run inside the write deadline), each
 window's frame is also read before its writes and after every setter. A
 refused attempt then logs one line per window its failure names (issue #43):
@@ -745,11 +745,11 @@ there.
 after the pass has finished polling, not with the readback. If it shows
 the target while `read` shows the old size, either the AX read was stale or
 the app applied the size late. If it shows the old size, the window still
-had it at that moment. Pair it with `HyprOsXFrameWriteTrace` to tell these
+had it at that moment. Pair it with `OsXLandFrameWriteTrace` to tell these
 apart.
 
 To tell a size the app never took from one it took and undid, turn on
-`HyprOsXFrameWriteTrace` (see "Frame write tracing"). Its `frame write
+`OsXLandFrameWriteTrace` (see "Frame write tracing"). Its `frame write
 trace:` line for the same window shows the frame after each setter.
 `size→` already at the old size means the app never took it. `size→` and
 `size2→` on target with the old size in `read` means it took the size and
@@ -766,7 +766,7 @@ runs once at startup right after the initial tile (`reason: startup`)
 and on every `SIGUSR1`:
 
 ```bash
-kill -USR1 $(pgrep -x 'HyprOsX Debug')
+kill -USR1 $(pgrep -x 'OsXLand Debug')
 ```
 
 Then read the file log. The block looks like:
@@ -967,7 +967,7 @@ size, performs the writes in the requested order with a 1.0 s messaging
 timeout, reads back twice — at 0.3 s and at 1.0 s after the last write,
 each line stamped with its own `t=`— and records every screen's `frame`
 and `visibleFrame` in both NS and CG coordinates. The report goes to
-`--out` (default `/tmp/hyprosx-probe-frame.txt`). Exit status is 0 on a
+`--out` (default `/tmp/osxland-probe-frame.txt`). Exit status is 0 on a
 clean run and 1 when any AX call failed — the raw error code is in the
 file either way. The default order, `size-position-size`, is the one
 `FrameSizingAttempt` uses.
@@ -1000,9 +1000,9 @@ comes back untrusted (see
 
 ```bash
 /usr/bin/open -n -W --stdout /tmp/probe.out --stderr /tmp/probe.err \
-  '/Applications/HyprOsX Debug.app' \
+  '/Applications/OsXLand Debug.app' \
   --args --probe-frame <wid> <x> <y> <w> <h>
-cat /tmp/hyprosx-probe-frame.txt
+cat /tmp/osxland-probe-frame.txt
 ```
 
 Window ids come from the state dump above, or from
@@ -1015,20 +1015,20 @@ Release builds. To enable for a support session, turn on Settings →
 Advanced → "Detailed logging", or from a shell:
 
 ```
-defaults write com.jhayonline.HyprOsX HyprOsXVerboseLogging -bool YES
+defaults write com.jhayonline.OsXLand OsXLandVerboseLogging -bool YES
 ```
 
-After the shell command, relaunch HyprOsX. The `LogConfig.verboseInRelease` getter reads the
+After the shell command, relaunch OsXLand. The `LogConfig.verboseInRelease` getter reads the
 `UserDefault` on every `hyprLog` call so the toggle takes effect on
 the next emission — no further configuration needed.
 
 To turn it back off:
 
 ```
-defaults write com.jhayonline.HyprOsX HyprOsXVerboseLogging -bool NO
+defaults write com.jhayonline.OsXLand OsXLandVerboseLogging -bool NO
 ```
 
-(or `defaults delete com.jhayonline.HyprOsX HyprOsXVerboseLogging` to
+(or `defaults delete com.jhayonline.OsXLand OsXLandVerboseLogging` to
 remove the key entirely.)
 
 ## DEBUG-only knobs
@@ -1050,7 +1050,7 @@ a noisy bug.
 ### "Why did focus end up there?"
 
 ```
-subsystem:com.jhayonline.HyprOsX category:focus
+subsystem:com.jhayonline.OsXLand category:focus
 ```
 
 Every `FocusStateController.recordFocus` call logs the `from → to`
@@ -1124,7 +1124,7 @@ stale cache made the two name different windows for one pointer position.
 
 The cache went stale because a layout pass writes and reads back through the
 trees' own `HyprWindow` objects, while `updatePositionCache(windows:)` was handed
-the walk taken before the pass. On 2026-11-20 a second HyprOsX copy had swapped
+the walk taken before the pass. On 2026-11-20 a second OsXLand copy had swapped
 two tiles, the drift re-apply put them back, and the cache kept the swapped
 frames until the app quit.
 
@@ -1145,7 +1145,7 @@ refocus under cursor: window list has tile <id> at (x,y), cached rect <rect> doe
 It logs once per disagreement. Find what moved the window without a cache
 refresh: the last `frame attempt`, `tiled drift` or drag line before it.
 
-To reproduce the old loop, swap two tiles from outside HyprOsX (System Events
+To reproduce the old loop, swap two tiles from outside OsXLand (System Events
 `set position` and `set size` on both), wait for `tiled drift: … re-applying the
 layout once`, then click inside one of them and move the mouse.
 
@@ -1278,7 +1278,7 @@ Log lines, all at notice level:
 |---|---|---|
 | `ffm paused: popup wid=<id> pid=<pid> layer=<n> bounds=<rect>` | mouse | hover focus stopped for an open menu |
 | `ffm resumed: popup <id> gone` | mouse | hover focus back |
-| `ffm blocked <n>s: <reason>` | mouse | hover refused for one reason for 5 s. The reason is a held button, a menu, the Dock, a HyprOsX panel (the menu bar panel or an overlay, which the hit test sees through), the quiet window after an action, a raised window of the front app, an unmanaged window on top, or an app's pop-up on top (`pop-up <id> on top`) |
+| `ffm blocked <n>s: <reason>` | mouse | hover refused for one reason for 5 s. The reason is a held button, a menu, the Dock, a OsXLand panel (the menu bar panel or an overlay, which the hit test sees through), the quiet window after an action, a raised window of the front app, an unmanaged window on top, or an app's pop-up on top (`pop-up <id> on top`) |
 | `ffm unblocked after <n>s: <reason>` | mouse | that reason ended |
 | `screenshot picker open\|closed: <reason>` | lifecycle | the dim comes down while macOS's picker is up. The picker stops at the dim panel over an inactive window, whatever its `ignoresMouseEvents` and `sharingType` say |
 | `press state stuck with no button held — clearing` | mouse | a mouse-up never arrived. Hover and window polling would have stood down until the next real click |
@@ -1300,7 +1300,7 @@ Log lines, all at notice level:
 
 Floating-level floaters. AppKit puts a floating panel (a Quick Look preview, an
 inspector) at the floating level, CG layer 3, while its app is active, and drops it to
-layer 0 when the app deactivates. A window HyprOsX manages as a floater counts on layer
+layer 0 when the app deactivates. A window OsXLand manages as a floater counts on layer
 0 or layer 3 in raise-behind and the dim cutouts. A layer-3 floater is above every tile,
 so its cutout is whole. Unmanaged layer-3 windows are still ignored, and a raised window
 of the front app that we do not manage still blocks hover. Hovering a managed floater at
@@ -1308,10 +1308,10 @@ layer 3 is a hit on that floater, and so is a click on it.
 
 ### Keep floating windows in front (the floater stand-in)
 
-A clicked tile always rises over a floater, and HyprOsX can't keep another app's window
+A clicked tile always rises over a floater, and OsXLand can't keep another app's window
 on top (see the section above). Settings → Tiling → "Keep floating windows in front"
 (`keepFloatingWindowsInFront`, off by default, on from onboarding) hides that with a stand-in. While a tile
-covers a floater, `FloaterStandIn` puts a HyprOsX panel on the floater's frame at the
+covers a floater, `FloaterStandIn` puts a OsXLand panel on the floater's frame at the
 `.floating` level, above the tiles and the dim, just below the floater's outline. The
 floater looks like it stayed on top. `FloaterStandInPlan` decides which floaters get one:
 managed floaters on a visible workspace, not scratchpad members, not an app's pop-up
@@ -1321,7 +1321,7 @@ panels, no streams and no mouse-down tap.
 **The panel goes up before the tile rises, never after.** Every way a tile can rise has a
 hook that runs first:
 
-- HyprOsX's own focus (hover, refocus under the cursor, Hypr+Arrow, the focus invariant)
+- OsXLand's own focus (hover, refocus under the cursor, Hypr+Arrow, the focus invariant)
   goes through `TiledFocusRouter`, whose `raiseFloatersBeforeFocus` hook now puts up the
   stand-ins of the floaters the tile overlaps first (`trigger=pre-raise`). On macOS 27 the
   tile rises from `focusViaSyntheticClick`, 20 to 110 ms after the focus starts; the panel
@@ -1359,7 +1359,7 @@ the log), so no frame draws the old order or the new one ahead of the windows.
 **One gate for every stand-in.** `FloaterStandInPlan.standInBlock` decides whether a floater
 may have a stand-in right now, and every path asks it: the refresh, the workspace reveal, the
 pre-raise show, the press monitor and the mouse-down tap (against the window list it hit-tests
-with). HyprOsX's floater list alone can hold a closed window: Teams hides a closed window and
+with). OsXLand's floater list alone can hold a closed window: Teams hides a closed window and
 keeps its id, and a ghost keeps its workspace, while discovery may call it hidden only seconds
 later. So the window list must show the floater on screen. A floater parked for a hidden
 workspace still is (in the hide corner, full size), so it keeps its picture for the return; a
@@ -1389,8 +1389,8 @@ those 7 are hand-offs), and the floater stayed visible either way. Switch off, t
 before. Debug builds can keep them on to compare:
 
 ```bash
-defaults write com.jhayonline.HyprOsX.debug floaterStandInKeepRepairs -bool YES
-defaults delete com.jhayonline.HyprOsX.debug floaterStandInKeepRepairs
+defaults write com.jhayonline.OsXLand.debug floaterStandInKeepRepairs -bool YES
+defaults delete com.jhayonline.OsXLand.debug floaterStandInKeepRepairs
 ```
 
 The panel sets `ignoresMouseEvents = false` outright when shown. A clear window otherwise
@@ -1405,7 +1405,7 @@ focus follows mouse on, hovering the panel focuses the floater like hovering it 
 
 The panel also comes down when the floater is closed, minimized, hidden, parked or starts a
 tile attempt, on a workspace switch, when the scratchpad comes up, in native full screen,
-when displays change, and when HyprOsX pauses or quits. It follows moves through the
+when displays change, and when OsXLand pauses or quits. It follows moves through the
 outline's hooks (`followMovedWindows`). While it shows, the dim keeps the floater's whole
 cutout and the outline draws whole.
 
@@ -1430,35 +1430,35 @@ Where the switch gets turned on, and what each place shows (`ScreenRecordingAcce
   config only when the step ends, so macOS asks for Screen Recording then. Without a
   usable grant the step turns into "One more step: Screen Recording" (the stage drops to
   the normal level so System Settings shows), with Back, Continue Without It, and Reopen
-  HyprOsX. Picking the tutorial sets `openTutorialAfterReopen` in local defaults, so a
+  OsXLand. Picking the tutorial sets `openTutorialAfterReopen` in local defaults, so a
   reopen, ours or macOS's own Quit & Reopen, lands in it.
 - Settings → Tiling shows the state under the switch while it's on.
 - 0.29.0's What's New had a Turn On button for upgraders, who never see onboarding.
 
 The three states are `granted` (this copy reads yes), `notGranted`, and `needsReopen`.
-A running copy can keep reading no after the grant, so on a no HyprOsX runs its own
+A running copy can keep reading no after the grant, so on a no OsXLand runs its own
 binary again with `--check-screen-recording`. That copy exits 0 or 1 in
-`HyprOsXApp.init`, before the single-instance lock or anything else starts, and its
+`OsXLandApp.init`, before the single-instance lock or anything else starts, and its
 answer is fresh. Yes there and no here is `needsReopen`. The views ask again every 2 s
-while shown and whenever HyprOsX comes to the front. Reopen HyprOsX writes the relaunch
+while shown and whenever OsXLand comes to the front. Reopen OsXLand writes the relaunch
 handoff, as an update does, and a `/bin/sh` child waits for this pid to end before it
 runs `open` on the bundle. From the shell:
 
 ```bash
-"/Applications/HyprOsX Debug.app/Contents/MacOS/HyprOsX Debug" --check-screen-recording; echo $?
+"/Applications/OsXLand Debug.app/Contents/MacOS/OsXLand Debug" --check-screen-recording; echo $?
 ```
 
 Debug builds only, to see each state on a Mac that granted it (the stand-in still reads
 the real answer):
 
 ```bash
-defaults write com.jhayonline.HyprOsX.debug screenRecordingPretend notGranted   # or needsReopen, granted
-defaults delete com.jhayonline.HyprOsX.debug screenRecordingPretend
+defaults write com.jhayonline.OsXLand.debug screenRecordingPretend notGranted   # or needsReopen, granted
+defaults delete com.jhayonline.OsXLand.debug screenRecordingPretend
 ```
 
 macOS answers Screen Recording for the responsible process. A binary started from a
-shell inherits the terminal's grant, so it reads granted even when HyprOsX has none; a
-copy opened through LaunchServices (Finder, `open`, Reopen HyprOsX) reads its own and
+shell inherits the terminal's grant, so it reads granted even when OsXLand has none; a
+copy opened through LaunchServices (Finder, `open`, Reopen OsXLand) reads its own and
 asks for itself at launch with the switch on. Check the real grant flow on an `open`ed
 copy.
 
@@ -1473,8 +1473,8 @@ looks empty and practice could take one the user's windows come back to.
 Debug builds only, to see the card on a Mac that granted Screen Recording:
 
 ```bash
-defaults write com.jhayonline.HyprOsX.debug floaterStandInLook card
-defaults delete com.jhayonline.HyprOsX.debug floaterStandInLook
+defaults write com.jhayonline.OsXLand.debug floaterStandInLook card
+defaults delete com.jhayonline.OsXLand.debug floaterStandInLook
 ```
 
 Log lines, all `.notice` in the `floating` category:
@@ -1500,10 +1500,10 @@ stand-in hand-off wid=1234 real window up after 60 ms; click passed on to wid=12
 
 ```bash
 /usr/bin/log show --last 10m --info --predicate \
-  'subsystem BEGINSWITH "com.jhayonline.HyprOsX" AND eventMessage CONTAINS "stand-in"'
+  'subsystem BEGINSWITH "com.jhayonline.OsXLand" AND eventMessage CONTAINS "stand-in"'
 ```
 
-How it was measured (hub, 2026-11-24): `~/Scratch/hyprosx-floaters-on-top/standin/measure.sh`
+How it was measured (hub, 2026-11-24): `~/Scratch/osxland-floaters-on-top/standin/measure.sh`
 runs one scripted session with solid-color test windows and focus follows mouse on, and a
 ScreenCaptureKit stream of a 4×4 region inside the floater logs its color with wall-clock
 times (`tools/scpix`). `analyze2.py` sums, per event, the time the tile's color showed
@@ -1512,11 +1512,11 @@ looking, not counting.
 
 ### A floater changed size or left the screen
 
-HyprOsX writes no frame for a plain title-bar drag of a floater: the drag
+OsXLand writes no frame for a plain title-bar drag of a floater: the drag
 capture is ineligible under a floater, discovery's screen drift skips floaters,
 and the floater keeps its workspace.
 
-Every frame HyprOsX writes to a floater goes through
+Every frame OsXLand writes to a floater goes through
 `FloatingFramePlacement` (`HyprWindow.placeFloating`). It logs one
 `[notice] [floating]` line and clamps the frame into the destination
 screen's usable frame, shrinking it if it is too big and moving it in if it
@@ -1542,7 +1542,7 @@ floater drag: wid=<id> from=(x, y, w, h) on '<screen>' @<n>x to=(x, y, w, h) on 
 and `floater drag +1s: …` if the frame is still changing a second later.
 A `floater drag` line with `resized=true` and no `floating
 frame write` line before it means the app or macOS changed the size, not
-HyprOsX. A `floating frame write` line names the path that did it.
+OsXLand. A `floating frame write` line names the path that did it.
 
 The `floater drag` frames come from the window list, like the drag outline.
 
@@ -1554,7 +1554,7 @@ floater outlines, brackets, dim holes), the pointer warp, the synthetic focus
 click and the floater drag follow use the window list instead
 (`HyprWindow.onScreenFrame`). Frame writes and readback stay on AX. AX is
 asked only when the list lacks the window. To catch a stale AX frame anyway,
-HyprOsX reads it at most once per window every 30 s, on a later main-loop turn
+OsXLand reads it at most once per window every 30 s, on a later main-loop turn
 so the focus or warp does not wait for it. When the two disagree by more than 4
 points, it logs:
 
@@ -1587,7 +1587,7 @@ readback says `swapDirection`.
 
 The chrome follows a window's AX moved and resized notifications
 (`ChromeFrameFollow`), so an app's own move, another tool's AX write, a drag
-and a frame HyprOsX wrote all move the outline, the border and the brackets.
+and a frame OsXLand wrote all move the outline, the border and the brackets.
 Each follow reads the window list, not AX. An app posts the move a few
 milliseconds before the window server has it, so a window the list still
 shows at the old spot is read again a frame later, up to six times. The
@@ -1633,7 +1633,7 @@ An app that refuses them logs, after five tries:
 [notice] [discovery] AX observer for <bundle> pid=<pid> has no AXWindowMoved subscription after 5 tries (err <n>) — the chrome follows its windows' moves only at the next refresh
 ```
 
-To measure, sample the window list from outside: HyprOsX's floater panel
+To measure, sample the window list from outside: OsXLand's floater panel
 sits 10 pt outside the window on every side (`floaterPanelExpansion`: half the
 1.5 pt stroke plus 9 pt of glow room, up to a whole point so AppKit never snaps
 the panel to the pixel grid), so its bounds minus that should equal the
@@ -1667,7 +1667,7 @@ order. Points and frames are global CG coordinates (top-left origin). A plain
 click is a release that never moved, so its lines are trace tier (`.debug`).
 The `release` line is always `.debug`. The `mode` line is `.debug` when the
 mode is `none`. The `settle read` line is `.debug` when the gesture is
-`unmoved`. Turn on `HyprOsXVerboseLogging` (see Log tiers) to see them in a
+`unmoved`. Turn on `OsXLandVerboseLogging` (see Log tiers) to see them in a
 Release build. Everything else is `.notice`.
 
 - `tiled drag release: dragged=<id> point=cg(<x>,<y>) source=ws<N> on
@@ -1739,7 +1739,7 @@ Failure logs and cache invalidation stay immediate.
 ### "Why didn't a swap take effect?"
 
 ```
-subsystem:com.jhayonline.HyprOsX (category:tiling || category:orchestration)
+subsystem:com.jhayonline.OsXLand (category:tiling || category:orchestration)
 ```
 
 Both refusals log under `category: orchestration` at `.debug`, so the file
@@ -1757,7 +1757,7 @@ this revalidation scope only through their matching final application.
 ### "Why is dimming wrong?"
 
 ```
-subsystem:com.jhayonline.HyprOsX (category:focus || category:lifecycle)
+subsystem:com.jhayonline.OsXLand (category:focus || category:lifecycle)
 ```
 
 The dim mask reacts to focus changes; mismatches usually trace back
@@ -1776,7 +1776,7 @@ stays wrong until the next focus change or poll.
 ### "Why did discovery think this was a new window?"
 
 ```
-subsystem:com.jhayonline.HyprOsX category:discovery
+subsystem:com.jhayonline.OsXLand category:discovery
 ```
 
 `window returned`, `new window`, `window hidden`, and `window
@@ -1802,7 +1802,7 @@ looked", which only the file log keeps:
 ### A new window took seconds to tile
 
 ```
-subsystem:com.jhayonline.HyprOsX category:discovery
+subsystem:com.jhayonline.OsXLand category:discovery
 ```
 
 The create-to-admission chain logs at `[notice] [discovery]`, so a Release
@@ -2007,7 +2007,7 @@ switch to 3 skipped: no screens
 ### A layout saved or restored under a display with no name
 
 While a display is unplugged, macOS can list a display with an empty name
-for a moment. The display key built then reads `:1920x1080`. HyprOsX does
+for a moment. The display key built then reads `:1920x1080`. OsXLand does
 not save, restore or hand off a layout across an update relaunch under such
 a key. The tutorial's desk is still put back. Each skip logs one
 `[notice] [lifecycle]` line:
@@ -2365,7 +2365,7 @@ auto-float pop-up: '' (20540) local.example subrole=AXDialog modal=true — floa
 pop-up gone: 20540 (local.example) — forgotten with its floating state, no ghost
 ```
 
-When the focused pop-up closes, `[notice] [focus]` says HyprOsX left the
+When the focused pop-up closes, `[notice] [focus]` says OsXLand left the
 keyboard where macOS put it instead of refocusing under the cursor:
 
 ```
@@ -2373,9 +2373,9 @@ focused pop-up 20540 gone — focus left to macOS
 pop-up closed: following macOS to 20539
 ```
 
-While a modal pop-up is up, a focus HyprOsX asks of another window of the
+While a modal pop-up is up, a focus OsXLand asks of another window of the
 same app writes nothing to that window, `[notice] [focus]`. `app
-activated` means the app was not active and HyprOsX activated it, as a
+activated` means the app was not active and OsXLand activated it, as a
 click would, so macOS fronts its dialog. Keyboard focus lands on the
 dialog, or does nothing when the dialog has it:
 
@@ -2411,7 +2411,7 @@ To learn what a preview reports on a new macOS, open one and read the file
 log:
 
 ```bash
-grep -E 'AX filter dropped|quick look' ~/Library/Logs/HyprOsX/com.jhayonline.HyprOsX.debug.log
+grep -E 'AX filter dropped|quick look' ~/Library/Logs/OsXLand/com.jhayonline.OsXLand.debug.log
 ```
 
 If the panel shows up as `AX filter dropped` with some other subrole, the
@@ -2447,19 +2447,19 @@ error code; the 5 s health check keeps retrying quietly. The launch line
 `Input Monitoring access=granted|denied|unknown` is `.debug` (`[lifecycle]`).
 
 The keyboard access check is ListenEvent, shown in System Settings as Input
-Monitoring. macOS answers it from Accessibility: HyprOsX never asks for it
+Monitoring. macOS answers it from Accessibility: OsXLand never asks for it
 and needs no entry in the Input Monitoring list. Confirmed on macOS 27.2.1
 with the Debug app. After `tccutil reset ListenEvent
-com.jhayonline.HyprOsX.debug` the check still said granted and the monitor
+com.jhayonline.OsXLand.debug` the check still said granted and the monitor
 started. With Accessibility turned off it said denied.
 
 `IOHIDCheckAccess` answers for the calling process, so ask the app, not a
 shell (Debug app only):
 
 ```sh
-/usr/bin/open -n -W --stdout /tmp/hyprosx-im.log \
-  '/Applications/HyprOsX Debug.app' --args --check-input-monitoring
-cat /tmp/hyprosx-im.log   # granted or denied
+/usr/bin/open -n -W --stdout /tmp/osxland-im.log \
+  '/Applications/OsXLand Debug.app' --args --check-input-monitoring
+cat /tmp/osxland-im.log   # granted or denied
 ```
 
 To see the monitor follow Accessibility, turn Accessibility off for the app
@@ -2480,13 +2480,13 @@ hidutil property --matching '{"PrimaryUsagePage":1,"PrimaryUsage":6}' --get User
 ```
 
 A keyboard showing `(null)` while the list has Caps Lock (30064771129) →
-F18 (30064771181) is the #103 state. HyprOsX checks each keyboard after a
+F18 (30064771181) is the #103 state. OsXLand checks each keyboard after a
 wake, an unlock and the session becoming active, and one and four seconds
 after a keyboard arrives, and gives the list to a keyboard with `(null)`
 only. A keyboard showing its own list (even `()`) was set by someone with
-`hidutil --matching` or another tool, and HyprOsX leaves it alone. A
+`hidutil --matching` or another tool, and OsXLand leaves it alone. A
 system-wide write (install, remove, putting the entry back) would replace
-such a list, so HyprOsX reads them first and puts each back after the
+such a list, so OsXLand reads them first and puts each back after the
 write. All `[lifecycle]`:
 
 ```
@@ -2502,7 +2502,7 @@ keyboard <name> (0x…) didn't take its own UserKeyMapping back;
   it has the list until the next check tries again              (.error)
 keyboard <name> (0x…) is gone; its own UserKeyMapping went
   with it                                                       (.notice)
-keyboard <name> (0x…) had its own UserKeyMapping that HyprOsX
+keyboard <name> (0x…) had its own UserKeyMapping that OsXLand
   can't read; the write replaced it with the list               (.error)
 ```
 
@@ -2518,7 +2518,7 @@ the missed-press check (see "Missed Hypr presses" in
 ```
 hypr miss: Caps Lock went down with no hypr ↓ within 150 ms (miss 1 of this run) —
   secureInput=on holder=SecureTest(96415) tap=enabled tapLastKey=9.10s ago
-  mouse hid=up session=up hyprosx=up menuTracking=false lastSyntheticClick=never
+  mouse hid=up session=up osxland=up menuTracking=false lastSyntheticClick=never
   remap=present keyTaps=[SiriNCService(2220) session; Siri(1085) session] front=SecureTest(96415)
 secure input notice: SecureTest pid=96415 holds secure input
 hypr works again after 2 missed press(es) over 14.6s
@@ -2530,20 +2530,20 @@ Read it field by field:
   taps get no keys until it lets go. Password fields do this, and some apps
   leave it on. The notice names the app. `ioreg -l -w 0 | grep
   SecureInputPID` names it from a shell too.
-- `tap=DISABLED`: the tap was off with no disable event. HyprOsX turns it
+- `tap=DISABLED`: the tap was off with no disable event. OsXLand turns it
   back on and logs `missed Hypr press found event tap disabled`.
 - `tapLastKey`: when the tap last saw any key. If it's old while the user
   was typing, the tap got nothing at all.
-- `mouse hid/session`: the window server's left button state. `hyprosx` is
-  HyprOsX's own mouse-down state. None of them gates the Hypr path; they
+- `mouse hid/session`: the window server's left button state. `osxland` is
+  OsXLand's own mouse-down state. None of them gates the Hypr path; they
   are there to spot a stuck press.
-- `lastSyntheticClick`: HyprOsX's last `focusViaSyntheticClick`. It posts
-  to the app's pid, so it never shows in the button state or in HyprOsX's
+- `lastSyntheticClick`: OsXLand's last `focusViaSyntheticClick`. It posts
+  to the app's pid, so it never shows in the button state or in OsXLand's
   mouse monitors.
 - `remap=missing|unreadable` or `keyboardsWithoutRemap=[…]`: the Caps
-  Lock → F18 entry is gone. HyprOsX puts it back at once (see #103 above).
+  Lock → F18 entry is gone. OsXLand puts it back at once (see #103 above).
 - `keyTaps`: other apps' active taps that take key downs. One of them can
-  drop keys before HyprOsX's tap. `hid` ones run before HyprOsX's session
+  drop keys before OsXLand's tap. `hid` ones run before OsXLand's session
   tap; ` off` means macOS turned that tap off. Granola's `DictationUtils`
   holds an active `hid` tap during meetings. All three misses of
   2026-11-30 with it present came while Universal Control had the keyboard
@@ -2557,11 +2557,11 @@ the app got all of them. A `focusViaSyntheticClick`, even a down with no
 up, left the window server's button state up and the tap still saw F18.
 
 Debug builds take a stand-in keyboard press for live checks on a Mac nobody
-types on. HyprOsX then logs `debug: stand-in physical Caps Lock down`:
+types on. OsXLand then logs `debug: stand-in physical Caps Lock down`:
 
 ```bash
 # Swift: DistributedNotificationCenter.default().postNotificationName(
-#   .init("com.jhayonline.HyprOsX.debug.capsLockPressed"), object: nil, userInfo: nil, deliverImmediately: true)
+#   .init("com.jhayonline.OsXLand.debug.capsLockPressed"), object: nil, userInfo: nil, deliverImmediately: true)
 ```
 
 ### Keys go nowhere after Universal Control
@@ -2590,7 +2590,7 @@ its own log on a MacBook, 54 keyboard trips over 2026-11-29 and 30:
    key press goes to the other device, and a pointer move does nothing.
 4. `Skipping key focus activation (no longer front-most)` only means another
    app took the front before that click. It changes nothing: the keys stay
-   away either way. HyprOsX's own `focusViaSyntheticClick` (posted to the
+   away either way. OsXLand's own `focusViaSyntheticClick` (posted to the
    app's pid) never counted as the click.
 
 The 1.1 s hand-back an earlier fix waited for was a disconnect: the iPad
@@ -2602,7 +2602,7 @@ It publishes where the keys and pointer are on the notify key
 `0x2` pointer away. So `0x3` after a click there, `0x1` once the pointer is
 back, `0x0` after the click here, and `0x2` for a visit with no click.
 
-HyprOsX watches that key (`UniversalControlHold`). Until it has published
+OsXLand watches that key (`UniversalControlHold`). Until it has published
 anything in a run, Universal Control being the front app stands in for bit
 `0x1`. While the keyboard is away:
 
@@ -2610,7 +2610,7 @@ anything in a run, Universal Control being the front app stands in for bit
   the pointer, and leaves the front app alone. Fronting a window would only
   make it look ready for keys that go to the other device;
 - the user's click here hands the keyboard back and lands as usual, with no
-  synthetic click from HyprOsX on top of it;
+  synthetic click from OsXLand on top of it;
 - a hand-back with no click here (a disconnect) fronts the window under
   the pointer 0.15 s later, unless a keyboard action ran in that moment or
   hover fronted a window itself since.
@@ -2641,39 +2641,39 @@ notifyutil -g user.uid.$(id -u).com.apple.universalcontrol.inputstate   # read-o
 ```
 
 Debug builds take a stand-in for live checks on a Mac with no iPad. Post the
-distributed notification `com.jhayonline.HyprOsX.debug.universalControlStandIn`
+distributed notification `com.jhayonline.OsXLand.debug.universalControlStandIn`
 with userInfo `bundleID` (an app that plays Universal Control as the front
 app; empty ends it) and `inputStateName` (a notify key read in place of
 Universal Control's; empty puts its own back). Then drive the test key with
-`notifyutil -s <key> 3 -p <key>`. HyprOsX logs `debug: Universal Control
+`notifyutil -s <key> 3 -p <key>`. OsXLand logs `debug: Universal Control
 stand-in = <id>` and `debug: Universal Control input state read from <key>`.
-The stand-in proves HyprOsX's side only; Universal Control's keyboard filter
+The stand-in proves OsXLand's side only; Universal Control's keyboard filter
 needs an iPad.
 
 Checked on the hub (macOS 15.8, 2026-11-30) with a windowless stand-in app
 as the front app and the test key driven by `notifyutil`: with the key at
 `0x1`, hover moved the dim from tile A to tile B and the stand-in stayed
 front. A title-bar click on B with the key going to `0` fronted B through
-the click alone, with no HyprOsX focus after it. The key going to `0` with
+the click alone, with no OsXLand focus after it. The key going to `0` with
 no click fronted the tile under the pointer 0.22 s later. A `0x2` visit
 held nothing. With only the front app as the signal, a stand-in handing the
 front back with no click left B front once.
 
 `focusWithoutRaise(<id>) activate dropped` at `.debug` is not this. It shows
 after nearly every hover focus to an inactive app: about 2,000 times in
-that MacBook's day, and focus went through on almost all of them. HyprOsX is a background app, so macOS 14 and later treat its
+that MacBook's day, and focus went through on almost all of them. OsXLand is a background app, so macOS 14 and later treat its
 `NSRunningApplication.activate` as a request that the active app has to
 yield to, and drop it. The SkyLight front-process call and the synthetic
 click are what move focus; the line only says `activate()` did nothing on
 its own.
 
-### HyprOsX quit right after launch
+### OsXLand quit right after launch
 
 A copy that starts while another is running quits before it starts anything,
 with exit code 0 and one `.notice` under `lifecycle`:
 
 ```
-HyprOsX is already running (com.jhayonline.HyprOsX, pid 4321); this copy (com.jhayonline.HyprOsX.debug) is quitting
+OsXLand is already running (com.jhayonline.OsXLand, pid 4321); this copy (com.jhayonline.OsXLand.debug) is quitting
 ```
 
 The release and the Debug app count as the same app here, so a Debug launch
@@ -2683,7 +2683,7 @@ check the log, or that the new pid is still there after 3 s:
 
 ```sh
 /usr/bin/log show --last 1m --predicate \
-  'subsystem BEGINSWITH "com.jhayonline.HyprOsX" AND eventMessage CONTAINS "already running"'
+  'subsystem BEGINSWITH "com.jhayonline.OsXLand" AND eventMessage CONTAINS "already running"'
 ```
 
 It first waits up to 3 s for the other copy to finish quitting, so the process
@@ -2692,13 +2692,13 @@ running without it` means the lock file could not be used and the copy runs
 unguarded. To see who holds the lock:
 
 ```sh
-cat ~/Library/Application\ Support/HyprOsX/instance.lock     # bundle id and pid
-lsof ~/Library/Application\ Support/HyprOsX/instance.lock    # the process itself
+cat ~/Library/Application\ Support/OsXLand/instance.lock     # bundle id and pid
+lsof ~/Library/Application\ Support/OsXLand/instance.lock    # the process itself
 ```
 
 The text in the file is what the holder wrote when it started. It stays after
 the holder quits, so trust it only while `lsof` shows a process. If the line
-says `another copy of HyprOsX is running` with no name, the holder had not
+says `another copy of OsXLand is running` with no name, the holder had not
 written it yet. See "Single instance" in `docs/architecture.md`.
 
 ## Retile churn / full-screen flicker
@@ -2730,7 +2730,7 @@ window(s)`, see "A window vanished for a poll"). Notice-tier evidence chain (all
 Pull with:
 
 ```bash
-/usr/bin/log show --predicate 'subsystem == "com.jhayonline.HyprOsX" AND category == "discovery"' --last 10m --info
+/usr/bin/log show --predicate 'subsystem == "com.jhayonline.OsXLand" AND category == "discovery"' --last 10m --info
 ```
 
 ## Where the logs come from
@@ -2749,7 +2749,7 @@ Pull with:
 - Config load/save — `category: config`.
 - `state.json` and layout snapshots — `category: persistence` and `lifecycle`.
 
-`grep -rn 'hyprLog(.notice\|hyprLog(.warning\|hyprLog(.error\|hyprLog(.fault' HyprOsX/`
+`grep -rn 'hyprLog(.notice\|hyprLog(.warning\|hyprLog(.error\|hyprLog(.fault' OsXLand/`
 gives an index of diagnostic-tier sites. It misses a level chosen at run time.
 
 ## Admission topology recovery

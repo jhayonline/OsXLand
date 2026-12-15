@@ -1,8 +1,8 @@
 # 00 — Design Brief
 
-## What HyprOsX is
+## What OsXLand is
 
-HyprOsX is a **keyboard-driven tiling window manager for macOS**, inspired by
+OsXLand is a **keyboard-driven tiling window manager for macOS**, inspired by
 Hyprland. It runs as a menu-bar-only accessory app (no Dock icon, no main window). It
 automatically tiles your windows into a BSP "dwindle" layout, gives you 10 virtual
 workspaces per monitor, and puts every window operation — focus, swap, float, move,
@@ -40,7 +40,7 @@ not a utility.
 
 ## The two design surfaces
 
-HyprOsX's "design" splits cleanly into two very different worlds. **Both are in scope.**
+OsXLand's "design" splits cleanly into two very different worlds. **Both are in scope.**
 
 ### Surface A — Configuration & meta UI (traditional GUI)
 
@@ -59,7 +59,7 @@ Full detail: [`01-ui-inventory.md`](01-ui-inventory.md).
 
 ### Surface B — In-use visual language (ephemeral chrome over other apps)
 
-The moment-to-moment experience. HyprOsX has almost no "screen of its own" while you
+The moment-to-moment experience. OsXLand has almost no "screen of its own" while you
 work — instead it draws ephemeral chrome *on top of your other apps*:
 
 - **Focus border** — outline around the focused window; tints during keyboard
@@ -79,7 +79,7 @@ miss the thing users stare at all day. Full detail:
 ## Overhaul goals
 
 The owner's words: *"Not only planning on changing the app stylistically, but the
-layout of the HyprOsX app for an incredible and simple UX."*
+layout of the OsXLand app for an incredible and simple UX."*
 
 Concretely, aim for:
 
@@ -126,7 +126,7 @@ Concretely, aim for:
   badge); everything else is monochrome. A redesign can change the ratio but should be
   intentional about it — restraint is part of the current character.
 - **Windows float above tiled windows.** Settings/welcome/overlay panels are pinned to
-  `.floating` NSWindow level so they sit above HyprOsX-managed windows. Keep that in
+  `.floating` NSWindow level so they sit above OsXLand-managed windows. Keep that in
   mind for modality/backdrop decisions.
 
 ## What "done" looks like for the design session
