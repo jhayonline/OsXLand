@@ -138,6 +138,7 @@ struct NotchView: View {
             VStack(spacing: 0) {
                 topRow(content)
                     .frame(height: layout.geometry.rest.height)
+                    .opacity(model.presentation == .expanded ? 0 : 1)
                 switch model.presentation {
                 case .peek:
                     WorkspaceStrip(slots: content.stripSlots)
