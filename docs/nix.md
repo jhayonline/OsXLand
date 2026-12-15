@@ -9,7 +9,7 @@ later from the start.
 
 ## Install
 
-Add `github:zacharytgray/HyprMac` as a flake input. Then either add
+Add `github:jhayonline/HyprMac` as a flake input. Then either add
 `inputs.hyprmac.packages.${pkgs.stdenv.hostPlatform.system}.hyprmac` to
 nix-darwin's `environment.systemPackages` (or use `overlays.default` and
 `pkgs.hyprmac`), or import `inputs.hyprmac.homeManagerModules.default`:

@@ -136,7 +136,7 @@ extension WhatsNewFeatures {
 }
 
 enum WelcomeContent {
-    static let productURL = URL(string: "https://hyprmac.app/")!
+    static let productURL = URL(string: "https://github.com/jhayonline/HyprMac")!
 
     static var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"

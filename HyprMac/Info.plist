@@ -46,7 +46,7 @@
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUFeedURL</key>
-    <string>https://zacharytgray.github.io/HyprMac/appcast.xml</string>
+    <string>https://jhayonline.github.io/HyprMac/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>KkgY2mwxJqYpownyAbQD46066OdfcU8VFA+EUokHwpY=</string>
 </dict>

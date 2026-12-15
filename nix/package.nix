@@ -34,7 +34,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   __structuredAttrs = true;
 
   src = fetchurl {
-    url = "https://github.com/zacharytgray/HyprMac/releases/download/v${finalAttrs.version}/HyprMac.dmg";
+    url = "https://github.com/jhayonline/HyprMac/releases/download/v${finalAttrs.version}/HyprMac.dmg";
     sha256 = resolvedSha256;
   };
 
@@ -82,8 +82,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Tiling window manager for macOS inspired by Hyprland";
-    homepage = "https://github.com/zacharytgray/HyprMac";
-    changelog = "https://github.com/zacharytgray/HyprMac/releases/tag/v${finalAttrs.version}";
+    homepage = "https://github.com/jhayonline/HyprMac";
+    changelog = "https://github.com/jhayonline/HyprMac/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     platforms = lib.platforms.darwin;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];

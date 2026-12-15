@@ -139,7 +139,7 @@ Pick a `<version>` above the current `MARKETING_VERSION` in `project.yml`.
 - Apple team `WYY8494SWG` and the Developer ID Application identity in the
   login keychain.
 - A `notarytool` keychain profile named `HyprMac`.
-- `gh` authenticated for `zacharytgray/HyprMac`.
+- `gh` authenticated for `jhayonline/HyprMac`.
 - Permission to push `main`, the final tag, and the Homebrew tap.
 
 Commit all release content before starting. The pipeline intentionally refuses
@@ -223,14 +223,14 @@ and uses either the supplied notes file or generated notes. A beta is created
 with `--prerelease`, which keeps it out of GitHub's "latest". It uploads one
 asset, `HyprMac.dmg`. The Sparkle appcast and the Homebrew cask point at it
 under `releases/download/v<version>/`, and
-`https://github.com/zacharytgray/HyprMac/releases/latest/download/HyprMac.dmg`
+`https://github.com/jhayonline/HyprMac/releases/latest/download/HyprMac.dmg`
 stays a permanent download link. Releases up to v0.23.0 also carry
 `HyprMac-<version>.dmg`, the same bytes. Leave those assets alone; the
 v0.23.0 appcast entry and older casks still point at them.
 
 ### 8. Update the feed on `main` and the Homebrew tap
 
-A stable release clones `zacharytgray/homebrew-hyprmac` into a temporary
+A stable release clones `jhayonline/homebrew-hyprmac` into a temporary
 directory, copies the validated cask, commits `Updated HyprMac to v<version>`,
 and pushes that commit to the tap's `main` branch.
 

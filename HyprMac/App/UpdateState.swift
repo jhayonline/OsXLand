@@ -43,7 +43,7 @@ final class UpdateChannel: ObservableObject {
     static let betaUpdatesKey = "HyprMacBetaUpdates"
     static let betaChannel = "beta"
     /// GitHub's latest release skips prereleases, so this is always stable
-    static let stableDownloadURL = URL(string: "https://github.com/zacharytgray/HyprMac/releases/latest/download/HyprMac.dmg")!
+    static let stableDownloadURL = URL(string: "https://github.com/jhayonline/HyprMac/releases/latest/download/HyprMac.dmg")!
 
     private let defaults: UserDefaults
     let runningVersion: String

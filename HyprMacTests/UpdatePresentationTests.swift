@@ -157,7 +157,7 @@ final class UpdateChannelTests: XCTestCase {
         channel.downloadStable { opened.append($0) }
         XCTAssertFalse(channel.getsBetaUpdates)
         XCTAssertEqual(opened.map(\.absoluteString),
-                       ["https://github.com/zacharytgray/HyprMac/releases/latest/download/HyprMac.dmg"])
+                       ["https://github.com/jhayonline/HyprMac/releases/latest/download/HyprMac.dmg"])
     }
 
     func testUpdatesCardExplainsBeta() {

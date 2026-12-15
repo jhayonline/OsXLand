@@ -38,7 +38,7 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertTrue(features[5].description.contains("0.28.0"))
         XCTAssertTrue(features[5].description.contains("Open and Save panels"))
         XCTAssertTrue(features[5].description.contains("Dialogs, alerts, palettes and About This Mac"))
-        XCTAssertEqual(WelcomeContent.productURL.absoluteString, "https://hyprmac.app/")
+        XCTAssertEqual(WelcomeContent.productURL.absoluteString, "https://github.com/jhayonline/HyprMac")
     }
 
     // Set One Up opens Settings at the scratchpads, and is done once one exists

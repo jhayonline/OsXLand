@@ -66,7 +66,7 @@ if grep -q '\.delta"' "$APPCAST"; then
     exit 1
 fi
 CASK="$(dirname "$SCRIPT")/../Casks/hyprmac.rb"
-grep -qF 'url "https://github.com/zacharytgray/HyprMac/releases/download/v#{version}/HyprMac.dmg"' "$CASK"
+grep -qF 'url "https://github.com/jhayonline/HyprMac/releases/download/v#{version}/HyprMac.dmg"' "$CASK"
 if grep -Eq 'notarytool .*\|\| true|stapler .*\|\| true|codesign .*\|\| true|spctl .*\|\| true' "$SCRIPT"; then
     echo "release verification failures can still be swallowed" >&2
     exit 1
@@ -212,7 +212,7 @@ mkdir -p "$PF/seed/Casks" "$PF/seed/docs" "$PF/seed/HyprMac/App"
 cat >"$PF/seed/Casks/hyprmac.rb" <<'RB'
 cask "hyprmac" do
   version "0.29.1"
-  url "https://github.com/zacharytgray/HyprMac/releases/download/v#{version}/HyprMac.dmg"
+  url "https://github.com/jhayonline/HyprMac/releases/download/v#{version}/HyprMac.dmg"
   conflicts_with cask: "hyprmac@beta"
 end
 RB
