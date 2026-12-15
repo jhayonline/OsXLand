@@ -16,7 +16,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "51C800C32B768A31B7D3582B"
+               BlueprintIdentifier = "80A277771E5A5148A3FC7262"
                BuildableName = "OsXLand.app"
                BlueprintName = "OsXLand"
                ReferencedContainer = "container:OsXLand.xcodeproj">
@@ -30,7 +30,7 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "849B51FCAD213A9D120E4B66"
+               BlueprintIdentifier = "1513B7D1CFE5F60BCAF1C5CE"
                BuildableName = "OsXLandTests.xctest"
                BlueprintName = "OsXLandTests"
                ReferencedContainer = "container:OsXLand.xcodeproj">
@@ -47,7 +47,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "51C800C32B768A31B7D3582B"
+            BlueprintIdentifier = "80A277771E5A5148A3FC7262"
             BuildableName = "OsXLand.app"
             BlueprintName = "OsXLand"
             ReferencedContainer = "container:OsXLand.xcodeproj">
@@ -59,7 +59,7 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "849B51FCAD213A9D120E4B66"
+               BlueprintIdentifier = "1513B7D1CFE5F60BCAF1C5CE"
                BuildableName = "OsXLandTests.xctest"
                BlueprintName = "OsXLandTests"
                ReferencedContainer = "container:OsXLand.xcodeproj">
@@ -83,7 +83,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "51C800C32B768A31B7D3582B"
+            BlueprintIdentifier = "80A277771E5A5148A3FC7262"
             BuildableName = "OsXLand.app"
             BlueprintName = "OsXLand"
             ReferencedContainer = "container:OsXLand.xcodeproj">
@@ -102,7 +102,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "51C800C32B768A31B7D3582B"
+            BlueprintIdentifier = "80A277771E5A5148A3FC7262"
             BuildableName = "OsXLand.app"
             BlueprintName = "OsXLand"
             ReferencedContainer = "container:OsXLand.xcodeproj">

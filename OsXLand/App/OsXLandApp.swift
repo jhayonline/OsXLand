@@ -47,6 +47,9 @@ struct OsXLandApp: App {
     }
 
     init() {
+        // settings kept under the old name move over before anything below
+        // creates the new folder or reads a default
+        LegacyDataMigration.runAtLaunch()
         // a copy started only to answer whether Screen Recording is granted
         ScreenRecordingAccess.answerFreshCheckIfAsked()
         // a second copy leaves here, before Sparkle or the menu bar item start
