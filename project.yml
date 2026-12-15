@@ -42,6 +42,9 @@ targets:
     platform: macOS
     sources:
       - OsXLand
+      - path: xenith/osxland
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: Sparkle
       - target: OsXLand Practice

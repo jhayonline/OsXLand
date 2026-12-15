@@ -165,6 +165,15 @@ struct MenuBarView: View {
                 .fill(Color.hyprSeparator)
                 .frame(height: 0.5)
                 .padding(.vertical, HyprSpacing.xs)
+            if XenithConfigCoordinator.shared.hasConfig {
+                MenuBarRow("Open Xenith Config", icon: "doc.text") {
+                    XenithConfigCoordinator.shared.revealConfig()
+                }
+            } else {
+                MenuBarRow("Create Xenith Config", icon: "doc.badge.plus") {
+                    XenithConfigCoordinator.shared.createStarter()
+                }
+            }
             MenuBarRow("Restart OsXLand", icon: "arrow.clockwise") {
                 appDelegate.reopen()
             }

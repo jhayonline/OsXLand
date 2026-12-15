@@ -137,6 +137,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func startAfterPermissionGranted() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
         PauseLessonModel.resumeOwnedPause(config: UserConfig.shared)
+        XenithConfigCoordinator.shared.start(config: UserConfig.shared)
         KeyRemapper.applySuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         startWindowManager()
     }

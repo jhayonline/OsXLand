@@ -233,6 +233,7 @@ class UserConfig: ObservableObject {
     }
 
     private var isReloading = false
+    private(set) var xenithSettings: XenithSettings?
 
     private let store: ConfigStore
     private(set) var hadConfigFileAtLoad: Bool
@@ -761,9 +762,58 @@ class UserConfig: ObservableObject {
             applyMonitorConfig(mc)
         }
 
+        if let xenithSettings { assignXenith(xenithSettings) }
+
         isReloading = false
         didApplyRuntimeChange.send()
         floatingRulesReloaded.send()
+    }
+
+    func applyXenith(_ settings: XenithSettings?) {
+        xenithSettings = settings
+        if let settings {
+            isReloading = true
+            assignXenith(settings)
+            isReloading = false
+            didApplyRuntimeChange.send()
+            floatingRulesReloaded.send()
+        } else {
+            reloadFromDisk()
+        }
+    }
+
+    private func assignXenith(_ s: XenithSettings) {
+        keybinds = s.keybinds
+        superKey = s.superKey
+        doubleTapSuperTogglesCapsLock = s.doubleTapSuperTogglesCapsLock
+        focusFollowsMouse = s.focusFollowsMouse
+        mouseHoverPollHz = s.mouseHoverPollHz
+        swipeBetweenWorkspaces = s.swipeBetweenWorkspaces
+        swipeDirection = s.swipeDirection
+        gapSize = s.gapSize
+        outerPadding = s.outerPadding
+        keepCursorOnWorkspaceSwitch = s.keepCursorOnWorkspaceSwitch
+        keepFloatingWindowsInFront = s.keepFloatingWindowsInFront
+        restoreLayoutOnLaunch = s.restoreLayoutOnLaunch
+        focusBracketStyle = s.focusBracketStyle
+        focusBracketColorHex = s.focusBracketColorHex
+        floatingBorderColorHex = s.floatingBorderColorHex
+        windowCornerRadiusOverride = s.windowCornerRadius
+        showFocusBorder = s.showFocusBorder
+        focusBorderColorHex = s.focusBorderColorHex
+        focusBorderFlash = s.focusBorderFlash
+        animateFocusIndicator = s.animateFocusIndicator
+        dimInactiveWindows = s.dimInactiveWindows
+        dimIntensity = s.dimIntensity
+        chromeFadeDurationSec = s.chromeFadeDurationSec
+        showNotch = s.showNotch
+        notchOpensOnHover = s.notchOpensOnHover
+        notchShowsScreenshots = s.notchShowsScreenshots
+        windowRules = s.windowRules
+        floatingRules = s.floatingRules
+        excludedBundleIDs = s.excludedBundleIDs
+        workspaceNames = s.workspaceNames
+        scratchpads = ScratchpadConfig.reconcile(definitions: scratchpads, rules: windowRules, keybinds: keybinds)
     }
 
     private func applyMonitorConfig(_ mc: SavedMonitorConfig) {
