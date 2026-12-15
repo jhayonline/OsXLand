@@ -1,15 +1,5 @@
-// AppDelegate. Owns the `WindowManager` instance, the stage (onboarding,
-// the Access step and the tutorial) and the What's New window an update
-// shows.
-
 import Cocoa
 
-/// Application lifecycle delegate.
-///
-/// At launch: waits for AX permission on the stage when it's missing,
-/// starts the `WindowManager`, and decides between onboarding (fresh
-/// install only) and What's New (after an update). At quit: stops the
-/// manager and restores the Caps Lock remap.
 class AppDelegate: NSObject, NSApplicationDelegate {
     var windowManager: WindowManager?
     private var whatsNewController: WhatsNewWindowController?
@@ -19,33 +9,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var dockIconObserver: NSObjectProtocol?
     private var terminateSignalSource: DispatchSourceSignal?
 
-    /// `osxland://` links from a status bar or another app. A raw Apple
-    /// Event handler, so SwiftUI never sees the URL and opens no window for it.
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleGetURL(_:withReplyEvent:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
     }
 
-    // MARK: Dock and menu bar icons
-
-    /// Activation policy for the Show in Dock setting. `.accessory` keeps
-    /// OsXLand out of the Dock and ⌘-Tab. Info.plist sets `LSUIElement`, so
-    /// launch and every later `open` of the running app start from
-    /// `.accessory`. Without it, LaunchServices made the app `.regular`
-    /// again each time it was opened.
     static func activationPolicy(showDockIcon: Bool) -> NSApplication.ActivationPolicy {
         showDockIcon ? .regular : .accessory
     }
 
-    /// Apply the setting at launch and whenever it changes. The setting is
-    /// read from UserDefaults so this runs before `UserConfig.shared` exists.
     private func installDockIconPolicy() {
         applyDockIconPolicy()
         dockIconObserver = NotificationCenter.default.addObserver(
             forName: .osXLandDockIconChanged, object: nil, queue: .main) { [weak self] _ in
                 self?.applyDockIconPolicy()
-                // a policy switch can drop focus; keep Settings in front
                 NSApp.activate(ignoringOtherApps: true)
             }
     }
@@ -59,15 +37,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(wanted)
     }
 
-    /// OsXLand runs until the user quits it. `MenuBarExtra(isInserted:)`
-    /// makes SwiftUI answer true here, so closing the menu bar panel or
-    /// Settings quit the app in v0.22.7.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
 
-    /// Opening OsXLand again (Spotlight, Finder, a Dock click) shows
-    /// Settings. With both icons hidden, this is the way back in.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !SettingsWindow.show() {
             hyprLog(.notice, .lifecycle, "reopen: no settings opener captured yet")
@@ -78,18 +51,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue else { return }
         guard let url = URL(string: text), let command = ExternalCommand.parse(url) else {
-            // a typo in another app's config should be findable in the log
             hyprLog(.notice, .lifecycle, "osxland:// link not understood: \(text.prefix(200))")
             return
         }
         windowManager?.handleExternalURL(command)
     }
 
-    /// AX permission gate plus the rest of startup. Trusted →
-    /// applies the SUPER key remap and starts the manager. Not
-    /// trusted → shows the permissions gate and polls until the
-    /// grant lands, then starts automatically. No relaunch needed:
-    /// TCC flips `AXIsProcessTrusted` live for a running process.
     func applicationDidFinishLaunching(_ notification: Notification) {
         installDockIconPolicy()
 
@@ -134,8 +101,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
 
-        // one-shot frame diagnostic. runs before anything starts, so no
-        // window manager and no key remap touch the machine.
         #if DEBUG
         if let probe = ProbeFrameArguments.parse(CommandLine.arguments) {
             switch probe {
@@ -158,12 +123,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// `kill`, launchd and a deploy script all stop OsXLand with SIGTERM.
-    /// The default handler ends the process on the spot, so
-    /// `applicationWillTerminate` never ran: Caps Lock stayed mapped to F18
-    /// and hidden windows stayed parked. Route it through the normal quit.
-    /// SIGKILL and a crash still skip it; the next launch or quit removes a
-    /// remap they leave behind.
     private func quitCleanlyOnSIGTERM() {
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
@@ -176,24 +135,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startAfterPermissionGranted() {
-        // bound every synchronous AX round-trip for this process. the
-        // macOS default is ~6s per message — one busy app (compiler,
-        // hung Electron) parks our main thread that long per call.
-        // yabai and AeroSpace both run at 1s.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
-        // a crash in the tutorial's pause lesson left tiling off; on again
-        // before the remap and the window manager read it
         PauseLessonModel.resumeOwnedPause(config: UserConfig.shared)
-        // a launch while paused removes the remap, which also clears one a
-        // killed copy left behind
         KeyRemapper.applySuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         startWindowManager()
     }
 
-    /// Access is missing: poll for the grant once per second and show the
-    /// stage. A fresh install gets all of onboarding from Access; a Mac
-    /// that's already set up gets the Access step alone. On grant the poll
-    /// live-starts OsXLand, with no relaunch.
     private func showAccessStage() {
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             guard AXIsProcessTrusted() else { return }
@@ -213,14 +160,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Construct `WindowManager`, start it when the user has not
-    /// disabled OsXLand in config, and run the first-launch /
-    /// version-bump welcome decision.
     func startWindowManager() {
         let config = UserConfig.shared
         windowManager = WindowManager(config: config)
         #if !OSXLAND_DEBUG_VARIANT
-        // the updater saves the desk before a relaunch and asks about fullscreen
         UpdateController.shared.windowManager = { [weak self] in self?.windowManager }
         #endif
         windowManager?.keybindOverlay.onShowTutorial = { [weak self] in
@@ -228,9 +171,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         windowManager?.holdsNotices = { [weak self] in self?.stage?.isShowing == true }
         ScreenRecordingAccess.shared.reopenApp = { [weak self] in self?.reopen() }
-        // a tutorial cut short by a crash can leave its practice app's rule
         PracticeSession.removeRules(bundleID: PracticeSession.helperBundleID, from: config)
-        // and its saved desk, which is dropped rather than put back
         windowManager?.discardTutorialDesk()
         if config.enabled {
             windowManager?.start()
@@ -238,7 +179,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         checkFirstLaunchOrUpdate()
     }
 
-    /// Read once per launch, before this launch writes its own flags.
     private lazy var alreadyOnboarded: Bool = RuntimeVariant.alreadyOnboarded(
         hasSeenOnboarding: RuntimeVariant.inheritedBool(forKey: "hasSeenOnboarding"),
         lastVersion: UserDefaults.standard.string(forKey: "lastSeenVersion"),
@@ -252,19 +192,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             currentVersion: currentVersion)
 
         if let mode {
-            // small delay so the tiling engine settles first
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.present(mode)
             }
         }
-        // after onboarding the stage's close checks instead
         if mode != .onboarding {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.windowManager?.checkSwipeConflicts()
             }
         } else if UserDefaults.standard.bool(forKey: Self.tutorialAfterReopenKey) {
-            // onboarding reopened OsXLand for Screen Recording on its way
-            // into the tutorial, or macOS's own Quit & Reopen did
             UserDefaults.standard.removeObject(forKey: Self.tutorialAfterReopenKey)
             showTutorialOnceSettled()
         }
@@ -272,8 +208,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(currentVersion, forKey: "lastSeenVersion")
     }
 
-    /// Debug app only: `--force-onboarding` runs onboarding on a Mac that's
-    /// set up. Make it yours writes real settings, so back them up first.
     private static var forcesOnboarding: Bool {
         #if OSXLAND_DEBUG_VARIANT
         return CommandLine.arguments.contains("--force-onboarding")
@@ -282,8 +216,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// Debug app only: `--force-whats-new` shows What's New, which the Debug
-    /// app otherwise never does, to check an upgrader's view.
     private static var forcesWhatsNew: Bool {
         #if OSXLAND_DEBUG_VARIANT
         return CommandLine.arguments.contains("--force-whats-new")
@@ -295,7 +227,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func present(_ mode: WelcomeMode) {
         switch mode {
         case .onboarding:
-            // a fresh install without access is on the stage already
             presentStage(.onboarding(accessGranted: true, practiceHost: practiceHost))
         case .whatsNew:
             whatsNewController?.dismiss()
@@ -305,9 +236,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The tutorial after a reopen waits for the first tile and the desk
-    /// restore. Before that every workspace looks empty, so practice could
-    /// take one the user's windows are about to come back to.
     private func showTutorialOnceSettled(waited: TimeInterval = 0) {
         let settled = windowManager?.hasSettledAfterLaunch == true || !UserConfig.shared.enabled
         guard settled || waited >= 10 else {
@@ -320,13 +248,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showTutorial() }
     }
 
-    /// Set while onboarding waits on Screen Recording with the tutorial
-    /// picked, so a reopen in between lands in it.
     static let tutorialAfterReopenKey = "openTutorialAfterReopen"
 
-    /// Quit and open again, for a Screen Recording grant the running copy
-    /// can't see. The desk is written down first, as for an update, and a
-    /// shell waits for this process to end before it opens the app.
     func reopen() {
         windowManager?.saveRelaunchHandoff()
         let process = Process()
@@ -343,22 +266,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    /// The menu bar, SUPER+/ and Settings → General open the tutorial here.
     func showTutorial() {
         hyprLog(.debug, .lifecycle, "tutorial requested")
-        // back at the lesson a run was left on, if one was
         presentStage(.tutorial(practiceHost: practiceHost, resume: TutorialResume.load()))
     }
 
-    /// the window manager starts after access, so look it up late
     private var practiceHost: PracticeHost { LatePracticeHost { [weak self] in self?.windowManager } }
 
-    /// The full-screen stage, one at a time.
     private func presentStage(_ session: StageSession) {
         guard stage?.isShowing != true else { return }
         whatsNewController?.dismiss()
-        // the user's desk, written when the tutorial starts and put back on
-        // every way out, after the practice cleanup
         session.onTutorialStart = { [weak self] in self?.windowManager?.snapshotDeskForTutorial() }
         session.onClose = { [weak self, weak session] in
             if session?.tutorialStarted == true { self?.windowManager?.restoreDeskAfterTutorial() }
@@ -374,21 +291,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         session.show()
     }
 
-    /// System Settings may have changed a trackpad gesture since the last
-    /// look.
     func applicationDidBecomeActive(_ notification: Notification) {
         windowManager?.checkSwipeConflicts()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         guard !diagnosticOnly else { return }
-        // a lesson left by quitting is where the tutorial opens next time;
-        // then the helper, its rules and its workspace go
         stage?.noteLeaving()
         stage?.cleanUp()
         if stage?.tutorialStarted == true { windowManager?.restoreDeskAfterTutorial() }
         windowManager?.stop(keepPauseShortcut: false)
-        // restore caps lock to normal when quitting
         KeyRemapper.restoreCapsLock()
     }
 }

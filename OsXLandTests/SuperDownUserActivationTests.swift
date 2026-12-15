@@ -2,12 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// pins what a bare SUPER press does after the user brought a window forward
-// themselves (Cmd-Tab, a Dock click). the MacBook case: Messages on the
-// portrait screen, the cursor over Orca on the ultrawide. ensureFocus scoped
-// every candidate to the cursor's workspace, so the press focused Orca under
-// the cursor and the brackets went back to the app the user had left.
-
 private final class SideScreen: SyntheticScreen {
     let bounds: NSRect
     let name: String
@@ -25,7 +19,6 @@ private final class SideScreen: SyntheticScreen {
     override var localizedName: String { name }
 }
 
-/// answers the AX focus read with the test's pick, never the real desktop
 private final class PickedAX: AccessibilityManager {
     var focused: HyprWindow?
     override func getFocusedWindow() -> HyprWindow? { focused }
@@ -73,7 +66,6 @@ private final class ActivationRig {
 
     func workspace(on index: Int) -> Int { workspaceManager.workspaceForScreen(screens[index]) }
 
-    /// a tile on screen `index`, left or right half, owned by its own app
     @discardableResult
     func tile(_ raw: Int, on index: Int, right: Bool) -> HyprWindow {
         let pid = pid_t(70000 + raw)
@@ -88,7 +80,6 @@ private final class ActivationRig {
         return window
     }
 
-    /// park the cursor over the middle of `window`'s tile
     func hover(_ window: HyprWindow) {
         let rect = cache.tiledPositions[window.windowID]!
         cursor = displayManager.flippedY(CGPoint(x: rect.midX, y: rect.midY))
@@ -97,7 +88,6 @@ private final class ActivationRig {
 
 final class SuperDownUserActivationTests: XCTestCase {
     private var rig: ActivationRig!
-    // messages and its sibling on the left screen, orca and its sibling on the right
     private var messages: HyprWindow!
     private var leftSibling: HyprWindow!
     private var orca: HyprWindow!
@@ -113,7 +103,6 @@ final class SuperDownUserActivationTests: XCTestCase {
         XCTAssertNotEqual(rig.workspace(on: 0), rig.workspace(on: 1))
     }
 
-    /// orca focused, then Cmd-Tab to messages on the other screen, cursor left over orca
     private func cmdTabToMessagesWithCursorOverOrca() {
         rig.focusController.recordFocus(orca.windowID, reason: "test")
         rig.hover(orca)
@@ -161,11 +150,8 @@ final class SuperDownUserActivationTests: XCTestCase {
         XCTAssertEqual(rig.resolver.currentFocusedWindow()?.windowID, messages.windowID)
     }
 
-    // the hold ends the moment anything else takes focus
-
     func testHoldEndsWhenAnotherWindowTakesFocus() {
         cmdTabToMessagesWithCursorOverOrca()
-        // e.g. hover or a SUPER+arrow onto the sibling, then the cursor drifts back over orca
         rig.focusController.recordFocus(leftSibling.windowID, reason: "test")
         XCTAssertNil(rig.focusController.userActivatedID)
 
@@ -176,7 +162,6 @@ final class SuperDownUserActivationTests: XCTestCase {
 
     func testHoldEndsWhenItsAppIsNoLongerInFront() {
         cmdTabToMessagesWithCursorOverOrca()
-        // Cmd-Tab on to an app with no window
         rig.frontPID = 4242
         rig.ax.focused = nil
 
@@ -206,7 +191,6 @@ final class SuperDownUserActivationTests: XCTestCase {
     }
 
     func testPlainFocusOnTheOtherScreenStillFollowsTheCursor() {
-        // not a user activation: the press keeps its cursor-scoped repair
         rig.focusController.recordFocus(messages.windowID, reason: "test")
         rig.hover(orca)
         rig.frontPID = messages.ownerPID
@@ -216,8 +200,6 @@ final class SuperDownUserActivationTests: XCTestCase {
         XCTAssertEqual(rig.focusController.lastFocusedID, orca.windowID)
         XCTAssertEqual(rig.routed.last, orca.windowID)
     }
-
-    // an app slow to report its key window: the press adopts it itself
 
     func testFrontAppChangeOnTheOtherScreenIsAdopted() {
         rig.focusController.recordFocus(orca.windowID, reason: "test")
@@ -284,7 +266,6 @@ final class UserActivationHoldTests: XCTestCase {
         c.recordFocus(1, reason: "test")
         c.recordUserActivation(2, reason: "user-activation")
         XCTAssertEqual(c.userActivatedID, 2)
-        // the same window again keeps it
         c.recordFocus(2, reason: "ensureFocus-trackedID")
         XCTAssertEqual(c.userActivatedID, 2)
         c.recordFocus(3, reason: "test")

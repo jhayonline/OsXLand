@@ -2,14 +2,11 @@ import XCTest
 import SwiftUI
 @testable import OsXLand
 
-// lesson 2 on the practice windows: a task counts when its key ran and the
-// windows show it; the practice session moves to an empty workspace and back
 final class MoveAroundLessonTests: XCTestCase {
     private final class FakeHost: PracticeHost {
         var current = 1
         var empty: [Int] = [3, 4]
         var switches: [Int] = []
-        /// a refused switch, as mid display change
         var refuses = false
         var capacity = 8
         var insets: [Int: CGFloat] = [:]
@@ -108,7 +105,6 @@ final class MoveAroundLessonTests: XCTestCase {
         func terminate() -> Bool { terminated += 1; return true }
     }
 
-    // the open call can hand the helper back after the tutorial ended
     func testAHelperThatOpensAfterTheEndIsQuit() {
         let session = PracticeSession(host: FakeHost())
         session.begin()
@@ -119,7 +115,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(late.terminated, 1)
     }
 
-    // or after the session ended and began again: that one isn't ours either
     func testAHelperFromAnEarlierBeginIsQuit() {
         let session = PracticeSession(host: FakeHost())
         session.begin()
@@ -136,8 +131,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(current.terminated, 1, "end quits the helper it kept")
     }
 
-    // the user's own workspace is never practice: with no empty one,
-    // nothing starts and the lessons that move windows say why
     func testPracticeNeverStartsOnAnOccupiedWorkspace() {
         let host = FakeHost()
         host.empty = []
@@ -153,8 +146,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(host.switches, [])
     }
 
-    // a low Max splits would spill the third practice window onto another,
-    // maybe occupied, workspace: practice doesn't start and names the setting
     func testTooFewTilesStartsNoPractice() {
         let host = FakeHost()
         host.capacity = 2
@@ -170,9 +161,6 @@ final class MoveAroundLessonTests: XCTestCase {
         stage.practice.end()
     }
 
-    // Esc asks to leave from the stage or a practice window, practice
-    // running or not; never in onboarding, on the finish, another key, or
-    // someone else's Esc
     func testEscAsksToLeaveFromTheStageOrAPracticeWindow() {
         let lesson = StageScreen.tutorial(.moveAround)
         XCTAssertTrue(StageSession.escAsksToLeave(screen: lesson, keyCode: 53, onStage: true, helperIsFront: false),
@@ -197,7 +185,6 @@ final class MoveAroundLessonTests: XCTestCase {
         return defaults
     }
 
-    // Esc shows the question; Keep Going and a second Esc both keep the lesson
     func testEscAsksAndKeepGoingOrASecondEscCarriesOn() throws {
         let stage = StageSession.tutorial(practiceHost: FakeHost())
         stage.resumeDefaults = try resumeDefaults()
@@ -213,8 +200,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertNil(TutorialResume.load(stage.resumeDefaults))
     }
 
-    // Leave runs the normal exit: practice ends, the user's workspace comes
-    // back, and the lesson is kept for next time
     func testLeaveCleansUpAndSavesTheResumePoint() throws {
         let host = FakeHost()
         let stage = StageSession.tutorial(practiceHost: host, resume: .floating)
@@ -230,7 +215,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(TutorialResume.load(defaults), .floating)
     }
 
-    // the next run opens at the kept lesson with Start over; Done clears it
     func testATutorialLeftEarlyResumesAndDoneClearsIt() throws {
         let defaults = try resumeDefaults()
         TutorialResume.save(.fixWindow, defaults)
@@ -246,9 +230,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertNil(StageSession.tutorial(resume: nil).cardActions.startOver)
     }
 
-    // every lesson's card fits its row 1 inside the card: the plain row
-    // within the widest card, or the ⋯ row within it, also when asking to
-    // leave and with Start over
     func testRowOneFitsTheCardForEveryLesson() {
         let bind = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
         for lesson in TutorialLesson.allCases where lesson != .finish {
@@ -269,8 +250,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertLessThanOrEqual(asking.width, LessonBar.maxWidth + 0.5)
     }
 
-    // the lesson card keeps room under the practice tiles, on the practice
-    // workspace only, and every way out of practice takes it away
     func testTheCardsRoomIsOnThePracticeWorkspaceUntilPracticeEnds() {
         let host = FakeHost()
         let session = PracticeSession(host: host)
@@ -289,8 +268,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertNil(session.cardInset)
     }
 
-    // a practice window the user closes opens again, floating if the lesson
-    // needs it floating, and only while practice runs
     func testAClosedPracticeWindowOpensAgain() {
         let session = PracticeSession(host: FakeHost())
         var opened: [Int] = []
@@ -307,8 +284,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(opened, [4], "practice over, nothing reopens")
     }
 
-    // lesson 5: window 4 reopens floating, and SUPER+I starts on the tile row,
-    // only while the lesson runs
     func testLessonFiveReopensWindowFourFloatingAndPreselectsTile() {
         let host = FakeHost()
         let session = PracticeSession(host: host)
@@ -323,8 +298,6 @@ final class MoveAroundLessonTests: XCTestCase {
         session.end()
     }
 
-    // lesson 4 starts from three tiles: window 3 left on lesson 3's other
-    // workspace, or a floater, comes back tiled; a fresh run is left alone
     func testLessonFourBringsWindowThreeBackAndKeepsThreeTiles() {
         let session = PracticeSession(host: FakeHost())
         var closed: [Int] = [], opened: [Int] = []
@@ -332,7 +305,6 @@ final class MoveAroundLessonTests: XCTestCase {
         session.sendOpen = { opened.append($0) }
         session.begin()
         session.apply(["focused": 1, "order": [1, 2], "open": [1, 2, 3]])
-        // window 3 is on workspace 4, away from practice's 3; window 2 floats
         session.setWindowsForTesting([PracticeWindowState(number: 1, workspace: 3, floating: false),
                                       PracticeWindowState(number: 2, workspace: 3, floating: true)],
                                      workspace: 3)
@@ -341,12 +313,10 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(closed, [], "once could be windows still showing up")
         lesson.setUpWindows()
         XCTAssertEqual(closed, [2, 3], "the floater and the one away close, to open here")
-        // the helper reports them closed: they open again, tiled
         session.apply(["focused": 1, "order": [1], "open": [1]])
         XCTAssertEqual(opened.sorted(), [2, 3])
         XCTAssertFalse(session.floatsOnReopen.contains(3))
 
-        // a resumed lesson 4: three tiles already, nothing to do
         closed = []
         session.setWindowsForTesting((1...3).map { PracticeWindowState(number: $0, workspace: 3, floating: false) },
                                      workspace: 3)
@@ -354,7 +324,6 @@ final class MoveAroundLessonTests: XCTestCase {
         lesson.setUpWindows()
         XCTAssertEqual(closed, [])
 
-        // a fresh practice OsXLand hasn't listed yet: nothing closes
         session.setWindowsForTesting([], workspace: 3)
         lesson.setUpWindows()
         lesson.setUpWindows()
@@ -362,8 +331,6 @@ final class MoveAroundLessonTests: XCTestCase {
         session.end()
     }
 
-    // the desk is written once when the tutorial starts, before practice
-    // (also for a run resumed at a practice lesson), and only tutorials do it
     func testTheDeskIsSavedOnceWhenTheTutorialStarts() {
         let host = FakeHost()
         let stage = StageSession.tutorial(practiceHost: host, resume: .floating)
@@ -386,8 +353,6 @@ final class MoveAroundLessonTests: XCTestCase {
         leading.close()
     }
 
-    // every way out ends in onClose after the practice cleanup, where the
-    // app puts the desk back: Done, Skip Tutorial, Leave
     func testEveryExitClosesAfterThePracticeCleanup() throws {
         for exit in ["done", "skip", "leave"] {
             let host = FakeHost()
@@ -408,7 +373,6 @@ final class MoveAroundLessonTests: XCTestCase {
             XCTAssertEqual(practiceOverAtClose, true, exit)
             XCTAssertGreaterThan(panelsClosedAtClose, 0, "SUPER+/ or SUPER+I left open closes before the desk restore: \(exit)")
         }
-        // OsXLand quitting mid-lesson runs the same cleanup
         let host = FakeHost()
         let stage = StageSession.tutorial(practiceHost: host, resume: .menuBarAndKeys)
         stage.resumeDefaults = try resumeDefaults()
@@ -417,7 +381,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertGreaterThan(host.panelsClosed, 0)
     }
 
-    // the line under the step is that step's own, not the lesson's first
     func testTheWhyLineFollowsTheCurrentStep() {
         func card(_ done: [Bool]) -> LessonBar {
             LessonBar(lesson: .menuBarAndKeys, why: "lesson line",
@@ -434,7 +397,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertEqual(blocked.whyLine, "lesson line")
     }
 
-    // compact: under 100 pt tall with a step, its keys and a two-line why
     func testTheCardStaysCompact() {
         let bind = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
         let card = LessonBar(lesson: .fixWindow,
@@ -446,7 +408,6 @@ final class MoveAroundLessonTests: XCTestCase {
         XCTAssertLessThanOrEqual(size.height, 100)
     }
 
-    // a refused switch leaves the user on their own workspace: no practice there
     func testARefusedSwitchStartsNoPractice() {
         let host = FakeHost()
         host.refuses = true
@@ -464,7 +425,6 @@ final class MoveAroundLessonTests: XCTestCase {
         stage.practice.end()
     }
 
-    // lesson 3's send target is a second empty workspace, never an occupied one
     func testTheSendTargetIsASecondEmptyWorkspace() {
         let host = FakeHost()
         let stage = StageSession.tutorial(practiceHost: host)
@@ -473,7 +433,6 @@ final class MoveAroundLessonTests: XCTestCase {
         stage.practice.pickSendTarget()
         XCTAssertEqual(stage.practice.otherWorkspace, 4)
         XCTAssertNil(stage.practiceBlocked(.workspaces))
-        // picked again when lesson 3 opens: 4 filled up since
         host.empty = [3]
         stage.practice.pickSendTarget()
         XCTAssertNil(stage.practice.otherWorkspace)

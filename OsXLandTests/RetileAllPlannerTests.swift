@@ -88,8 +88,6 @@ final class RetileAllPlannerTests: XCTestCase {
     }
 
     func testClosedHiddenWindowsDoNotConsumeFocusedWorkspaceCapacity() {
-        // closed-but-app-alive ghosts hold no tile slot, so a half-full
-        // workspace still admits the new window instead of spilling.
         let exclusions = ActionDispatcher.admissionExclusions(
             floatingWindowIDs: [],
             hiddenWindowIDs: [20, 21],
@@ -328,7 +326,6 @@ final class RetileAllPlannerTests: XCTestCase {
     }
 
     func testStartupCapacityOnlyReservesForReservableHiddenWindows() {
-        // only the hidden id that can come back on its own holds a slot.
         XCTAssertEqual(
             RetileAllPlanner.availableStartupCapacity(
                 capacity: 4,

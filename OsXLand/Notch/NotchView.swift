@@ -1,28 +1,19 @@
-// The notch's SwiftUI side: the black shape and what is drawn inside it.
-// It only reads `NotchViewModel`; the surface decides what to show.
-
 import AppKit
 import SwiftUI
 
-/// What the surface hands its view.
 final class NotchViewModel: ObservableObject {
     @Published var layout: NotchLayout
     @Published var presentation: NotchPresentation = .rest
     @Published var content: NotchContent?
-    /// a workspace button in the switcher was pressed
     var onSelectWorkspace: (Int) -> Void = { _ in }
 
-    /// When the screenshot card started counting down, and for how long.
     struct Countdown: Equatable {
         var start: Date
         var duration: TimeInterval
     }
 
-    /// screenshots on show, newest first
     @Published var captures: [NotchCapture] = []
-    /// nil while the pointer holds the card open
     @Published var captureCountdown: Countdown?
-    /// goes up once per screenshot, to fire the shutter flash
     @Published var flash = 0
     var onCaptureAction: (NotchCaptureAction, NotchCapture) -> Void = { _, _ in }
 
@@ -31,9 +22,6 @@ final class NotchViewModel: ObservableObject {
     }
 }
 
-/// The housing shape: a body with rounded bottom corners whose top edge
-/// curves outward into the menu bar, so it reads as part of the bezel.
-/// With no flare it is a plain rounded pill.
 struct NotchShape: Shape {
     var flare: CGFloat
     var bottomRadius: CGFloat
@@ -56,14 +44,12 @@ struct NotchShape: Shape {
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.minY))
         p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        // the outward curve into the menu bar on the right
         p.addArc(tangent1End: CGPoint(x: bodyRight, y: rect.minY),
                  tangent2End: CGPoint(x: bodyRight, y: rect.maxY), radius: f)
         p.addArc(tangent1End: CGPoint(x: bodyRight, y: rect.maxY),
                  tangent2End: CGPoint(x: bodyLeft, y: rect.maxY), radius: r)
         p.addArc(tangent1End: CGPoint(x: bodyLeft, y: rect.maxY),
                  tangent2End: CGPoint(x: bodyLeft, y: rect.minY), radius: r)
-        // and on the left
         p.addArc(tangent1End: CGPoint(x: bodyLeft, y: rect.minY),
                  tangent2End: CGPoint(x: rect.minX, y: rect.minY), radius: f)
         p.closeSubpath()
@@ -75,7 +61,6 @@ struct NotchView: View {
     @ObservedObject var model: NotchViewModel
 
     static let morph = Animation.spring(response: 0.36, dampingFraction: 0.82)
-    /// a screenshot drops open with a little bounce
     static let drop = Animation.spring(response: 0.48, dampingFraction: 0.68)
 
     @State private var shutter: Double = 0
@@ -93,7 +78,6 @@ struct NotchView: View {
                 .fill(Color.black)
                 .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 14, y: 6)
                 .frame(width: shape.width, height: shape.height)
-            // the shutter: a white flash across the whole shape
             NotchShape(flare: layout.topFlare, bottomRadius: layout.bottomRadius(model.presentation), isPill: isPill)
                 .fill(Color.white)
                 .opacity(shutter)
@@ -105,7 +89,6 @@ struct NotchView: View {
                 .clipped()
         }
         .frame(width: shape.width, height: shape.height, alignment: .top)
-        // panel space: y grows down from the panel's top edge
         .position(x: shape.midX - panel.minX, y: panel.maxY - shape.midY)
         .frame(width: panel.width, height: panel.height)
         .animation(model.presentation == .capture ? Self.drop : Self.morph, value: model.presentation)
@@ -149,8 +132,6 @@ struct NotchView: View {
         }
     }
 
-    /// The row level with the housing while a screenshot shows: a viewfinder
-    /// on the left, how many are stacked on the right.
     private var captureRow: some View {
         HStack(spacing: 0) {
             Image(systemName: "camera.viewfinder")
@@ -175,9 +156,6 @@ struct NotchView: View {
         .padding(.horizontal, 12)
     }
 
-    /// The row level with the housing: the workspace on the left, the app on
-    /// the right, the camera in between. A pill has no camera, so the
-    /// workspace name goes in the middle.
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {
             WorkspaceBadge(content: content)
@@ -197,7 +175,6 @@ struct NotchView: View {
     }
 }
 
-/// The current workspace's number, with a mark while a scratchpad is up.
 private struct WorkspaceBadge: View {
     let content: NotchContent
 
@@ -215,7 +192,6 @@ private struct WorkspaceBadge: View {
     }
 }
 
-/// The focused app's icon, or how many windows the workspace holds.
 private struct AppBadge: View {
     let app: NotchContent.App?
     let windowCount: Int
@@ -226,7 +202,6 @@ private struct AppBadge: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 16, height: 16)
-                // a soft tile behind it, so a dark icon still reads on black
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.16)))
                 .transition(.scale.combined(with: .opacity))
@@ -238,8 +213,6 @@ private struct AppBadge: View {
     }
 }
 
-/// A row of small marks, one per workspace in use: wide for this screen's,
-/// a ring for one on another screen, a dot for one with windows.
 private struct WorkspaceStrip: View {
     let slots: [NotchContent.Slot]
 
@@ -261,7 +234,6 @@ private struct WorkspaceStrip: View {
     }
 }
 
-/// Every workspace as a button, and a line about the current one.
 private struct WorkspaceSwitcher: View {
     let content: NotchContent
     let onSelect: (Int) -> Void
@@ -329,7 +301,6 @@ private struct WorkspaceButton: View {
     }
 }
 
-/// App icons by bundle id, looked up once.
 enum NotchAppIcons {
     private static var cache: [String: NSImage] = [:]
     private static var missing: Set<String> = []

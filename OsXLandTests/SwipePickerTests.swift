@@ -1,10 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// the swipe picker's feel, from simulated touch streams. x is in trackpad
-// widths, frames at the trackpad's 60-120 Hz. moves follow a minimum-jerk
-// curve, the shape of a real hand's reach: slow start, fast middle, slow end
-
 final class SwipePickerTests: XCTestCase {
     private typealias Event = SwipePicker.Event
 
@@ -19,10 +15,8 @@ final class SwipePickerTests: XCTestCase {
             [CGPoint(x: x - 0.06, y: y), CGPoint(x: x, y: y + 0.02), CGPoint(x: x + 0.06, y: y)]
         }
 
-        /// three fingers land where they are
         mutating func land() { frames.append((time, Self.three(x, y))) }
 
-        /// moves by `dx` (negative is left) over `duration` seconds
         mutating func move(_ dx: Double, over duration: TimeInterval, dy: Double = 0) {
             let start = x, startY = y
             let count = max(1, Int((duration * hz).rounded()))
@@ -36,7 +30,6 @@ final class SwipePickerTests: XCTestCase {
             }
         }
 
-        /// still fingers, with sensor jitter of up to `jitter` either way
         mutating func hold(_ duration: TimeInterval, jitter: Double = 0) {
             let count = max(1, Int((duration * hz).rounded()))
             for i in 0..<count {
@@ -46,7 +39,6 @@ final class SwipePickerTests: XCTestCase {
             }
         }
 
-        /// fingers leave one at a time, then the empty frame
         mutating func lift() {
             for left in [2, 1] {
                 time += 1 / hz
@@ -62,7 +54,6 @@ final class SwipePickerTests: XCTestCase {
         return stream.frames.compactMap { picker.feed($0.points, at: $0.time) }
     }
 
-    /// what the lift opens, with the overview or as a flick
     private func commit(_ events: [Event]) -> Int? {
         for event in events {
             switch event {
@@ -73,7 +64,6 @@ final class SwipePickerTests: XCTestCase {
         return nil
     }
 
-    /// what the overview showed, from the moment it opened
     private func shown(_ events: [Event]) -> [Int] {
         events.compactMap {
             switch $0 {
@@ -87,7 +77,6 @@ final class SwipePickerTests: XCTestCase {
         events.contains { if case .open = $0 { return true } else { return false } }
     }
 
-    /// one swipe: land, move, lift
     private func swipe(_ dx: Double, over duration: TimeInterval, hz: Double = 90) -> [Event] {
         var stream = Stream(hz: hz)
         stream.land()
@@ -96,10 +85,6 @@ final class SwipePickerTests: XCTestCase {
         return events(stream)
     }
 
-    // MARK: - flick
-
-    // a flick never shows the overview: the lift switches straight to the
-    // neighbor
     func testAQuickFlickIsExactlyOneStepWithNoOverviewAtAnyFrameRate() {
         for hz in [60.0, 90, 120] {
             for (distance, duration) in [(0.12, 0.10), (0.18, 0.13), (0.30, 0.18)] {
@@ -110,13 +95,10 @@ final class SwipePickerTests: XCTestCase {
         }
     }
 
-    // the one-per-swipe gesture from before still lands on one
     func testAnOrdinarySwipeIsOneStep() {
         XCTAssertEqual(swipe(-0.20, over: 0.30), [.flick(1)])
     }
 
-    // a flick whose fingers stay down a moment is still a flick; a longer
-    // hold is a pick, and the overview shows
     func testAFlickThatHoldsBrieflyStaysAFlick() {
         var brief = Stream()
         brief.land()
@@ -133,7 +115,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(events(long), [.open(1), .commit(1)])
     }
 
-    // still fingers send no frames; the tap's timer shows the overview
     func testStillFingersShowTheOverviewOnATick() {
         var picker = SwipePicker()
         var stream = Stream()
@@ -151,7 +132,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(picker.feed([], at: last + 1.1), .commit(1))
     }
 
-    // a tick between frames of a moving swipe shows nothing
     func testATickDuringMovementWaits() {
         var picker = SwipePicker()
         var stream = Stream()
@@ -163,8 +143,6 @@ final class SwipePickerTests: XCTestCase {
             XCTAssertNil(picker.tick(at: frame.time + 0.005))
         }
     }
-
-    // MARK: - slow and precise
 
     func testSlowMovementStepsOneAtATime() {
         for (distance, duration, expected) in [(0.09, 0.6, 1), (0.16, 0.9, 2), (0.235, 1.2, 3)] {
@@ -188,14 +166,10 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(commit(result), 3)
     }
 
-    // MARK: - far reach
-
     func testOneSwipeReachesFourAndFiveAwayBothWays() {
         for sign in [-1.0, 1.0] {
-            // slow and deliberate
             XCTAssertEqual(commit(swipe(sign * 0.31, over: 1.5)), Int(-sign) * 4)
             XCTAssertEqual(commit(swipe(sign * 0.39, over: 1.8)), Int(-sign) * 5)
-            // a long fast move gets there in less travel than a slow one would need
             let fast = swipe(sign * 0.40, over: 0.32)
             XCTAssertEqual(commit(fast), Int(-sign) * 5)
             XCTAssertEqual(fast.first, .open(Int(-sign) * 5), "a reach shows the overview before the lift")
@@ -210,13 +184,10 @@ final class SwipePickerTests: XCTestCase {
         let mid = SwipePicker.gain(speed: (SwipePicker.Tuning.slowSpeed + SwipePicker.Tuning.fastSpeed) / 2)
         XCTAssertGreaterThan(mid, 1)
         XCTAssertLessThan(mid, SwipePicker.Tuning.maxGain)
-        // the same 0.3 of the pad: slow picks 3 or 4, a medium-fast move more
         let slow = commit(swipe(-0.30, over: 1.5)) ?? 0
         let quicker = commit(swipe(-0.30, over: 0.5)) ?? 0
         XCTAssertGreaterThan(quicker, slow)
     }
-
-    // MARK: - reversal
 
     func testMovingBackWalksTheSelectionBackWithoutLifting() {
         var stream = Stream()
@@ -229,8 +200,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(commit(result), 0, "back on the current workspace: nothing opens")
     }
 
-    // out, a pause of up to about 50 ms at the turn, and back: no overview,
-    // no switch
     func testFlickOutAndBackShowsNothingAndSwitchesNothing() {
         let shapes: [(out: Double, outTime: Double, pause: Double, backTime: Double)] = [
             (0.12, 0.12, 0, 0.15), (0.10, 0.12, 0.03, 0.12), (0.15, 0.2, 0, 0.25),
@@ -260,8 +229,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(commit(events(stream)), -1)
     }
 
-    // MARK: - hysteresis
-
     func testABoundaryNeedsTheHysteresisToCrossEitherWay() {
         let edge = SwipePicker.boundary(0), h = SwipePicker.Tuning.hysteresis
         XCTAssertEqual(SwipePicker.steps(at: edge + h * 0.9, from: 0), 0)
@@ -277,18 +244,13 @@ final class SwipePickerTests: XCTestCase {
     func testFingersRestingOnABoundaryDoNotFlicker() {
         var stream = Stream()
         stream.land()
-        // stop right past the first step
         stream.move(-(SwipePicker.boundary(0) + SwipePicker.Tuning.hysteresis + 0.002), over: 0.8)
-        // then sit there with jitter larger than the margin past the edge
         stream.hold(1.0, jitter: 0.004)
         stream.lift()
         let result = events(stream)
-        // the slow move shows the overview on the current workspace first
         XCTAssertEqual(shown(result), [0, 1])
         XCTAssertEqual(commit(result), 1)
     }
-
-    // MARK: - dead zone
 
     func testARestingOrWanderingTouchNeverOpens() {
         var stream = Stream()
@@ -324,8 +286,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(events(stream), [])
     }
 
-    // MARK: - lifting and other fingers
-
     func testLiftingOnTheCurrentWorkspaceSwitchesNothing() {
         var stream = Stream()
         stream.land()
@@ -336,8 +296,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(SwipeRing.target(ring: Array(1...10), current: 4, steps: 0), 4)
     }
 
-    // fingers leave one by one and may drift while they do; the selection
-    // holds from the first one up
     func testTheSelectionHoldsWhileFingersLeave() {
         var stream = Stream()
         stream.land()
@@ -364,7 +322,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertNil(commit(result))
     }
 
-    // before the overview shows there is nothing to close
     func testAFourthFingerBeforeTheOverviewEndsTheSwipeQuietly() {
         var stream = Stream()
         stream.land()
@@ -390,11 +347,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(result.suffix(2), [.commit(2), .flick(1)])
     }
 
-    // MARK: - direction
-
-    // natural moves the cards with the fingers: left brings up the next
-    // card. inverted moves the selection with them: left picks the card to
-    // the left
     func testBothDirectionsOnTheCards() {
         let ring = Array(1...10)
         func land(_ dx: Double, _ direction: SwipeDirection) -> Int {
@@ -405,7 +357,6 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(land(0.18, .natural), 2)
         XCTAssertEqual(land(-0.18, .inverted), 2, "inverted: left flick, the card to the left")
         XCTAssertEqual(land(0.18, .inverted), 4)
-        // a far reach turns around the same way
         let far = commit(swipe(-0.31, over: 1.5)) ?? 0
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 3, steps: far * SwipeDirection.natural.sign), 7)
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 3, steps: far * SwipeDirection.inverted.sign), 9)
@@ -416,15 +367,12 @@ final class SwipePickerTests: XCTestCase {
         XCTAssertEqual(String(data: try JSONEncoder().encode(SwipeDirection.inverted), encoding: .utf8), "\"inverted\"")
     }
 
-    // MARK: - the ring
-
     func testTheRingWalksTheOverviewOrderAndWraps() {
         let ring = Array(1...10)
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 5, steps: 1), 6, "the next row's first card")
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 10, steps: 1), 1)
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 1, steps: -1), 10)
         XCTAssertEqual(SwipeRing.target(ring: ring, current: 9, steps: 3), 2)
-        // every other workspace is at most five away, either way
         for current in ring {
             let reached = Set((-5...5).map { SwipeRing.target(ring: ring, current: current, steps: $0) })
             XCTAssertEqual(reached, Set(ring), "from \(current)")

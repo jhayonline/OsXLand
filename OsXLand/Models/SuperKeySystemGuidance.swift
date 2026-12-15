@@ -1,19 +1,10 @@
-// macOS remaps modifier keys in System Settings → Keyboard → Keyboard
-// Shortcuts… → Modifier Keys, before hidutil and before any CGEvent
-// exists. If the SUPER key is remapped there, OsXLand never sees it.
-// This is the copy that tells the user to leave it alone.
-
 import AppKit
 import Foundation
 
-/// What the user must keep set in Modifier Keys for the chosen SUPER key
-/// to reach OsXLand. `nil` when that pane cannot remap the key.
 struct SuperKeySystemGuidance: Equatable {
     let keyName: String
     let requiredAction: String
 
-    // the pane only lists Caps Lock, Control, Option, Command (and Function
-    // and Globe). shift, tab, backtick, backslash and F13–F20 are safe.
     static func forKey(_ key: SuperKey) -> SuperKeySystemGuidance? {
         switch key {
         case .capsLock:
@@ -48,8 +39,6 @@ struct SuperKeySystemGuidance: Equatable {
         "Check \(Self.settingsPath) for each keyboard you use. \"No Action\" or any other choice hides \(keyName) from OsXLand. OsXLand can't check it for you."
     }
 
-    /// Opens the Keyboard pane. Returns false when macOS refused the URL,
-    /// so callers keep showing the path in words either way.
     @discardableResult
     static func openKeyboardSettings(
         using open: (URL) -> Bool = { NSWorkspace.shared.open($0) }

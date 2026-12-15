@@ -2,19 +2,11 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// the adjusted pass after a refusal must honor the floors earlier passes
-// already taught, not only the ones its own pass just observed. the live
-// report: Fantastical arriving beside Orca and Teams on a 1496x835 frame
-// went out at 427 tall and 136 wide after its 480x541 floor was known.
-
 final class AdjustedPassKnownFloorTests: XCTestCase {
-
     private let orcaID: CGWindowID = 52
     private let teamsID: CGWindowID = 1040
     private let fantasticalID: CGWindowID = 55
 
-    // the 2026-11-15 22:16 admission: Teams 414x414, Fantastical 541x480,
-    // Orca 600x400 on a 1496x835 usable frame with an 8 pt gap
     func testTheAdjustedPassNeverWritesBelowAKnownFloor() throws {
         let screen = KnownFloorScreen()
         let app = FloorApp(floors: [
@@ -48,14 +40,9 @@ final class AdjustedPassKnownFloorTests: XCTestCase {
         XCTAssertEqual(floated, [fantasticalID], "the fallback is still float in place")
         XCTAssertEqual(Set(engine.windowIDs(inTreeForWorkspace: 2, screen: screen)), [orcaID, teamsID])
         XCTAssertEqual(app.belowKnownFloor, [], "a write went out below a floor already recorded")
-        // four slots, each a candidate and a rollback, plus the one adjusted
-        // pass that cleared every floor known then. the old code also wrote
-        // Fantastical at 744x427 under Orca and 136x835 beside it: 11 batches
         XCTAssertEqual(app.batches.count, 9, "\(app.batches)")
     }
 
-    // a refusal whose adjusted layout clears every floor already known still
-    // writes it, and that write is accepted
     func testAnAdjustedPassThatHonorsEveryKnownFloorStillWrites() throws {
         let screen = KnownFloorScreen()
         let app = FloorApp(floors: [
@@ -70,7 +57,6 @@ final class AdjustedPassKnownFloorTests: XCTestCase {
                       teamsID: CGRect(x: rect.minX + 1008, y: rect.minY, width: 488, height: 835)]
         let orca = makeWindow(id: orcaID)
         let teams = makeWindow(id: teamsID)
-        // Teams' floor is known before the pass; Orca's is not
         teams.observedMinSize = CGSize(width: 414, height: 414)
         teams.minSizeProvenance = .observed
         engine.primeMinimumSizes([teams])
@@ -85,7 +71,6 @@ final class AdjustedPassKnownFloorTests: XCTestCase {
         XCTAssertEqual(app.belowKnownFloor, [])
     }
 
-    /// The production recovery wiring, with the engine's own retry behind it.
     private func recovery(for engine: TilingEngine, screen: NSScreen, windows: [HyprWindow],
                           floated: @escaping (HyprWindow) -> Void) -> FiringRecovery {
         let firing = FiringRecovery()
@@ -112,7 +97,6 @@ final class AdjustedPassKnownFloorTests: XCTestCase {
     }
 }
 
-/// An admission recovery whose timers run when the test says so.
 private final class FiringRecovery {
     let recovery = AdmissionRecovery()
     private var timers: [() -> Void] = []
@@ -128,16 +112,11 @@ private final class FiringRecovery {
     }
 }
 
-/// Windows that refuse to shrink below a floor on either axis: a smaller
-/// write reads back at the floor. Every batch of writes is recorded, and a
-/// write below a floor an earlier batch already ran into is flagged.
 private final class FloorApp {
     var frames: [CGWindowID: CGRect] = [:]
-    /// the sizes written in each batch, by window
     private(set) var batches: [[CGWindowID: CGSize]] = []
     private(set) var belowKnownFloor: [String] = []
     private let floors: [CGWindowID: CGSize]
-    // floors a refused write has shown, as of the batch before this one
     private var known: [CGWindowID: CGSize] = [:]
     private var learning: [CGWindowID: CGSize] = [:]
     private var readSinceWrite = true
@@ -162,7 +141,6 @@ private final class FloorApp {
                    size.width < seen.width - 1 || size.height < seen.height - 1 {
                     belowKnownFloor.append("batch \(batches.count) wid=\(id) size=\(size) floor=\(seen)")
                 }
-                // only a refusal past the readback tolerance teaches the engine a floor
                 let tolerance = TilingConfig.frameToleranceXPx
                 var learned = learning[id] ?? known[id] ?? .zero
                 if floor.width - size.width > tolerance { learned.width = max(learned.width, floor.width) }
@@ -201,7 +179,6 @@ private final class FloorApp {
 }
 
 private final class KnownFloorScreen: SyntheticScreen {
-    // 1496x835 once the 8 pt outer padding is taken
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 1512, height: 851) }
     override var visibleFrame: NSRect { frame }
 }

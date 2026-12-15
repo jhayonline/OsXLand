@@ -1,12 +1,9 @@
 import XCTest
 @testable import OsXLand
 
-// the chrome follows a window that moved or resized without OsXLand asking:
-// one follow per run loop turn, and one full refresh once the moves stop
 final class ChromeFrameFollowTests: XCTestCase {
     private var scheduled: [(delay: TimeInterval, body: () -> Void)] = []
     private var follows: [[CGWindowID]] = []
-    // what follow reports as not moved yet in the window list
     private var notYet: Set<CGWindowID> = []
     private var settles = 0
 
@@ -46,8 +43,6 @@ final class ChromeFrameFollowTests: XCTestCase {
         XCTAssertEqual(follows, [[7, 8], [8]])
     }
 
-    // an app posts the move before the window server has the new frame, so a
-    // window the list still shows at the old spot is read again next frame
     func testAWindowTheListHasNotMovedYetIsReadAgainNextFrame() {
         let follow = make(tracked: [7, 8])
         notYet = [7]

@@ -1,34 +1,14 @@
-// Accessibility grant flow: Grant opens the Accessibility list in System
-// Settings and floats a small panel under that window. The panel holds the
-// OsXLand icon as a file drag; dropping it on the list adds OsXLand with its
-// switch on, once macOS has asked for the user's password. There is no
-// system Accessibility prompt: it opened on top of System Settings and asked
-// for the same thing.
-
 import AppKit
 import QuartzCore
 import SwiftUI
 
-// MARK: - placement
-
-/// Where the drag panel goes. Kept apart from AppKit so tests can pin it.
 enum AccessibilityDragHelperPlacement {
-    /// Space between System Settings, the panel and the screen edges.
     static let gap: CGFloat = 10
-    /// The panel's width, side padding and icon size; the view uses them too.
     static let panelWidth: CGFloat = 340
     static let padding: CGFloat = 14
     static let iconSize: CGFloat = 44
-    /// Center of the app icons in the Accessibility list, from the window's
-    /// left edge, measured on macOS 27. System Settings gives no way
-    /// to read it before OsXLand has Accessibility.
     static let listIconCenterX: CGFloat = 272
 
-    /// Under the System Settings window, with the panel's icon in line with
-    /// the icons in the list. Near the right edge of the screen the panel's
-    /// text may run off it, so the icon keeps its place; the icon itself never
-    /// leaves the visible frame. With no room below, the panel sits inside
-    /// the window's bottom edge instead.
     static func panelOrigin(settings: CGRect, panel: CGSize, visible: CGRect) -> CGPoint {
         let aligned = settings.minX + listIconCenterX - padding - iconSize / 2
         let x = min(max(aligned, visible.minX + gap), visible.maxX - padding - iconSize - gap)
@@ -39,9 +19,6 @@ enum AccessibilityDragHelperPlacement {
         return CGPoint(x: x.rounded(), y: y.rounded())
     }
 
-    /// Where the window that pressed Grant waits: beside the System Settings
-    /// window with the top edges level, on its right when that fits on the
-    /// screen, else on its left. nil when neither fits; the window stays put.
     static func besideOrigin(settings: CGRect, window: CGSize, visible: CGRect) -> CGPoint? {
         let y = max(min(settings.maxY, visible.maxY) - window.height, visible.minY)
         let right = settings.maxX + gap
@@ -52,49 +29,27 @@ enum AccessibilityDragHelperPlacement {
     }
 }
 
-// MARK: - panel controller
-
-/// What every Grant button does. Opens the Accessibility list and, while
-/// System Settings is in front, shows the drag panel under its window. The
-/// flow ends on the grant, or gives up on the panel's ×, when System Settings
-/// quits, or after `windowTimeout` with no System Settings window on screen.
 final class AccessibilityDragHelper {
     static let shared = AccessibilityDragHelper()
 
     private static let settingsBundleID = "com.apple.systempreferences"
     private static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-    /// How often the panel checks the grant and follows the window.
     private static let pollInterval: TimeInterval = 0.2
-    /// How long the flow waits for a System Settings window, at the start
-    /// and after the last one closed.
     private static let windowTimeout: TimeInterval = 15
-    /// How long System Settings stays as it is after the grant, so the new
-    /// entry in the list can be seen.
     private static let resultBeat: TimeInterval = 1
-    /// How long the panel takes to fly from the Grant click to its place.
     private static let launchDuration: TimeInterval = 0.35
 
     private var panel: NSPanel?
     private var timer: Timer?
     private var startedAt = Date()
     private var lastSettingsWindowAt: Date?
-    /// Grant launched System Settings and its process hasn't shown up yet.
     private var launchingSettings = false
-    /// The System Settings process Grant launched; it quits on the grant.
-    /// Kept when the flow gives up, so a second Grant still quits it.
     private var settingsGrantLaunched: pid_t?
     private var onEnd: [(_ granted: Bool) -> Void] = []
-    /// The window that pressed Grant. It stays on screen, moved beside System
-    /// Settings when its window shows, so a user who looked away comes back
-    /// to it.
     private weak var waitingWindow: NSWindow?
-    /// Where Grant was clicked; the panel flies from here when it first shows.
     private var launchPoint: CGPoint?
-    /// The panel's launch animation runs until then; nothing moves it meanwhile.
     private var launchEndsAt = Date.distantPast
 
-    /// `onEnd` runs once, when the flow ends: true on the grant, false when it
-    /// gives up. Every caller's `onEnd` runs, also on a second Grant.
     func start(beside window: NSWindow?, onEnd: @escaping (_ granted: Bool) -> Void) {
         if let window { waitingWindow = window }
         if panel?.isVisible != true { launchPoint = NSEvent.mouseLocation }
@@ -125,8 +80,6 @@ final class AccessibilityDragHelper {
         NSRunningApplication.runningApplications(withBundleIdentifier: settingsBundleID).first
     }
 
-    /// One tick: finish on the grant, give up when System Settings is gone,
-    /// otherwise keep the panel under its window.
     private func poll() {
         guard !AccessibilityManager.isAccessibilityEnabled() else { finish(); return }
         guard let panel else { return }
@@ -139,8 +92,6 @@ final class AccessibilityDragHelper {
         let frame = settingsWindowFrame(of: settings)
         if frame != nil {
             if lastSettingsWindowAt == nil {
-                // a System Settings that is still launching can drop the link
-                // and land on its first pane, so send it again to the window
                 openAccessibilityList()
                 if let frame { moveWaitingWindow(beside: frame) }
             }
@@ -154,8 +105,6 @@ final class AccessibilityDragHelper {
         place(panel, under: frame)
     }
 
-    /// Once per Grant, when the System Settings window first shows; after
-    /// that the user may move it as they like.
     private func moveWaitingWindow(beside frame: CGRect) {
         guard let window = waitingWindow, window.isVisible,
               let visible = Self.visibleFrame(around: frame),
@@ -183,8 +132,6 @@ final class AccessibilityDragHelper {
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
-    /// The panel fades in at the Grant click and flies to its place under
-    /// System Settings, so the eye follows it there.
     private func launch(_ panel: NSPanel, from point: CGPoint, to origin: CGPoint) {
         launchPoint = nil
         launchEndsAt = Date().addingTimeInterval(Self.launchDuration)
@@ -200,10 +147,6 @@ final class AccessibilityDragHelper {
         }
     }
 
-    /// Accessibility landed. The panel goes at once; everything else waits
-    /// `resultBeat`, so the user sees OsXLand land in the list. Then the
-    /// callers come back, and System Settings quits if Grant launched it, so
-    /// a OsXLand window is in front when it goes.
     private func finish() {
         let launched = settingsGrantLaunched
         settingsGrantLaunched = nil
@@ -235,11 +178,6 @@ final class AccessibilityDragHelper {
         callers.forEach { $0(granted) }
     }
 
-    /// The main System Settings window in NS coordinates, nil when it has
-    /// none on screen. The largest one wins: the password dialog is a window
-    /// of System Settings too, in front of the list while it asks. Window
-    /// bounds need no Screen Recording access. No window manager runs yet,
-    /// so the primary height comes from NSScreen.
     private func settingsWindowFrame(of settings: NSRunningApplication?) -> CGRect? {
         guard let settings,
               let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
@@ -274,14 +212,9 @@ final class AccessibilityDragHelper {
     }
 }
 
-/// Borderless panels can't become key by default; this one must, so the
-/// close button takes the first click. Non-activating, so System Settings
-/// stays the front app.
 private final class DragHelperPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
-
-// MARK: - panel view
 
 struct AccessibilityDragHelperView: View {
     let onClose: () -> Void
@@ -320,8 +253,6 @@ struct AccessibilityDragHelperView: View {
         .padding(.horizontal, AccessibilityDragHelperPlacement.padding)
         .padding(.vertical, 10)
         .frame(width: AccessibilityDragHelperPlacement.panelWidth)
-        // the onboarding stage's navy, opaque over System Settings, so the
-        // panel reads as OsXLand's in light and dark
         .background(
             ZStack {
                 LinearGradient(colors: [TutorialStageColor.glassTop, TutorialStageColor.navyBottom],
@@ -340,8 +271,6 @@ struct AccessibilityDragHelperView: View {
     }
 }
 
-/// The OsXLand icon as a drag source for the app bundle's file URL, the
-/// same thing Finder hands System Settings.
 private struct AppIconDragSource: NSViewRepresentable {
     func makeNSView(context: Context) -> AppIconDragView { AppIconDragView() }
     func updateNSView(_ nsView: AppIconDragView, context: Context) {}
@@ -360,15 +289,12 @@ private final class AppIconDragView: NSView, NSDraggingSource {
         addCursorRect(bounds, cursor: .openHand)
     }
 
-    // taken here so the drag isn't read as moving the window
     override func mouseDown(with event: NSEvent) {}
 
     override func mouseDragged(with event: NSEvent) {
         let item = NSDraggingItem(pasteboardWriter: Bundle.main.bundleURL as NSURL)
         item.setDraggingFrame(bounds, contents: icon)
         let session = beginDraggingSession(with: [item], event: event, source: self)
-        // System Settings takes the drop but doesn't report it as done, and
-        // may be gone by then; the icon would fly back to the panel
         session.animatesToStartingPositionsOnCancelOrFail = false
     }
 

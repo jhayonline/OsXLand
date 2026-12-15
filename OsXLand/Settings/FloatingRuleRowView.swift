@@ -1,6 +1,3 @@
-// One row of Settings → Tiling → Float and tile rules, and the popover
-// that edits a title rule.
-
 import SwiftUI
 
 struct FloatingRuleRowView: View {
@@ -67,7 +64,6 @@ struct FloatingRuleRowView: View {
         }
     }
 
-    // a rule matched on the title, the one kind with text to edit
     private var titleRule: FloatingRule? {
         guard case let .rule(rule) = row.source else { return nil }
         switch rule.match {
@@ -77,9 +73,6 @@ struct FloatingRuleRowView: View {
     }
 }
 
-/// Edit a title rule: the captured text, and whether the title must be it
-/// or only contain it. A meeting window's title carries the meeting's name,
-/// so "contains" with the shared part is the usual edit.
 private struct TitleRuleEditor: View {
     let rule: FloatingRule
     let save: (FloatingRule) -> Void

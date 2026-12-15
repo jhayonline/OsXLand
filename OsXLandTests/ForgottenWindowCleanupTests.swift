@@ -2,21 +2,13 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// a window discovery forgets for good (its app died) leaves no slot memory
-// behind. CGWindowIDs get recycled, and a new window under the dead one's
-// id took the dead one's slot.
-
 final class ForgottenWindowCleanupTests: XCTestCase {
-
     func testAForgottenWindowLeavesNoSlotForARecycledID() throws {
         let screen = CleanupTestScreen()
         let displayManager = DisplayManager(screenSource: { [screen] })
         let engine = TilingEngine(displayManager: displayManager,
                                   frameSizingIOFactory: acceptingFrameSizingIOFactory())
         let dispatcher = makeDispatcher(displayManager: displayManager, engine: engine)
-        // the engine half of WindowManager's cleanup, in its order: the
-        // memory is forgotten, then the scratchpad sweeps the id out of
-        // whichever tree still holds it
         dispatcher.applyForgottenIDCleanup = { id in
             engine.forgetMinimumSize(windowID: id)
             engine.removeWindowID(id)

@@ -1,13 +1,5 @@
-// What the window server says about stacking: the frontmost app's popup
-// windows, a pointer hit-test that stops at them, which floaters sit above
-// or below a tile, and what covers each floater. Everything here is pure
-// over a decoded CGWindowList so the rules can be tested with an injected
-// list.
-
 import Cocoa
 
-/// One on-screen window as `CGWindowListCopyWindowInfo` reports it.
-/// Lists come front to back.
 struct StackedWindow: Equatable {
     let windowID: CGWindowID
     let ownerPID: pid_t
@@ -37,7 +29,6 @@ struct StackedWindow: Equatable {
         alpha = (info[kCGWindowAlpha as String] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1
     }
 
-    // the list hands back NSNumber; tests hand back plain swift ints
     private static func int(_ value: Any?) -> Int? {
         switch value {
         case let v as Int: return v
@@ -62,22 +53,12 @@ enum WindowStacking {
     static let screenSaverLayer = Int(CGWindowLevelForKey(.screenSaverWindow))
     static let floatingLayer = Int(CGWindowLevelForKey(.floatingWindow))
 
-    /// Layers a managed floater can sit on. AppKit puts a floating panel
-    /// (a Quick Look preview, an inspector) at the floating level while its
-    /// app is active and drops it to layer 0 when the app deactivates, so
-    /// both count. Only windows OsXLand manages as floaters are asked about;
-    /// an unmanaged floating-level window stays out of every floater rule.
     static func isFloaterLayer(_ layer: Int) -> Bool {
         layer == 0 || layer == floatingLayer
     }
 
-    /// Layers that mean "a menu is open". NSMenu draws at the pop-up menu
-    /// level, and so do Chrome's own menu windows (bookmark-bar folders):
-    /// chromium's NativeWidgetMac maps a TYPE_MENU widget to
-    /// kCGPopUpMenuWindowLevel. Overlays and help tags sit just above it.
     static let popupLayers = popUpMenuLayer..<screenSaverLayer
 
-    /// On-screen windows, front to back. `nil` when the list is unavailable.
     static func onScreen() -> [StackedWindow]? {
         guard let raw = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
@@ -85,9 +66,6 @@ enum WindowStacking {
         return decode(raw)
     }
 
-    /// On-screen window ids, front to back, with no descriptions. About a
-    /// fifth of `onScreen()`'s cost (0.1 ms of CPU for 20 windows on the
-    /// hub). nil when the call is missing or fails.
     static func onScreenIDs() -> [CGWindowID]? {
         guard let create = listCreate,
               let array = create(CGWindowListOption([.optionOnScreenOnly, .excludeDesktopElements]).rawValue,
@@ -97,16 +75,12 @@ enum WindowStacking {
         }
     }
 
-    // CGWindowListCreate is public C but not imported into swift. it hands
-    // back raw ids in a +1 array. looked up once, so a missing one costs nothing
     private typealias ListCreate = @convention(c) (UInt32, CGWindowID) -> Unmanaged<CFArray>?
     private static let listCreate: ListCreate? = {
         dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreate")
             .map { unsafeBitCast($0, to: ListCreate.self) }
     }()
 
-    /// These windows as the window list describes them, any layer. Ids the
-    /// window server no longer has are left out.
     static func describe(_ ids: [CGWindowID]) -> [StackedWindow] {
         var pointers = ids.filter { $0 != 0 }.map { UnsafeRawPointer(bitPattern: UInt($0)) }
         guard !pointers.isEmpty,
@@ -115,8 +89,6 @@ enum WindowStacking {
         return decode(list)
     }
 
-    /// One window's frame from the window list. A dragged window's frame is
-    /// current here, where AX reports it about 100 ms late.
     static func bounds(of id: CGWindowID) -> CGRect? {
         var id = UnsafeRawPointer(bitPattern: UInt(id))
         guard let ids = CFArrayCreate(kCFAllocatorDefault, &id, 1, nil),
@@ -125,9 +97,6 @@ enum WindowStacking {
         return CGRect(dictionaryRepresentation: raw as CFDictionary)
     }
 
-    /// The live CG layer of each id the window server still has. One
-    /// read for all of them. A modal dialog's layer changes with its app:
-    /// 8 while the app is active, 0 when it is not.
     static func layers(of ids: [CGWindowID]) -> [CGWindowID: Int] {
         var out: [CGWindowID: Int] = [:]
         for window in describe(ids) { out[window.windowID] = window.layer }
@@ -138,11 +107,6 @@ enum WindowStacking {
         raw.compactMap(StackedWindow.init(info:))
     }
 
-    /// Whether the window server still has `id`, off screen, while `pid`
-    /// has another ordinary window off screen. That is how the background
-    /// tabs of a native tab group look: ordered out, not destroyed. A
-    /// minimized window or one on another Space counts as the other one
-    /// too, so this is a hint that a tab switch may be under way, no proof.
     static func isOrderedOut(_ id: CGWindowID, besideAnotherOf pid: pid_t) -> Bool {
         guard let raw = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
@@ -162,16 +126,11 @@ enum WindowStacking {
         return found && another
     }
 
-    /// The frontmost app's popup-level window, when one is on screen.
-    ///
-    /// Only the frontmost app counts. Other apps' high windows (notification
-    /// banners, other status menus, our own panels) must not freeze focus.
     static func openPopup(in windows: [StackedWindow], frontmostPID: pid_t?,
                           ownPID: pid_t) -> StackedWindow? {
         openPopups(in: windows, frontmostPID: frontmostPID, ownPID: ownPID).first
     }
 
-    /// Every popup-level window of the frontmost app, front to back.
     static func openPopups(in windows: [StackedWindow], frontmostPID: pid_t?,
                            ownPID: pid_t) -> [StackedWindow] {
         guard let frontmostPID, frontmostPID != ownPID else { return [] }
@@ -180,35 +139,17 @@ enum WindowStacking {
         }
     }
 
-    /// A raised window the frontmost app owns: floating panels, menus,
-    /// overlays. Never the Dock, the menu bar, status items, or the
-    /// screen saver and above.
     static func isAppRaisedLayer(_ layer: Int) -> Bool {
         layer > 0 && layer < screenSaverLayer
             && layer != dockLayer && layer != mainMenuLayer && layer != statusLayer
     }
 
     enum Hit: Equatable {
-        /// the first normal-layer window under the point, or a managed
-        /// floater at the floating level
         case window(CGWindowID)
-        /// a raised window of the frontmost app is under the point.
-        /// hovering it must not reach the window below.
         case blocked(StackedWindow)
         case none
     }
 
-    /// Front-to-back hit test at `point` (CG coordinates).
-    ///
-    /// Our own windows and invisible windows are skipped. Other apps'
-    /// raised windows are skipped too, so a click-through
-    /// overlay cannot kill focus-follows-mouse. A managed floater raised
-    /// to the floating level is a hit on that floater, whichever app is in
-    /// front; any other raised window of the frontmost app blocks, unless
-    /// it is click-through. `mouseTarget` is the window the window server
-    /// would give a click at the point. When that sits below a raised window,
-    /// the raised one takes no mouse and is skipped too. Dia leaves a
-    /// display-sized one up, and it froze hover whenever Dia was in front.
     static func hitTest(_ point: CGPoint, in windows: [StackedWindow],
                         frontmostPID: pid_t?, ownPID: pid_t,
                         managedFloaters: Set<CGWindowID> = [],
@@ -234,11 +175,6 @@ enum WindowStacking {
         return .none
     }
 
-    /// One of our own windows that takes the click at `point`, such as
-    /// Settings or the Colors panel. The tile under it is not what the
-    /// pointer is on. Our click-through chrome (borders, dim) is never the
-    /// mouse target, so it is never returned. The window server is asked
-    /// only when one of our windows covers the point.
     static func ownWindow(at point: CGPoint, in windows: [StackedWindow], ownPID: pid_t,
                           mouseTarget: ((CGPoint) -> CGWindowID)?) -> StackedWindow? {
         guard let mouseTarget,
@@ -249,10 +185,6 @@ enum WindowStacking {
         return windows.first { $0.windowID == target && $0.ownerPID == ownPID }
     }
 
-    /// The floater a press at `point` lands on, with its window-list frame:
-    /// the window the hit test finds there, when that is one of
-    /// `floaterIDs`. Where two floaters overlap, the front one is pressed;
-    /// a floater under a tile is not.
     static func pressedFloater(at point: CGPoint, in windows: [StackedWindow],
                                floaterIDs: Set<CGWindowID>, frontmostPID: pid_t?, ownPID: pid_t,
                                mouseTarget: ((CGPoint) -> CGWindowID)? = nil)
@@ -265,8 +197,6 @@ enum WindowStacking {
         return (id, frame)
     }
 
-    /// Smallest overlap, in points on each axis, that counts as covering.
-    /// Tiles sit a gap apart, so a touching edge is not an overlap.
     static let minOverlap: CGFloat = 4
 
     static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
@@ -274,9 +204,6 @@ enum WindowStacking {
         return !shared.isNull && shared.width >= minOverlap && shared.height >= minOverlap
     }
 
-    /// Floaters stacked above `target` that overlap it, front to back. A
-    /// floater at the floating level is above every normal window; it is
-    /// still at risk, because activating the tile's app drops it to layer 0.
     static func floaters(above target: CGWindowID, among floaterIDs: Set<CGWindowID>,
                          in windows: [StackedWindow]) -> [StackedWindow] {
         guard let targetIndex = windows.firstIndex(where: { $0.windowID == target }),
@@ -287,8 +214,6 @@ enum WindowStacking {
         }
     }
 
-    /// Visible floaters stacked below `target` that it overlaps, front to
-    /// back. After a click on a tile, these are the floaters it buried.
     static func floaters(below target: CGWindowID, among floaterIDs: Set<CGWindowID>,
                          in windows: [StackedWindow]) -> [StackedWindow] {
         guard let targetIndex = windows.firstIndex(where: { $0.windowID == target }),
@@ -299,14 +224,6 @@ enum WindowStacking {
         }
     }
 
-    /// For each floater, the frames in `covers` stacked above it that touch
-    /// it, front to back.
-    ///
-    /// The dim cuts a floater's hole only where the floater is in front, so
-    /// these come back out of the hole. A floater the list does not show
-    /// gets no entry and keeps its whole hole, and so does a
-    /// floater at the floating level, which is above every layer-0 window.
-    /// Covers count only on layer 0.
     static func occluders(ofFloaters floaterFrames: [CGWindowID: CGRect],
                           covers: [CGWindowID: CGRect],
                           in windows: [StackedWindow]) -> [CGWindowID: [CGRect]] {
@@ -332,7 +249,6 @@ enum WindowStacking {
         return result
     }
 
-    /// `rect` minus `cover`, as up to four strips.
     static func subtract(_ cover: CGRect, from rect: CGRect) -> [CGRect] {
         let hole = rect.intersection(cover)
         guard !hole.isNull, hole.width > 0, hole.height > 0 else { return [rect] }

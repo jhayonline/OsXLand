@@ -206,8 +206,6 @@ final class BSPTargetInsertionTests: XCTestCase {
         XCTAssertNil(discardedRoot)
     }
 
-    // MARK: - cross-tree candidates
-
     func testCrossTreeCandidatesLeaveTheirSourceTreesUntouched() throws {
         let source = makeThreeWindowTree()
         let target = makeBalancedFourWindowTree()
@@ -240,7 +238,6 @@ final class BSPTargetInsertionTests: XCTestCase {
     func testCrossTreeCandidatesRefuseDepthAndMembershipMistakes() {
         let tree = makeBalancedFourWindowTree()
         let arriving = makeWindow(id: 9)
-        // every leaf is at depth 2 already
         XCTAssertNil(tree.candidateTree(inserting: arriving, beside: 2, edge: .left, maxDepth: 2))
         XCTAssertNil(tree.candidateTree(inserting: arriving, beside: 99, edge: .left, maxDepth: 3))
         XCTAssertNil(tree.candidateTree(inserting: makeWindow(id: 1), beside: 2, edge: .left,

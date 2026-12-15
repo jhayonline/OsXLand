@@ -2,16 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// issue #19, claim 2: an ordinary SUPER+Shift+N onto a workspace that is on
-// screen on another display. the move reassigns the window and drops it from
-// the source tree first; the retile that follows is where the destination's
-// candidate fails, the way ghostty settled 1366x1136 against a 1394 target
-// after a 2x -> 1x hop. the window's captured original is still on the
-// source screen, outside the destination's restoration rect.
-
-/// DELL-shaped primary on the left, a built-in-shaped screen on the right.
-/// The engine only sees points. The backing scale is 1 unless a test sets
-/// it, and only the sizing budget reads it.
 private final class HopScreen: SyntheticScreen {
     private let bounds: NSRect
     private let menuBar: CGFloat
@@ -37,26 +27,14 @@ private final class HopScreen: SyntheticScreen {
     override var backingScaleFactor: CGFloat { scale }
 }
 
-/// Frame i/o across two screens. A window whose position write lands it on
-/// another screen settles `hopShortfall` points short on every size write
-/// in that same batch, like a terminal re-quantizing to the new backing
-/// scale after the resize already went out. Its next batch lands. A
-/// window with a `heightCap` never grows past it, whatever the ask.
 private final class HopTrace {
     var frames: [CGWindowID: CGRect] = [:]
     var screens: [CGRect] = []
     var hopShortfall: [CGWindowID: CGFloat] = [:]
     var heightCap: [CGWindowID: CGFloat] = [:]
     var failNextSizeWriteID: CGWindowID?
-    /// seconds every AX call on a window costs once its position write has
-    /// hopped it to another screen, until its next batch: the app redrawing
-    /// at the new scale while our calls wait. each call stays under the
-    /// 0.1 s messaging timeout, so none of them fails on its own.
     var hopCallLatency: [CGWindowID: TimeInterval] = [:]
-    /// seconds every read of a window costs, always
     var readLatency: [CGWindowID: TimeInterval] = [:]
-    /// windows whose height never holds still between reads, like an app
-    /// still animating its resize. their readback never settles.
     var jitter: Set<CGWindowID> = []
     private var jitterReads = 0
     private var hopped: Set<CGWindowID> = []
@@ -109,7 +87,6 @@ private final class HopTrace {
             },
             now: { [self] in now }, sleep: { [self] in now += $0 },
             currentGeneration: generation)
-        // a new batch is a new write: the app has settled on its new screen
         io.beginFrameWrite = { [self] id, _, _ in
             hopped.remove(id)
             return .ready(.noop(windowID: id))
@@ -145,7 +122,6 @@ private final class HopRig {
     var dellRect: CGRect { displayManager.cgRect(for: dell) }
     var builtInRect: CGRect { displayManager.cgRect(for: builtIn) }
 
-    /// a window standing somewhere on `rect`, assigned to `workspace`
     @discardableResult
     func window(_ id: CGWindowID, on rect: CGRect, workspace: Int) -> HyprWindow {
         let window = makeWindow(id: id)
@@ -172,17 +148,13 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
 
     override func setUp() {
         rig = HopRig()
-        // Dia tiled alone on the DELL's workspace, Ghostty on the built-in
         incumbent = rig.window(115, on: rig.dellRect, workspace: 1)
         XCTAssertTrue(rig.engine.tileWindows([incumbent], onWorkspace: 1, screen: rig.dell).published)
         incumbentOriginal = rig.trace.frames[115]
         mover = rig.window(74, on: rig.builtInRect, workspace: 2)
-        // 1394 target, 1136 readback
         rig.trace.hopShortfall[74] = 258
     }
 
-    /// what the retile after an ordinary move asks for: the destination's
-    /// tenants plus the mover, with no reach back to the source screen
     private func arrive() -> TilingEngine.AdmissionResult {
         rig.engine.tileWindows([incumbent, mover], onWorkspace: 1, screen: rig.dell)
     }
@@ -220,7 +192,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
         let first = arrive()
         XCTAssertEqual(first.strandedIDs, [74])
 
-        // what AdmissionRecovery.attempt runs about 250 ms later
         let retry = rig.engine.retryAdmission([incumbent, mover], onWorkspace: 1, screen: rig.dell,
                                               bypassingMinimaBefore: [74: first.generation],
                                               refusingImpossibleArrangements: true)
@@ -252,11 +223,7 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
         XCTAssertTrue(rig.engine.clearUnverifiedGeometry(forWorkspace: 1, screen: rig.dell))
     }
 
-    // MARK: - an app that does not answer in time
-
     func testTheLastRetryKeepsATimedOutArrivalTiledAndUnverified() throws {
-        // the mover's readback never settles, so every pass runs out of time
-        // with its frames sent and nothing verified
         rig.trace.hopShortfall = [:]
         rig.trace.jitter = [74]
         let first = arrive()
@@ -283,10 +250,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
         }
     }
 
-    /// two tenants side by side learn floors that only fit stacked. the
-    /// retry's gate stacks them, one never settles, and the last retry keeps
-    /// the timeout. the tree keeps the root the gate judged, so it describes
-    /// the stacked frames that went out
     func testAKeptTimeoutTakesTheReshapedRoot() throws {
         let second = rig.window(116, on: rig.dellRect, workspace: 1)
         XCTAssertTrue(rig.engine.tileWindows([incumbent, second], onWorkspace: 1, screen: rig.dell).published)
@@ -297,8 +260,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
             window.minSizeProvenance = .observed
         }
         rig.engine.primeMinimumSizes([incumbent, second])
-        // off their slots, so the retry writes instead of taking the layout
-        // as it stands
         for id in [CGWindowID(115), 116] {
             rig.trace.frames[id] = CGRect(x: rig.dellRect.minX + 40, y: rig.dellRect.minY + 40, width: 600, height: 500)
         }
@@ -332,10 +293,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
     }
 
     func testALastRetryCutOffMidWriteKeepsNothing() {
-        // the hop makes every call after the mover's position write slow, so
-        // the deadline lands after its second size write went out but before
-        // it came back. the mover never got its whole frame, so there is no
-        // tile to keep: the tree would place it where nothing sent it
         rig.trace.hopShortfall = [:]
         rig.trace.hopCallLatency[74] = 0.2
 
@@ -351,9 +308,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
     }
 
     func testALastRetryThatTimesOutBeforeWritingKeepsNothing() {
-        // every read of the mover is slow, so even the capture runs out of
-        // time. nothing is sent, and a tree must not describe frames nobody
-        // sent
         rig.trace.hopShortfall = [:]
         rig.trace.readLatency[74] = 0.2
         let moverOriginal = rig.trace.frames[74]
@@ -372,10 +326,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
     }
 
     func testWithTheReachTheMoverStillGoesBackToTheScreenItCameFrom() {
-        // the layout-first paths (revalidation, batch restore) have not
-        // reassigned the window yet, so the rollback must take it home.
-        // no hop here: a rollback back across the scale boundary is a hop
-        // of its own, and this is only about who the rollback targets
         rig.trace.hopShortfall = [:]
         rig.trace.failNextSizeWriteID = 74
         let moverOriginal = rig.trace.frames[74]
@@ -390,9 +340,6 @@ final class CrossMonitorArrivalEngineTests: XCTestCase {
     }
 }
 
-/// The whole ordinary move: reassignment, the per-screen admission pass the
-/// app runs after it, and the bounded recovery, with the recovery's timer in
-/// the test's hands.
 final class CrossMonitorMoveRecoveryTests: XCTestCase {
     private var rig: HopRig!
     private var recovery: AdmissionRecovery!
@@ -453,7 +400,6 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
         }
     }
 
-    /// WindowManager.tileAllVisibleSpaces: one admission pass per screen
     private func retileVisible() {
         let pass = AdmissionPass(engine: rig.engine, revalidation: MinimaRevalidation(), recovery: recovery)
         for screen in [rig.dell, rig.builtIn] {
@@ -462,8 +408,6 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
         }
     }
 
-    /// WorkspaceOrchestrator.moveToWorkspace for a visible destination: the
-    /// window leaves its source tree, is reassigned, and the retile follows
     private func moveGhosttyToTheDell() {
         let mover = rig.windows[74]!
         rig.engine.removeWindow(mover, fromWorkspace: 2)
@@ -496,8 +440,6 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
     }
 
     func testAWindowThatDriftedAwayIsANewcomerWhenItIsMovedBack() {
-        // dragged by mouse onto the DELL: discovery reads drift, reassigns
-        // it, and the retile admits it there
         rig.trace.frames[74] = CGRect(x: rig.dellRect.minX + 700, y: rig.dellRect.minY + 40,
                                       width: 600, height: 500)
         rig.workspaceManager.moveWindow(74, toWorkspace: 1)
@@ -505,7 +447,6 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
         XCTAssertEqual(rig.treeIDs(1, rig.dell), [115, 74])
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
 
-        // SUPER+Shift+2 takes it back, and the built-in refuses it once
         rig.trace.hopShortfall[74] = 258
         let mover = rig.windows[74]!
         rig.engine.removeWindow(mover, fromWorkspace: 1)
@@ -561,15 +502,7 @@ final class CrossMonitorMoveRecoveryTests: XCTestCase {
     }
 }
 
-
-/// A window that crosses to a screen with a different backing scale. Its
-/// app redraws at the new scale while the attempt's calls queue behind it.
-/// On the MacBook every SUPER+Shift+N onto the 2x panel missed the 0.36 s
-/// budget with nothing read back, and the retry 250 ms later usually tiled.
 final class ScaleChangeArrivalTests: XCTestCase {
-    /// Safari on the 1x DELL, sent to the built-in's empty workspace. Every
-    /// call after the hop costs 95 ms, under the messaging timeout, so only
-    /// the attempt's budget can run out.
     private func sendSafariToTheBuiltIn(builtInScale: CGFloat)
         -> (rig: HopRig, result: TilingEngine.AdmissionResult) {
         let rig = HopRig(builtInScale: builtInScale)
@@ -603,9 +536,6 @@ final class ScaleChangeArrivalTests: XCTestCase {
                       "left on the screen the candidate sent it to")
     }
 
-    /// Hidden windows park in one global corner on the rightmost screen. A
-    /// reveal on a screen of another scale moves them across the boundary,
-    /// so it gets the longer budget too.
     private func revealFromTheHideCorner(dellScale: CGFloat)
         -> (rig: HopRig, result: TilingEngine.AdmissionResult) {
         let rig = HopRig(dellScale: dellScale, builtInScale: 1)
@@ -647,10 +577,6 @@ final class ScaleChangeArrivalTests: XCTestCase {
     }
 }
 
-/// Frame i/o for a real three-screen desk. Every write is recorded with the
-/// frame it left the window in. A window lying over more than one screen
-/// never reads back the same position twice, the way the live readback
-/// never settled for a 3424-wide ultrawide window set down on the panel.
 private final class DeskTrace {
     let screens: [CGRect]
     var frames: [CGWindowID: CGRect] = [:]
@@ -661,7 +587,6 @@ private final class DeskTrace {
 
     init(screens: [CGRect]) { self.screens = screens }
 
-    /// the screens `frame` covers some area of
     func screensCovered(by frame: CGRect) -> [CGRect] {
         screens.filter { screen in
             let overlap = screen.intersection(frame)
@@ -703,8 +628,6 @@ private final class DeskTrace {
     }
 }
 
-/// Which order a window crossing screens gets its frame in. The 2x panel is
-/// primary, the LG portrait to its right, the ultrawide right of that.
 final class CrossScreenWriteOrderTests: XCTestCase {
     private var builtIn: HopScreen!
     private var portrait: HopScreen!
@@ -757,10 +680,6 @@ final class CrossScreenWriteOrderTests: XCTestCase {
         let result = engine.tileWindows([window], onWorkspace: 3, screen: ultrawide)
 
         XCTAssertTrue(result.published, "\(String(describing: result.failure))")
-        // its old height is taller than the ultrawide, so it shrinks to the
-        // target's height on the portrait first, then moves wholly inside
-        // its target and is sized there: macOS would have pushed it up to
-        // the menu bar from the target origin and left it 8 pt high
         XCTAssertEqual(trace.writes.map(\.label), ["size", "position", "size", "position", "size"],
                        "a 3424-wide target does not fit the 1080-wide portrait")
         XCTAssertEqual(trace.writes.first?.frame.height, usable(ultrawide).height - 16,

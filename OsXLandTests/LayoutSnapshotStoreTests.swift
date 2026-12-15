@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// LayoutSnapshotStoreTests run the store against a temp file so the real
-// persist()/load() pair is exercised — a fresh instance on the same URL
-// must see what the previous one saved. Nothing here touches the shared
-// store or ~/Library.
-
 final class LayoutSnapshotStoreTests: XCTestCase {
-
     private var fileURL: URL!
 
     override func setUp() {
@@ -29,7 +23,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         [WorkspaceLayout(workspace: workspace, root: .leaf(ref(bundleID)))]
     }
 
-    // 2×2-ish: horizontal root, right child forced vertical, two same-ref leaves
     private func sampleTree() -> LayoutNode {
         .split(override: nil, ratio: 0.7, userSet: true,
                left: .leaf(ref("com.a", "A")),
@@ -37,8 +30,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
                              left: .leaf(ref("com.b", "zsh")),
                              right: .leaf(ref("com.b", "zsh"))))
     }
-
-    // MARK: - display key
 
     func testDisplayKeySortsByName() {
         guard NSScreen.screens.count >= 1 else { return }
@@ -57,9 +48,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(LayoutSnapshotStore.displayKey(screens: []), "")
     }
 
-    // MARK: - a display with no name
-
-    // an unplug can list a display with an empty name for a moment
     func testEmptyNameOnASingleScreenIsUnnamed() {
         XCTAssertTrue(LayoutSnapshotStore.hasUnnamedDisplay(":1920x1080"))
         XCTAssertTrue(LayoutSnapshotStore.hasUnnamedDisplay("  :1920x1080"))
@@ -73,9 +61,7 @@ final class LayoutSnapshotStoreTests: XCTestCase {
     func testNamedKeysAreUnaffected() {
         XCTAssertFalse(LayoutSnapshotStore.hasUnnamedDisplay("Built-in Retina Display:1512x982"))
         XCTAssertFalse(LayoutSnapshotStore.hasUnnamedDisplay("BL450:1080x1920|S34C65xT:3440x1440"))
-        // a colon in the name is still a name
         XCTAssertFalse(LayoutSnapshotStore.hasUnnamedDisplay("LG: UltraFine:2560x1440"))
-        // no displays is its own case, not an unnamed one
         XCTAssertFalse(LayoutSnapshotStore.hasUnnamedDisplay(""))
     }
 
@@ -111,7 +97,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         let bad = [":1920x1080", "BL450:1080x1920|:1920x1080"]
         var raw = try XCTUnwrap(JSONSerialization.jsonObject(
             with: encoder.encode([good: snap(good), bad[0]: snap(bad[0]), bad[1]: snap(bad[1])])) as? [String: Any])
-        // an entry this build can't read goes too when its key has no name
         raw[":800x600"] = ["schemaVersion": LayoutSnapshot.currentSchemaVersion + 1]
         try JSONSerialization.data(withJSONObject: raw).write(to: fileURL)
 
@@ -120,7 +105,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         let onDisk = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any])
         XCTAssertEqual(Set(onDisk.keys), [good])
 
-        // a clean file is not rewritten
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)],
                                               ofItemAtPath: fileURL.path)
         let again = LayoutSnapshotStore(fileURL: fileURL)
@@ -128,8 +112,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         let after = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.modificationDate] as? Date
         XCTAssertEqual(after, Date(timeIntervalSince1970: 1_000))
     }
-
-    // MARK: - disk round-trip through the real store
 
     func testSaveThenLoadFromDiskRoundTrips() throws {
         let tree = sampleTree()
@@ -145,7 +127,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertTrue(snap.isManual)
         XCTAssertEqual(snap.workspaces, [WorkspaceLayout(workspace: 2, root: tree)])
         let written = try XCTUnwrap(writer.snapshot(for: "Test:1920x1080"))
-        // iso8601 keeps whole seconds
         XCTAssertEqual(snap.timestamp.timeIntervalSince1970,
                        written.timestamp.timeIntervalSince1970, accuracy: 1)
     }
@@ -160,8 +141,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(reader.snapshot(for: "Test:1920x1080"), written)
         XCTAssertEqual(reader.snapshots, writer.snapshots)
     }
-
-    // MARK: - failed writes
 
     func testSaveThrowsWhenParentDirectoryIsMissing() {
         let url = FileManager.default.temporaryDirectory
@@ -185,8 +164,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         }
         let before = store.snapshots
 
-        // the directory disappears under us: both a replace and a
-        // pruning save must fail without touching memory
         try FileManager.default.removeItem(at: dir)
         XCTAssertThrowsError(try store.save(displayKey: "Config3:100x100", workspaces: single("com.y"), manual: true))
         XCTAssertThrowsError(try store.save(displayKey: "Overflow:100x100", workspaces: single("com.y"), manual: false))
@@ -202,10 +179,7 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(skipped, false)
     }
 
-    // MARK: - entries this build can't read
-
     func testNewerSchemaEntryIsKeptWhenFileIsRewritten() throws {
-        // a future build may add fields and node kinds this build can't decode
         let futureEntry: [String: Any] = [
             "schemaVersion": LayoutSnapshot.currentSchemaVersion + 1,
             "displayKey": "Future:1x1",
@@ -226,7 +200,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertNotNil(LayoutSnapshotStore(fileURL: fileURL).snapshot(for: "Test:1x1"))
     }
 
-    // a workspace whose windows never joined its tree saves no root
     func testUnplacedWindowsRoundTripWithoutARoot() throws {
         let layouts = [WorkspaceLayout(workspace: 3, root: nil, unplaced: [ref("com.a", "doc")])]
         try LayoutSnapshotStore(fileURL: fileURL).save(displayKey: "Test:1x1", workspaces: layouts, manual: true)
@@ -234,14 +207,12 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(LayoutSnapshotStore(fileURL: fileURL).snapshot(for: "Test:1x1")?.workspaces, layouts)
     }
 
-    // files written before unplaced windows existed still load
     func testLayoutWithoutUnplacedKeyDecodes() throws {
         let json = #"{"workspace": 1, "root": {"leaf": {"bundleID": "com.a", "title": "t"}}}"#
         let layout = try JSONDecoder().decode(WorkspaceLayout.self, from: Data(json.utf8))
         XCTAssertEqual(layout, WorkspaceLayout(workspace: 1, root: .leaf(ref("com.a", "t"))))
     }
 
-    // an unreadable entry may be a newer build's manual save
     func testAutoSaveDoesNotReplaceAnUnreadableEntry() throws {
         let futureEntry: [String: Any] = [
             "schemaVersion": LayoutSnapshot.currentSchemaVersion + 1,
@@ -258,7 +229,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertTrue(try store.save(displayKey: "Future:1x1", workspaces: single("com.a"), manual: true))
     }
 
-    // with every slot held by a manual snapshot, a new auto-save has nowhere to go
     func testAutoSaveThatWouldBePrunedAtOnceIsSkipped() throws {
         let store = LayoutSnapshotStore(fileURL: fileURL)
         for i in 0..<LayoutSnapshotStore.maxSnapshots {
@@ -308,8 +278,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertNil(store.snapshot(for: "Future:1x1"))
     }
 
-    // MARK: - manual vs automatic
-
     func testAutoSaveSkipsWhenManualExists() throws {
         let store = LayoutSnapshotStore(fileURL: fileURL)
         let key = "Test:1920x1080"
@@ -337,8 +305,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(store.snapshot(for: key)?.workspaces.first?.refs.first?.bundleID, "com.b")
     }
 
-    // MARK: - pruning
-
     func testPruningEvictsOldestAutomatic() throws {
         let store = LayoutSnapshotStore(fileURL: fileURL)
         for i in 0..<LayoutSnapshotStore.maxSnapshots {
@@ -363,8 +329,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
                         "the oldest snapshot is manual and must outlive newer automatic ones")
         XCTAssertNil(store.snapshot(for: "Auto0:100x100"))
     }
-
-    // MARK: - LayoutNode wire format
 
     func testLayoutNodeRoundTripsNestedSplit() throws {
         let tree = sampleTree()
@@ -401,8 +365,6 @@ final class LayoutSnapshotStoreTests: XCTestCase {
         XCTAssertEqual(sampleTree().leaves,
                        [ref("com.a", "A"), ref("com.b", "zsh"), ref("com.b", "zsh")])
     }
-
-    // MARK: - keybind defaults
 
     func testDefaultsContainSaveAndRestore() {
         var hasSave = false

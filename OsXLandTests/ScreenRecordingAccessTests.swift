@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// Screen Recording's three states: usable here, not granted, and granted
-// but waiting on a reopen
 final class ScreenRecordingAccessTests: XCTestCase {
     private func access(here: Bool, fresh: Bool) -> (ScreenRecordingAccess, () -> Int) {
         let access = ScreenRecordingAccess()
@@ -34,7 +32,6 @@ final class ScreenRecordingAccessTests: XCTestCase {
         XCTAssertEqual(access.state, .notGranted)
     }
 
-    // the running copy caught up while the fresh check ran
     func testCatchingUpDuringTheFreshCheckCountsAsGranted() {
         let access = ScreenRecordingAccess()
         var here = false
@@ -47,8 +44,6 @@ final class ScreenRecordingAccessTests: XCTestCase {
         XCTAssertEqual(access.state, .granted)
     }
 
-    // nothing shows until the first answer, so the state never flips from
-    // not granted to reopen
     func testNoStateUntilTheFirstAnswer() {
         let access = ScreenRecordingAccess()
         var pending: ((Bool) -> Void)?

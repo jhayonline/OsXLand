@@ -1,24 +1,12 @@
-// Runs the notch on every enabled screen: one surface per display, kept in
-// step with the screens, fed from the status snapshot, and given the mouse.
-// WindowManager owns it and calls `noteChange` wherever the status bar
-// export hears of a change, so the notch never needs its own polling.
-//
-// Threading: main-thread only.
-
 import AppKit
 
 final class NotchController {
-    /// The current snapshot and the enabled screens left to right, in the
-    /// order of the snapshot's monitors. nil while tiling is off.
     var contentSource: () -> (snapshot: StatusSnapshot, screens: [NSScreen])? = { nil }
-    /// A workspace button was pressed.
     var onSelectWorkspace: (Int) -> Void = { _ in }
-    /// Hovering opens the switcher; off, only a click does.
     var opensOnHover = true {
         didSet { for surface in surfaces.values { surface.opensOnHover = opensOnHover } }
     }
 
-    /// New screenshots drop down from the notch.
     var showsScreenshots = true {
         didSet { updateScreenshotWatcher() }
     }
@@ -63,8 +51,6 @@ final class NotchController {
         hyprLog(.notice, .notch, "notch stopped")
     }
 
-    /// Something the notch shows may have changed. Changes close together
-    /// make one refresh.
     func noteChange() {
         guard isRunning, !refreshPending else { return }
         refreshPending = true
@@ -75,8 +61,6 @@ final class NotchController {
         }
     }
 
-    // MARK: - screenshots
-
     private func updateScreenshotWatcher() {
         if isRunning && showsScreenshots {
             screenshots.start()
@@ -86,8 +70,6 @@ final class NotchController {
     }
 
     private func captureArrived(_ url: URL) {
-        // reading a big HEIC takes a moment: off the main thread. A file
-        // still being finished gets one more try.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var capture = NotchCapture.load(url)
             if capture == nil {
@@ -105,8 +87,6 @@ final class NotchController {
         }
     }
 
-    /// The surface on the screen the pointer is on: where the user just
-    /// took the screenshot. The main screen's when the pointer is lost.
     private func surfaceUnderPointer() -> NotchSurface? {
         let point = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
@@ -115,8 +95,6 @@ final class NotchController {
         }
         return surfaces.values.first
     }
-
-    // MARK: - screens
 
     private func rebuildSurfaces() {
         guard isRunning else { return }
@@ -159,11 +137,7 @@ final class NotchController {
         }
     }
 
-    // MARK: - mouse
-
     private func installMonitors() {
-        // global: events headed to other apps; local: ones headed to OsXLand,
-        // the notch panel included. Mouse events need no permission.
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
         let downs: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in self?.pointerMoved() }) {
@@ -195,8 +169,6 @@ final class NotchController {
         let point = NSEvent.mouseLocation
         for surface in surfaces.values { surface.mouseDown(at: point) }
     }
-
-    // MARK: - screen facts
 
     static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value

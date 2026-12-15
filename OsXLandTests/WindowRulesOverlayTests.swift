@@ -1,15 +1,10 @@
 import XCTest
 @testable import OsXLand
 
-// the SUPER+I overlay's keyboard model and the failed-tile prompt's policy
-
 final class WindowRulesOverlayTests: XCTestCase {
-
-    // lesson 5 starts on the app tile row, so ↩ does its step; nothing else does
     func testOnlyAPreferenceStartsOnTheAppTileRow() {
         XCTAssertEqual(WindowRulesOverlayModel(target: info(floating: true)).selection, .floatApp)
         XCTAssertEqual(WindowRulesOverlayModel(target: info(floating: true), prefersTile: true).selection, .tileApp)
-        // the app already tiles by rule: the row isn't offered, so the first row stays
         let tiles = WindowRulesOverlayModel(target: info(appTiles: true), prefersTile: true)
         XCTAssertEqual(tiles.selection, tiles.rows[0])
     }
@@ -47,7 +42,6 @@ final class WindowRulesOverlayTests: XCTestCase {
         XCTAssertEqual(model.selection, .tileApp)
     }
 
-    // prefilled with the window's title, trimmed by the user
     func testTheTitleEditor() {
         let model = WindowRulesOverlayModel(target: info(title: "Weekly sync | Meeting | Microsoft Teams"))
         XCTAssertEqual(model.titleMatch, .titleIs("Weekly sync | Meeting | Microsoft Teams"))
@@ -63,7 +57,6 @@ final class WindowRulesOverlayTests: XCTestCase {
         XCTAssertTrue(model.isEnabled(.floatApp))
     }
 
-    // a click on an app row applies it at once, as before
     func testClickingAnAppRowAppliesIt() {
         let model = WindowRulesOverlayModel(target: info())
         XCTAssertTrue(model.click(.tileApp))
@@ -75,8 +68,6 @@ final class WindowRulesOverlayTests: XCTestCase {
         XCTAssertEqual(covered.selection, .forget)
     }
 
-    // a click on a title row opens its editor like the arrow keys do; a
-    // second click on the row (its ↩ chip included) applies it
     func testClickingATitleRowOpensTheEditor() {
         let model = WindowRulesOverlayModel(target: info())
         XCTAssertEqual(model.detail(.floatTitle), "edit title…", "it shows the row takes text")
@@ -141,7 +132,6 @@ final class FailedTilePromptPolicyTests: XCTestCase {
                                            coveredByRule: false, hasManualChoice: false))
         XCTAssertTrue(policy.shouldPrompt(bundleID: "com.example.other", isFloating: true,
                                           coveredByRule: false, hasManualChoice: false))
-        // per Mac, across launches
         XCTAssertFalse(FailedTilePromptPolicy(defaults: defaults)
             .shouldPrompt(bundleID: "com.example.app", isFloating: true, coveredByRule: false, hasManualChoice: false))
     }
@@ -156,8 +146,6 @@ final class FailedTilePromptPolicyTests: XCTestCase {
     }
 }
 
-// closing hands focus back to the window the overlay was opened on;
-// reopening doesn't bounce it
 final class WindowRulesOverlayControllerTests: XCTestCase {
     func testClosingRestoresTheWindow() {
         let controller = WindowRulesOverlayController()
@@ -182,7 +170,6 @@ final class WindowRulesOverlayControllerTests: XCTestCase {
     }
 }
 
-// it stays about one window: anything that moves on from it closes it
 final class WindowRulesOverlayLeaveTests: XCTestCase {
     private func shown() -> (WindowRulesOverlayController, () -> [CGWindowID]) {
         let controller = WindowRulesOverlayController()

@@ -2,16 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// two screens, each showing a workspace. focus on one workspace's second
-// window, switch to the workspace already showing on the other screen, and
-// switch back: focus used to land on the first tile. the already-showing
-// path only kept the window that still had focus, and the other screen's
-// window had it by then. each workspace now remembers the window focus
-// left it from, whatever moved focus away.
-//
-// the controls: a round trip through a hidden workspace on the same screen,
-// and through an empty one on the other screen, already came back right.
-
 final class CrossDisplayFocusMemoryTests: XCTestCase {
     private var left: MemoryScreen!
     private var right: MemoryScreen!
@@ -20,13 +10,9 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
     private var focus: FocusStateController!
     private var orchestrator: WorkspaceOrchestrator!
     private var windows: [HyprWindow] = []
-    /// showing on the left screen
     private var a: Int!
-    /// showing on the right screen
     private var b: Int!
-    /// hidden, home on the right screen
     private var c: Int!
-    /// hidden, home on the left screen
     private var d: Int!
 
     override func setUpWithError() throws {
@@ -74,7 +60,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         return window
     }
 
-    // the report: A's second tile, over to B on the other screen, back to A
     func testReturningToTheWorkspaceShowingOnTheOtherScreenFocusesTheTileItLeft() {
         _ = window(7401, on: a)
         let second = window(7402, on: a)
@@ -89,7 +74,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertNil(orchestrator.departedFocusedTile[a], "used once")
     }
 
-    // both workspaces keep their own window over several round trips
     func testEachWorkspaceKeepsItsOwnWindowOverRepeatedRoundTrips() {
         _ = window(7411, on: a)
         let secondA = window(7412, on: a)
@@ -107,7 +91,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         }
     }
 
-    // a floater focused on A comes back in front, not the first tile
     func testReturningFocusesTheFloaterItLeft() {
         _ = window(7421, on: a)
         let floater = window(7422, on: a, floating: true)
@@ -120,7 +103,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, floater.windowID)
     }
 
-    // focus crossed to B by the mouse or a direction key, not a switch
     func testFocusThatCrossedScreensWithoutASwitchStillComesBack() {
         _ = window(7431, on: a)
         let second = window(7432, on: a)
@@ -133,8 +115,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-    // focus came back to A on its own, onto another window: the window that
-    // has focus now wins over the one remembered
     func testTheWindowFocusedNowWinsOverAnOlderMemory() {
         let first = window(7441, on: a)
         let second = window(7442, on: a)
@@ -148,7 +128,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, first.windowID)
     }
 
-    // control: pressing the key for the workspace focus is on keeps it
     func testPressingTheKeyForTheFocusedWorkspaceKeepsItsWindow() {
         _ = window(7451, on: a)
         let second = window(7452, on: a)
@@ -160,7 +139,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-    // control: a hidden workspace on the same screen and back
     func testARoundTripThroughAHiddenWorkspaceOnTheSameScreenStillWorks() {
         _ = window(7461, on: a)
         let second = window(7462, on: a)
@@ -174,8 +152,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-    // control: an empty hidden workspace on the other screen and back.
-    // nothing there takes focus, so A's window still has it
     func testARoundTripThroughAnEmptyWorkspaceOnTheOtherScreenStillWorks() {
         _ = window(7471, on: a)
         let second = window(7472, on: a)
@@ -189,8 +165,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-    // a hidden workspace on the other screen with a window in it takes
-    // focus there, the same way B does
     func testARoundTripThroughAFilledWorkspaceOnTheOtherScreenComesBack() {
         _ = window(7481, on: a)
         let second = window(7482, on: a)
@@ -204,7 +178,6 @@ final class CrossDisplayFocusMemoryTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-    // a remembered window that has since left the workspace is not picked
     func testAWindowThatLeftTheWorkspaceIsNotPicked() {
         let first = window(7491, on: a)
         let second = window(7492, on: a)

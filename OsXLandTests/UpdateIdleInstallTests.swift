@@ -1,9 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// when a downloaded update may relaunch OsXLand with nobody watching
 final class UpdateIdleInstallTests: XCTestCase {
-
     private func conditions(idle: TimeInterval = 3600, locked: Bool = false, asleep: Bool = false,
                             fullscreen: Bool = false) -> IdleInstallConditions {
         IdleInstallConditions(idleSeconds: idle, screenLocked: locked, displayAsleep: asleep,
@@ -18,7 +16,6 @@ final class UpdateIdleInstallTests: XCTestCase {
     }
 
     func testTheThresholdIsFiveMinutes() {
-        // under macOS's default ten-minute display sleep on power
         XCTAssertEqual(IdleInstallPolicy.idleThreshold, 300)
     }
 
@@ -26,13 +23,10 @@ final class UpdateIdleInstallTests: XCTestCase {
         XCTAssertEqual(IdleInstallPolicy.wait(conditions(fullscreen: true)), .fullscreen)
     }
 
-    // a keep-awake tool must not hold updates back, so the display-sleep
-    // assertion it sets is not part of the decision at all
     func testNoInputIsTheOnlyIdleSignal() {
         XCTAssertEqual(IdleInstallPolicy.Wait.allCases, [.inUse, .locked, .displayAsleep, .fullscreen])
     }
 
-    // AX lists only part of the desk behind a lock or a sleeping display
     func testALockedScreenOrSleepingDisplayHoldsTheInstall() {
         XCTAssertEqual(IdleInstallPolicy.wait(conditions(locked: true)), .locked)
         XCTAssertEqual(IdleInstallPolicy.wait(conditions(asleep: true)), .displayAsleep)

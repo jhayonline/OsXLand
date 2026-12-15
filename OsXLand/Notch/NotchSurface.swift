@@ -1,14 +1,7 @@
-// One screen's notch: a borderless panel at the top of the screen, the
-// interaction state machine, and its timers. The controller feeds it
-// content and pointer events; it never reads OsXLand state itself.
-
 import AppKit
 import SwiftUI
 
-/// The window the notch draws in. Never key or main, so OsXLand never takes
-/// focus from the app in front, and the first click on a button works.
 final class NotchPanel: NSPanel {
-    /// Above the menu bar and its status items, below menus and alerts.
     static let level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
 
     init(frame: CGRect) {
@@ -16,8 +9,6 @@ final class NotchPanel: NSPanel {
                    backing: .buffered, defer: false)
         isFloatingPanel = true
         level = Self.level
-        // every Space, fullscreen ones included, and left out of Mission
-        // Control and the window cycle
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
@@ -27,7 +18,6 @@ final class NotchPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         acceptsMouseMovedEvents = true
-        // clicks pass through until the pointer is over the shape
         ignoresMouseEvents = true
     }
 
@@ -36,10 +26,6 @@ final class NotchPanel: NSPanel {
 }
 
 private final class NotchHostingView: NSHostingView<NotchView> {
-    /// The pointer moved or left while over the panel. While the panel takes
-    /// mouse events, moves over it reach OsXLand instead of the global
-    /// monitor, so without this a pointer leaving the shape for the panel's
-    /// empty corners would never be seen leaving.
     var onPointerMove: () -> Void = {}
     private var tracking: NSTrackingArea?
 
@@ -48,7 +34,6 @@ private final class NotchHostingView: NSHostingView<NotchView> {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
-        // activeAlways: the panel is never key, and still has to hear moves
         let area = NSTrackingArea(rect: bounds,
                                   options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                   owner: self, userInfo: nil)
@@ -82,8 +67,6 @@ final class NotchSurface {
         panel = NotchPanel(frame: layout.panelFrame())
         model.onSelectWorkspace = { [weak self] workspace in
             onSelectWorkspace(workspace)
-            // the switcher stays open while the pointer is on it; the new
-            // workspace shows in it at once
             self?.refreshPresentation()
         }
         model.onCaptureAction = { [weak self] action, capture in
@@ -101,10 +84,8 @@ final class NotchSurface {
         set { interaction.opensOnHover = newValue }
     }
 
-    /// Most screenshots kept at once; the older ones stack behind the newest.
     static let captureStackLimit = 3
 
-    /// A new screenshot was taken on this screen.
     func showCapture(_ capture: NotchCapture) {
         model.captures.insert(capture, at: 0)
         if model.captures.count > Self.captureStackLimit {
@@ -113,7 +94,6 @@ final class NotchSurface {
         model.flash += 1
         apply(interaction.handle(.captureArrived))
         refreshPresentation()
-        // the card grows under a pointer that may already be there
         pointerMoved(to: NSEvent.mouseLocation)
     }
 
@@ -164,22 +144,16 @@ final class NotchSurface {
         refreshPresentation()
     }
 
-    // MARK: - pointer
-
-    /// The pointer moved; `point` is in screen coordinates.
     func pointerMoved(to point: CGPoint) {
         let inside = isLive && model.layout.hitFrame(model.presentation).contains(point)
         guard inside != pointerInside else { return }
         pointerInside = inside
         hyprLog(.debug, .notch, "pointer \(inside ? "entered" : "left") notch on display \(displayID)")
-        // take clicks only over the shape, so the menu bar and windows
-        // under the panel's empty corners keep working
         panel.ignoresMouseEvents = !inside
         apply(interaction.handle(inside ? .pointerEntered : .pointerExited))
         refreshPresentation()
     }
 
-    /// A mouse button went down anywhere; `point` is in screen coordinates.
     func mouseDown(at point: CGPoint) {
         guard isLive else { return }
         let inside = model.layout.hitFrame(model.presentation).contains(point)
@@ -187,9 +161,6 @@ final class NotchSurface {
         refreshPresentation()
     }
 
-    // MARK: - state
-
-    /// Something is drawn that the pointer can reach.
     private var isLive: Bool { model.content != nil || model.presentation == .capture }
 
     private func apply(_ effects: [NotchInteraction.Effect]) {
@@ -220,7 +191,6 @@ final class NotchSurface {
         if model.presentation != next {
             model.presentation = next
         }
-        // once the card has folded away, forget its screenshots
         if next != .capture, !model.captures.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 guard let self, self.model.presentation != .capture else { return }
@@ -228,14 +198,11 @@ final class NotchSurface {
                 self.model.captureCountdown = nil
             }
         }
-        // while open the switcher counts as one of OsXLand's panels, which
-        // pauses hover focus so moving across it can't focus a window under it
         if next == .expanded || next == .capture {
             OwnPanelTracker.shared.track(panel)
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
-        // a bare pill would be a black blob in an empty menu bar: hide it
         if geometry.kind == .pill, model.content == nil, next != .capture {
             panel.orderOut(nil)
         } else if !panel.isVisible {

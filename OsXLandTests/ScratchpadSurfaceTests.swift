@@ -1,10 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// what custom scratchpads look like from outside the layer: state.json, the
-// state dump, the overview footer and the SUPER+/ row.
-// a user with no custom scratchpad sees each exactly as before.
-
 final class ScratchpadSurfaceTests: XCTestCase {
     private typealias Input = StatusSnapshot.Input
 
@@ -30,8 +26,6 @@ final class ScratchpadSurfaceTests: XCTestCase {
     private func object(_ snapshot: StatusSnapshot) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
     }
-
-    // MARK: state.json
 
     func testNoCustomScratchpadWritesNoKey() throws {
         let snapshot = StatusSnapshot.build(input())
@@ -63,8 +57,6 @@ final class ScratchpadSurfaceTests: XCTestCase {
         XCTAssertEqual(down.scratchpads?.first?.visible, false)
     }
 
-    // MARK: state dump
-
     private func dump(assignments: [CGWindowID: Int], custom: [Int], visible: Int? = nil) -> [String] {
         StateDumpFormatter(screens: [], homeScreenNames: [:], visibleWorkspaces: [],
                            assignments: assignments, hidden: [7], reserved: [], floating: [5],
@@ -88,15 +80,12 @@ final class ScratchpadSurfaceTests: XCTestCase {
         XCTAssertFalse(dump(assignments: [1: 0], custom: []).contains { $0.hasPrefix("scratchpad1") })
     }
 
-    // MARK: overview
-
     private func window(_ id: CGWindowID, _ app: String) -> WorkspaceWindowSnapshot {
         WorkspaceWindowSnapshot(id: id, title: "\(app) window", bundleID: "com.example.\(app)", appName: app,
                                 normalizedFrame: CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
     func testTheFooterGrowsByOneRowPerCustomGroup() {
-        // tall enough that the 320 floor does not hide the footer
         let cards = Constants.workspaceRange.map {
             WorkspaceSnapshot(id: $0, monitorID: 1, monitorName: "Studio", isActive: false, windows: [window(CGWindowID($0), "App")])
         }
@@ -122,8 +111,6 @@ final class ScratchpadSurfaceTests: XCTestCase {
             .first?.windows.map(\.id), [1, 2], "the name matches the whole group")
         XCTAssertEqual(WorkspaceOverviewPresentation.filteredScratchpadGroups(groups, query: "zzz"), [])
     }
-
-    // MARK: SUPER+/
 
     func testTheKeyReadsToggleAndItsName() throws {
         let binds = Keybind.defaults + [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))]

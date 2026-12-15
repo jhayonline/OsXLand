@@ -1,9 +1,3 @@
-// Debug-only overlay preview. `--preview-overlays` shows every transient
-// overlay in its real panel with sample data, then quits after 90 s. No
-// window manager, event tap, AX or tiling, and the config is only read.
-// `--glass-fallback` forces the pre-26 blur on macOS 26+, with or without
-// the preview. Release builds have neither flag.
-
 import Cocoa
 
 enum OverlayPreview {
@@ -39,8 +33,6 @@ enum OverlayPreview {
         print("OsXLand --preview-overlays: showing \(shown.count) panels on \(Int(bounds.width))x\(Int(bounds.height))"
               + (forcesGlassFallback ? " with the pre-26 fallback" : ""))
         fflush(stdout)
-        // a little past the third row, so a row sits under a pinned header.
-        // after the first layout, or there is nothing to scroll yet
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             guard let scrollView = firstScrollView(in: list.contentView) else { return }
             scrollView.contentView.scroll(to: NSPoint(x: 0, y: 3 * OverlayListLayout.rowHeight + 17))
@@ -50,8 +42,6 @@ enum OverlayPreview {
     }
     #endif
 
-    /// Left to right from the top, wrapping when a row is full. Panels that
-    /// don't fit below the last row stay inside `bounds` and may overlap.
     static func flow(_ sizes: [CGSize], in bounds: CGRect) -> [CGRect] {
         var frames: [CGRect] = []
         var x = bounds.minX

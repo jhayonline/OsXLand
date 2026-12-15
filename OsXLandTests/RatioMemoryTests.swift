@@ -2,13 +2,10 @@ import XCTest
 @testable import OsXLand
 
 final class RatioMemoryTests: XCTestCase {
-
     private func insertAndApply(_ window: HyprWindow, into tree: BSPTree) {
         tree.insert(window)
         tree.root.applySavedRatios()
     }
-
-    // MARK: - right child removed
 
     func testRemoveRightChildPreservesRatioOnReinsert() {
         let tree = BSPTree()
@@ -30,8 +27,6 @@ final class RatioMemoryTests: XCTestCase {
         XCTAssertTrue(tree.root.userSetRatio)
     }
 
-    // MARK: - left child removed (new window takes the vacated left slot)
-
     func testRemoveLeftChildPreservesRatioOnReinsert() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -52,8 +47,6 @@ final class RatioMemoryTests: XCTestCase {
         XCTAssertTrue(tree.root.userSetRatio)
     }
 
-    // MARK: - default ratio is not saved
-
     func testDefaultRatioNotSaved() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -68,8 +61,6 @@ final class RatioMemoryTests: XCTestCase {
                        "default 50/50 ratio should not be saved")
         XCTAssertFalse(tree.root.userSetRatio)
     }
-
-    // MARK: - memory consumed after apply
 
     func testSavedRatioClearedAfterApply() {
         let tree = BSPTree()
@@ -89,8 +80,6 @@ final class RatioMemoryTests: XCTestCase {
                      "pending restore should be consumed on apply, not linger")
     }
 
-    // MARK: - single window removal (root)
-
     func testRemoveOnlyWindowDoesNotCrash() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -104,8 +93,6 @@ final class RatioMemoryTests: XCTestCase {
         insertAndApply(makeWindow(id: 2), into: tree)
         XCTAssertEqual(tree.root.splitRatio, TilingConfig.defaultRatio, accuracy: 0.001)
     }
-
-    // MARK: - deeper tree
 
     func testRatioMemoryWorksAtDepth() {
         let tree = BSPTree()
@@ -131,8 +118,6 @@ final class RatioMemoryTests: XCTestCase {
                        "ratio at depth should survive removal + reinsert")
     }
 
-    // MARK: - ratio survives multiple cycles
-
     func testRatioSurvivesMultipleCycles() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -152,8 +137,6 @@ final class RatioMemoryTests: XCTestCase {
                        "ratio should survive multiple remove/reinsert cycles")
     }
 
-    // MARK: - the memory belongs to leaves only
-
     func testPromotedSubtreeKeepsItsOwnInnerSplit() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -162,7 +145,6 @@ final class RatioMemoryTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
         tree.insert(c)
-        // root(a | inner(b, c))
 
         tree.root.splitRatio = 0.7
         tree.root.userSetRatio = true
@@ -192,12 +174,10 @@ final class RatioMemoryTests: XCTestCase {
         tree.insert(b)
         tree.root.left?.insert(c)
         tree.root.right?.insert(d)
-        // root(P(a, c) | Q(b, d))
 
         tree.root.splitRatio = 0.7
         tree.root.userSetRatio = true
 
-        // Cmd-H on a two-window app: both of P's leaves go in one pass
         tree.remove(a)
         tree.remove(c)
         tree.root.applySavedRatios()
@@ -210,8 +190,6 @@ final class RatioMemoryTests: XCTestCase {
                        "and must not be pinned as a user resize")
     }
 
-    // MARK: - only user-set boundaries are remembered
-
     func testTransientRatioIsNotRemembered() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -219,7 +197,6 @@ final class RatioMemoryTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
 
-        // a min-size fudge from adjustAxisRatio never sets userSetRatio
         tree.root.splitRatio = 0.8
         XCTAssertFalse(tree.root.userSetRatio)
 
@@ -233,8 +210,6 @@ final class RatioMemoryTests: XCTestCase {
                        "a fudged ratio must not come back pinned as a user resize")
     }
 
-    // MARK: - dwindle default without a memory
-
     func testNewWindowStaysOnTheRightWithoutAMemory() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -242,7 +217,6 @@ final class RatioMemoryTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
 
-        // no user ratio, so removing the left child saves nothing
         tree.remove(a)
         XCTAssertEqual(tree.root.window, b)
 
@@ -253,8 +227,6 @@ final class RatioMemoryTests: XCTestCase {
         XCTAssertEqual(tree.root.right?.window, c,
                        "with nothing saved the new window keeps the dwindle default")
     }
-
-    // MARK: - split override rides along with the ratio
 
     func testSplitOverrideSurvivesRemoveAndResplit() {
         let tree = BSPTree()

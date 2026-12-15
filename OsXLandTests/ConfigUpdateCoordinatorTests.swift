@@ -132,7 +132,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
 
         coordinator.receive(state(paddingOverrides: ["Main": EdgePadding(top: 36)]))
         coordinator.receive(state(paddingOverrides: ["Main": EdgePadding(top: 36)]))
-        // another side on the same monitor is a change too
         coordinator.receive(state(paddingOverrides: ["Main": EdgePadding(top: 36, left: 12)]))
         coordinator.receive(state())
 
@@ -161,7 +160,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(other, 0)
     }
 
-    // a per-set change is the same signal as a fallback change: one reconcile
     func testPerDisplaySetChangeReachesTheWorkspaceRouteOnly() {
         let coordinator = ConfigUpdateCoordinator(initial: state())
         var seen: [[DisplaySetWorkspaces]] = []
@@ -182,8 +180,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(other, 0)
     }
 
-    // a Settings toggle is one assignment, so one reconcile. it writes the
-    // entry for the connected set and never the fallback mapping
     func testSettingsWorkspaceToggleReachesTheRouteOnceAndPersists() throws {
         try requireIsolatedHome()
         let configBefore = try? Data(contentsOf: ConfigStore.configPath)
@@ -205,7 +201,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         let connected = ["Right", "Left"]
         config.setWorkspaces([1, 2, 3], on: "Left", connectedNames: connected)
         config.setWorkspaces([3, 4], on: "Right", connectedNames: connected)
-        // the same value again is no edit
         config.setWorkspaces([3, 4], on: "Right", connectedNames: connected)
 
         let set = { (mapping: [String: [Int]]) in [DisplaySetWorkspaces(displays: ["Left", "Right"], workspaceMonitors: mapping)] }
@@ -216,7 +211,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(saved.workspaceMonitorsPerDisplaySet, set(["Left": [1, 2], "Right": [3, 4]]))
         XCTAssertNil(saved.workspaceMonitors)
 
-        // cleared: the entry stays, empty, and means the formula on this set
         config.setWorkspaces([], on: "Left", connectedNames: connected)
         config.setWorkspaces([], on: "Right", connectedNames: connected)
         XCTAssertEqual(calls.last, set([:]))
@@ -226,8 +220,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(cleared.workspaceMonitors)
     }
 
-    // opening Settings reads the rows; only a real edit writes, and it
-    // seeds from the mapping the set had
     func testAFirstSettingsVisitWritesNothing() throws {
         try requireIsolatedHome()
         let configBefore = try? Data(contentsOf: ConfigStore.configPath)
@@ -356,7 +348,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         ]])
     }
 
-    // the focus flash toggle repaints chrome only, under its own flag
     func testFocusFlashToggleReportsOnlyItsChromeFlag() {
         let coordinator = ConfigUpdateCoordinator(initial: state())
         var received: [ChromeConfigChanges] = []
@@ -399,8 +390,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual([enabled, keybinds, keys, regions, modes], [1, 1, 1, 1, 1])
     }
 
-    // a custom scratchpad's apps changing reaches the runtime, which
-    // releases windows their app left. nothing else does
     func testTheScratchpadHomesRouteFiresOnlyOnACustomChange() {
         let coordinator = ConfigUpdateCoordinator(initial: state())
         var homes = 0
@@ -456,8 +445,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertEqual(homes, 5, "a delete is one change")
     }
 
-    // per machine: lives in monitor-config.json, never config.json, and
-    // loading it at launch must not rewrite config.json (the #50 trap)
     func testExternalControlLivesInMonitorConfigOnly() throws {
         try requireIsolatedHome()
         let configBefore = try? Data(contentsOf: ConfigStore.configPath)
@@ -731,7 +718,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertFalse(config.keepCursorOnWorkspaceSwitch)
         XCTAssertEqual(config.dimIntensity, 0.2)
 
-        // no section reset reaches the Advanced options
         XCTAssertTrue(config.statusExportEnabled)
         XCTAssertTrue(config.externalControlEnabled)
     }
@@ -825,7 +811,6 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(config.statusHookCommand)
         XCTAssertFalse(config.externalControlEnabled)
 
-        // the reset reached disk, not just the object
         let saved = try JSONDecoder().decode(
             SavedConfig.self, from: Data(contentsOf: ConfigStore.configPath))
         XCTAssertEqual(saved.keybinds, Keybind.defaults)
@@ -996,11 +981,9 @@ final class ConfigUpdateCoordinatorTests: XCTestCase {
         let oldCustomBind = Keybind(
             keyCode: 32, modifiers: [.superKey, .shift], action: .showKeybinds)
         config.keybinds = [oldCustomBind]
-        // the save lists every default as offered: a missing one was deleted
         config.reloadFromDisk()
         XCTAssertEqual(config.keybinds, [oldCustomBind])
 
-        // a file from an older build has no list, so the reload offers pause
         var object = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: ConfigStore.configPath)) as? [String: Any])
         object.removeValue(forKey: "offeredDefaultKeys")

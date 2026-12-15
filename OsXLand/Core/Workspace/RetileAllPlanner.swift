@@ -57,12 +57,6 @@ enum RetileAllPlanner {
         return ordered
     }
 
-    /// Split a Retile All population into one batch per pinned workspace,
-    /// ascending, and the windows no rule pins.
-    ///
-    /// Callers put these batches ahead of the per-screen ones, so a pinned
-    /// window claims its workspace before screen placement fills it. `order`
-    /// sorts each batch the way the screen batches are sorted.
     static func pinnedStartupBatches(
         windowIDs: [CGWindowID],
         pinnedWorkspaceFor: (CGWindowID) -> Int?,
@@ -83,9 +77,6 @@ enum RetileAllPlanner {
         return (batches, unpinned)
     }
 
-    /// Floaters Retile All moves to their pinned workspace: those on a
-    /// regular workspace other than their pin. The tiled pass never
-    /// reassigns a floater, so pinned ones are handled here.
     static func pinnedFloaterMoves(
         floatingWindowIDs: [CGWindowID],
         workspaceFor: (CGWindowID) -> Int?,
@@ -98,8 +89,6 @@ enum RetileAllPlanner {
         }
     }
 
-    /// Fill every batch's visible home first, then route only its excess
-    /// through the global cyclic workspace order.
     static func admitStartupBatches(
         _ batches: [RetileAllBatch],
         workspaceCount: Int,
@@ -214,10 +203,6 @@ enum RetileAllPlanner {
         )
     }
 
-    /// Plan placement for a discovery batch without rewriting existing
-    /// workspace assignments. `eligibleWorkspaces` is supplied in global
-    /// numeric order so overflow can cross monitor homes without changing
-    /// the preferred workspace for windows that still fit there.
     static func admit(
         windowIDs: [CGWindowID],
         preferredWorkspace: Int,
@@ -252,8 +237,6 @@ enum RetileAllPlanner {
                 assignments[workspace, default: []].append(windowID)
                 remainingCapacity[workspace, default: 0] -= 1
             } else {
-                // retain the old active-workspace membership so the existing
-                // tile rejection path can route genuine overflow.
                 assignments[preferredWorkspace, default: []].append(windowID)
                 overflow.append(windowID)
             }
@@ -262,8 +245,6 @@ enum RetileAllPlanner {
         return RetileAllPlan(assignments: assignments, overflow: overflow)
     }
 
-    /// Apply a batch plan through dispatcher-owned assignment and parking
-    /// operations. Kept free of AppKit dependencies for focused tests.
     static func applyAdmission(
         _ plan: RetileAllPlan,
         isWorkspaceVisible: (Int) -> Bool,

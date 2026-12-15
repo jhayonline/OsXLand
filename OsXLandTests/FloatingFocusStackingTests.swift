@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// injected window lists only. none of this proves what macOS does with
-// z-order or key focus; that needs the live test on the laptop.
-
 private let frontPID: pid_t = 100
 private let otherPID: pid_t = 200
 private let ownPID: pid_t = 999
@@ -100,7 +97,6 @@ final class WindowStackingTests: XCTestCase {
                        "a floater beside the tile, behind it, or on a layer no floater uses is not at risk")
     }
 
-    // a quick look preview while its app is active: floating level, layer 3
     func testAManagedFloaterAtTheFloatingLevelCoversATile() {
         let panel = win(10, pid: otherPID, layer: 3, CGRect(x: 100, y: 100, width: 300, height: 300))
         let tile = win(11, CGRect(x: 0, y: 0, width: 800, height: 800))
@@ -119,7 +115,6 @@ final class WindowStackingTests: XCTestCase {
     }
 
     func testHoveringAManagedFloaterAtTheFloatingLevelHitsIt() {
-        // messages is in front with its quick look preview raised over a safari tile
         let panel = win(10, pid: frontPID, layer: 3, CGRect(x: 100, y: 100, width: 300, height: 300))
         let tile = win(11, pid: otherPID, CGRect(x: 0, y: 0, width: 800, height: 800))
         let point = CGPoint(x: 200, y: 200)
@@ -170,7 +165,6 @@ final class WindowStackingTests: XCTestCase {
 
         XCTAssertEqual(WindowStacking.occluders(ofFloaters: [10: panel], covers: [1: tileA], in: windows), [:],
                        "at the floating level it is above every tile")
-        // its app deactivated, it dropped to layer 0, and the tile came up over it
         let dropped = [win(1, tileA), win(10, pid: otherPID, panel)]
         XCTAssertEqual(WindowStacking.occluders(ofFloaters: [10: panel], covers: [1: tileA], in: dropped),
                        [10: [tileA]])
@@ -189,7 +183,6 @@ final class WindowStackingTests: XCTestCase {
         XCTAssertEqual(below.map(\.windowID), [10])
     }
 
-    // two tiles side by side; the floater straddles the gap between them
     private let tileA = CGRect(x: 0, y: 0, width: 400, height: 400)
     private let tileB = CGRect(x: 408, y: 0, width: 400, height: 400)
     private let straddler = CGRect(x: 300, y: 100, width: 200, height: 200)
@@ -214,7 +207,6 @@ final class WindowStackingTests: XCTestCase {
     }
 
     func testAFloaterHalfBuriedAcrossTwoTilesIsOccludedOnlyByTheClickedOne() {
-        // the user clicked tile A; B is still behind the floater
         let windows = [win(1, tileA), win(10, pid: otherPID, straddler), win(2, tileB)]
 
         let occluders = WindowStacking.occluders(ofFloaters: [10: straddler],
@@ -241,8 +233,6 @@ final class WindowStackingTests: XCTestCase {
         XCTAssertEqual(occluders, [:])
     }
 
-    // Settings or the Colors panel takes the click there; our click-through
-    // chrome (borders, dim) never does, so it is never one
     func testOurOwnWindowCountsOnlyWhereItTakesTheClick() {
         let settings = win(70, pid: ownPID, layer: 4, CGRect(x: 500, y: 200, width: 760, height: 600))
         let dim = win(3, pid: ownPID, layer: 3, CGRect(x: 0, y: 0, width: 2000, height: 2000))
@@ -264,7 +254,6 @@ final class WindowStackingTests: XCTestCase {
     }
 }
 
-// the dim path math, without panels, so it runs headless
 final class FloaterCutoutPathTests: XCTestCase {
     private let tileA = NSRect(x: 0, y: 0, width: 400, height: 400)
     private let tileB = NSRect(x: 408, y: 0, width: 400, height: 400)
@@ -293,7 +282,6 @@ final class FloaterCutoutPathTests: XCTestCase {
     }
 
     func testAHalfBuriedFloaterCutsOnlyTheTileItIsInFrontOf() {
-        // A was clicked and now covers the floater's left half
         let hole = DimmingOverlay.FloaterHole(rect: straddler, occluders: [tileA])
 
         XCTAssertTrue(path(tileA, [hole]).contains(overA), "no bright hole left on the clicked tile")
@@ -371,7 +359,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         let tracker = MouseTrackingManager()
         tracker.isFocusFollowsMouseEnabled = { true }
         tracker.primaryScreenHeight = { 1000 }
-        // NS y is bottom-left; cursor is given in CG coordinates
         tracker.mouseLocationNS = { CGPoint(x: cursor.x, y: 1000 - cursor.y) }
         tracker.hoverThrottleInterval = { 0 }
         tracker.readWindowList = { [unowned self] in self.windows }
@@ -392,9 +379,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         return tracker
     }
 
-    // OsXLand's menu bar panel over a tile: the hit test skips our own
-    // windows, so hover used to focus the tile under the panel and post its
-    // synthetic click. open, nothing moves; closed, hover works again
     func testOsXLandsOwnPanelPausesHoverFocusUntilItCloses() {
         windows = [
             win(80, pid: ownPID, layer: 101, CGRect(x: 1000, y: 0, width: 320, height: 400)),
@@ -424,7 +408,6 @@ final class MouseTrackingPopupTests: XCTestCase {
     }
 
     func testAMenuOverAFloaterDoesNotHandTheFloaterFocus() {
-        // chrome (front) has a bookmark folder open that hangs over a floater
         windows = [
             win(90, layer: 101, CGRect(x: 100, y: 100, width: 250, height: 500)),
             win(12, pid: otherPID, CGRect(x: 150, y: 300, width: 400, height: 400)),
@@ -492,7 +475,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertNil(tracker.openPopup(maxAge: 0))
         XCTAssertNil(tracker.livePopup(in: windows, frontmostPID: frontPID))
 
-        // a new menu opened in front of it still counts
         windows.insert(win(91, layer: 101, CGRect(x: 300, y: 100, width: 250, height: 500)), at: 0)
         XCTAssertEqual(tracker.openPopup(maxAge: 0)?.windowID, 91)
     }
@@ -512,7 +494,6 @@ final class MouseTrackingPopupTests: XCTestCase {
     }
 
     func testHoverReachesAManagedFloaterAtTheFloatingLevel() {
-        // the front app's quick look preview, raised to layer 3, over tile 11
         windows = [
             win(12, layer: 3, CGRect(x: 150, y: 300, width: 400, height: 400)),
             win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
@@ -536,9 +517,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [], "hovering the panel must not focus the tile under it")
     }
 
-    // #114: Outlook's text color grid floats as a fixed-size window on the
-    // normal layer, under the pointer as it leaves the dropdown button.
-    // focusing it (AX main write, synthetic click) closed it
     func testHoverLeavesAnAppsPopupAlone() {
         windows = [
             win(12, CGRect(x: 40, y: 140, width: 230, height: 250)),
@@ -581,8 +559,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [], "the tile under the pop-up is not the target either")
     }
 
-    /// the refocus after a click would refocus the tile under an unmanaged
-    /// window, and so close the pop-up. it stops at the floater instead
     func testRefocusLeavesAPopupOverATileAlone() {
         windows = [
             win(12, CGRect(x: 900, y: 300, width: 230, height: 250)),
@@ -598,9 +574,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(last, 11)
     }
 
-    // Settings over a tile, with the Colors panel beside it. hover crossing
-    // them, and the refocus after a click in them, used to focus the tile
-    // underneath: its app came to the front and the panel hid
     func testHoverAndClicksStopAtOurOwnWindows() {
         windows = [
             win(71, pid: ownPID, layer: 4, CGRect(x: 1340, y: 300, width: 230, height: 400)),
@@ -624,13 +597,11 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [])
         XCTAssertEqual(last, 11)
 
-        // off them, hover works as before
         cursor = CGPoint(x: 1600, y: 900)
         tracker.handleMouseMove()
         XCTAssertEqual(focused, [13])
     }
 
-    // a stand-in is ours and takes clicks too, but it stands for its floater
     func testAStandInStillHandsItsFloaterFocus() {
         windows = [
             win(72, pid: ownPID, layer: 3, CGRect(x: 100, y: 100, width: 300, height: 300)),
@@ -659,9 +630,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(last, 11)
     }
 
-    /// the quiet window after a keyboard action gates the refocus that
-    /// follows a click, not the one a keyboard action itself asks for: a
-    /// send-to-scratchpad used to leave focus on the window it had parked
     func testTheQuietWindowAfterAKeyGatesOnlyTheRefocusAfterAClick() {
         windows = [
             win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
@@ -677,13 +645,11 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [13], "after a keyboard action it does not")
     }
 
-    /// the refocus goes where the window list says, like hover
     func testRefocusFollowsTheWindowListOverAStaleCachedRect() {
         windows = [
             win(11, CGRect(x: 0, y: 0, width: 800, height: 1000)),
             win(13, pid: otherPID, CGRect(x: 808, y: 0, width: 800, height: 1000)),
         ]
-        // the pointer is on 13. the cache still has 11 over that spot
         let tracker = makeTracker(cursor: CGPoint(x: 1200, y: 500))
         tracker.tiledPositions = {
             [11: CGRect(x: 808, y: 0, width: 800, height: 1000),
@@ -695,7 +661,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [13])
         XCTAssertEqual(tracker.cacheDisagreement?.stackID, 13)
 
-        // once the cache is right again the note clears
         tracker.tiledPositions = {
             [11: CGRect(x: 0, y: 0, width: 800, height: 1000),
              13: CGRect(x: 808, y: 0, width: 800, height: 1000)]
@@ -731,8 +696,6 @@ final class MouseTrackingPopupTests: XCTestCase {
         XCTAssertEqual(focused, [], "a click on the panel is not a click on the tile under it")
     }
 
-    /// a window the list has on top that is not a tile: a popover, or the
-    /// closing window still fading out. the cached rects still decide
     func testRefocusUsesTheCachedRectsUnderAWindowItDoesNotTile() {
         windows = [
             win(77, pid: otherPID, CGRect(x: 900, y: 300, width: 400, height: 400)),
@@ -767,8 +730,6 @@ final class MouseTrackingPopupTests: XCTestCase {
     }
 }
 
-/// A real desk: the built-in panel at 2x, the S34C65xT ultrawide and the
-/// BL450 portrait at 1x, left to right.
 private final class DeskScreen: SyntheticScreen {
     private let bounds: NSRect
     private let menuBar: CGFloat
@@ -811,7 +772,6 @@ final class FloatingFramePlacementTests: XCTestCase {
 
     func testAFrameThreeTimesTheUltrawideIsShrunkIntoItsUsableFrame() {
         let usable = ultrawideUsable
-        // the portrait's width scaled by 3440/1080, the shape seen live
         let huge = CGRect(x: usable.minX + 200, y: usable.minY + 40,
                           width: usable.width * 3.19, height: usable.height + 600)
 
@@ -848,7 +808,6 @@ final class FloatingFramePlacementTests: XCTestCase {
 
     func testWithNoScreenNamedTheDestinationHoldsMostOfTheFrame() {
         let portraitUsable = displayManager.cgRect(for: portrait)
-        // mostly on the portrait, a strip over the ultrawide's right edge
         let frame = CGRect(x: portraitUsable.minX - 100, y: portraitUsable.minY + 50,
                            width: 900, height: 700)
 
@@ -878,12 +837,7 @@ final class FloatingFramePlacementTests: XCTestCase {
     }
 }
 
-// the 2026-11-20 focus loop: focus bounced between two tiles on every click.
-// a drift re-apply filled the hover cache from the walk taken before its own
-// writes, and the refocus after a click read that cache while hover read the
-// window list.
 final class FocusLoopTests: XCTestCase {
-    /// frames by window id, as the apps hold them
     private final class Desktop {
         var positions: [CGWindowID: CGPoint] = [:]
         var sizes: [CGWindowID: CGSize] = [:]
@@ -908,8 +862,6 @@ final class FocusLoopTests: XCTestCase {
                 now: { 0 }, sleep: { _ in }, currentGeneration: generation)
         }
 
-        /// what `AccessibilityManager.getAllWindows` hands back: new objects,
-        /// each stamped with the frame on screen at that moment
         func walk(_ ids: [CGWindowID]) -> [HyprWindow] {
             ids.map { id in
                 let window = makeWindow(id: id)
@@ -930,7 +882,6 @@ final class FocusLoopTests: XCTestCase {
         displayManager: DisplayManager(),
         frameSizingIOFactory: { [desktop] _, generation in desktop.io(generation) })
 
-    /// the two lines `WindowManager.updatePositionCache` runs per window
     private func positionCache(from walk: [HyprWindow]) -> [CGWindowID: CGRect] {
         let treeObjects = engine.treeWindowObjects()
         var cached: [CGWindowID: CGRect] = [:]
@@ -941,7 +892,6 @@ final class FocusLoopTests: XCTestCase {
         return cached
     }
 
-    /// tiles 11 and 13, each in its slot
     private func tileTwoWindows() throws -> (slot11: CGRect, slot13: CGRect) {
         XCTAssertNil(engine.tileWindows(desktop.walk([11, 13]), onWorkspace: 1, screen: screen).failure)
         let slot11 = try XCTUnwrap(desktop.frame(11)), slot13 = try XCTUnwrap(desktop.frame(13))
@@ -949,8 +899,6 @@ final class FocusLoopTests: XCTestCase {
         return (slot11, slot13)
     }
 
-    /// `WindowManager.reapplyLayout`: walk, tile pass, cache from that walk.
-    /// something else swapped the tiles first, as the second OsXLand copy did
     func testTheCacheTakesThePassFramesNotTheWalkFromBeforeIt() throws {
         let slots = try tileTwoWindows()
         desktop.move(11, to: slots.slot13)
@@ -967,7 +915,6 @@ final class FocusLoopTests: XCTestCase {
 
     func testAWalkTakenAfterThePassKeepsItsOwnFrames() throws {
         let slots = try tileTwoWindows()
-        // the user dragged 11 since; no pass followed
         let moved = slots.slot11.offsetBy(dx: 40, dy: 60)
         desktop.move(11, to: moved)
 
@@ -998,8 +945,6 @@ final class FocusLoopTests: XCTestCase {
         XCTAssertEqual(walk.cachedFrame, fresh)
     }
 
-    /// the loop itself, with the cache stale for whatever reason: it has the
-    /// two tiles on each other's slots
     func testAStaleLayoutCacheDoesNotFlipFocusOnAClick() throws {
         let frame11 = CGRect(x: 8, y: 88, width: 788, height: 904)
         let frame13 = CGRect(x: 804, y: 88, width: 788, height: 904)
@@ -1025,9 +970,6 @@ final class FocusLoopTests: XCTestCase {
             focused.append("\(id) \(reason)")
         }
 
-        // the pointer rests on 11, which has focus. three clicks, each
-        // followed by its 200 ms refocus and then a mouse move. this gave
-        // 13 refocus-under-cursor, 11 ffm-topmost, three times over
         for _ in 0..<3 {
             tracker.refocusUnderCursor(afterMouseUp: true)
             tracker.handleMouseMove()

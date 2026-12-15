@@ -113,8 +113,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(probed.actualFrames, plain.actualFrames)
     }
 
-    // the probes are extra AX reads inside the write deadline. the Debug
-    // build keeps the file log on, so they must not ride along with it.
     func testProductionIOTracesFramesOnlyWhenAskedTo() {
         let key = LogConfig.frameWriteTraceKey
         let saved = UserDefaults.standard.object(forKey: key)
@@ -154,14 +152,9 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.verdict, .rejected(.writeFailed(9, .cannotComplete)))
     }
 
-    // PR #82, 2026-11-18: a parked Dia window revealed into the left half
-    // answered its size write with -25205 again after the 1pt nudge resend.
-    // AX then read 1491x1646, the nudge value, whatever the window did.
     private func refusedReveal(server: CGRect?) -> (FrameSizingAttempt.Result, Fake) {
         let fake = Fake()
         let id: CGWindowID = 7345
-        // the fake applies nothing it scripts an error for, so AX already
-        // reports the nudge value, as Dia's did
         fake.frames[id] = CGRect(x: 8, y: 38, width: 1491, height: 1646)
         fake.writeErrors = [.success, .attributeUnsupported, .attributeUnsupported]
         var config = FrameSizingConfiguration()
@@ -186,8 +179,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testARefusedSizeIsNotAcceptedOnTheAppsOwnReadback() {
-        // AX says 1491 wide, a point off the target. the window never
-        // shrank: the window server still has it full width
         let (result, _) = refusedReveal(server: CGRect(x: 8, y: 38, width: 2992, height: 1646))
         XCTAssertEqual(result.verdict, .rejected(.writeFailed(7345, .attributeUnsupported)),
                        "a write failure, not a geometry mismatch: nothing was learned about a minimum")
@@ -201,8 +192,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertTrue(result.progress.serverJudged.isEmpty)
     }
 
-    // both size writes on window 9 answered -25205 (size, position, size2),
-    // then the window server answers from `server`, which sees the fake's clock
     private func refusedGrow(deadline: TimeInterval? = nil,
                              lastSize: AXError = .attributeUnsupported,
                              server: @escaping (Fake) -> CGRect?) -> (FrameSizingAttempt.Result, Fake) {
@@ -226,7 +215,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     private static let landed9 = CGRect(x: 0, y: 0, width: 200, height: 200)
 
     func testAWindowServerThatCatchesUpInsideThePassIsAccepted() {
-        // the ordinary settle would have judged the old bounds at 240 ms
         for lag in [0.0, 0.24, 0.30] {
             let (result, fake) = refusedGrow { $0.time + 0.0001 >= lag ? Self.landed9 : Self.old9 }
             XCTAssertEqual(result.verdict, .accepted, "server lag \(lag)")
@@ -243,8 +231,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testASizeWhoseLastSetterSucceededIsJudgedAsGeometry() {
-        // size answered -25205, size2 got a success code: the last answer
-        // counts, so a size still short is a mismatch to learn from
         let (result, _) = refusedGrow(lastSize: .success) { _ in Self.old9 }
         XCTAssertEqual(result.verdict, .rejected(.geometryMismatch(9)))
         XCTAssertEqual(result.progress.serverJudged, [9])
@@ -267,7 +253,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testAWindowTheServerNoLongerDescribesIsUnavailableNotRefused() {
-        // it closed after the AX reads: missing evidence, not a refused frame
         let (result, _) = refusedGrow { _ in nil }
         XCTAssertEqual(result.verdict, .unknown(.windowUnavailable(9)))
     }
@@ -281,7 +266,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testARefusedPositionOnAStagedWindowStillSendsEverySetter() {
-        // position-first with a staging origin: position, size, position2, size2
         let fake = Fake()
         let id: CGWindowID = 31
         let target = CGRect(x: -1072, y: 853, width: 1064, height: 462)
@@ -301,7 +285,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.progress.refusedSetters, [id])
     }
 
-    // the 1pt nudge got a success code after a first -25205
     private func nudged(server: CGRect) -> FrameSizingAttempt.Result {
         let fake = Fake()
         fake.frames[9] = CGRect(x: 0, y: 0, width: 500, height: 400)
@@ -321,22 +304,17 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testANudgedWindowHeldAtItsMinimumIsStillAGeometryMismatch() {
-        // AX says 300 wide. the window server has it at its 500 minimum.
-        // that stays a mismatch the min-size memory can learn from
         let result = nudged(server: CGRect(x: 0, y: 0, width: 500, height: 400))
         XCTAssertEqual(result.verdict, .rejected(.geometryMismatch(9)))
         XCTAssertEqual(result.actualFrames[9]?.width, 500)
     }
 
     func testAnotherWindowsMinimumIsStillReportedBesideARefusedSetter() {
-        // 1 is held at a minimum and read through AX. 2 answered -25205 and
-        // stands on its target on the window server
         let fake = Fake()
         let left = CGRect(x: 0, y: 0, width: 300, height: 800)
         let right = CGRect(x: 308, y: 0, width: 400, height: 800)
         fake.frames[1] = CGRect(x: 0, y: 0, width: 500, height: 800)
         fake.frames[2] = right
-        // 1: size refused by its minimum (scripted, not applied), position, size2. 2: size answered -25205
         fake.writeErrors = [.success, .success, .success, .attributeUnsupported]
         var io = fake.io()
         io.serverFrame = { _ in right }
@@ -347,8 +325,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.progress.serverJudged, [2])
     }
 
-    // left (2) is judged by the window server, right (1) by AX. AX has both
-    // exactly on target, so only the server's frame can fail the pair
     private func mixedPair(serverLeft: CGRect) -> FrameSizingAttempt.Verdict {
         let fake = Fake()
         let left = CGRect(x: 0, y: 0, width: 400, height: 800)
@@ -364,7 +340,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testAServerFrameAndAnAXFrameAreCheckedTogether() {
-        // each within the 20 pt size allowance on its own
         XCTAssertEqual(mixedPair(serverLeft: CGRect(x: 0, y: 0, width: 400, height: 800)), .accepted)
         XCTAssertEqual(mixedPair(serverLeft: CGRect(x: 0, y: 0, width: 405, height: 800)), .accepted)
         XCTAssertEqual(mixedPair(serverLeft: CGRect(x: 0, y: 0, width: 407.5, height: 800)),
@@ -373,12 +348,7 @@ final class FrameSizingTransactionTests: XCTestCase {
                        .rejected(.overlap(2, 1)), "the server frame lies over its neighbour")
     }
 
-    // MARK: - round 5: probes from the review of 81f3059
-
     func testARollbackOfAMarkedWindowIsVerifiedByTheWindowServerToo() {
-        // the candidate's size was answered -25205 and the window stopped at
-        // 500. the rollback setters succeed and AX reports the original 600,
-        // but the window server still has 500: nothing was restored
         let fake = Fake()
         let original = CGRect(x: 0, y: 0, width: 600, height: 800)
         let stuck = CGRect(x: 0, y: 0, width: 500, height: 800)
@@ -400,8 +370,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertGreaterThan(serverReadsInRollback, 0)
     }
 
-    // left (2) is marked and shrinking on the window server from 412 to 400
-    // beside a neighbour at x=408. each sample passes the size allowance alone
     private func shrinkingBesideANeighbour(landsAt: TimeInterval?) -> (FrameSizingAttempt.Verdict, TimeInterval) {
         let fake = Fake()
         let left = CGRect(x: 0, y: 0, width: 400, height: 800)
@@ -433,7 +401,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testAMarkedWindowIsNeverReadThroughAX() {
-        // AX size answers -25205 too. the window server has it on target
         let fake = Fake()
         let target = CGRect(x: 0, y: 0, width: 300, height: 400)
         fake.frames[9] = target
@@ -450,8 +417,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testARefusedPositionThatLandedDoesNotHideAMinimum() {
-        // size, position, size2: the position was answered -25205 and landed.
-        // both sizes succeeded and the window server shows a real 500 floor
         let fake = Fake()
         fake.frames[9] = CGRect(x: 40, y: 40, width: 500, height: 400)
         fake.writeErrors = [.success, .attributeUnsupported, .success]
@@ -476,10 +441,7 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.verdict, .rejected(.writeFailed(9, .attributeUnsupported)))
     }
 
-    // MARK: - round 6: one reader per window, marks in an identity-keyed store
-
     func testACaptureReadsASuspectWindowFromTheWindowServerAndNeverThroughAX() {
-        // AX says 600 and its size read fails. the window server has 500
         let fake = Fake()
         fake.frames[9] = CGRect(x: 0, y: 0, width: 600, height: 400)
         fake.frames[10] = CGRect(x: 608, y: 0, width: 200, height: 400)
@@ -496,7 +458,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testTheMarkIsKeyedByIdentityAndSurvivesANewIOForTheSameWindow() {
-        // an admission retry walks the windows again and builds a new IO
         let suspects = FrameSuspects()
         let first = Fake()
         first.frames[9] = CGRect(x: 0, y: 0, width: 600, height: 400)
@@ -518,7 +479,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         let capture = FrameSizingAttempt(io: retry).captureFrames(windowIDs: [9], generation: 1)
         XCTAssertEqual(capture.actualFrames[9]?.width, 500, "the new IO reads the server at once")
 
-        // the same window id under another pid is another window
         retry.suspectKey = { .init(pid: 78, windowID: $0) }
         XCTAssertEqual(FrameSizingAttempt(io: retry).captureFrames(windowIDs: [9], generation: 1)
             .actualFrames[9]?.width, 600)
@@ -526,11 +486,7 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertFalse(suspects.contains(.init(pid: 77, windowID: 9)), "closed or replaced: a reused id starts clean")
     }
 
-    // MARK: - round 7: a mark lasts as long as the window
-
     func testAnAcceptedPassDoesNotHideTheMarkFromALaterRollback() {
-        // a cross-display drag: display one accepts 500 -> 300, display two
-        // fails, and the rollback of display one must still ask the server
         let fake = Fake()
         let key = FrameSuspects.Key(pid: 0, windowID: 9)
         fake.frames[9] = CGRect(x: 0, y: 0, width: 500, height: 400)
@@ -547,7 +503,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(first.verdict, .accepted)
         XCTAssertTrue(io.suspects.contains(key), "no pass retires a mark")
 
-        // the rollback setters succeed and AX says 500. the window stays at 300
         serverReads = 0
         let rollback = attempt.apply(targets: [.init(windowID: 9, frame: CGRect(x: 0, y: 0, width: 500, height: 400))],
                                      usableFrame: usable, gap: 8, generation: 1, phase: .restoration)
@@ -570,7 +525,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.verdict, .unknown(.deadlineExceeded), "the deadline verdict stands")
         XCTAssertTrue(io.suspects.contains(key), "and the answer was recorded before it")
 
-        // so the rollback is read from the window server: AX says 500, it has 300
         let rollback = FrameSizingAttempt(io: io).apply(
             targets: [.init(windowID: 9, frame: CGRect(x: 40, y: 40, width: 500, height: 400))],
             usableFrame: CGRect(x: 0, y: 0, width: 800, height: 800), gap: 8, generation: 1,
@@ -599,7 +553,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testAReturningSuspectIsConfirmedOnTheWindowServerNotOnTwoAXReads() {
-        // after a hide and a return AX says 600 twice. the window server has 500
         let fake = Fake()
         let target = CGRect(x: 0, y: 0, width: 600, height: 400)
         fake.frames[9] = target
@@ -614,12 +567,10 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testOneSuspectWindowDoesNotCostItsNeighboursTheInPlaceShortcut() {
-        // both already on target. the suspect one is confirmed on the window
-        // server, the other through AX, and nothing is written
         let fake = Fake()
         let left = CGRect(x: 0, y: 0, width: 400, height: 800)
         let right = CGRect(x: 408, y: 0, width: 400, height: 800)
-        fake.frames[2] = CGRect(x: 0, y: 0, width: 999, height: 800) // AX is wrong about 2
+        fake.frames[2] = CGRect(x: 0, y: 0, width: 999, height: 800)
         fake.frames[1] = right
         let io = fake.io().withServer { $0 == 2 ? left : nil }
         io.suspects.mark(.init(pid: 0, windowID: 2))
@@ -633,10 +584,9 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertFalse(fake.operations.contains { $0.hasPrefix("size:") || $0.hasPrefix("position:") },
                        "zero setters")
 
-        // and a suspect window that is off target on the server is not taken as in place
         let moved = fake.io().withServer { $0 == 2 ? CGRect(x: 0, y: 0, width: 500, height: 800) : nil }
         moved.suspects.mark(.init(pid: 0, windowID: 2))
-        fake.frames[2] = left // AX says it is fine
+        fake.frames[2] = left
         let stale = FrameSizingAttempt(io: moved).captureFrames(windowIDs: [2, 1], generation: 1)
         XCTAssertNil(FrameSizingAttempt(io: moved).alreadyApplied(
             targets: targets, originalFrames: stale.actualFrames,
@@ -658,13 +608,10 @@ final class FrameSizingTransactionTests: XCTestCase {
         let original = CGRect(x: 0, y: 0, width: 500, height: 800)
         let candidate = CGRect(x: 0, y: 0, width: 300, height: 800)
         fake.frames[14] = original
-        // candidate: both sizes answered -25205. rollback: the same.
-        // the window never moved: the window server has the original throughout
         fake.writeErrors = [.attributeUnsupported, .success, .attributeUnsupported,
                             .attributeUnsupported, .success, .attributeUnsupported]
         var io = fake.io()
         io.serverFrame = { _ in original }
-        // already a suspect, so its original is the window server's
         io.suspects.mark(.init(pid: 0, windowID: 14))
         let attempt = FrameSizingAttempt(io: io)
         let capture = attempt.captureFrames(windowIDs: [14], generation: 1)
@@ -676,7 +623,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testACannotCompleteIsNeverLeftToTheWindowServer() {
-        // a messaging timeout: the recovery retries it as a timeout
         let fake = Fake()
         fake.frames[9] = CGRect(x: 0, y: 0, width: 200, height: 200)
         fake.writeErrors = [.cannotComplete]
@@ -780,8 +726,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(outcome.outcome, .rejectedRestored(reason: .geometryMismatch(14), actualFrames: [14: original]))
     }
 
-    // MARK: - a layout that already stands
-
     private func inPlaceFixture() -> (Fake, CGRect, CGRect, CGRect) {
         let fake = Fake()
         let left = CGRect(x: 8, y: 8, width: 492, height: 784)
@@ -791,10 +735,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         return (fake, left, right, CGRect(x: 0, y: 0, width: 1008, height: 800))
     }
 
-    /// Most retiles are this: the other screen on a workspace switch, a
-    /// move's source twice, a poll re-applying a tree. Every one of them
-    /// sent three setters per window and waited a settle and a stable
-    /// readback of frames that never moved.
     func testALayoutAlreadyInPlaceIsAcceptedFromTheCaptureWithoutAWriteOrAWait() throws {
         let (fake, left, right, usable) = inPlaceFixture()
         let result = try XCTUnwrap(FrameSizingAttempt(io: fake.io()).alreadyApplied(
@@ -813,7 +753,6 @@ final class FrameSizingTransactionTests: XCTestCase {
 
     func testAnOriginalWithinTheVerdictsToleranceIsInPlaceToo() {
         let (fake, left, right, usable) = inPlaceFixture()
-        // a point off in position, as the verdict would accept after a write
         let sat = left.offsetBy(dx: 1, dy: 0)
         let result = FrameSizingAttempt(io: fake.io()).alreadyApplied(
             targets: [.init(windowID: 7, frame: left), .init(windowID: 8, frame: right)],
@@ -822,9 +761,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result?.actualFrames, [7: sat, 8: right])
     }
 
-    /// the cell of rounding the verdict allows after a write is not room
-    /// to stand in: a window two points short of its slot has not been
-    /// asked yet, and is written
     func testAnOriginalTwoPointsOffIsNotInPlace() {
         let (fake, left, right, usable) = inPlaceFixture()
         let narrow = CGRect(x: left.minX, y: left.minY, width: left.width - 2, height: left.height)
@@ -846,8 +782,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 
     func testInPlaceFramesThatFailTogetherAreNotTakenAsALayout() {
-        // both windows stand exactly on their targets, but the targets
-        // overlap: standing there proves nothing about the layout
         let (fake, left, _, usable) = inPlaceFixture()
         let overlapping = CGRect(x: 400, y: 8, width: 492, height: 784)
         XCTAssertNil(FrameSizingAttempt(io: fake.io()).alreadyApplied(
@@ -863,10 +797,6 @@ final class FrameSizingTransactionTests: XCTestCase {
             originalFrames: [7: left, 8: right], usableFrame: usable, gap: 8, generation: 1))
     }
 
-    /// The tiled drop is the transaction's one caller, and its originals are
-    /// the press-time capture: a drop that rebuilds the layout the drag
-    /// started from must still write the dragged window back, so the
-    /// transaction never takes the standing layout.
     func testTheTransactionAlwaysWritesEvenWhenTheOriginalsMatchTheTargets() {
         let (fake, left, right, usable) = inPlaceFixture()
         let report = FrameSizingTransaction(attempt: FrameSizingAttempt(io: fake.io())).apply(
@@ -1098,15 +1028,11 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(fake.time, 0.1)
     }
 
-    // a position-first write whose position never reads back on target used
-    // to poll out the whole deadline with no size written. the settle has a
-    // budget: past it the size goes out anyway and the readback judges
     func testPositionSettleIsBoundedAndSizesBeforeTheDeadline() {
         let fake = Fake()
         let id: CGWindowID = 40
         let target = CGRect(x: 8, y: 41, width: 1496, height: 841)
         fake.frames[id] = CGRect(x: 2600, y: -450, width: 3424, height: 1391)
-        // the window keeps reading back 30 points below where it was sent
         let landed = CGRect(x: 8, y: 71, width: 1496, height: 841)
         fake.reads[id] = Array(repeating: (.success, Optional(landed)), count: 60)
         var config = FrameSizingConfiguration()
@@ -1147,16 +1073,12 @@ final class FrameSizingTransactionTests: XCTestCase {
                 targets: [.init(windowID: 32, frame: a), .init(windowID: 33, frame: b)],
                 usableFrame: CGRect(x: 0, y: 0, width: 1000, height: 800), gap: 8, generation: 1).verdict
         }
-        // a rounded-up window that runs 14 pt into its neighbour is a real
-        // overlap, and the overlap check is the one that names it
         XCTAssertEqual(run(CGRect(x: 1, y: 0, width: 516, height: 800),
                            CGRect(x: 503, y: 0, width: 496, height: 800)),
                        .rejected(.overlap(32, 33)))
-        // eaten down to contact, without overlapping: the gap check
         XCTAssertEqual(run(CGRect(x: 0, y: 0, width: 503, height: 800),
                            CGRect(x: 503, y: 0, width: 497, height: 800)),
                        .rejected(.gapViolation(32, 33)))
-        // a single rounded-up point eats into the gap and is still allowed
         XCTAssertEqual(run(CGRect(x: 0, y: 0, width: 497, height: 800),
                            CGRect(x: 503, y: 0, width: 497, height: 800)), .accepted)
         XCTAssertEqual(run(CGRect(x: 1, y: 0, width: 496, height: 800),
@@ -1186,7 +1108,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     func testCellQuantizedOvershootIsAcceptedWithObservedFrame() {
         let fake = Fake()
         let id: CGWindowID = 66
-        // terminal rounds a full-workspace target up to whole character cells
         let target = CGRect(x: 8, y: 8, width: 3424, height: 1301)
         let quantized = CGRect(x: 8, y: 8, width: 3425, height: 1309)
         fake.frames[id] = target
@@ -1246,8 +1167,6 @@ final class FrameSizingTransactionTests: XCTestCase {
 
     func testEdgeOvershootMayFillThePaddingButNotEscapeTheScreen() {
         let attempt = FrameSizingAttempt(io: Fake().io())
-        // 8 pt of outer padding, so the slot stops 8 pt short of the screen
-        // edge and a window that rounds up runs into that padding
         let usable = CGRect(x: 0, y: 0, width: 1000, height: 700)
         let target = FrameSizingAttempt.Target(
             windowID: 70,
@@ -1258,16 +1177,12 @@ final class FrameSizingTransactionTests: XCTestCase {
                                    usableFrame: usable, gap: 8).verdict
         }
 
-        // rounding up into the padding, stopping flush with the screen edge
         XCTAssertEqual(verdict(CGRect(x: 8, y: 8, width: 984, height: 692)), .accepted)
-        // one point past it is comparison slack
         XCTAssertEqual(verdict(CGRect(x: 8, y: 8, width: 984, height: 693)), .accepted)
-        // 4 pt past it is a window off the screen, whatever its size match says
         XCTAssertEqual(verdict(CGRect(x: 8, y: 8, width: 984, height: 696)),
                        .rejected(.outsideUsableFrame(70)))
         XCTAssertEqual(verdict(CGRect(x: 8, y: 8, width: 984, height: 704)),
                        .rejected(.outsideUsableFrame(70)))
-        // the origin keeps the same one point it always had
         XCTAssertEqual(verdict(CGRect(x: 8, y: -2, width: 984, height: 684)),
                        .rejected(.outsideUsableFrame(70)))
     }
@@ -1303,13 +1218,11 @@ final class FrameSizingTransactionTests: XCTestCase {
                 64: CGRect(x: 504, y: 0, width: 490, height: 800)
             ], usableFrame: usable, gap: 8
         ).verdict, .accepted)
-        // a rounded-up point may eat into the gap
         XCTAssertEqual(attempt.validateFrames(
             targets: targets,
             actualFrames: [63: CGRect(x: 0, y: 0, width: 497, height: 800), 64: targets[1].frame],
             usableFrame: usable, gap: 8
         ).verdict, .accepted)
-        // erosion all the way through the gap is a real overlap
         XCTAssertEqual(attempt.validateFrames(
             targets: targets,
             actualFrames: [63: CGRect(x: 1, y: 0, width: 516, height: 800),
@@ -1326,7 +1239,6 @@ final class FrameSizingTransactionTests: XCTestCase {
                            64: CGRect(x: 514, y: 0, width: 485, height: 800)],
             usableFrame: usable, gap: 30
         ).verdict, .rejected(.gapViolation(63, 64)))
-        // the origin is allowed one point of drift, no more
         XCTAssertEqual(attempt.validateFrames(
             targets: [targets[0]],
             actualFrames: [63: CGRect(x: -2, y: 0, width: 490, height: 800)],
@@ -1336,8 +1248,6 @@ final class FrameSizingTransactionTests: XCTestCase {
 
     func testBoundedOvershootEatsTheGapButNeverTheNeighbour() {
         let attempt = FrameSizingAttempt(io: Fake().io())
-        // stacked windows, 8 pt gap; the top one rounds taller and eats the
-        // gap down to one point, which is as far as it gets
         let stacked = [
             FrameSizingAttempt.Target(windowID: 68, frame: CGRect(x: 0, y: 0, width: 500, height: 300)),
             FrameSizingAttempt.Target(windowID: 69, frame: CGRect(x: 0, y: 308, width: 500, height: 300))
@@ -1348,15 +1258,12 @@ final class FrameSizingTransactionTests: XCTestCase {
             usableFrame: CGRect(x: 0, y: 0, width: 600, height: 700), gap: 8
         ).verdict, .accepted)
 
-        // 15 pt taller puts it 7 pt into its neighbour along y and the full
-        // width along x, which is a window on top of another window
         XCTAssertEqual(attempt.validateFrames(
             targets: stacked,
             actualFrames: [68: CGRect(x: 0, y: 0, width: 500, height: 315), 69: stacked[1].frame],
             usableFrame: CGRect(x: 0, y: 0, width: 600, height: 700), gap: 8
         ).verdict, .rejected(.overlap(68, 69)))
 
-        // two windows genuinely on top of each other, sharing 200x200
         let piled = [
             FrameSizingAttempt.Target(windowID: 68, frame: CGRect(x: 0, y: 0, width: 600, height: 600)),
             FrameSizingAttempt.Target(windowID: 69, frame: CGRect(x: 400, y: 400, width: 600, height: 600))
@@ -1371,10 +1278,6 @@ final class FrameSizingTransactionTests: XCTestCase {
     func testAggregateOverlapRejectsBeyondTheSlackOnBothAxes() {
         let attempt = FrameSizingAttempt(io: Fake().io())
         let usable = CGRect(x: 0, y: 0, width: 300, height: 200)
-        // no gap, so the gap rule asks for nothing and the overlap rule is
-        // the only pairwise judge. every actual size here matches its target
-        // inside the per-window allowance, so nothing but aggregate safety
-        // can reject these
         func verdict(firstWidth: CGFloat, secondY: CGFloat = 0) -> FrameSizingAttempt.Verdict {
             let targets = [
                 FrameSizingAttempt.Target(windowID: 74, frame: CGRect(x: 0, y: 0, width: 100, height: 100)),
@@ -1389,13 +1292,10 @@ final class FrameSizingTransactionTests: XCTestCase {
         }
 
         XCTAssertEqual(verdict(firstWidth: 100), .accepted)
-        // half a point of rounding is comparison slack, not an overlap
         XCTAssertEqual(verdict(firstWidth: 100.5), .accepted)
         XCTAssertEqual(verdict(firstWidth: 101), .accepted)
         XCTAssertEqual(verdict(firstWidth: 102), .rejected(.overlap(74, 75)))
         XCTAssertEqual(verdict(firstWidth: 112), .rejected(.overlap(74, 75)))
-        // 12 pt along x, but the y overlap is within the slack, and a
-        // rejection needs both axes past it
         XCTAssertEqual(verdict(firstWidth: 112, secondY: 99), .accepted)
     }
 
@@ -1415,28 +1315,19 @@ final class FrameSizingTransactionTests: XCTestCase {
                                           usableFrame: usable, gap: gap).verdict
         }
 
-        // the shipping gap: erosion down to one point of separation is fine,
-        // contact is not, and overlap is an overlap
         XCTAssertEqual(verdict(gap: 8, firstWidth: 107), .accepted)
         XCTAssertEqual(verdict(gap: 8, firstWidth: 108), .rejected(.gapViolation(76, 77)))
         XCTAssertEqual(verdict(gap: 8, firstWidth: 110), .rejected(.overlap(76, 77)))
-        // a 2 pt gap has one point to give
         XCTAssertEqual(verdict(gap: 2, firstWidth: 101), .accepted)
         XCTAssertEqual(verdict(gap: 2, firstWidth: 102), .rejected(.gapViolation(76, 77)))
-        // a gap wider than the cell allowance keeps the rest of itself
         XCTAssertEqual(verdict(gap: 30, firstWidth: 119, secondX: 129), .accepted)
         XCTAssertEqual(verdict(gap: 30, firstWidth: 120, secondX: 129),
                        .rejected(.gapViolation(76, 77)))
-        // a zero gap asks for no separation at all
         XCTAssertEqual(verdict(gap: 0, firstWidth: 100), .accepted)
         XCTAssertEqual(verdict(gap: 0, firstWidth: 100.5), .accepted)
         XCTAssertEqual(verdict(gap: 0, firstWidth: 102), .rejected(.overlap(76, 77)))
     }
 
-    // issue #19, claim 1: a keyboard resize on the DELL (gap 8, padding 8)
-    // was refused as gapViolation(115, 74) when each window was within a
-    // point of its own target. a pair the per-window check accepts at that
-    // precision must not fail the gap check.
     func testAPointOffPerWindowNeverFailsTheGapCheckAtTheShippingGap() {
         let attempt = FrameSizingAttempt(io: Fake().io())
         let usable = CGRect(x: 0, y: 30, width: 3440, height: 1410)
@@ -1453,13 +1344,11 @@ final class FrameSizingTransactionTests: XCTestCase {
                 usableFrame: usable, gap: 8).verdict
         }
 
-        // the two frames quoted in the issue
         let (left, right) = splits[0]
         XCTAssertEqual(verdict(left, right, CGRect(x: 8, y: 38, width: 2051, height: 1394), right), .accepted)
         XCTAssertEqual(verdict(left, right, CGRect(x: 8, y: 38, width: 2051, height: 1394),
                                CGRect(x: 2065, y: 38, width: 1366, height: 1394)), .accepted)
 
-        // every combination of a point off in x and width on both windows
         let offsets: [CGFloat] = [-1, 0, 1]
         for (left, right) in splits {
             for lx in offsets { for lw in offsets { for rx in offsets { for rw in offsets {
@@ -1473,8 +1362,6 @@ final class FrameSizingTransactionTests: XCTestCase {
 
     func testHalfPointTargetsPassAggregateSafetyOnIntegerReadback() {
         let attempt = FrameSizingAttempt(io: Fake().io())
-        // a dwindle split lands on the half point and both windows answer on
-        // the integer, which must not read as gap erosion or escape
         let targets = [
             FrameSizingAttempt.Target(windowID: 78, frame: CGRect(x: 8, y: 41, width: 744, height: 416.5)),
             FrameSizingAttempt.Target(windowID: 79, frame: CGRect(x: 8, y: 465.5, width: 744, height: 416.5))
@@ -1495,8 +1382,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         let attempt = FrameSizingAttempt(io: Fake().io(), configuration: strict)
         let usable = CGRect(x: 0, y: 0, width: 1000, height: 700)
 
-        // originals that sat on top of each other go back on top of each
-        // other, and that is still correspondence rather than a verdict
         let stacked = CGRect(x: 40, y: 40, width: 400, height: 300)
         let result = attempt.validateFrames(
             targets: [.init(windowID: 80, frame: stacked), .init(windowID: 81, frame: stacked)],
@@ -1505,17 +1390,12 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertEqual(result.verdict, .accepted)
         XCTAssertEqual(result.overlaps, [FrameSizingOverlap(first: 80, second: 81)])
 
-        // containment is not correspondence: an original 2 pt off the screen
-        // is still off the screen
         let escaping = CGRect(x: 8, y: 8, width: 984, height: 694)
         XCTAssertEqual(attempt.validateFrames(
             targets: [.init(windowID: 82, frame: escaping)],
             actualFrames: [82: escaping], usableFrame: usable, gap: 8
         ).verdict, .rejected(.outsideUsableFrame(82)))
 
-        // and the strictness is the rollback's own, not the caller's: a
-        // candidate slack of 12 would swallow those 2 pt, and both rollback
-        // paths build their configuration from sizeTolerance instead
         var loose = FrameSizingConfiguration()
         loose.aggregateSafetySlack = 12
         let fake = Fake()
@@ -1559,7 +1439,6 @@ final class FrameSizingTransactionTests: XCTestCase {
             ).outcome
         }
 
-        // both directions the candidate pass would have accepted
         for restored in [CGRect(x: 20, y: 20, width: 806, height: 700),
                          CGRect(x: 20, y: 20, width: 814, height: 700)] {
             XCTAssertEqual(restore(reading: restored), .degraded(
@@ -1777,8 +1656,6 @@ final class FrameSizingTransactionTests: XCTestCase {
 
     func testDiagonalWindowsCannotErodeBothAxisGaps() {
         let fake = Fake()
-        // a 30 pt gap less the 20 pt cell allowance leaves a 10 pt floor on
-        // each axis, and both axes fall under it
         let targetA = CGRect(x: 0, y: 0, width: 485, height: 385)
         let targetB = CGRect(x: 515, y: 415, width: 485, height: 385)
         let actualA = CGRect(x: 0, y: 0, width: 505, height: 405)
@@ -1931,8 +1808,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         let second: CGWindowID = 59
         let originalA = CGRect(x: 0, y: 0, width: 496, height: 400)
         let originalB = CGRect(x: 504, y: 0, width: 496, height: 400)
-        // targets well off the originals, or the layout stands and nothing
-        // is written at all
         let targetA = CGRect(x: 0, y: 0, width: 400, height: 400)
         let targetB = CGRect(x: 504, y: 0, width: 400, height: 400)
         fake.frames = [first: originalA, second: originalB]
@@ -1981,13 +1856,9 @@ final class FrameSizingTransactionTests: XCTestCase {
                                           actualFrames: [id: unsettled.last!]))
     }
 
-    // MARK: - phase, progress and the half-point floor
-
     func testHalfPointTargetIsAcceptedBeforeTheMismatchFloor() {
         let fake = Fake()
         let id: CGWindowID = 60
-        // a dwindle split lands on the half point; the app answers on the
-        // integer, which the tolerant matcher takes
         let target = CGRect(x: 8, y: 41, width: 744, height: 416.5)
         let integer = CGRect(x: 8, y: 41, width: 744, height: 416)
         fake.frames[id] = integer
@@ -2168,8 +2039,6 @@ final class FrameSizingTransactionTests: XCTestCase {
         XCTAssertTrue(result.progress.readbackStable)
     }
 
-    // the one predicate behind every publication decision — the tiling trees
-    // and the drag commit both ask it, so they cannot drift apart
     func testCandidateVerifiedNeedsEveryTargetWrittenAndACompleteStableReadback() {
         var report = FrameSizingProgressReport()
         XCTAssertTrue(report.candidateVerified,
@@ -2192,13 +2061,7 @@ final class FrameSizingTransactionTests: XCTestCase {
     }
 }
 
-/// Dia reports the size it was last asked for, not the size its window has,
-/// and refuses a write equal to that with -25205 without resizing. Seen live
-/// 2026-10-30: AX 1496x839 while the window server had 688x446.
 final class RefusedSizeResendTests: XCTestCase {
-
-    /// A window whose AX size is the last size requested. A write equal to it
-    /// is refused; any other lands.
     private final class StaleSizeWindow {
         var reported: CGSize
         var real: CGSize

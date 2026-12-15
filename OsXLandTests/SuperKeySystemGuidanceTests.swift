@@ -36,14 +36,11 @@ final class SuperKeySystemGuidanceTests: XCTestCase {
         XCTAssertEqual(needsNothing.count + expected.count, SuperKey.allCases.count)
     }
 
-    // backslash and F13–F20 are not in the Modifier Keys pane
     func testOfferedKeysNeedingGuidanceAreCapsLockOptionAndCommand() {
         let needing = SuperKey.pickerChoices.filter { SuperKeySystemGuidance.forKey($0) != nil }
         XCTAssertEqual(needing, [.capsLock, .leftOption, .rightOption, .leftCommand, .rightCommand])
     }
 
-    // the pane remaps Option and Command for both sides at once, so the
-    // wording names the modifier, not the side
     func testLeftAndRightKeysShareTheSameWording() {
         XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftOption), SuperKeySystemGuidance.forKey(.rightOption))
         XCTAssertEqual(SuperKeySystemGuidance.forKey(.leftCommand), SuperKeySystemGuidance.forKey(.rightCommand))

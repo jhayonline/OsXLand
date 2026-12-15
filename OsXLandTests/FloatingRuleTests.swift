@@ -1,17 +1,10 @@
 import XCTest
 @testable import OsXLand
 
-// float and tile rules: the wire format and its tolerance, the precedence,
-// the one-click capture, the Settings rows, the admission and late-title
-// paths in discovery, Toggle Floating, the live re-apply, and the actions.
-
 final class FloatingRuleTests: XCTestCase {
-
     private let zoom = "us.zoom.xos"
     private let faceTime = "com.apple.FaceTime"
     private let teams = "com.microsoft.teams2"
-
-    // MARK: - wire format
 
     private func decodeRules(_ json: String) throws -> SavedConfig {
         let config = #"{"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true,"#
@@ -34,7 +27,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(saved.excludedBundleIDs, [faceTime])
     }
 
-    // one bad rule costs itself, never the other rules or settings
     func testAMalformedRuleIsDroppedAlone() throws {
         let saved = try decodeRules(#""floatingRules":["#
             + #"{"bundleID":"a","action":"hide"},"#
@@ -48,8 +40,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(saved.floatingRules, [FloatingRule(bundleID: "ok", action: .float, match: .titleContains("Meeting"))])
     }
 
-    // the stay-on-top match an unreleased build wrote is an unknown key now:
-    // the rule drops, it is not read as a whole-app rule or as its title part
     func testARaisedMatchDropsTheRule() throws {
         let saved = try decodeRules(#""floatingRules":["#
             + #"{"bundleID":"com.apple.FaceTime","action":"float","match":{"raised":true}},"#
@@ -60,8 +50,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(saved.gapSize, 8)
     }
 
-    // review: "match": null read as a whole-app rule, so a Nix match = null
-    // widened a window rule to the app
     func testANullMatchDropsTheRuleInsteadOfCoveringTheApp() throws {
         let saved = try decodeRules(#""floatingRules":["#
             + #"{"bundleID":"com.microsoft.teams2","action":"float","match":null},"#
@@ -93,8 +81,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertFalse(text.contains(#""match":null"#), "an app rule writes no match: \(text)")
     }
 
-    // MARK: - config files: upgrade safety
-
     private func makeStore() -> (ConfigStore, URL) {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("FloatingRuleTests-\(UUID().uuidString)", isDirectory: true)
@@ -106,7 +92,6 @@ final class FloatingRuleTests: XCTestCase {
         return (store, dir)
     }
 
-    /// a config with no rules saves without the key, and Never tile as it was
     func testNoRulesWritesNoKey() throws {
         let (store, dir) = makeStore()
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -126,7 +111,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(reloaded.floatingRules.count, 1)
     }
 
-    /// loading, as opening Settings does, writes nothing
     func testLoadingAConfigWritesNothing() throws {
         let (store, dir) = makeStore()
         let url = dir.appendingPathComponent("config.json")
@@ -143,8 +127,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(before, after)
     }
 
-    // MARK: - precedence
-
     private func book(_ rules: [FloatingRule], excluded: Set<String> = []) -> FloatingRuleBook {
         FloatingRuleBook(rules: rules, excludedBundleIDs: excluded)
     }
@@ -156,7 +138,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(b.verdict(bundleID: faceTime, title: { "Call" }), .float(nil))
     }
 
-    // a hand edit with both: Never tile wins, as before tile rules existed
     func testNeverTileBeatsAnAppTileRule() {
         let b = book([FloatingRule(bundleID: faceTime, action: .tile)], excluded: [faceTime])
         XCTAssertEqual(b.verdict(bundleID: faceTime, title: { nil }), .float(nil))
@@ -187,7 +168,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertNil(b.verdict(bundleID: zoom, title: { nil }))
     }
 
-    // the live reads happen once at most, and only when a rule needs them
     func testTheReadsAreLazyAndOnce() {
         var titleReads = 0
         let b = book([FloatingRule(bundleID: zoom, action: .float, match: .titleIs("a")),
@@ -207,8 +187,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertFalse(b.hasTitleRules(bundleID: nil))
     }
 
-    // MARK: - admission policy
-
     func testThePolicyTable() {
         let rule = FloatingRule(bundleID: zoom, action: .float, match: .titleIs("Zoom Meeting"))
         let tile = FloatingRule(bundleID: zoom, action: .tile, match: .titleIs("Zoom Meeting"))
@@ -223,8 +201,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(FloatingAdmissionPolicy.reason(rule: nil, isSizeSettable: false), .fixedSize)
         XCTAssertNil(FloatingAdmissionPolicy.reason(rule: nil, isSizeSettable: true))
     }
-
-    // MARK: - capture and edits
 
     func testOneClickCapture() {
         XCTAssertEqual(FloatingRule.capture(bundleID: zoom, title: "Zoom Meeting", action: .tile),
@@ -259,8 +235,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertTrue(config.floatingRules.isEmpty)
     }
 
-    // review: Settings' "Always float an app" inserted into Never tile
-    // directly, so an app tile rule stayed beside it: two "All windows" rows
     func testAlwaysFloatingAnAppFromSettingsReplacesItsTileRule() {
         let (store, _) = makeStore()
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -296,8 +270,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(config.floatingRules, [trimmed, b])
     }
 
-    // MARK: - Settings rows
-
     func testRowsGroupByAppWithTheAppRuleFirst() {
         let window = FloatingRule(bundleID: faceTime, action: .tile, match: .titleIs("FaceTime"))
         let appTile = FloatingRule(bundleID: teams, action: .tile)
@@ -328,8 +300,6 @@ final class FloatingRuleTests: XCTestCase {
         XCTAssertEqual(config.floatingRules, [FloatingRule(bundleID: faceTime, action: .tile)])
     }
 
-    // MARK: - rule change step
-
     func testTheRuleChangeTable() {
         let float = FloatingRule(bundleID: zoom, action: .float, match: .titleIs("Zoom Meeting"))
         let tile = FloatingRule(bundleID: zoom, action: .tile, match: .titleIs("Zoom Meeting"))
@@ -349,10 +319,7 @@ final class FloatingRuleTests: XCTestCase {
     }
 }
 
-// MARK: - discovery
-
 final class FloatingRuleDiscoveryTests: XCTestCase {
-
     private let teams = "com.microsoft.teams2"
     private let faceTime = "com.apple.FaceTime"
 
@@ -385,7 +352,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(1))
     }
 
-    // FaceTime in Never tile, its main window tiled by a window rule
     func testATileRuleTakesOneWindowOutOfNeverTile() {
         let (svc, cache, _) = makeService(titles: { $0 == 1 ? "FaceTime" : "Call" }, bundleID: faceTime)
         let rule = FloatingRule(bundleID: faceTime, action: .tile, match: .titleIs("FaceTime"))
@@ -411,8 +377,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         _ = poll(excludedSvc, [makeWindow(id: 1, pid: 100)], excluded: [faceTime], rules: [])
         XCTAssertTrue(excludedCache.floatingWindowIDs.contains(1))
     }
-
-    // MARK: late titles
 
     private func lateTitleFixture(rule: FloatingRule, startTitle: String?,
                                   excluded: Set<String> = [])
@@ -444,8 +408,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         XCTAssertNil(svc.secondsUntilARetryIsDue, "the re-check ends once a rule matched")
     }
 
-    // a window sent to the scratchpad before its title arrived keeps the
-    // scratchpad's choice
     func testALateTitleLeavesAScratchpadMemberAlone() {
         lateTitleLeavesItAlone(movedTo: ScratchpadID.main.workspace)
     }
@@ -485,15 +447,12 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
     func testTheUserWinsOverALateTitle() {
         let rule = FloatingRule(bundleID: teams, action: .float, match: .titleContains("Meeting"))
         let (svc, cache, w, setTitle, next) = lateTitleFixture(rule: rule, startTitle: "")
-        cache.setFloating(true, window: w) // the user floated it by hand
+        cache.setFloating(true, window: w)
         setTitle("Meeting with Sam")
         XCTAssertTrue(next().ruleFloated.isEmpty)
         XCTAssertNil(svc.secondsUntilARetryIsDue)
     }
 
-    // review: the fixed-size re-check tiled a window that turned resizable,
-    // and the title re-check took that for the user and dropped it, so a
-    // title that arrived later never applied
     func testAFixedSizeUnfloatDoesNotEndTheTitleRecheck() {
         var title: String? = ""
         var settable: Bool? = false
@@ -518,8 +477,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(5))
     }
 
-    // the other order: a title rule floated it first; the fixed-size
-    // re-check that finds it resizable must not tile it
     func testAFloatRuleKeepsAWindowTheFixedSizeRecheckFindsResizable() {
         var settable: Bool? = false
         let (svc, cache, workspaces) = makeService(titles: { _ in "Meeting" }, settable: { _ in settable },
@@ -527,7 +484,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         var clock = Date(timeIntervalSinceReferenceDate: 1000)
         svc.now = { clock }
         let w = makeWindow(id: 5, pid: 100)
-        // the rule arrives after the window: it floated for its size
         _ = poll(svc, [w], rules: [])
         workspaces.assignWindow(5, toWorkspace: 1)
         let rule = FloatingRule(bundleID: teams, action: .float, match: .titleContains("Meeting"))
@@ -537,8 +493,6 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(5))
     }
 
-    // review: a held window kept an overdue entry, so every cycle of the
-    // hold asked for a poll half a second later
     func testAHeldWindowReschedulesItsTitleRecheck() {
         let rule = FloatingRule(bundleID: teams, action: .float, match: .titleContains("Meeting"))
         var title: String? = ""
@@ -556,13 +510,10 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
         clock += 1
         _ = svc.computeChanges(snapshot: [], runningPIDs: [100], excludedBundleIDs: [],
                                floatingRules: [rule], focusedWindowID: 0, unreadableWindowIDs: [5])
-        // an overdue entry reads as overdueRetry every cycle of the hold; the
-        // hold's own readiness look may still come sooner than the new turn
         XCTAssertNotEqual(svc.secondsUntilARetryIsDue, WindowDiscoveryService.overdueRetry,
                           "held: same turn, rescheduled, not overdue")
     }
 
-    // review nit: a tick before the window had a workspace dropped it
     func testATitleRecheckWaitsForAWorkspace() {
         let rule = FloatingRule(bundleID: teams, action: .float, match: .titleContains("Meeting"))
         var title: String? = ""
@@ -596,12 +547,7 @@ final class FloatingRuleDiscoveryTests: XCTestCase {
     }
 }
 
-// MARK: - windows that hide on close and come back with the same id
-
-/// Mail and Teams keep a closed window's id and show it again on reopen.
-/// Discovery sees it return, not arrive, so admission never asked the rules.
 final class ReopenedWindowRuleTests: XCTestCase {
-
     private let mail = "com.apple.mail"
 
     private struct Reopen {
@@ -609,13 +555,9 @@ final class ReopenedWindowRuleTests: XCTestCase {
         let cache: WindowStateCache
         let window: HyprWindow
         let setTitle: (String?) -> Void
-        /// the poll after the next due re-check
         let next: () -> WindowChanges
     }
 
-    /// window 5 open under `before`, hidden with the AX stub answering
-    /// `state` (`.absent` is a verified close), then back under `after`.
-    /// `handChoice` is the user's SUPER+T from before the hide
     private func hideAndReturn(_ state: AccessibilityManager.HiddenWindowState?,
                                before: [FloatingRule], after: [FloatingRule],
                                floating: Bool = false, handChoice: Bool = false,
@@ -644,17 +586,13 @@ final class ReopenedWindowRuleTests: XCTestCase {
         _ = poll([w], before)
         workspaces.assignWindow(5, toWorkspace: workspace)
         if floating { cache.setFloating(true, window: w) }
-        // the window server has it on a Space its display does not show
         service.windowSpaces = { ids in SpaceAnswers(offSpace: offSpace.map { [5: $0] } ?? [:], answered: ids) }
         _ = poll([], before)
-        // a window its app still lists is held first; past the span it is hidden
         clock += WindowDiscoveryService.listedHoldSpan + 1
         _ = poll([], after)
-        // behind a full-screen Space it is held, not hidden
         XCTAssertEqual(cache.hiddenWindowIDs.contains(5), offSpace != .behindFullScreen)
         service.windowSpaces = { ids in SpaceAnswers(answered: ids) }
         let changes = poll([w], after)
-        // the dispatcher forgets the choice of a reopen in the same pass
         if changes.reopenedAfterClose.contains(5) { choice = false }
         let next = { () -> WindowChanges in
             clock += service.secondsUntilARetryIsDue ?? 100
@@ -679,7 +617,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertTrue(r.cache.floatingWindowIDs.contains(5))
     }
 
-    // the hand float belonged to the window's last life
     func testAReopenedWindowFloatedByHandAgainstATileRuleComesBackTiled() {
         let rule = FloatingRule(bundleID: mail, action: .tile)
         let (changes, r) = hideAndReturn(.absent, before: [rule], after: [rule],
@@ -718,8 +655,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(5))
     }
 
-    // admission asks again when a fixed-size window turns resizable; a
-    // reopen under a tile rule gets the same re-check
     func testAReopenedFloaterUnderATileRuleTilesOnceItCanResize() {
         let rule = FloatingRule(bundleID: mail, action: .tile)
         let access = StubAccessibility()
@@ -741,7 +676,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         }
         _ = poll([w])
         workspaces.assignWindow(5, toWorkspace: 1)
-        // its own fixed-size re-checks run out while it is open
         for _ in 0..<4 { clock += 5; _ = poll([w]) }
         XCTAssertTrue(cache.floatingWindowIDs.contains(5))
         _ = poll([])
@@ -757,8 +691,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertFalse(cache.floatingWindowIDs.contains(5))
     }
 
-    // a minimize, Cmd-H or another Space is the same window: it keeps its
-    // state and the user's choice, whatever the rules say now
     func testAWindowBackFromAHideKeepsItsState() {
         let tile = FloatingRule(bundleID: mail, action: .tile)
         let float = FloatingRule(bundleID: mail, action: .float)
@@ -776,9 +708,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         }
     }
 
-    // AX does not list a window on a Space its display does not show. a
-    // native full-screen app in front, or another desktop Space, is not a
-    // close: the window keeps its state, its hand choice and its rules
     func testAFullScreenOrSpaceExcursionIsNotAReopen() {
         let tile = FloatingRule(bundleID: mail, action: .tile)
         let float = FloatingRule(bundleID: mail, action: .float)
@@ -800,7 +729,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         }
     }
 
-    // no rule: a reopen keeps what it had, as before
     func testAReopenWithNoRuleKeepsItsState() {
         let (floated, r1) = hideAndReturn(.absent, before: [], after: [], floating: true, handChoice: true)
         XCTAssertTrue(floated.unfloated.isEmpty)
@@ -811,7 +739,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertFalse(r2.cache.floatingWindowIDs.contains(5))
     }
 
-    // the scratchpad keeps its own members' state
     func testAReopenOnTheScratchpadIsLeftToIt() {
         let rule = FloatingRule(bundleID: mail, action: .float)
         let (changes, r) = hideAndReturn(.absent, before: [], after: [rule],
@@ -828,7 +755,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertFalse(r.cache.floatingWindowIDs.contains(5))
     }
 
-    // Teams names a reopened chat a moment after it shows it
     func testAReopenGetsTheLateTitleRecheck() throws {
         let rule = FloatingRule(bundleID: mail, action: .float, match: .titleContains("Meeting"))
         let (changes, r) = hideAndReturn(.absent, before: [], after: [rule], title: "")
@@ -839,7 +765,6 @@ final class ReopenedWindowRuleTests: XCTestCase {
         XCTAssertTrue(r.cache.floatingWindowIDs.contains(5))
     }
 
-    // a SUPER+T after the window came back is the newest word
     func testASuperTAfterTheReopenBeatsTheLateTitle() {
         let rule = FloatingRule(bundleID: mail, action: .float, match: .titleContains("Meeting"))
         let (_, r) = hideAndReturn(.absent, before: [], after: [rule], title: "")
@@ -850,10 +775,7 @@ final class ReopenedWindowRuleTests: XCTestCase {
     }
 }
 
-// MARK: - Toggle Floating, live re-apply, actions
-
 final class FloatingRuleControllerTests: XCTestCase {
-
     private let faceTime = "com.apple.FaceTime"
     private let zoom = "us.zoom.xos"
 
@@ -880,9 +802,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         var shakes: [String] = []
         let border = FocusBorder()
 
-        /// `refusing`: every window keeps a 300x200 size, like an app that
-        /// won't take its tile
-        /// frame writes that reached the engine's IO, size and position
         private(set) var frameWrites = 0
 
         init(refusing: Bool = false) {
@@ -892,7 +811,6 @@ final class FloatingRuleControllerTests: XCTestCase {
             workspaces.initializeMonitors()
             let factory = refusing ? Self.refusingFactory() : acceptingFrameSizingIOFactory()
             var countWrite: () -> Void = {}
-            // both factories set only these fields; the rest keep defaults
             engine = TilingEngine(displayManager: display, frameSizingIOFactory: { windows, generation in
                 let io = factory(windows, generation)
                 return FrameSizingIO(
@@ -940,8 +858,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         }
     }
 
-    // The rule: SUPER+T is never refused for a rule. it tiles a window a
-    // float rule covers, and from then on no rule moves that window
     func testSuperTTilesAWindowAFloatRuleCoversAndRulesLeaveItAlone() {
         let h = Harness()
         h.rules = [FloatingRule(bundleID: zoom, action: .float, match: .titleIs("Zoom Meeting"))]
@@ -953,13 +869,11 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(h.controller.manualChoice(for: 1), false)
         XCTAssertNil(h.controller.floatRule(for: w))
 
-        // a later rule edit doesn't take it back
         h.rules.append(FloatingRule(bundleID: zoom, action: .float))
         XCTAssertEqual(h.controller.rulesChanged(windows: [w])?.floated, [])
         XCTAssertFalse(h.cache.floatingWindowIDs.contains(1))
     }
 
-    // floating it by hand is remembered too; a tile rule leaves it floating
     func testFloatingByHandBeatsATileRule() {
         let h = Harness()
         let w = h.window(1, bundleID: zoom, title: "Zoom", floating: false)
@@ -972,8 +886,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertTrue(h.cache.floatingWindowIDs.contains(1))
     }
 
-    // the attempt blocks the main thread while the window tries its slots,
-    // so its floater marks go before the pass, not after it
     func testSuperTOnAFloaterClearsItsMarksBeforeTheTileAttempt() {
         let h = Harness(refusing: true)
         var steps: [String] = []
@@ -990,9 +902,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(steps, ["retile"], "a tile going floating has no floater marks yet")
     }
 
-    // the rollback leaves a floater whose frame hangs off the screen where the
-    // last slot put it, and each later slot try reads that as its original.
-    // a refusal puts it back on the window-list frame it had before SUPER+T
     func testARefusedSuperTPutsTheFloaterBackWhereItWas() {
         let h = Harness(refusing: true)
         let before = CGRect(x: 349, y: 412, width: 1371, height: 728)
@@ -1030,8 +939,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(writes, 0)
     }
 
-    // the iOS Simulator's device window: its size can't be set, so no slot
-    // can take it. trying moved it to the slot's corner and churned the tiles
     func testANotResizableSizeIsRefusedAsATile() {
         XCTAssertEqual(FloatingAdmissionPolicy.tileRefusal(isQuickLookPanel: false, isSizeSettable: false),
                        FloatingAdmissionPolicy.notResizableTileMessage)
@@ -1072,8 +979,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertGreaterThan(h.frameWrites, 0)
     }
 
-    // the window list lags the attempt's last write: it still reads the old
-    // frame while AX already has the window at the slot's corner
     func testARefusedSuperTRestoresWhenOnlyTheAXFrameMoved() {
         let h = Harness(refusing: true)
         let before = CGRect(x: 737, y: 30, width: 445, height: 950)
@@ -1098,7 +1003,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertTrue(C.movedDuringAttempt(from: before, drawn: nil, ax: before), "unreadable list, as before")
     }
 
-    // only a window that can't take a tile still fails, with the shake
     func testSuperTOnAWindowThatCannotTileStillShakes() {
         let h = Harness(refusing: true)
         h.excluded = [faceTime]
@@ -1111,7 +1015,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertNil(h.controller.manualChoice(for: 1), "a failed tile is not a choice")
     }
 
-    // the FaceTime example: the app floats, its main window tiles
     func testAWindowTileRuleInsideNeverTileAllowsSuperT() {
         let h = Harness()
         h.excluded = [faceTime]
@@ -1164,8 +1067,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertTrue(h.cache.floatingWindowIDs.contains(2))
     }
 
-    // parked in the corner on a hidden workspace: the reveal restores a saved
-    // frame, so a window floated there gets one on its home screen
     func testAWindowFloatedOnAHiddenWorkspaceGetsAFrameForTheReveal() {
         let h = Harness()
         let hidden = h.workspace == 2 ? 3 : 2
@@ -1183,8 +1084,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         }
     }
 
-    // review: a rule change from Settings or the menu skipped the display
-    // transition hold the actions have
     func testARuleChangeWaitsOutADisplayTransition() {
         let h = Harness()
         var pending = true
@@ -1201,8 +1100,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(h.controller.rulesChanged(windows: [w])?.floated, [], "and applied once")
     }
 
-    // review: a maximized floater a new tile rule tiled kept its maximized
-    // frames, as no endsMaximize ran
     func testARuleChangeEndsTheMaximizeOfAWindowItMoves() {
         let h = Harness()
         h.excluded = [faceTime]
@@ -1218,9 +1115,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(ended, 1)
     }
 
-    // The call: an edit on this Mac moves open windows; the same change
-    // arriving by reload (iCloud, Nix, a hand edit) moves nothing open, as
-    // a Never tile edit never did
     private func syncedConfig(_ h: Harness) -> (UserConfig, URL, FloatingRuleSync) {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("FloatingRuleSync-\(UUID().uuidString)", isDirectory: true)
@@ -1273,18 +1167,14 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertFalse(h.cache.floatingWindowIDs.contains(1), "nothing open moved")
         XCTAssertEqual(h.retiles, 0)
 
-        // a later local edit about another app doesn't sweep the reload in
         config.addFloatingRule(FloatingRule(bundleID: faceTime, action: .tile, match: .titleIs("FaceTime")))
         XCTAssertFalse(h.cache.floatingWindowIDs.contains(1))
-        // new windows and Retile All do see the reloaded rule
         let late = h.window(2, bundleID: zoom, title: "Zoom Meeting", floating: false)
         XCTAssertEqual(h.controller.autoFloatReason(late, excludedBundleIDs: config.excludedBundleIDs,
                                                     floatingRules: config.floatingRules), .floatRule)
         withExtendedLifetime(sync) {}
     }
 
-    // live check: a window parked on a hidden workspace is not in the
-    // cache, so the rule edit never reached it until the walk was added
     func testARuleEditReachesWindowsOnHiddenWorkspacesThroughTheWalk() {
         let visible = makeWindow(id: 1), parked = makeWindow(id: 2), unknown = makeWindow(id: 3)
         let freshVisible = makeWindow(id: 1)
@@ -1317,8 +1207,6 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(result.floated, [])
         XCTAssertEqual(h.retiles, 0)
     }
-
-    // MARK: commands, on the window they were opened for
 
     private final class CommandFixture {
         let config: UserConfig
@@ -1362,9 +1250,6 @@ final class FloatingRuleControllerTests: XCTestCase {
 
     private let teams = "com.microsoft.teams2"
 
-    // the live bug: the menu named Teams, hover moved focus to Dia, and the
-    // click wrote a Dia rule. the commands take the window id the menu or
-    // the overlay was opened for; focus doesn't enter into it
     func testACommandActsOnTheWindowItWasOpenedFor() {
         let f = fixture()
         _ = f.add(8905, bundleID: teams, title: "Chat | Someone")
@@ -1442,9 +1327,6 @@ private final class RuleTestScreen: SyntheticScreen {
     override var visibleFrame: NSRect { NSRect(x: 0, y: 0, width: 1920, height: 1055) }
 }
 
-// MARK: - Open and Save panels
-
-/// An Open or Save panel that counts its identifier reads.
 private final class FilePanelWindow: HyprWindow {
     var panel: Bool
     private(set) var reads = 0
@@ -1480,7 +1362,6 @@ final class FilePanelPolicyTests: XCTestCase {
                        .quickLook)
     }
 
-    // one AX read, and none when a rule already decides
     func testTheIdentifierIsReadOnlyWhenItCanDecide() {
         typealias P = FloatingAdmissionPolicy
         var reads = 0
@@ -1516,7 +1397,6 @@ extension FloatingRuleDiscoveryTests {
                                    floatingRules: rules, focusedWindowID: 0)
     }
 
-    // no setting: every Open and Save panel floats
     func testAPanelFloatsWithNoSetting() {
         let (svc, cache) = panelService()
         let panel = FilePanelWindow(id: 7)
@@ -1544,7 +1424,6 @@ extension FloatingRuleDiscoveryTests {
         XCTAssertTrue(cache.floatingWindowIDs.contains(7))
     }
 
-    // the title arrives after first sight and meets a tile rule
     func testALateTitleTileRuleStillTilesThePanel() {
         var title: String? = ""
         let display = DisplayManager()
@@ -1578,7 +1457,6 @@ extension FloatingRuleDiscoveryTests {
 }
 
 extension FloatingRuleControllerTests {
-    // Retile All keeps a panel floating, and keeps one the user tiled tiled
     func testRetileAllKeepsAPanelFloatingUntilSuperTTilesIt() {
         let h = Harness()
         let panel = h.window(1, bundleID: zoom, title: "Open", floating: true)

@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// double tap starts on for a new install only; a config saved before the
-// key existed keeps it off
 final class DoubleTapDefaultTests: XCTestCase {
     private var dir: URL!
     private var configURL: URL { dir.appendingPathComponent("config.json") }
@@ -31,13 +29,10 @@ final class DoubleTapDefaultTests: XCTestCase {
         XCTAssertTrue(load().doubleTapSuperTogglesCapsLock)
     }
 
-    // an upgrader who never changed a setting has no config.json, but has
-    // the earlier launch's defaults: their Caps Lock stays as it was
     func testAnUpgraderWithNoConfigFileKeepsItOff() throws {
         XCTAssertFalse(load(freshInstall: false).doubleTapSuperTogglesCapsLock)
     }
 
-    // ...and both resets still turn it on, as on a new install
     func testResetsTurnItOnForAnUpgraderToo() throws {
         let config = load(freshInstall: false)
         config.resetToDefaults()

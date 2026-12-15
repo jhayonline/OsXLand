@@ -2,9 +2,6 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// floater outlines: which focus indicator choices draw one, the focus-mark
-// color on a floater, and the shared corner geometry.
-
 final class FloaterMarkStyleTests: XCTestCase {
     func testCornersAloneOutlinesFloaters() {
         XCTAssertEqual(FloaterMarkStyle.resolve(showFocusBorder: false, bracketStyle: .rounded), .outline)
@@ -39,18 +36,16 @@ final class FocusMarkColorTests: XCTestCase {
 }
 
 final class CornerMarkGeometryTests: XCTestCase {
-    // NS coordinates, y up. inset 14, radius 20, 10 pt legs: each corner
-    // spans inset .. inset + radius + leg on both axes
     private let frame = CGRect(x: 0, y: 0, width: 400, height: 300)
 
     func testFourCornersWithTenPointLegsAndTheMarkRadius() {
         let paths = CornerMarkGeometry.paths(in: frame, inset: 14, radius: 20, legLength: 10)
         XCTAssertEqual(paths.count, 4)
         let expected = [
-            CGRect(x: 14, y: 256, width: 30, height: 30),  // TL
-            CGRect(x: 356, y: 256, width: 30, height: 30), // TR
-            CGRect(x: 14, y: 14, width: 30, height: 30),   // BL
-            CGRect(x: 356, y: 14, width: 30, height: 30),  // BR
+            CGRect(x: 14, y: 256, width: 30, height: 30),
+            CGRect(x: 356, y: 256, width: 30, height: 30),
+            CGRect(x: 14, y: 14, width: 30, height: 30),
+            CGRect(x: 356, y: 14, width: 30, height: 30),
         ]
         for (path, box) in zip(paths, expected) {
             assertRect(path.boundingBoxOfPath, box)
@@ -60,7 +55,6 @@ final class CornerMarkGeometryTests: XCTestCase {
     func testLegsStartAndEndTangentToTheInsetEdges() {
         let tl = CornerMarkGeometry.paths(in: frame, inset: 14, radius: 20, legLength: 10)[0]
         let points = endpoints(of: tl)
-        // starts 10 pt along the top edge past the arc, ends 10 pt down the left edge
         assertPoint(points.first, CGPoint(x: 44, y: 286))
         assertPoint(points.last, CGPoint(x: 14, y: 256))
     }
@@ -106,21 +100,16 @@ final class CornerMarkGeometryTests: XCTestCase {
 
 final class FloaterOutlineGeometryTests: XCTestCase {
     func testThePanelGrowsByTheGlowRoomAndTheOutlineStaysPut() {
-        // 3 pt blur: 9 pt of room past the outline, plus half the stroke,
-        // up to a whole point so the panel needs no pixel snapping
         XCTAssertEqual(FloaterOutlineGeometry.glowRoom(glowRadius: 3), 9)
         XCTAssertEqual(FloaterOutlineGeometry.panelExpansion(borderWidth: 1.5, glowRadius: 3), 10)
         XCTAssertEqual(FocusBorder.floaterPanelExpansion, 10)
 
-        // window at 100,100 400x300: the outline still reaches 0.75 pt past it
         let e = FocusBorder.floaterPanelExpansion
         let panel = CGRect(x: 0, y: 0, width: 400 + e * 2, height: 300 + e * 2)
         let outline = FloaterOutlineGeometry.outlineFrame(inPanelBounds: panel, borderWidth: 1.5, glowRadius: 3)
         XCTAssertEqual(outline, CGRect(x: 9.25, y: 9.25, width: 401.5, height: 301.5))
     }
 
-    // a window in whole points gets a panel in whole points: nothing for
-    // AppKit to snap on a 1x or a 2x screen
     func testAWholePointWindowGetsAWholePointPanel() {
         let e = FocusBorder.floaterPanelExpansion
         XCTAssertEqual(e, e.rounded())
@@ -178,7 +167,6 @@ final class FloaterOutlinePanelTests: XCTestCase {
         let o = try XCTUnwrap(border.currentFloaterOutline(for: 42))
         let e = FocusBorder.floaterPanelExpansion
         XCTAssertEqual(o.panel, NSRect(x: 100 - e, y: 1080 - 400 - e, width: 400 + e * 2, height: 300 + e * 2))
-        // the stroke sits where it always did: 0.75 pt past the window edge
         XCTAssertEqual(o.outline, CGRect(x: 9.25, y: 9.25, width: 401.5, height: 301.5))
         XCTAssertEqual(o.cornerRadius, WindowCornerRadius.resolve(for: 42) + 0.75)
         XCTAssertEqual(o.glowRadius, 3)
@@ -186,7 +174,6 @@ final class FloaterOutlinePanelTests: XCTestCase {
         XCTAssertEqual(o.glowColor, NSColor.systemPink.cgColor)
         XCTAssertEqual(o.glowPath?.boundingBoxOfPath.width ?? 0, 401.5, accuracy: 0.01)
 
-        // a new Floating color repaints the glow too
         border.refreshAppearance(focusColor: NSColor.blue.cgColor, floatingColor: NSColor.green.cgColor)
         XCTAssertEqual(border.currentFloaterOutline(for: 42)?.glowColor, NSColor.green.cgColor)
 
@@ -244,7 +231,6 @@ final class FloaterOutlinePanelTests: XCTestCase {
         XCTAssertEqual(border.currentFloaterOutline(for: 42)?.panel, expected)
         XCTAssertNil(border.currentFloaterGlowLayer(for: 42)?.mask, "the dragged floater is in front")
 
-        // a refresh mid-drag reads the lagging frame
         border.updateFloatingBorders([42: start], color: NSColor.systemPink.cgColor)
         border.applyOcclusion(focusedOccluders: [],
                               floaterCuts: [42: [ChromeCut(rect: CGRect(x: 300, y: 100, width: 400, height: 300),
@@ -252,7 +238,6 @@ final class FloaterOutlinePanelTests: XCTestCase {
         XCTAssertEqual(border.currentFloaterOutline(for: 42)?.panel, expected)
         XCTAssertNil(border.currentFloaterGlowLayer(for: 42)?.mask)
 
-        // the drop: the next refresh lands on the settled frame
         border.endFloaterDrag()
         XCTAssertNil(border.currentFloaterDrag)
         border.updateFloatingBorders([42: moved.offsetBy(dx: 1, dy: 0)], color: NSColor.systemPink.cgColor)
@@ -269,8 +254,6 @@ final class FloaterOutlinePanelTests: XCTestCase {
     }
 }
 
-// the window border's focus flash: on by default, and off clears only the
-// tint, never the border
 final class FocusBorderFlashTests: XCTestCase {
     private let color = NSColor.systemBlue.cgColor
 
@@ -301,8 +284,6 @@ final class FocusBorderFlashTests: XCTestCase {
     }
 }
 
-// a tile attempt blocks the main thread while the window tries its slots.
-// the outline has to be gone before that, so it is ordered out at once
 final class FloaterOutlineDropTests: XCTestCase {
     func testDropOrdersTheOutlineOutAtOnce() {
         let border = FocusBorder()
@@ -321,8 +302,6 @@ final class FloaterOutlineDropTests: XCTestCase {
     }
 }
 
-// the attempt moves the floater and the tiles around it while nothing can
-// redraw, so every mark that sits on those frames goes before it
 final class TileAttemptChromeTests: XCTestCase {
     func testTheOutlineAndTheDimGo() {
         let plan = TileAttemptChrome.clearing(7, borderTrackedID: nil, bracketsTrackedID: nil, scrimShowing: false)
@@ -336,8 +315,6 @@ final class TileAttemptChromeTests: XCTestCase {
         XCTAssertFalse(other.border || other.brackets)
     }
 
-    // SUPER+T again while the last refusal's red flash is still up: the flash
-    // would sit on the old spot while the window tries its slots
     func testARedFlashOnThatWindowGoesToo() {
         XCTAssertTrue(TileAttemptChrome.clearing(7, borderTrackedID: nil, bracketsTrackedID: nil,
                                                  errorFlashID: 7, scrimShowing: false).errorFlash)
@@ -345,15 +322,12 @@ final class TileAttemptChromeTests: XCTestCase {
                                                   errorFlashID: 8, scrimShowing: false).errorFlash)
     }
 
-    // the scratchpad scrim covers the screen with no holes; nothing on it is stale
     func testTheScrimStays() {
         XCTAssertFalse(TileAttemptChrome.clearing(7, borderTrackedID: nil, bracketsTrackedID: nil,
                                                   scrimShowing: true).dim)
     }
 }
 
-// the red flash goes where the window server draws the window, and follows
-// it while the window is still moving or resizing into place
 final class ErrorFlashFollowTests: XCTestCase {
     private let start = CGRect(x: 100, y: 100, width: 400, height: 300)
     private let landed = CGRect(x: 160, y: 140, width: 380, height: 320)
@@ -388,17 +362,13 @@ final class ErrorFlashFollowTests: XCTestCase {
     }
 }
 
-// the marks draw on the window they mark: a modal dialog on layer 8 gets
-// them one level above it, a window on layer 0 or 3 the floating level
 final class ChromeLevelTests: XCTestCase {
-
     func testTheLevelFollowsTheWindowsLayer() {
         XCTAssertEqual(ChromeLevel.normal, .floating)
         XCTAssertEqual(ChromeLevel.forWindow(layer: 0), .floating)
         XCTAssertEqual(ChromeLevel.forWindow(layer: 3), .floating, "a palette shares the floating level")
         XCTAssertEqual(ChromeLevel.forWindow(layer: 8).rawValue, 9, "just above a modal dialog")
         XCTAssertEqual(ChromeLevel.forWindow(layer: nil), .floating, "unknown layer")
-        // never above menus, the Dock or the menu bar
         for layer in [19, 20, 24, 25, 101] {
             XCTAssertEqual(ChromeLevel.forWindow(layer: layer), .floating, "layer \(layer)")
         }
@@ -412,7 +382,6 @@ final class ChromeLevelTests: XCTestCase {
 }
 
 final class ChromeLevelPanelTests: XCTestCase {
-
     private let frame = CGRect(x: 100, y: 100, width: 600, height: 400)
     private var layers: [CGWindowID: Int] = [:]
 
@@ -445,7 +414,6 @@ final class ChromeLevelPanelTests: XCTestCase {
         let border = makeBorder()
         border.show(around: frame, windowID: 80)
         XCTAssertEqual(border.currentFocusedPanelLevel?.rawValue, 9)
-        // its app deactivated: same window, same frame, now on layer 0
         layers[80] = 0
         border.show(around: frame, windowID: 80)
         XCTAssertEqual(border.currentFocusedPanelLevel, .floating)

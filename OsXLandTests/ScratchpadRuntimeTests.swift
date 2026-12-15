@@ -2,16 +2,11 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// several scratchpads at runtime: one layer up at a time, a show swaps, a
-// custom scratchpad releases windows its apps left, and focus never goes
-// back to a parked window. AX is faked so no real window is touched.
-
 private final class RuntimeScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 2400, height: 1600) }
     override var visibleFrame: NSRect { frame }
 }
 
-/// Records raises into a shared log, so the tests can read the order.
 private final class RuntimeWindow: HyprWindow {
     let log: (String) -> Void
     init(id: CGWindowID, log: @escaping (String) -> Void = { _ in }) {
@@ -27,7 +22,6 @@ private final class RuntimeWindow: HyprWindow {
     }
 }
 
-/// Answers the AX walk with the test's windows only.
 private final class RuntimeAX: AccessibilityManager {
     var windows: [HyprWindow] = []
     override func getAllWindows() -> [HyprWindow] { windows }
@@ -72,7 +66,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
 
     private var workspace: Int { workspaces.workspaceForScreen(screen) }
 
-    /// A floating window, known to the cache and the AX walk, on `workspace`.
     @discardableResult
     private func window(_ id: CGWindowID, on workspace: Int, floating: Bool = true) -> RuntimeWindow {
         let w = RuntimeWindow(id: id) { [weak self] in self?.events.append($0) }
@@ -83,8 +76,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         ax.windows.append(w)
         return w
     }
-
-    // MARK: - one layer up at a time
 
     func testShowingAnotherScratchpadSwapsTheLayers() {
         window(1, on: ScratchpadID.main.workspace)
@@ -114,9 +105,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         XCTAssertLessThan(scrim ?? .max, raise ?? .min)
     }
 
-    // the layer that is up parks only after the new one is raised, and the
-    // scrim, already above the tiles, is not raised over it again. no frame
-    // shows the scrim with nothing lit on it
     func testASwapParksTheOldLayerOnlyAfterTheNewOneIsRaised() {
         window(1, on: ScratchpadID.main.workspace)
         window(2, on: custom.workspace)
@@ -194,8 +182,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         XCTAssertEqual(refocusedUnderCursor, 1)
     }
 
-    // MARK: - focus restore
-
     func testPuttingTheLayerAwayFocusesTheWindowFromBefore() {
         window(5, on: workspace)
         focus.recordFocus(5, reason: "test")
@@ -227,7 +213,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         focus.recordFocus(5, reason: "test")
         window(1, on: ScratchpadID.main.workspace)
         scratchpad.show(.main)
-        // the window focused before the show went into a scratchpad since
         scratchpad.adoptPinned(before, into: custom, summon: false)
 
         scratchpad.hide(reason: .toggle)
@@ -235,8 +220,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         XCTAssertNotEqual(focus.lastFocusedID, 5)
         XCTAssertEqual(refocusedUnderCursor, 1, "focus goes under the cursor instead")
     }
-
-    // MARK: - MRU per scratchpad
 
     func testEachScratchpadKeepsItsOwnRecentOrder() {
         window(1, on: custom.workspace)
@@ -252,8 +235,6 @@ final class ScratchpadRuntimeTests: XCTestCase {
         scratchpad.show(other)
         XCTAssertEqual(scratchpad.focusTarget?.windowID, 3)
     }
-
-    // MARK: - homes
 
     func testAWindowWhoseAppLeftACustomScratchpadIsReleased() {
         let stray = RuntimeWindow(id: 7), stays = RuntimeWindow(id: 8)

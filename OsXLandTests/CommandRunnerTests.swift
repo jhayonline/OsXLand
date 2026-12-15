@@ -1,14 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// CommandRunnerTests pin the `runCommand` execution boundary: how a
-// command line is split, how a program token is resolved, and — the
-// part that matters most — that nothing is ever handed to a shell.
-
 final class CommandRunnerTests: XCTestCase {
-
-    // MARK: - tokenizer
-
     private let home = "/Users/tester"
 
     func testPlainSplit() throws {
@@ -94,8 +87,6 @@ final class CommandRunnerTests: XCTestCase {
                        ["/bin/echo", "", "tail"])
     }
 
-    // MARK: - resolver
-
     func testAbsolutePathResolves() throws {
         XCTAssertEqual(try ProgramResolver.resolve("/usr/bin/true").path, "/usr/bin/true")
     }
@@ -146,8 +137,6 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertTrue(ProgramResolver.defaultSearchPaths().contains("/usr/bin"))
     }
 
-    // MARK: - validate
-
     func testValidateEmpty() {
         XCTAssertEqual(CommandRunner.validate(""), .empty)
     }
@@ -181,8 +170,6 @@ final class CommandRunnerTests: XCTestCase {
                        "Program is not executable: /path")
     }
 
-    // MARK: - run
-
     func testRunSucceeds() {
         XCTAssertNil(CommandRunner().run(command: "/usr/bin/true"))
     }
@@ -202,8 +189,6 @@ final class CommandRunnerTests: XCTestCase {
     func testSemicolonIsAnArgumentNotACommandSeparator() throws {
         let dir = try makeTempDir()
         let second = dir + "/second"
-        // /usr/bin/true ignores its arguments, so under a shell the ";" would
-        // start a second command and create the file — directly, it cannot.
         XCTAssertNil(CommandRunner().run(command: "/usr/bin/true ; /usr/bin/touch \(second)"))
         XCTAssertFalse(waitForFile(second, timeout: 1),
                        "a shell ran the command line — the ';' must stay an argument")
@@ -220,11 +205,8 @@ final class CommandRunnerTests: XCTestCase {
     func testGlobsAreNotExpanded() throws {
         let dir = try makeTempDir()
         XCTAssertNil(CommandRunner().run(command: "/usr/bin/touch \(dir)/*"))
-        // a literal "*" file proves nothing expanded the pattern
         XCTAssertTrue(waitForFile(dir + "/*"))
     }
-
-    // MARK: - helpers
 
     private func makeTempDir() throws -> String {
         let dir = (NSTemporaryDirectory() as NSString)
@@ -242,7 +224,6 @@ final class CommandRunnerTests: XCTestCase {
         return path
     }
 
-    /// poll instead of sleeping — the child is launched asynchronously
     private func waitForFile(_ path: String, timeout: TimeInterval = 2) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {

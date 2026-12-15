@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// the controller keeps each scratchpad's members apart and acts only on the
-// layer that is up. the swap between layers is in ScratchpadRuntimeTests.
-
 private final class IDScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 2400, height: 1600) }
     override var visibleFrame: NSRect { frame }
@@ -92,7 +89,6 @@ final class ScratchpadControllerIDTests: XCTestCase {
         XCTAssertEqual(engine.windowIDs(inTreeForWorkspace: ScratchpadID.main.workspace, screen: screen), [8])
         XCTAssertFalse(cache.floatingWindowIDs.contains(7), "parks as a tiled member")
 
-        // already there: a second adopt changes nothing
         scratchpad.tileNewMembers = false
         scratchpad.adoptPinned(window, into: custom, summon: false)
         XCTAssertFalse(cache.floatingWindowIDs.contains(7))

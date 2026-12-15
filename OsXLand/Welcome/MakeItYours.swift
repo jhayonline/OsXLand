@@ -1,14 +1,5 @@
-// Onboarding's last step: a few choices that shape how OsXLand feels, with
-// a small drawn desktop that shows each one. Every choice writes the key
-// Settings uses, at once, except Keep floating windows in front, which
-// writes when the step ends so macOS asks for Screen Recording only then.
-// It ends on taking the tutorial or skipping it for now.
-
 import SwiftUI
 
-// MARK: - focus indicator
-
-/// The four looks Settings' focus indicator offers, over its two keys.
 enum FocusIndicatorChoice: CaseIterable {
     case corners, border, cornersAndBorders, none
 
@@ -39,16 +30,12 @@ enum FocusIndicatorChoice: CaseIterable {
     }
 }
 
-// MARK: - view
-
 struct MakeItYoursView: View {
     @ObservedObject var config: UserConfig = .shared
     @AppStorage(UserConfig.menuBarStyleKey) private var menuBarStyle: MenuBarStyle = .full
     @StateObject private var loginItem = LoginItemController()
     var completed: Set<OnboardingStep> = [.access, .superKey]
-    /// the session's pick, written to the config when the step ends
     var keepFloatersInFront: Binding<Bool> = .constant(true)
-    /// nil when there's no step to go back to
     var onBack: (() -> Void)? = nil
     let onSkipTutorial: () -> Void
     let onTakeTutorial: () -> Void
@@ -83,7 +70,6 @@ struct MakeItYoursView: View {
                                        menuBar: menuBarStyle,
                                        floaterInFront: keepFloatersInFront.wrappedValue)
                 }
-                // the preview matches the choices' height
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 26)
             }
@@ -95,8 +81,6 @@ struct MakeItYoursView: View {
     private var indicator: FocusIndicatorChoice {
         FocusIndicatorChoice(bracketStyle: config.focusBracketStyle, showBorder: config.showFocusBorder)
     }
-
-    // MARK: choices
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -144,7 +128,6 @@ struct MakeItYoursView: View {
                                ("Hidden", MenuBarStyle.hidden)],
                               selection: menuBarStyle) { menuBarStyle = $0 }
                     if menuBarStyle == .hidden {
-                        // what the app really offers with no menu bar item
                         Label("Without it, open OsXLand again from Spotlight or Applications to get Settings. \(config.superKey.displayName)+/ has the tutorial.",
                               systemImage: "info.circle")
                             .font(.system(size: 11))
@@ -198,8 +181,6 @@ struct MakeItYoursView: View {
         .accessibilityLabel(tag.map { "\(title), \($0)" } ?? title)
     }
 
-    /// Chips in a row; the picked one gets cyan text and a cyan outline,
-    /// never a fill.
     private func segmented<Value: Equatable>(_ options: [(String, Value)], selection: Value,
                                              pick: @escaping (Value) -> Void) -> some View {
         HStack(spacing: 6) {
@@ -225,8 +206,6 @@ struct MakeItYoursView: View {
         }
     }
 
-    // macOS has no off switch from an app, so this is On with Manage, the
-    // same as Settings
     @ViewBuilder
     private var loginControl: some View {
         switch loginItem.state {
@@ -245,12 +224,6 @@ struct MakeItYoursView: View {
     }
 }
 
-// MARK: - screen recording
-
-/// Make it yours ended with Keep floating windows in front on and Screen
-/// Recording not usable yet. macOS asked as the step ended; this shows the
-/// grant, then a reopen when the running copy can't see it. Going on
-/// without it keeps the switch on, with the icon-and-title card.
 struct ScreenRecordingStepView: View {
     @ObservedObject var access: ScreenRecordingAccess
     var completed: Set<OnboardingStep> = [.access, .superKey]
@@ -332,14 +305,6 @@ struct ScreenRecordingStepView: View {
     }
 }
 
-// MARK: - preview
-
-/// A small drawn desktop: a menu bar, three tiles and a floating window,
-/// at half size. The marks, border, window corners, dim, gaps and floating
-/// outline come from the same code and config values OsXLand draws the
-/// real ones with, scaled. The big tile is focused, or, with focus
-/// following the mouse, the tile under the pointer. The floating window
-/// sits in front of the tiles, or behind the focused one without the switch.
 struct MiniDesktopPreview: View {
     @ObservedObject var config: UserConfig = .shared
     let focusFollowsMouse: Bool
@@ -348,7 +313,6 @@ struct MiniDesktopPreview: View {
     let menuBar: MenuBarStyle
     let floaterInFront: Bool
 
-    /// the preview is a half-size screen
     private let scale: CGFloat = 0.5
 
     init(config: UserConfig = .shared, focusFollowsMouse: Bool, indicator: FocusIndicatorChoice,
@@ -404,7 +368,6 @@ struct MiniDesktopPreview: View {
                     tile(2, CGRect(x: rightX, y: padding, width: w * 0.45, height: halfH))
                         .zIndex(focused == 2 ? 2 : 0)
                     tile(3, CGRect(x: rightX, y: padding + halfH + gap, width: w * 0.45, height: halfH))
-                    // across the line between windows 1 and 2, clear of the pointer
                     floater(CGRect(x: rightX - 78, y: padding + halfH * 0.1, width: 128, height: halfH * 0.5))
                         .zIndex(floaterInFront ? 3 : 1)
                     pointer
@@ -422,8 +385,6 @@ struct MiniDesktopPreview: View {
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(TutorialStageColor.line))
     }
 
-    // OsXLand's item as the real menu bar draws it: the workspace numbers,
-    // or the compact numbered square
     private var menuBarStrip: some View {
         HStack(spacing: 6) {
             Image(systemName: "apple.logo").font(.system(size: 8))
@@ -499,7 +460,6 @@ struct MiniDesktopPreview: View {
         .animation(HyprMotion.snap, value: isFocused)
     }
 
-    // a small window with the floating outline
     private func floater(_ frame: CGRect) -> some View {
         let shape = RoundedRectangle(cornerRadius: windowRadius, style: .continuous)
         return ZStack {
@@ -535,9 +495,6 @@ struct MiniDesktopPreview: View {
     }
 }
 
-/// The SUPER-key focus marks, built by the same `CornerMarkGeometry` the
-/// real marks use. Its corners are symmetric, so the y flip between AppKit
-/// and SwiftUI only swaps which path is which.
 struct FocusMarksShape: Shape {
     let inset: CGFloat
     let radius: CGFloat

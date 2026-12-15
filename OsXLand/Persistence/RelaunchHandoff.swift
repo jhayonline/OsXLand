@@ -1,19 +1,7 @@
-// Where every window was when OsXLand quit to install an update, for the
-// launch that follows. A normal launch spreads the open windows across
-// workspaces from scratch; after an update the user should find the desk
-// as they left it.
-//
-// The other apps keep running across OsXLand's own relaunch, so their
-// window ids stay valid. Each window is saved by id and owning pid, which
-// is exact where a layout snapshot's bundle id and title are a best guess.
-
 import Cocoa
 
-/// One relaunch's worth of window state. Written once, read once.
 struct RelaunchHandoff: Codable, Equatable {
     static let currentSchemaVersion = 1
-    /// an install and relaunch takes seconds. past this the file is from
-    /// some other quit and the ids may belong to other windows
     static let maxAge: TimeInterval = 10 * 60
 
     struct WindowKey: Codable, Hashable {
@@ -24,24 +12,17 @@ struct RelaunchHandoff: Codable, Equatable {
     struct Floater: Codable, Equatable {
         let window: WindowKey
         let workspace: Int
-        /// where the user last had it; nil when no frame could be read
         let frame: CGRect?
     }
 
     var schemaVersion = RelaunchHandoff.currentSchemaVersion
     let savedAt: Date
     let displayKey: String
-    /// the workspace each monitor was showing
     let visibleWorkspaces: [Int]
     let focused: WindowKey?
-    /// tiled windows: each workspace's tree, leaves written with `ref`
     let workspaces: [WorkspaceLayout]
     let floaters: [Floater]
-    /// main's members
     let scratchpad: [WindowKey]
-    /// each custom scratchpad's members, by id. nil when there are none, so
-    /// the file is unchanged for a user with no custom scratchpad. a build
-    /// before them ignores the key
     var customScratchpads: [CustomScratchpad]? = nil
 
     struct CustomScratchpad: Codable, Equatable {
@@ -49,7 +30,6 @@ struct RelaunchHandoff: Codable, Equatable {
         let windows: [WindowKey]
     }
 
-    /// Custom scratchpad members grouped by id, ids ascending, nil for none.
     static func customScratchpads(_ members: Set<CGWindowID>,
                                   scratchpadOf: (CGWindowID) -> ScratchpadID?,
                                   key: (CGWindowID) -> WindowKey?) -> [CustomScratchpad]? {
@@ -62,18 +42,15 @@ struct RelaunchHandoff: Codable, Equatable {
         return byID.keys.sorted().map { CustomScratchpad(id: $0, windows: byID[$0] ?? []) }
     }
 
-    /// The leaf written for a window, so `LayoutRestorer` matches it exactly.
     static func ref(id: CGWindowID, pid: pid_t) -> SavedWindowRef {
         SavedWindowRef(bundleID: "pid:\(pid)", title: "wid:\(id)")
     }
 
-    /// The window id a leaf written by `ref(id:pid:)` names.
     static func windowID(_ ref: SavedWindowRef) -> CGWindowID? {
         guard ref.title.hasPrefix("wid:") else { return nil }
         return CGWindowID(ref.title.dropFirst(4))
     }
 
-    /// Fresh, from this build's schema, and for the displays connected now.
     func isUsable(now: Date, displayKey: String, maxAge: TimeInterval? = RelaunchHandoff.maxAge) -> Bool {
         let age = now.timeIntervalSince(savedAt)
         return schemaVersion == Self.currentSchemaVersion
@@ -81,7 +58,6 @@ struct RelaunchHandoff: Codable, Equatable {
             && displayKey == self.displayKey
     }
 
-    /// The tiled part in the form `LayoutRestorer.restore` takes.
     var layoutSnapshot: LayoutSnapshot {
         LayoutSnapshot(schemaVersion: LayoutSnapshot.currentSchemaVersion,
                        displayKey: displayKey, timestamp: savedAt,
@@ -89,7 +65,6 @@ struct RelaunchHandoff: Codable, Equatable {
     }
 }
 
-/// File for the handoff, next to the config. Main-thread only.
 struct RelaunchHandoffStore {
     static let shared = RelaunchHandoffStore(
         fileURL: ConfigStore.configDir.appendingPathComponent("relaunch-handoff.json"))
@@ -104,19 +79,13 @@ struct RelaunchHandoffStore {
         try encoder.encode(handoff).write(to: fileURL, options: .atomic)
     }
 
-    /// Drop a handoff whose relaunch never happened.
     func discard() {
         try? FileManager.default.removeItem(at: fileURL)
     }
 
-    /// Read the handoff and delete the file, so it applies to one launch
-    /// only. Returns nil when there is none or it no longer fits.
-    /// The tutorial's desk, next to the config on this Mac (Application
-    /// Support, never iCloud). It has no age limit: a tutorial takes minutes.
     static let tutorialDesk = RelaunchHandoffStore(
         fileURL: ConfigStore.configDir.appendingPathComponent("tutorial-desk.json"))
 
-    /// `maxAge` nil for the tutorial's desk, which can be any age.
     func take(now: Date = Date(), displayKey: String,
               maxAge: TimeInterval? = RelaunchHandoff.maxAge) -> RelaunchHandoff? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }

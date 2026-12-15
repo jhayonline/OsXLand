@@ -1,18 +1,6 @@
-// Pure rect math driving the Settings → Layout dwindle preview.
-// Parallel to the real BSP layout but specifically a visualization
-// path — kept in Models/ so it is testable without SwiftUI.
-
 import CoreGraphics
 
-/// Visualization helpers for the dwindle preview in
-/// `TilingSettingsView`.
 enum DwindleLayout {
-    /// Recursive dwindle split for `count` windows inside `bounds`.
-    ///
-    /// Alternates horizontal / vertical based on the current rect's
-    /// aspect ratio; carves off the first slot, recurses on the rest
-    /// with `gap` between siblings. `count == 0` returns `[]`;
-    /// `count == 1` returns `[bounds]`.
     static func rects(count: Int, in bounds: CGRect, gap: CGFloat) -> [CGRect] {
         guard count > 0 else { return [] }
         if count == 1 { return [bounds] }
@@ -40,10 +28,6 @@ enum DwindleLayout {
         return [first] + rects(count: count - 1, in: rest, gap: gap)
     }
 
-    /// Fit a rect of `aspect` inside `container`, leaving small
-    /// margins (16 px horizontal, 8 px vertical). Used to preview a
-    /// monitor's tile layout in the settings UI without distorting
-    /// its shape.
     static func fitSize(in container: CGSize, aspect: CGFloat) -> CGSize {
         let maxW = container.width - 16
         let maxH = container.height - 8

@@ -3,10 +3,6 @@ import SwiftUI
 import Carbon
 @testable import OsXLand
 
-// renders the settings, tour, gate, menu and keybind overlay views offscreen
-// into 2x pngs. opt-in: set OSXLAND_RENDER_UI to an output directory. needs
-// the isolated home from scripts/test-isolated.sh because it flips the saved
-// super key.
 @MainActor
 final class InterfaceSnapshotTests: XCTestCase {
     private var outputDir: URL!
@@ -35,24 +31,19 @@ final class InterfaceSnapshotTests: XCTestCase {
         UserConfig.shared.keybinds = savedKeybinds
     }
 
-    // the Keys card for each kind of saved SUPER key: notes and guidance
     func testRenderSuperKeyVariants() throws {
         UserConfig.shared.superKey = .tab
         try render("keys-tab-dark", tab(KeybindsSettingsView()))
 
-        // tab above and these two are no longer offered: the note shows, plus
-        // Modifier Keys guidance where the pane can remap the key
         UserConfig.shared.superKey = .rightShift
         try render("keys-rightshift-dark", tab(KeybindsSettingsView()))
         UserConfig.shared.superKey = .leftControl
         try render("keys-leftcontrol-dark", tab(KeybindsSettingsView()))
 
-        // left-hand modifier: the use-the-right-key note plus guidance
         UserConfig.shared.superKey = .leftCommand
         try render("keys-leftcommand-dark", tab(KeybindsSettingsView()))
     }
 
-    // every section in the window and full height, dark and light
     func testRenderSettingsRedesign() throws {
         UserConfig.shared.superKey = .capsLock
         for section in SettingsSection.allCases {
@@ -71,7 +62,6 @@ final class InterfaceSnapshotTests: XCTestCase {
                        size: CGSize(width: 780, height: 600), dark: dark)
             try render("redesign-managed-updates-\(mode)", tab(ManagedUpdatesPanel(nixInstall: true)), dark: dark)
         }
-        // names and a pin, so the filled rows show too
         let namesWere = UserConfig.shared.workspaceNames
         let pinsWere = UserConfig.shared.windowRules
         UserConfig.shared.workspaceNames = ["1": "web", "2": "code", "9": "music"]
@@ -84,7 +74,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         UserConfig.shared.workspaceNames = namesWere
         UserConfig.shared.windowRules = pinsWere
 
-        // corners and borders together show every appearance row
         let cornersWere = UserConfig.shared.focusBracketStyle != .off
         let bordersWere = UserConfig.shared.showFocusBorder
         UserConfig.shared.setFocusIndicators(showCorners: true, showBorders: true)
@@ -94,7 +83,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
         UserConfig.shared.setFocusIndicators(showCorners: cornersWere, showBorders: bordersWere)
 
-        // the export's command field shows only while the export is on
         let exportWas = UserConfig.shared.statusExportEnabled
         let hookWas = UserConfig.shared.statusHookCommand
         UserConfig.shared.statusExportEnabled = true
@@ -123,15 +111,11 @@ final class InterfaceSnapshotTests: XCTestCase {
                    width: AccessibilityDragHelperPlacement.panelWidth)
         try render("accessibility-drag-helper-light", AccessibilityDragHelperView(onClose: {}),
                    width: AccessibilityDragHelperPlacement.panelWidth, dark: false)
-        // the release variant builds the menu with a sparkle updater; the
-        // debug variant has none, so only render it there
         #if OSXLAND_DEBUG_VARIANT
         try render("menu-bar-dark", MenuBarView(appDelegate: AppDelegate()), width: 320)
         #endif
     }
 
-    // the Full strip at 4x: nothing parked, windows parked, the scratchpad
-    // up, full screen, and the menu panel's marks, dark and light
     func testRenderMenuBarStrip() throws {
         let entries = MenuBarPresentation.workspaceNumberEntries(active: [2], occupied: [1, 2, 4, 10])
         let cases: [(String, NSImage?)] = [
@@ -161,7 +145,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // the full-screen super key lesson at its three points, plus double-tap off
     func testRenderSuperKeyLesson() throws {
         UserConfig.shared.superKey = .capsLock
         let savedDoubleTap = UserConfig.shared.doubleTapSuperTogglesCapsLock
@@ -196,7 +179,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // the full-screen access step: before Grant, waiting on the drag, granted
     func testRenderAccessStep() throws {
         let size = CGSize(width: 1440, height: 900)
         func step(granted: Bool, waiting: Bool) -> some View {
@@ -209,21 +191,17 @@ final class InterfaceSnapshotTests: XCTestCase {
             try render("onboarding-1-access-start-\(mode)", step(granted: false, waiting: false), size: size, dark: dark)
             try render("onboarding-1-access-waiting-\(mode)", step(granted: false, waiting: true), size: size, dark: dark)
             try render("onboarding-1-access-granted-\(mode)", step(granted: true, waiting: false), size: size, dark: dark)
-            // a Mac that's set up but lost access: the step alone
             try render("access-only-start-\(mode)",
                        AccessStepView(model: AccessStepModel(granted: false), onGrant: {}, onQuit: {}, onNext: {},
                                       nextTitle: "Done", standalone: true),
                        size: size, dark: dark)
         }
-        // dex157's drag panel, which shows under System Settings meanwhile
         try render("onboarding-1-access-drag-panel-dark", AccessibilityDragHelperView(onClose: {}),
                    width: AccessibilityDragHelperPlacement.panelWidth)
         try render("onboarding-1-access-drag-panel-light", AccessibilityDragHelperView(onClose: {}),
                    width: AccessibilityDragHelperPlacement.panelWidth, dark: false)
     }
 
-    // lesson 2 as it looks on screen: the backdrop, three practice windows
-    // tiled with the real gaps, marks and dim, and the lesson bar
     func testRenderMoveAroundLesson() throws {
         let savedKey = UserConfig.shared.superKey
         defer { UserConfig.shared.superKey = savedKey }
@@ -247,21 +225,17 @@ final class InterfaceSnapshotTests: XCTestCase {
                 $0.focusedBack = true
                 $0.swapped = true
             }, size: size, dark: dark)
-            // the chips follow the picked key
             UserConfig.shared.superKey = .rightOption
             try render("tutorial-2-move-around-4-right-option-\(mode)", scene(focused: 1) { _ in },
                        size: size, dark: dark)
         }
     }
 
-    // lessons 3 to 7 and the finish, at the start and done, on the mock
-    // practice desktop
     func testRenderPracticeLessons() throws {
         let config = UserConfig.shared
         let saved = (config.superKey, config.enabled, config.focusFollowsMouse)
         defer { (config.superKey, config.enabled, config.focusFollowsMouse) = saved }
         config.superKey = .capsLock
-        // lesson 4 here is the switch-off version; testRenderFloatersInFront has the other
         let savedInFront = config.keepFloatingWindowsInFront
         defer { config.keepFloatingWindowsInFront = savedInFront }
         config.keepFloatingWindowsInFront = false
@@ -282,7 +256,6 @@ final class InterfaceSnapshotTests: XCTestCase {
             try shot("3-workspaces-2-done", tiled: [1, 2],
                      WorkspacesLessonBar(model: workspaces, displayCount: 1, onExit: {}, onNext: {}))
 
-            // no empty workspace: the line says why, Skip still works
             try render("tutorial-2-move-around-no-empty-workspace-\(mode)",
                        StageBackdrop().overlay(alignment: .bottom) {
                            LessonBar(lesson: .moveAround, why: "This lesson runs on practice windows, never on yours.",
@@ -325,8 +298,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // onboarding's super key step: caps lock (recommended), a function key,
-    // right option, and caps lock held
     func testRenderSuperKeyPicker() throws {
         let saved = (UserConfig.shared.superKey, UserConfig.shared.doubleTapSuperTogglesCapsLock)
         defer { (UserConfig.shared.superKey, UserConfig.shared.doubleTapSuperTogglesCapsLock) = saved }
@@ -350,7 +321,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // onboarding's last step, at the defaults and at the other picks
     func testRenderMakeItYours() throws {
         let config = UserConfig.shared
         let saved = (config.focusFollowsMouse, config.focusBracketStyle, config.showFocusBorder,
@@ -384,9 +354,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // keep floating windows in front: the onboarding choice both ways, its
-    // Screen Recording step, the Settings row in each permission state,
-    // What's New before and after Turn On, and lesson 4 with the switch on
     func testRenderFloatersInFront() throws {
         let config = UserConfig.shared
         let saved = (config.keepFloatingWindowsInFront, config.superKey, config.focusFollowsMouse,
@@ -415,7 +382,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         let out = "floaters-in-front"
         for dark in [true, false] {
             let mode = dark ? "dark" : "light"
-            // onboarding
             for (name, on) in [("on", true), ("off", false)] {
                 try render("\(out)-onboarding-make-it-yours-\(name)-\(mode)",
                            MakeItYoursView(keepFloatersInFront: .constant(on), onBack: {},
@@ -428,7 +394,6 @@ final class InterfaceSnapshotTests: XCTestCase {
                                                    onBack: {}, onContinue: {}),
                            size: stage, dark: dark)
             }
-            // settings
             config.keepFloatingWindowsInFront = false
             try render("\(out)-settings-tiling-off-\(mode)",
                        tab(TilingSettingsView(screenRecording: access(.notGranted))), dark: dark)
@@ -437,7 +402,6 @@ final class InterfaceSnapshotTests: XCTestCase {
                 try render("\(out)-settings-tiling-\(name)-\(mode)",
                            tab(TilingSettingsView(screenRecording: access(state))), dark: dark)
             }
-            // what's new: Turn On, then each state once it's on
             config.keepFloatingWindowsInFront = false
             try render("\(out)-whats-new-\(mode)", WhatsNewView(onDismiss: {}),
                        size: CGSize(width: 520, height: 440), dark: dark)
@@ -449,8 +413,6 @@ final class InterfaceSnapshotTests: XCTestCase {
             }
         }
 
-        // lesson 4 with the switch on: float two, click the tile (they stay
-        // in front), tile one back
         config.keepFloatingWindowsInFront = true
         let size = CGSize(width: 1512, height: 982)
         let practice = PracticeSession(host: nil)
@@ -479,9 +441,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         }
     }
 
-    // the stage with the Dock on the bottom (the hub's 1920×1080 insets) and
-    // on the left: the bars and the step stay clear of it. a gray block
-    // stands in for the Dock
     func testRenderStageClearOfTheDock() throws {
         UserConfig.shared.superKey = .capsLock
         let size = CGSize(width: 1920, height: 1080)
@@ -508,15 +467,11 @@ final class InterfaceSnapshotTests: XCTestCase {
             MakeItYoursView(onBack: {}, onSkipTutorial: {}, onTakeTutorial: {}), left), size: size)
     }
 
-    // the compact lesson card on every lesson, dark, with the Dock at the
-    // bottom; lesson 5 again with the Dock on the left. the practice tiles
-    // end above the card
     func testRenderLessonCards() throws {
         let config = UserConfig.shared
         let saved = (config.superKey, config.enabled, config.focusFollowsMouse, config.doubleTapSuperTogglesCapsLock)
         defer { (config.superKey, config.enabled, config.focusFollowsMouse, config.doubleTapSuperTogglesCapsLock) = saved }
         config.superKey = .capsLock
-        // lesson 4 here is the switch-off version; testRenderFloatersInFront has the other
         let savedInFront = config.keepFloatingWindowsInFront
         defer { config.keepFloatingWindowsInFront = savedInFront }
         config.keepFloatingWindowsInFront = false
@@ -556,8 +511,6 @@ final class InterfaceSnapshotTests: XCTestCase {
 
         let floating = FloatingLessonModel(practice: practice)
         try shot("card-lesson-4", FloatingLessonBar(model: floating, onExit: {}, onNext: {}))
-        // lesson 4 step by step: float two; click the tile (they tuck behind);
-        // bring them back; tile one back
         try shot("card-lesson-4-step1", FloatingLessonBar(model: floating, onExit: {}, onNext: {}))
         floating.floatedTwo = true
         try shot("card-lesson-4-step2", focused: 2, tiled: [3], floaters: [1, 2],
@@ -614,8 +567,6 @@ final class InterfaceSnapshotTests: XCTestCase {
     func testRenderKeybindOverlay() throws {
         UserConfig.shared.superKey = .capsLock
         let width = KeybindOverlayView.preferredWidth
-        // glass over a stand-in wallpaper. an offscreen render can't show the
-        // blur itself, only the content: labels, chips and the header fade
         func overlay(_ text: String) -> some View {
             let input = OverlayInput()
             input.text = text
@@ -629,8 +580,6 @@ final class InterfaceSnapshotTests: XCTestCase {
         try render("keybind-overlay-filter-dark", overlay("work"), width: width + 128)
         try render("keybind-overlay-nomatch-dark", overlay("zzz"), width: width + 128)
 
-        // the longest section's third row plus half a row, so a row sits half
-        // under its pinned header
         let sections = KeybindOverlayContent.sections(
             for: Keybind.defaults, filter: "",
             scratchpadTilesSentWindows: UserConfig.shared.scratchpadTileByDefault)
@@ -671,7 +620,6 @@ final class InterfaceSnapshotTests: XCTestCase {
             try render("rules-overlay-title-\(mode)", card(teams, .floatTitle, text: "Chat |", contains: true),
                        width: width, dark: dark)
             try render("rules-overlay-rule-\(mode)", card(faceTime), width: width, dark: dark)
-            // a mouse click on a title row opens the editor with the full title
             try render("rules-overlay-title-click-\(mode)", card(teams, click: .floatTitle),
                        width: width, dark: dark)
         }
@@ -696,14 +644,10 @@ final class InterfaceSnapshotTests: XCTestCase {
         try render("overview-dark", view, size: CGSize(width: 1100, height: 620))
     }
 
-    // something busy behind the glass renders, in place of a desktop
     private var wallpaper: some View {
         LinearGradient(colors: [.orange, .pink, .teal, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
-    // MARK: helpers
-
-    // mimics the settings detail pane: 568pt wide with 24pt side padding
     private func tab<V: View>(_ content: V) -> some View {
         VStack(spacing: HyprSpacing.lg) { content }
             .padding(.horizontal, HyprSpacing.xl)
@@ -711,7 +655,6 @@ final class InterfaceSnapshotTests: XCTestCase {
             .frame(width: 568)
             .background(Color.settingsBackground)
     }
-
 
     private func render<V: View>(_ name: String, _ view: V, width: CGFloat = 568, dark: Bool = true) throws {
         try render(name, view, size: CGSize(width: width, height: 0), dark: dark)
@@ -733,7 +676,6 @@ final class InterfaceSnapshotTests: XCTestCase {
 
         host.frame = NSRect(x: 0, y: 0, width: size.width, height: max(size.height, 100))
         host.layoutSubtreeIfNeeded()
-        // let onAppear, state and short animations settle
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         if !fixedHeight {
             let height = ceil(host.fittingSize.height)
@@ -768,14 +710,11 @@ final class InterfaceSnapshotTests: XCTestCase {
     }
 }
 
-// stand-in for the practice helper's windows, tiled as OsXLand would: the
-// same look as OsXLandPractice, the config's gaps, corner radius, marks and dim
 private struct PracticeSceneMock<Bar: View>: View {
     enum Dock { case bottom, left }
     let focused: Int
     var tiled: [Int] = [1, 2, 3]
     var floaters: [Int] = []
-    /// the room the practice workspace keeps under its tiles for the card
     var cardRoom: CGFloat = 0
     var dock: Dock? = nil
     @ViewBuilder let bar: Bar
@@ -815,11 +754,9 @@ private struct PracticeSceneMock<Bar: View>: View {
                 ForEach(Array(zip(tiled, frames)), id: \.0) { number, frame in
                     window(number, frame)
                 }
-                // floating windows sit above the tiles with their outline
                 ForEach(Array(floaters.enumerated()), id: \.offset) { index, number in
                     floater(number, index: index, in: geo.size)
                 }
-                // the card at the bottom center of the visible frame
                 VStack { Spacer(); HStack { Spacer(); bar; Spacer() } }
                     .padding(.bottom, 8 + dockBottom)
                     .padding(.leading, dockLeft)
@@ -828,7 +765,6 @@ private struct PracticeSceneMock<Bar: View>: View {
         }
     }
 
-    // a stand-in Dock: a glass strip where the real one sits
     private func dockMock(_ dock: Dock, in screen: CGSize) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let long: CGFloat = 760, short = Self.dockSize - 10

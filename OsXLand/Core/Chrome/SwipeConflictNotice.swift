@@ -1,19 +1,8 @@
-// A one-time notice when a macOS trackpad gesture clashes with the swipe
-// between workspaces: three-finger drag (the swipe does nothing) or a
-// three-finger swipe between pages or full-screen apps (both happen). Once
-// per kind, per Mac, remembered across launches. OsXLand's own HUD, like
-// the failed-tile prompt: no notification permission, never takes focus.
-// Its button opens the System Settings pane that fixes it, as the Settings
-// row's does.
-
 import AppKit
 import SwiftUI
 
 enum SwipeConflict: String, CaseIterable {
-    /// macOS three-finger drag: the swipe does nothing
     case threeFingerDrag
-    /// a macOS three-finger swipe between pages or full-screen apps: both
-    /// happen
     case threeFingerSwipe
 
     init?(_ settings: TrackpadGestureSettings) {
@@ -27,14 +16,10 @@ enum SwipeConflict: String, CaseIterable {
     }
 }
 
-/// Whether to show the notice, and the per-Mac record of kinds shown.
-/// Internal state in UserDefaults, not a setting.
 struct SwipeConflictNoticePolicy {
     static let defaultsKey = "SwipeConflictNoticesShown"
     let defaults: UserDefaults
 
-    /// The conflict to tell the user about now: the swipe is on, macOS
-    /// has a clashing gesture on, and that kind was never shown.
     func conflictToShow(swipeOn: Bool, settings: TrackpadGestureSettings) -> SwipeConflict? {
         guard swipeOn, let conflict = SwipeConflict(settings), !shown.contains(conflict.rawValue) else { return nil }
         return conflict
@@ -49,8 +34,6 @@ struct SwipeConflictNoticePolicy {
     }
 }
 
-/// The notice's panel, top center of the screen under the pointer. Clicks
-/// work without activating OsXLand; it hides on its own after `lifetime`.
 final class SwipeConflictNoticeController {
     var lifetime: TimeInterval = 20
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }

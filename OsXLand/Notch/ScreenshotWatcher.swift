@@ -1,19 +1,7 @@
-// Notices new screenshots. macOS saves each one to the folder set in the
-// Screenshot app (⌘⇧5 → Options), and marks the file with the extended
-// attribute `com.apple.metadata:kMDItemIsScreenCapture`. The watcher listens
-// to that folder and hands over every new file that carries the mark, so a
-// file merely copied or downloaded there never shows. It needs no Spotlight
-// and no permission: OsXLand is not sandboxed.
-//
-// Threading: main-thread only.
-
 import AppKit
 import ImageIO
 
-/// Where screenshots go.
 enum ScreenshotLocation {
-    /// `configured` is the `location` value in the `com.apple.screencapture`
-    /// defaults, which may start with `~`. Without one, macOS uses the Desktop.
     static func resolve(configured: String?, home: URL) -> URL {
         guard let raw = configured?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return home.appendingPathComponent("Desktop", isDirectory: true)
@@ -31,22 +19,16 @@ enum ScreenshotLocation {
     }
 }
 
-/// Picks the new screenshots out of a folder listing. Pure, for tests.
 enum ScreenshotScan {
     struct Entry: Equatable {
         var name: String
         var created: Date
-        /// carries the screen capture mark
         var isCapture: Bool
     }
 
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "tif", "tiff", "gif", "bmp"]
-    /// A capture older than this is an old file renamed or moved in, not a new one.
     static let maxAge: TimeInterval = 30
 
-    /// The entries that are new screenshots, oldest first: not hidden (macOS
-    /// writes a hidden file first and renames it when done), an image, marked
-    /// as a capture, not seen before, and made since `since` and lately.
     static func newCaptures(in entries: [Entry], known: Set<String>, since: Date, now: Date) -> [Entry] {
         let earliest = max(since, now.addingTimeInterval(-maxAge))
         return entries
@@ -62,11 +44,9 @@ enum ScreenshotScan {
 }
 
 final class ScreenshotWatcher {
-    /// A new screenshot is in place, ready to read.
     var onCapture: (URL) -> Void = { _ in }
 
     private static let captureMark = "com.apple.metadata:kMDItemIsScreenCapture"
-    /// how often to check whether the save folder moved
     private static let locationCheck: TimeInterval = 5
     private static let scanDelay: TimeInterval = 0.12
 
@@ -155,7 +135,6 @@ final class ScreenshotWatcher {
     }
 }
 
-/// One screenshot as the notch shows it.
 struct NotchCapture: Identifiable, Equatable {
     let id = UUID()
     let url: URL
@@ -167,7 +146,6 @@ struct NotchCapture: Identifiable, Equatable {
 
     var format: String { url.pathExtension.uppercased() }
 
-    /// Reads the file's size and a small thumbnail. Safe off the main thread.
     static func load(_ url: URL) -> NotchCapture? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
@@ -187,17 +165,14 @@ struct NotchCapture: Identifiable, Equatable {
     }
 }
 
-/// What the screenshot's buttons do.
 enum NotchCaptureAction: Equatable {
     case copy, open, reveal, delete, close
 
-    /// Carries out the file side of the action. `close` does nothing here.
     static func perform(_ action: NotchCaptureAction, on capture: NotchCapture) {
         switch action {
         case .copy:
             let item = NSPasteboardItem()
             if let data = try? Data(contentsOf: capture.url), let image = NSImage(data: data) {
-                // PNG and TIFF for apps that paste an image, the file for Finder
                 if let tiff = image.tiffRepresentation {
                     item.setData(tiff, forType: .tiff)
                     if let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {

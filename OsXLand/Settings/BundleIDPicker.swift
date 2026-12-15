@@ -1,9 +1,5 @@
-// Text fields + helper hints for the `launchApp` bundle-ID and
-// `runCommand` label/command parameters.
-
 import SwiftUI
 
-/// Bundle-ID text field used by the keybind editor for `launchApp`.
 struct BundleIDPicker: View {
     @Binding var bundleID: String
 
@@ -18,7 +14,6 @@ struct BundleIDPicker: View {
     }
 }
 
-/// Label + command-line fields used by the keybind editor for `runCommand`.
 struct CommandPicker: View {
     @Binding var label: String
     @Binding var command: String
@@ -36,8 +31,6 @@ struct CommandPicker: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // stay quiet until they have typed something — an empty field is
-            // not yet a mistake
             if let validationMessage, !command.isEmpty {
                 Text(validationMessage)
                     .font(.caption2)

@@ -1,12 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// StateDumpFormatterTests pin the exact shape of the SIGUSR1 / startup
-// dump. The formatter is pure — plain names, dicts and id sets in,
-// strings out — so the block can be asserted line for line.
-
 final class StateDumpFormatterTests: XCTestCase {
-
     private func fixture() -> StateDumpFormatter {
         StateDumpFormatter(
             screens: [

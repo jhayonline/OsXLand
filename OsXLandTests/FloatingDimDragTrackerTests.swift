@@ -26,13 +26,12 @@ final class FloatingDimDragTrackerTests: XCTestCase {
     func testContentDragNeverMovesTheCarve() {
         let tracker = armed()
         tracker.update(cursorCG: CGPoint(x: 400, y: 400))
-        listFrame = start.offsetBy(dx: 2, dy: 1) // noise, under the guard
+        listFrame = start.offsetBy(dx: 2, dy: 1)
         tracker.update(cursorCG: CGPoint(x: 500, y: 500))
         XCTAssertTrue(carves.isEmpty)
     }
 
     func testAStartFrameOffTheWindowListDoesNotConfirm() {
-        // the anchor came from AX, which can still hold the last drag's origin
         let tracker = armed(startFrame: start.offsetBy(dx: -80, dy: 0))
         tracker.update(cursorCG: CGPoint(x: 400, y: 400))
         XCTAssertTrue(carves.isEmpty)
@@ -52,12 +51,9 @@ final class FloatingDimDragTrackerTests: XCTestCase {
         XCTAssertEqual(reads, 2)
     }
 
-    // the window server stops a dragged window at the menu bar and the Dock,
-    // and an app that drags its own window lags the cursor. the window list
-    // has where the window is; the cursor delta only says where it would be
     func testConfirmedMoveFollowsTheWindowListNotTheCursor() {
         let tracker = armed()
-        listFrame = start.offsetBy(dx: 200, dy: 194) // held 6 pt above the Dock
+        listFrame = start.offsetBy(dx: 200, dy: 194)
         tracker.update(cursorCG: CGPoint(x: 350, y: 310))
         XCTAssertEqual(carves, [start.offsetBy(dx: 200, dy: 194).insetBy(dx: -2, dy: -2)])
     }
@@ -89,7 +85,6 @@ final class FloatingDimDragTrackerTests: XCTestCase {
         XCTAssertEqual(carves.last, listFrame!.insetBy(dx: -2, dy: -2))
     }
 
-    // one read per event: the read that confirms a resize is the frame drawn
     func testAResizeIsDrawnFromTheReadThatConfirmedIt() {
         var answers: [CGRect?] = [CGRect(x: 100, y: 100, width: 450, height: 300), nil]
         let tracker = FloatingDimDragTracker(
@@ -127,7 +122,6 @@ final class FloatingDimDragTrackerTests: XCTestCase {
         listFrame = start
         tracker.arm(id: 7, readFrame: { [unowned self] in self.listFrame },
                     startFrame: start, downPointCG: CGPoint(x: 150, y: 110))
-        // a content drag moves nothing
         tracker.update(cursorCG: CGPoint(x: 400, y: 400))
         XCTAssertTrue(live.isEmpty)
 

@@ -3,15 +3,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// swap-retry.log (2026-11-30): one SUPER+Shift+arrow press swapped twice,
-// 266 ms apart. The chord autorepeated. The second swap took Orca on past
-// the monitor edge while Orca was still applying the first, Orca timed out
-// on a position write at 101 ms, the rollback went out at once and timed
-// out at 250 ms, the layout was left degraded and the swap undone. Orca
-// answered 36 ms later. The timeout recovery never ran: it waits for a
-// verified rollback.
-
-/// The hold itself, through the event tap.
 final class SwapAutorepeatTests: XCTestCase {
     private func chord(_ code: Int, shift: Bool = true, isRepeat: Bool = false) -> CGEvent {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true)!
@@ -37,13 +28,11 @@ final class SwapAutorepeatTests: XCTestCase {
             XCTAssertFalse(HotkeyManager.shouldDispatchAction(action, tilingEnabled: true, isRepeat: true))
             XCTAssertTrue(HotkeyManager.shouldDispatchAction(action, tilingEnabled: true, isRepeat: false))
         }
-        // holding these is the point
         let held: [Action] = [.focusDirection(.left), .resizeDirection(.left), .cycleWorkspace(1),
                               .cycleWindowFocus(1), .cycleWindowFocus(-1)]
         for action in held { XCTAssertFalse(HotkeyManager.ignoresAutorepeat(action), "\(action)") }
     }
 
-    /// the owner's press: SUPER+Shift+Right held past the first repeat
     func testAHeldSwapChordSwapsOnce() {
         let manager = manager()
         var actions: [Action] = []
@@ -59,12 +48,10 @@ final class SwapAutorepeatTests: XCTestCase {
         XCTAssertNil(manager.handleEvent(.keyDown, chord(kVK_RightArrow, isRepeat: true)))
 
         wait(for: [fired], timeout: 1)
-        // anything the repeats queued has run by now
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         XCTAssertEqual(actions, [.swapDirection(.right)])
     }
 
-    /// focus keeps repeating: holding SUPER+arrow walks the tiles
     func testAHeldFocusChordStillRepeats() {
         let manager = manager()
         var actions: [Action] = []
@@ -79,9 +66,6 @@ final class SwapAutorepeatTests: XCTestCase {
         XCTAssertEqual(actions, [.focusDirection(.right), .focusDirection(.right)])
     }
 
-    /// a second real press that comes in while a swap is still writing
-    /// waits for it: every press runs on main, one after the other, so two
-    /// swaps never write at once
     func testASecondPressDuringASwapRunsAfterIt() {
         let manager = manager()
         var actions: [Action] = []
@@ -93,7 +77,6 @@ final class SwapAutorepeatTests: XCTestCase {
             running = true
             actions.append(action)
             if actions.count == 1 {
-                // the tap thread takes the next press mid-swap
                 let tapped = DispatchSemaphore(value: 0)
                 DispatchQueue.global().async {
                     XCTAssertNil(manager.handleEvent(.keyDown, self.chord(kVK_LeftArrow)))
@@ -127,23 +110,17 @@ private final class SideScreen: SyntheticScreen {
     }
 }
 
-/// Every window lands where it is sent, except a cold one. Its first write
-/// waits out the messaging timeout and fails with -25204, and its app stays
-/// busy for `busyFor` after that write went out: a call that times out
-/// before then fails the same way, one still waiting then is answered.
 private final class ColdAppIO {
     var frames: [CGWindowID: CGRect] = [:]
     var cold: CGWindowID?
     var busyFor: TimeInterval = 0.4
     private(set) var now: TimeInterval = 0
     private var busyUntil: TimeInterval?
-    /// writes and glides, in order
     private(set) var events: [String] = []
     private(set) var failedCalls = 0
 
     func note(_ event: String) { events.append(event) }
 
-    /// whether the app answers a call made now
     private func answers(_ id: CGWindowID, timeout: TimeInterval, write: Bool) -> Bool {
         guard id == cold else { return true }
         if busyUntil == nil, write {
@@ -164,7 +141,6 @@ private final class ColdAppIO {
         return false
     }
 
-    /// forget what the setup wrote
     func clearEvents() { events = [] }
 
     func io(_ generation: @escaping () -> UInt64) -> FrameSizingIO {
@@ -216,7 +192,6 @@ final class SwapColdAppRetryTests: XCTestCase {
 
     private func rect(_ screen: NSScreen) -> CGRect { engine.displayManager.cgRect(for: screen) }
 
-    /// `windows` tiled on `screen` and standing on their tiles
     private func tile(_ windows: [HyprWindow], workspace: Int, on screen: NSScreen) -> [CGWindowID: CGRect] {
         for window in windows { io.frames[window.windowID] = rect(screen).insetBy(dx: 100, dy: 100) }
         XCTAssertTrue(engine.tileWindows(windows, onWorkspace: workspace, screen: screen).published)
@@ -228,8 +203,6 @@ final class SwapColdAppRetryTests: XCTestCase {
         engine.existingTree(forWorkspace: workspace, screen: screen)?.allWindows.map(\.windowID) ?? []
     }
 
-    /// the owner's case: one window per screen, and the cold one's first
-    /// write times out while the app is still busy for a while
     func testACrossScreenSwapLandsWhenTheArrivingAppTimesOutOnce() {
         let orca = makeWindow(id: 52676), messages = makeWindow(id: 48958)
         let orcaTile = tile([orca], workspace: 2, on: right)[52676]!
@@ -252,8 +225,6 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertFalse(io.events.contains(home), "no rollback before the retry: \(io.events)")
     }
 
-    /// the same with the other window cold: it times out on the screen it
-    /// is leaving for
     func testACrossScreenSwapLandsWhenEitherAppTimesOutOnce() {
         let orca = makeWindow(id: 52676), messages = makeWindow(id: 48958)
         let orcaTile = tile([orca], workspace: 2, on: right)[52676]!
@@ -266,9 +237,6 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertEqual(io.frames[48958], orcaTile)
     }
 
-    /// a same-screen swap brings no window from another screen. It keeps
-    /// the rollback-first recovery: the rollback, timed out once too, is
-    /// retried, and then the recovery lands the swap
     func testASameScreenSwapLandsWhenOneAppTimesOutOnce() {
         let a = makeWindow(id: 31), b = makeWindow(id: 32)
         let tiles = tile([a, b], workspace: 1, on: left)
@@ -281,15 +249,11 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertTrue(engine.unverifiedLayouts.isEmpty)
     }
 
-    /// an app that stays busy past the retry: the swap gives up, and the
-    /// rollback, which times out once too, is retried and puts both windows
-    /// back instead of leaving the layout degraded
     func testASwapThatStillTimesOutIsRestoredNotDegraded() {
         let orca = makeWindow(id: 52676), messages = makeWindow(id: 48958)
         let orcaTile = tile([orca], workspace: 2, on: right)[52676]!
         let messagesTile = tile([messages], workspace: 1, on: left)[48958]!
         io.cold = 52676
-        // the candidate, its retry and the first rollback all time out
         io.busyFor = 0.9
 
         let outcome = engine.swapWindowsOutcome(messages, onWorkspace: 1, screen: left,
@@ -306,8 +270,6 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertEqual(tree(2, right), [52676])
     }
 
-    /// SUPER+Ctrl+arrow: the retile after a move to the other monitor. The
-    /// mover arrives from the other screen and times out once
     func testAnArrivalFromAnotherScreenLandsWhenItsAppTimesOutOnce() {
         let incumbent = makeWindow(id: 115), mover = makeWindow(id: 74)
         _ = tile([incumbent], workspace: 1, on: left)
@@ -322,9 +284,6 @@ final class SwapColdAppRetryTests: XCTestCase {
         XCTAssertTrue(rect(left).contains(io.frames[74]!))
     }
 
-    /// a pass that is neither a swap nor an arrival keeps the rollback-first
-    /// recovery, and its rollback gets the same one retry: the cold window
-    /// goes back, then the recovery writes the layout again
     func testAnOrdinaryPassRetriesItsRollbackAndThenRecovers() {
         let a = makeWindow(id: 41), b = makeWindow(id: 42)
         let tiles = tile([a, b], workspace: 1, on: left)

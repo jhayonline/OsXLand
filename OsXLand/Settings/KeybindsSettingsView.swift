@@ -1,10 +1,6 @@
-// "Keys" section of Settings: the SUPER key, a search field + Add menu, and
-// every keybind (including app launchers) grouped by category.
-
 import SwiftUI
 import Carbon
 
-/// "Keys" section.
 struct KeybindsSettingsView: View {
     @ObservedObject var config = UserConfig.shared
     @State private var selectedBindID: String?
@@ -15,15 +11,12 @@ struct KeybindsSettingsView: View {
     @State private var search = ""
     @State private var expandedWorkspaceFamilies: Set<String> = []
     @State private var restorePlan: DefaultKeysRestore?
-    // the note shows only while the binds are the ones it describes
     @State private var restoreNote: (text: String, binds: [Keybind])?
 
     private static let visibleCategories: [KeybindCategory] = [
         .focusNav, .windowManagement, .workspaces, .apps, .system
     ]
 
-    // case-insensitive substring on the action description (launcher rows
-    // match on their app name via actionDescription = "Launch <App>").
     private func matches(_ bind: Keybind) -> Bool {
         let q = search.trimmingCharacters(in: .whitespaces)
         if q.isEmpty { return true }
@@ -106,7 +99,6 @@ struct KeybindsSettingsView: View {
         }
     }
 
-    // a restore that adds something asks first; one that can't just says why
     private func startRestore() {
         let plan = UserConfig.restoreDefaultKeysPlan(for: config.keybinds)
         if plan.changesAnything {
@@ -124,7 +116,6 @@ struct KeybindsSettingsView: View {
 
     @ViewBuilder
     private func bindRows(_ binds: [Keybind]) -> some View {
-        // position, not chord: a saved config can hold two binds on one chord
         ForEach(Array(binds.enumerated()), id: \.offset) { idx, bind in
             KeybindRow(
                 bind: bind,
@@ -160,8 +151,6 @@ struct KeybindsSettingsView: View {
         }
     }
 
-    // hand-rolled disclosure so the chevron sits in the icon column and the
-    // summary chips line up with the rows below
     private func workspaceDisclosure(id: String, title: String, binds: [Keybind]) -> some View {
         let expanded = expandedWorkspaceFamilies.contains(id)
         return VStack(spacing: 0) {
@@ -218,7 +207,6 @@ struct KeybindsSettingsView: View {
         return family.map { $0.1 }
     }
 
-    // same chips as the rows, with N standing in for the number key
     private func workspaceSummaryChord(for bind: Keybind) -> some View {
         let labels = Keybind(keyCode: bind.keyCode, modifiers: bind.modifiers.subtracting(.superKey),
                              action: bind.action).badgeLabels().dropLast()
@@ -228,8 +216,6 @@ struct KeybindsSettingsView: View {
             KeyChip("N", fontSize: 11, onGlass: true)
         }
     }
-
-    // MARK: header — search + add
 
     private var headerRow: some View {
         HStack(spacing: HyprSpacing.sm) {
@@ -267,13 +253,9 @@ struct KeybindsSettingsView: View {
         }
     }
 
-    // MARK: super hero
-
     private var superHeroPanel: some View {
         SettingsCard("SUPER key") {
             SettingsRow("SUPER key", icon: "capslock", subtitle: "Hold it, then press a shortcut key.") {
-                // a saved key that is no longer offered keeps its row until
-                // the user picks another one
                 SettingsMenuPicker(options: SuperKey.pickerRows(for: config.superKey).map { ($0, $0.displayName) },
                                    selection: $config.superKey)
             }
@@ -318,7 +300,6 @@ struct KeybindsSettingsView: View {
         .padding(.vertical, HyprSpacing.sm)
     }
 
-    // one line + button; the full explanation sits behind the info button
     private func modifierKeysReminder(_ guidance: SuperKeySystemGuidance) -> some View {
         HStack(spacing: HyprSpacing.md) {
             Image(systemName: "keyboard")
@@ -344,7 +325,6 @@ struct KeybindsSettingsView: View {
     }
 }
 
-// info icon that shows the full modifier keys note in a popover
 private struct GuidanceInfoButton: View {
     let detail: String
     @State private var showing = false
@@ -367,8 +347,6 @@ private struct GuidanceInfoButton: View {
     }
 }
 
-// MARK: - keybind row
-
 private struct KeybindRow: View {
     let bind: Keybind
     let showsFloatingMarker: Bool
@@ -384,7 +362,6 @@ private struct KeybindRow: View {
     }
 
     private var leadingInset: CGFloat {
-        // align divider under the label, past icon + gap
         HyprSpacing.md + (isLauncher ? 20 : 16) + HyprSpacing.md
     }
 
@@ -412,7 +389,6 @@ private struct KeybindRow: View {
             .padding(.horizontal, HyprSpacing.md)
             .padding(.vertical, HyprSpacing.sm + 1)
             .contentShape(Rectangle())
-            // selected: an inset bar, not a row fill
             .overlay(alignment: .leading) {
                 if isSelected {
                     Capsule()
@@ -465,13 +441,9 @@ private struct KeybindRow: View {
     }
 }
 
-// MARK: - editor sheet
-
 struct KeybindEditorSheet: View {
     let existingBind: Keybind?
-    /// preselects the action when adding a new bind from a dedicated menu item
     let initialAction: KeybindEditorViewModel.ActionChoice?
-    /// the saved list, to refuse a chord another bind already holds
     let otherBinds: [Keybind]
     let onSave: (Keybind) -> Void
 
@@ -487,7 +459,6 @@ struct KeybindEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vm = KeybindEditorViewModel()
-    /// macOS shortcuts that are on. nil when they couldn't be read
     @State private var system: [SystemShortcut]? = []
 
     private var conflict: KeyConflict? {
@@ -500,7 +471,6 @@ struct KeybindEditorSheet: View {
             Text(existingBind == nil ? "Add Keybind" : "Edit Keybind")
                 .font(.hyprTitle)
 
-            // shortcut recorder
             VStack(alignment: .leading, spacing: HyprSpacing.sm) {
                 Text("Shortcut")
                     .font(.hyprSection)
@@ -516,7 +486,6 @@ struct KeybindEditorSheet: View {
                 KeyConflictCaption(conflict: conflict, systemUnreadable: system == nil)
             }
 
-            // action picker
             VStack(alignment: .leading, spacing: HyprSpacing.sm) {
                 Text("Action")
                     .font(.hyprSection)

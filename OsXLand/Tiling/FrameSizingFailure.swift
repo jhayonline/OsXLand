@@ -1,5 +1,3 @@
-// Why a frame sizing attempt failed.
-
 import Cocoa
 
 enum FrameSizingFailure: Equatable {
@@ -20,8 +18,6 @@ enum FrameSizingFailure: Equatable {
 }
 
 extension FrameSizingFailure {
-    /// The windows answered and the frames did not work together. Another
-    /// arrangement may still fit, unlike an AX failure or a superseded pass.
     var isGeometricRefusal: Bool {
         switch self {
         case .geometryMismatch, .outsideUsableFrame, .overlap, .gapViolation: return true
@@ -29,10 +25,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// The app did not answer in time: the attempt ran out of budget, the
-    /// readback never settled, or AX gave up waiting (`cannotComplete` is
-    /// what a messaging timeout returns). None of these says the app refused
-    /// the frames. Admission recovery retries them instead of floating.
     var isTimeout: Bool {
         switch self {
         case .deadlineExceeded, .attemptsExhausted:
@@ -48,12 +40,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// AX did not carry out or did not answer a call: a setter, a read, or
-    /// the cleanup after them came back with an error, or the attempt ran
-    /// out of time. It says nothing about whether the frames fit, so the
-    /// same layout may land on a later pass. Seen live: a browser window
-    /// refused its grow into a closed neighbour's slot and took it 250 ms
-    /// later.
     var isAXFailure: Bool {
         switch self {
         case .writeFailed, .readFailed, .cleanupFailed: return true
@@ -61,8 +47,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// A setter or read that AX gave up on itself, not wrapped in a cleanup
-    /// failure. What an AX timeout recovery may try again.
     var isDirectCannotComplete: Bool {
         switch self {
         case let .writeFailed(_, error): AXFault.classify(error, .write) == .busy
@@ -71,12 +55,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// The windows the failure names: the one that refused or lost its
-    /// frame, both of an overlapping or gapless pair, the primary failure's
-    /// windows behind a cleanup failure. Empty for the failures nobody
-    /// caused — a deadline, an exhausted attempt budget, a superseded pass.
-    /// The admission recovery reads it as the newcomers to give up on while
-    /// the rest of a refused arrangement gets its pass again.
     var namedWindowIDs: Set<CGWindowID> {
         switch self {
         case let .cleanupFailed(id, primary, _):
@@ -92,11 +70,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// The windows that turned the layout down: one that answered with
-    /// another frame, or turned a setter down outright (Dia's -25205). Both
-    /// of an overlapping or gapless pair, in order. Empty when nothing
-    /// refused: a timeout, a gone window, a failed read, a superseded pass.
-    /// The red shake on a refused layout key reads it.
     var refusingWindowIDs: [CGWindowID] {
         switch self {
         case let .cleanupFailed(_, primary, _):
@@ -113,8 +86,6 @@ extension FrameSizingFailure {
         }
     }
 
-    /// The failure with raw AX codes. The synthesized description prints
-    /// `__C.AXError`, which does not say which error it was.
     var trace: String {
         switch self {
         case let .writeFailed(id, error): return "writeFailed(\(id), \(error.rawValue))"

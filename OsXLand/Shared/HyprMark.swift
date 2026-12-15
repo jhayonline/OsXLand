@@ -1,15 +1,5 @@
-// The brand mark drawn in SwiftUI, so it stays crisp at any size and
-// needs no asset catalog. Geometry is lifted from the brand kit's
-// osxland-mark-h-*.svg: a magenta→cyan keycap with an etched H inside
-// four rounded focus brackets. Also the lockup (mark + "OsXLand") and
-// the "SUPER" key chip.
-
 import SwiftUI
 
-// MARK: - mark
-
-/// The OsXLand mark. `brackets: false` draws the key alone (the kit's
-/// small mark, meant for sizes under 24 px).
 struct HyprMark: View {
     var size: CGFloat
     var showsH = true
@@ -18,7 +8,6 @@ struct HyprMark: View {
 
     var body: some View {
         Canvas { ctx, canvas in
-            // the svg draws the mark in a 450-unit box; the key alone spans 340
             let box: CGFloat = brackets ? 450 : 340
             ctx.scaleBy(x: canvas.width / box, y: canvas.height / box)
             if !brackets { ctx.translateBy(x: -55, y: -55) }
@@ -41,13 +30,11 @@ enum HyprMarkDrawing {
             .linearGradient(gradient, startPoint: r.origin, endPoint: CGPoint(x: r.maxX, y: r.maxY))
         }
 
-        // skirt, darkened so the face reads as raised
         let skirt = CGRect(x: 55, y: 55, width: 340, height: 340)
         let skirtPath = Path(roundedRect: skirt, cornerRadius: 78.2)
         ctx.fill(skirtPath, with: diagonal(skirt))
         ctx.fill(skirtPath, with: .color(.black.opacity(0.38)))
 
-        // face, top highlight and rim
         let face = CGRect(x: 70.3, y: 59.08, width: 309.4, height: 309.4)
         let facePath = Path(roundedRect: face, cornerRadius: 62.9)
         ctx.fill(facePath, with: diagonal(face))
@@ -61,7 +48,6 @@ enum HyprMarkDrawing {
         ctx.stroke(Path(roundedRect: face.insetBy(dx: 1.36, dy: 1.36), cornerRadius: 62.9),
                    with: .color(.white.opacity(0.28)), lineWidth: 2.72)
 
-        // etched H: a light lip under a dark cut
         if showsH {
             let strokes = [
                 CGRect(x: 175.5, y: 151.9, width: 24.75, height: 123.76),
@@ -77,7 +63,6 @@ enum HyprMarkDrawing {
             }
         }
 
-        // four brackets, concentric with the key's corners
         guard brackets else { return }
         var corner = Path()
         corner.move(to: CGPoint(x: 11, y: 167))
@@ -97,11 +82,6 @@ enum HyprMarkDrawing {
     }
 }
 
-// MARK: - lockup
-
-/// Mark plus "OsXLand" in SF Pro Semibold, cap height matched to the key.
-/// Ratios follow the brand kit; the gap is a touch wider than the svg's
-/// because SwiftUI adds no side bearing of its own.
 struct HyprLockup: View {
     var markSize: CGFloat = 22
 
@@ -121,8 +101,6 @@ struct HyprLockup: View {
     }
 }
 
-/// The stacked lockup: the mark with "OsXLand" centred underneath, for
-/// square-ish spots like the settings sidebar header.
 struct HyprStackedLockup: View {
     var markSize: CGFloat = 64
 
@@ -141,10 +119,6 @@ struct HyprStackedLockup: View {
     }
 }
 
-// MARK: - super key chip
-
-/// The SUPER modifier as a keycap: the mono word "SUPER" in a cyan-tinted
-/// chip, as on the website. Same metrics as `KeyChip` so rows line up.
 struct SuperKeyChip: View {
     var fontSize: CGFloat = 13
 

@@ -2,11 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// issue #102: a layout key the engine refuses and rolls back shakes the
-// window that would not fit, once per press. background passes stay quiet.
-
 final class RefusedLayoutFeedbackTests: XCTestCase {
-
     private var screen: NSScreen!
     private var workspace: Int!
     private var io: MisfitFrameIO!
@@ -18,8 +14,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
     private var shakes: [(id: CGWindowID, frame: CGRect, message: String)] = []
 
     override func setUpWithError() throws {
-        // the dispatcher falls back to the first screen for a window with no
-        // readable frame, which every fixture window is
         let displayManager = DisplayManager()
         guard let primary = displayManager.screens.first else {
             throw XCTSkip("no NSScreen available — test requires a display")
@@ -63,7 +57,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         workspace = workspaceManager.workspaceForScreen(screen)
     }
 
-    /// Two columns, laid out and standing on their tiles. 1 is focused.
     private func seed(_ ids: [CGWindowID] = [1, 2]) -> [HyprWindow] {
         let windows = ids.map { makeWindow(id: $0) }
         let layouts = tilingEngine.seedTree(windows, onWorkspace: workspace, screen: screen)
@@ -93,8 +86,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         XCTAssertNotEqual(io.sizeWrites, 0, "precondition: the toggle laid out new frames")
     }
 
-    /// 2 has to grow and can't. (Asked to shrink instead, its width becomes
-    /// a floor and the adjusted pass is accepted: no rollback, no shake.)
     func testARefusedResizeShakesTheWindowThatDidNotFit() {
         _ = seed()
         io.fixedSize = [2]
@@ -104,7 +95,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         XCTAssertEqual(shakes.map(\.id), [2])
     }
 
-    /// An app that did not answer in time refused nothing.
     func testAToggleSplitRolledBackOnAnAXTimeoutDoesNotShake() {
         _ = seed()
         let standing = io.frame(2)
@@ -117,8 +107,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         XCTAssertEqual(io.frame(2), standing, "precondition: the layout was rolled back")
     }
 
-    /// A close retiles the rest. The survivor that will not grow refuses the
-    /// pass, and nobody pressed a key.
     func testABackgroundRetileRefusalDoesNotShake() {
         let windows = seed([1, 2, 3])
         io.fixedSize = [2]
@@ -140,11 +128,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         XCTAssertTrue(shakes.isEmpty)
     }
 
-    // MARK: - keyboard swap
-
-    /// One column on the left, a stack of two on the right, every window
-    /// standing on its tile and readable where the fake IO put it. 1 is
-    /// focused and swaps right into the stack.
     private func seedSwap() -> [HyprWindow] {
         let windows: [HyprWindow] = ([1, 2, 3] as [CGWindowID]).map { FramedWindow(id: $0, io: io) }
         let layouts = tilingEngine.seedTree(windows, onWorkspace: workspace, screen: screen)
@@ -157,8 +140,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         return windows
     }
 
-    /// Either of the stack can be the swap's target. Whichever it is has to
-    /// take the tall column and keeps its height.
     func testARefusedSwapShakesTheWindowThatDidNotFit() {
         _ = seedSwap()
         let standing: [CGWindowID: CGRect] = [2: io.frame(2), 3: io.frame(3)]
@@ -195,8 +176,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         XCTAssertNotEqual(io.frame(1), before, "precondition: the swap moved the focused window")
     }
 
-    // MARK: - which window a refusal names
-
     private func restored(_ reason: FrameSizingFailure,
                           frames: [CGWindowID: CGRect] = [:]) -> TilingEngine.LayoutApplicationOutcome {
         .rejectedRestored(reason: reason, actualFrames: frames, progress: FrameSizingProgressReport())
@@ -206,13 +185,10 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
         let target = ActionDispatcher.refusalTarget
         XCTAssertEqual(target(restored(.geometryMismatch(7)), 1), 7)
         XCTAssertEqual(target(restored(.outsideUsableFrame(7)), 1), 7)
-        // Dia turning a size down
         XCTAssertEqual(target(restored(.writeFailed(7, .attributeUnsupported)), 1), 7)
         XCTAssertEqual(target(restored(.cleanupFailed(9, primary: .geometryMismatch(7), error: .failure)), 1), 7)
     }
 
-    /// A pair that only failed together has no one window at fault: the
-    /// shake goes on the window the key acted on.
     func testAPairRefusalShakesTheFocusedWindow() {
         let target = ActionDispatcher.refusalTarget
         XCTAssertEqual(target(restored(.overlap(7, 8)), 1), 1)
@@ -237,8 +213,6 @@ final class RefusedLayoutFeedbackTests: XCTestCase {
     }
 }
 
-/// A window whose frame reads from the fake IO instead of AX, so the
-/// dispatcher's window list and screen lookup see where it stands.
 private final class FramedWindow: HyprWindow {
     private let io: MisfitFrameIO
 
@@ -250,15 +224,11 @@ private final class FramedWindow: HyprWindow {
     override var frame: CGRect? { io.frame(windowID) }
 }
 
-/// The walk returns the scene's windows.
 private final class WindowListAccessibility: AccessibilityManager {
     var windows: [HyprWindow] = []
     override func getAllWindows() -> [HyprWindow] { windows }
 }
 
-/// Every window lands where it is sent, except those in `fixedSize`, which
-/// keep their size like an app with a fixed window, and those in
-/// `timesOut`, whose resizes come back as an AX timeout.
 private final class MisfitFrameIO {
     var fixedSize: Set<CGWindowID> = []
     var timesOut: Set<CGWindowID> = []
@@ -266,7 +236,6 @@ private final class MisfitFrameIO {
     private(set) var timedOutWrites = 0
     private var positions: [CGWindowID: CGPoint] = [:]
     private var sizes: [CGWindowID: CGSize] = [:]
-    // the readback judges an off-target window only after its settle time
     private var clock: TimeInterval = 0
 
     func place(_ id: CGWindowID, at frame: CGRect) {

@@ -1,6 +1,3 @@
-// Carries a degraded tiled drag's deferred error from the drop to the layout
-// that settles it. `TiledDragFeedbackReconciler` decides; this runs the effects.
-
 import Cocoa
 
 final class TiledDragFeedbackCoordinator {
@@ -18,7 +15,6 @@ final class TiledDragFeedbackCoordinator {
     private let isAwaitingRetry: (CGWindowID) -> Bool
     private let hasActiveRetry: (Int, NSScreen) -> Bool
     private let beep: () -> Void
-    /// Returns the border's token for the error, nil when it did not show.
     private let showFailure: (TiledDragCompletion) -> Int?
     private let cancelFailure: (Int) -> Bool
 
@@ -54,7 +50,6 @@ final class TiledDragFeedbackCoordinator {
         active = nil
     }
 
-    /// The border's error finished showing.
     func errorFinished(token: Int) {
         if let active, active.borderToken == token {
             reconciler.feedbackFinished(generation: active.layoutGeneration)
@@ -65,17 +60,13 @@ final class TiledDragFeedbackCoordinator {
         }
     }
 
-    /// A later drop finished while an earlier one's error is pending. A
-    /// verified drop speaks for the keys it touched.
     func noteDropFinished(_ outcome: TiledDragDropOutcome, completion: TiledDragCompletion,
                           crossTree: TiledDragCrossTree?, affected: Set<CGWindowID>) {
         guard reconciler.hasPendingFeedback else { return }
         switch outcome {
         case .degraded:
-            // beginDegraded reports the earlier failure before replacing it.
             break
         case .committed, .rejectedRestored:
-            // every key this verified drop touched speaks for its members
             var verified = [(TiledDragFeedbackKey(
                 workspace: completion.snapshot.context.workspace,
                 displayID: completion.snapshot.context.physicalDisplayID), affected)]
@@ -103,15 +94,11 @@ final class TiledDragFeedbackCoordinator {
         }
     }
 
-    /// Hold a degraded drop's error until a later layout settles it. An
-    /// earlier failure this replaces reports with its own completion, so the
-    /// new one is stored only after that.
     func deferDegraded(_ completion: TiledDragCompletion, crossTree: TiledDragCrossTree?,
                        affected: Set<CGWindowID>) {
         let key = TiledDragFeedbackKey(
             workspace: completion.snapshot.context.workspace,
             displayID: completion.snapshot.context.physicalDisplayID)
-        // a drop across monitors also waits on the release screen's tree
         var releaseScreen: [TiledDragFeedbackKey: Set<CGWindowID>] = [:]
         if let crossTree {
             releaseScreen[TiledDragFeedbackKey(workspace: crossTree.target.workspace,
@@ -125,7 +112,6 @@ final class TiledDragFeedbackCoordinator {
         pendingCompletion = completion
     }
 
-    /// The poll's tile passes, as evidence about whatever is pending.
     func reconcile(with results: [TilingEngine.AdmissionResult], allWindows: [HyprWindow]) {
         guard reconciler.hasPendingFeedback else { return }
         let events = results.map { result -> TiledDragFeedbackReconciliation in
@@ -159,7 +145,6 @@ final class TiledDragFeedbackCoordinator {
         }
     }
 
-    /// The admission recovery's last word on a key.
     func reconcileRecovery(workspace: Int, screen: NSScreen, result: TilingEngine.AdmissionResult?) {
         guard reconciler.hasPendingFeedback else { return }
         let key = TiledDragFeedbackKey(workspace: workspace,

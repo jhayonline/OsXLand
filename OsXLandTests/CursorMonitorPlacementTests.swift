@@ -2,14 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// an app's first window opens on the monitor under the pointer. the rule
-// itself is a pure function; the dispatcher gathers its facts, assigns,
-// and sends a refused window back to the monitor it opened on.
-
 final class CursorMonitorPlacementTests: XCTestCase {
-
-    // MARK: - the rule
-
     private typealias Facts = ActionDispatcher.CursorPlacementFacts
 
     private func decide(_ change: (inout Facts) -> Void = { _ in }) -> ActionDispatcher.CursorPlacement {
@@ -64,8 +57,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
         XCTAssertEqual(decide { $0.cursorWorkspaceHasRoom = true }, .move(toWorkspace: 3))
     }
 
-    // MARK: - drift exemption
-
     private func driftService(clock: @escaping () -> Date)
         -> (WindowDiscoveryService, WindowStateCache, WorkspaceManager, left: NSScreen, right: NSScreen) {
         let left = PlacementLeftScreen(), right = PlacementRightScreen()
@@ -85,8 +76,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
                            focusedWindowID: 0)
     }
 
-    /// a window assigned to the left monitor's workspace that still stands
-    /// on the right one
     private func onItsWay(_ svc: WindowDiscoveryService, _ cache: WindowStateCache,
                           _ workspaces: WorkspaceManager, left: NSScreen) -> PlacementFramedWindow {
         let window = PlacementFramedWindow(id: 9101, pid: 9100, frame: CGRect(x: 2000, y: 100, width: 800, height: 600))
@@ -115,7 +104,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
         XCTAssertTrue(poll(svc, [window], running: [9100]).screenDrift.isEmpty)
         XCTAssertEqual(svc.driftExemptWindowIDs, [])
 
-        // dragged back to the right monitor later, it drifts as any window does
         window.storedFrame = CGRect(x: 2000, y: 100, width: 800, height: 600)
         XCTAssertEqual(poll(svc, [window], running: [9100]).screenDrift.map(\.windowID), [9101])
     }
@@ -140,8 +128,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
         XCTAssertEqual(changes.fullyForgottenIDs, [9101])
         XCTAssertEqual(svc.driftExemptWindowIDs, [])
     }
-
-    // MARK: - the dispatcher on two monitors
 
     private final class Harness {
         let left = PlacementLeftScreen()
@@ -202,13 +188,11 @@ final class CursorMonitorPlacementTests: XCTestCase {
                 keybindOverlay: KeybindOverlayController(), appLauncher: AppLauncherManager(),
                 workspaceOrchestrator: orchestrator, floatingController: floating,
                 config: config)
-            // the pointer is on the left monitor
             dispatcher.screenUnderCursor = { left }
             dispatcher.isMenuTracking = { true }
             dispatcher.exemptFromDrift = { [unowned self] in exempted.insert($0) }
             dispatcher.endDriftExemption = { [unowned self] in exemptionsEnded.insert($0) }
             dispatcher.cancelAdmissionRecovery = { [unowned self] id, _ in recoveryCancelled.append(id) }
-            // the retile WindowManager wires: every visible workspace, by screen
             dispatcher.retile = { [unowned self] windows in
                 var results: [TilingEngine.AdmissionResult] = []
                 for screen in [left, right] {
@@ -235,7 +219,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
                 : CGRect(x: 2000, y: 100, width: 800, height: 600)
         }
 
-        /// windows already tiled on `screen`'s visible workspace
         @discardableResult
         func tiled(_ ids: [CGWindowID], pid: pid_t, on screen: NSScreen) -> [HyprWindow] {
             let made = ids.map { PlacementFramedWindow(id: $0, pid: pid, frame: frame(on: screen)) }
@@ -249,7 +232,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
             return made
         }
 
-        /// a window discovery just found, standing on `screen`
         func opens(_ id: CGWindowID, pid: pid_t, on screen: NSScreen, bundleID: String? = nil,
                    minimum: CGSize? = nil) -> HyprWindow {
             let w = PlacementFramedWindow(id: id, pid: pid, frame: frame(on: screen))
@@ -266,7 +248,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
             return w
         }
 
-        /// `window`, gone from `screen`'s workspace, back on screen there
         func returns(_ window: HyprWindow, afterClose: Bool) {
             let id = window.windowID
             _ = dispatcher.applyChanges(
@@ -337,7 +318,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
         let h = Harness()
         h.tiled([9501], pid: 9500, on: h.left)
         let teams = h.tiled([9502, 9503], pid: 9510, on: h.right)
-        // the app's other window is gone too, so nothing of it is on screen
         h.cache.knownWindowIDs.remove(9503)
         h.cache.hiddenWindowIDs.insert(9503)
         h.windows.removeAll { $0.windowID == 9503 }
@@ -363,7 +343,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
 
     func testAFullWorkspaceOnTheCursorsMonitorLeavesTheWindowWhereItOpened() {
         let h = Harness()
-        // two tiles fill a one-split monitor
         h.engine.maxSplitsPerMonitor = [h.left.localizedName: 1]
         h.tiled([9701, 9702], pid: 9700, on: h.left)
 
@@ -376,8 +355,6 @@ final class CursorMonitorPlacementTests: XCTestCase {
         XCTAssertTrue(h.recoveryCancelled.isEmpty)
     }
 
-    /// wider than the left monitor, so its tile there is refused before
-    /// any frame is written. it goes back to the right monitor and tiles there
     func testAWindowTheCursorsMonitorRefusesGoesBackToTheMonitorItOpenedOn() {
         let h = Harness()
         h.tiled([9801], pid: 9800, on: h.left)
@@ -399,7 +376,6 @@ private final class PlacementLeftScreen: SyntheticScreen {
     override var localizedName: String { "placement-left" }
 }
 
-/// wider than the left one, so a window too wide for the left fits here
 private final class PlacementRightScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 1600, y: 0, width: 2400, height: 1000) }
     override var visibleFrame: NSRect { frame }

@@ -1,12 +1,5 @@
-// Top-level settings shell. NavigationSplitView with a custom sidebar of
-// eight sections and a search field, and a detail pane; its window stays
-// above tiles and passive overlays.
-
 import SwiftUI
 
-/// Top-level settings shell: sidebar of sections plus search, and a detail
-/// pane. General is drawn in the navy style; the other sections show the
-/// panels they took over, unchanged, until their own redesign.
 struct SettingsView: View {
     let showTutorial: () -> Void
     @ObservedObject private var config = UserConfig.shared
@@ -36,11 +29,8 @@ struct SettingsView: View {
         .background(WindowLevelSetter())
     }
 
-    // MARK: sidebar
-
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // one-row header: mark, name, version
             HStack(spacing: HyprSpacing.sm) {
                 HyprMark(size: 28)
                 VStack(alignment: .leading, spacing: 1) {
@@ -128,8 +118,6 @@ struct SettingsView: View {
         .padding(.horizontal, HyprSpacing.xs)
     }
 
-    // MARK: detail
-
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsPageHeader(title: selected.label, summary: selected.summary)
@@ -146,14 +134,12 @@ struct SettingsView: View {
                     .padding(.horizontal, HyprSpacing.xl)
                     .padding(.bottom, HyprSpacing.xl)
                 }
-                // a request made before the window opened arrives here too
                 .onReceive(route.$request) { request in
                     guard let request else { return }
                     route.request = nil
                     search = ""
                     selected = request.section
                     guard let anchor = request.anchor else { return }
-                    // after the new section's content is laid out
                     DispatchQueue.main.async { proxy.scrollTo(anchor, anchor: .top) }
                 }
             }
@@ -171,9 +157,6 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - section content
-
-/// One section's panels, without the shell. Snapshot tests render it alone.
 struct SettingsSectionContent: View {
     let section: SettingsSection
     let showTutorial: () -> Void
@@ -198,10 +181,7 @@ struct SettingsSectionContent: View {
             AdvancedSettingsView()
         }
     }
-
 }
-
-// MARK: - sections
 
 enum SettingsSection: String, CaseIterable, Hashable {
     case general, keys, tiling, workspaces, monitors, mouse, appearance, advanced
@@ -244,17 +224,13 @@ enum SettingsSection: String, CaseIterable, Hashable {
         case .advanced:   return "iCloud sync, other apps and status bars, files, logging and reset."
         }
     }
-
 }
 
-/// A place inside a section that Settings can scroll to.
 enum SettingsAnchor: Hashable {
     case scratchpads
     case experimental
 }
 
-/// Asks the Settings window to show a section, scrolled to an anchor in it.
-/// `SettingsWindow.show(_:at:)` sets it; SettingsView takes it and clears it.
 final class SettingsRoute: ObservableObject {
     static let shared = SettingsRoute()
 
@@ -266,10 +242,6 @@ final class SettingsRoute: ObservableObject {
     @Published var request: Request?
 }
 
-// MARK: - search index
-
-/// Every control in Settings, by the words a user would type. One plain
-/// list so a test can check nothing is left out.
 struct SettingsSearchEntry: Identifiable {
     let title: String
     let keywords: String
@@ -280,7 +252,6 @@ struct SettingsSearchEntry: Identifiable {
 enum SettingsSearchIndex {
     static let entries: [SettingsSearchEntry] = fixedEntries + experimentalEntries(ExperimentalFeature.all)
 
-    /// The Experimental card and its switches, only while it has any.
     static func experimentalEntries(_ features: [ExperimentalFeature]) -> [SettingsSearchEntry] {
         guard !features.isEmpty else { return [] }
         return [.init(title: "Experimental", keywords: "experimental beta new feature flag preview try", section: .advanced)]
@@ -288,7 +259,6 @@ enum SettingsSearchIndex {
     }
 
     private static let fixedEntries: [SettingsSearchEntry] = [
-        // general
         .init(title: "Tiling on or paused", keywords: "pause resume enable disable active status", section: .general),
         .init(title: "Accessibility access", keywords: "permission privacy grant", section: .general),
         .init(title: "Launch at login", keywords: "startup start sign in login item", section: .general),
@@ -299,18 +269,15 @@ enum SettingsSearchIndex {
         .init(title: "Install updates automatically", keywords: "update sparkle install", section: .general),
         .init(title: "Get beta updates", keywords: "update beta channel prerelease early test preview download stable", section: .general),
         .init(title: "Replay the tutorial", keywords: "tour help onboarding guide", section: .general),
-        // keys
         .init(title: "SUPER key", keywords: "caps lock modifier hyper key", section: .keys),
         .init(title: "Double-tap SUPER to toggle Caps Lock", keywords: "caps lock double tap", section: .keys),
         .init(title: "Keybinds", keywords: "shortcut chord binding hotkey key reset", section: .keys),
         .init(title: "App launchers", keywords: "launch open app shortcut", section: .keys),
         .init(title: "Commands", keywords: "run command shell script", section: .keys),
-        // tiling
         .init(title: "Gap between windows", keywords: "gaps inner spacing", section: .tiling),
         .init(title: "Gap at screen edges", keywords: "gaps outer padding margin", section: .tiling),
         .init(title: "Keep floating windows in front", keywords: "floater on top above stand-in screen recording permission", section: .tiling),
         .init(title: "Float and tile rules", keywords: "never tile exclude always float app rule window title", section: .tiling),
-        // workspaces
         .init(title: "Workspace names", keywords: "rename label workspace", section: .workspaces),
         .init(title: "Pin apps", keywords: "assign app workspace rule open on", section: .workspaces),
         .init(title: "Scratchpads", keywords: "scratchpad layer custom apps main", section: .workspaces),
@@ -318,18 +285,15 @@ enum SettingsSearchIndex {
         .init(title: "Scratchpad key", keywords: "scratchpad shortcut chord hotkey summon toggle", section: .workspaces),
         .init(title: "Tile windows in scratchpads", keywords: "scratchpad tile sent floating layer", section: .workspaces),
         .init(title: "Scratchpad margin", keywords: "scratchpad layer padding inset", section: .workspaces),
-        // monitors
         .init(title: "Tile windows on this display", keywords: "monitor display disable tiling screen", section: .monitors),
         .init(title: "Max splits", keywords: "monitor depth tiles dwindle", section: .monitors),
         .init(title: "Room for a bar or Dock", keywords: "monitor edge padding side sketchybar", section: .monitors),
         .init(title: "Workspaces on this display", keywords: "monitor home workspace screen", section: .monitors),
-        // mouse
         .init(title: "Focus follows mouse", keywords: "hover pointer focus", section: .mouse),
         .init(title: "Hover speed", keywords: "hover response rate hz pointer", section: .mouse),
         .init(title: "Keep the cursor in place on workspace switches", keywords: "cursor pointer warp center", section: .mouse),
         .init(title: "Swipe between workspaces", keywords: "trackpad touchpad three fingers gesture swipe overview direction natural inverted reverse", section: .mouse),
         .init(title: "Swap tiles by dragging", keywords: "super drag mouse swap gesture", section: .mouse),
-        // appearance
         .init(title: "Dim inactive windows", keywords: "dim darken unfocused", section: .appearance),
         .init(title: "Dim amount", keywords: "dim intensity strength", section: .appearance),
         .init(title: "Focus indicator", keywords: "show focus corners borders both none brackets marks outline", section: .appearance),
@@ -346,7 +310,6 @@ enum SettingsSearchIndex {
         .init(title: "Overlay accent", keywords: "overlay color accent keybind sheet", section: .appearance),
         .init(title: "Overlay look", keywords: "overlay appearance light dark theme", section: .appearance),
         .init(title: "Reset Appearance to defaults", keywords: "reset appearance", section: .appearance),
-        // advanced
         .init(title: "Sync settings via iCloud", keywords: "icloud sync share macs", section: .advanced),
         .init(title: "Allow other apps to control OsXLand", keywords: "osxland links url bettertouchtool external", section: .advanced),
         .init(title: "Status bar export", keywords: "sketchybar state json bar widget", section: .advanced),
@@ -357,7 +320,6 @@ enum SettingsSearchIndex {
         .init(title: "Reset all settings", keywords: "reset defaults", section: .advanced),
     ]
 
-    /// Every word must appear in the title, keywords or section name.
     static func matches(_ query: String) -> [SettingsSearchEntry] {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return [] }
@@ -367,8 +329,6 @@ enum SettingsSearchIndex {
         }
     }
 }
-
-// MARK: - sidebar parts
 
 private struct SidebarSearchField: View {
     @Binding var text: String
@@ -405,8 +365,6 @@ private struct SidebarSearchField: View {
     }
 }
 
-/// Sidebar row. Active: an inset pink-to-blue bar, a cyan icon and semibold
-/// text. No row fill, active or hovered.
 private struct SidebarItem: View {
     let section: SettingsSection
     let isActive: Bool
@@ -447,12 +405,7 @@ private struct SidebarItem: View {
 }
 
 #if !OSXLAND_DEBUG_VARIANT
-// MARK: - sidebar update row
 
-/// "Check for Updates" at the bottom of the sidebar, replaced by the
-/// pending update when there is one. Runs the same action as the menu's
-/// update row, so it works with the menu bar item hidden. A pending update
-/// gets a cyan icon and a heavier title, nothing more.
 private struct SidebarUpdateRow: View {
     @ObservedObject var updates: UpdateController
     @ObservedObject private var updateState = UpdateState.shared
@@ -492,7 +445,6 @@ private struct SidebarUpdateRow: View {
 }
 #endif
 
-// keeps settings above passive overlays once its window is available
 private struct WindowLevelSetter: NSViewRepresentable {
     func makeNSView(context: Context) -> WLView { WLView() }
     func updateNSView(_ nsView: WLView, context: Context) {}

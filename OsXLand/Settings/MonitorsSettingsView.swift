@@ -1,7 +1,3 @@
-// "Monitors" section of Settings: one card per connected display, with
-// tiling on or off, max splits, edge padding, the workspaces it holds and
-// a live preview. Also the edge padding editor.
-
 import SwiftUI
 
 struct MonitorsSettingsView: View {
@@ -56,10 +52,8 @@ struct MonitorsSettingsView: View {
         .padding(.horizontal, HyprSpacing.md)
     }
 
-    // every connected display, disabled ones too: the set the mapping is saved for
     private var connectedNames: [String] { screens.map(\.localizedName) }
 
-    // the mapping would leave an enabled monitor with nothing to show
     private var workspaceMappingIgnored: Bool {
         let enabled = WorkspaceManager.leftToRight(screens)
             .filter { !config.disabledMonitors.contains($0.localizedName) }
@@ -105,15 +99,11 @@ struct MonitorsSettingsView: View {
     }
 }
 
-// MARK: - one display
-
 private struct MonitorCard: View {
     let screen: NSScreen
     @Binding var tilingEnabled: Bool
     @Binding var maxSplits: Int
-    // a nil side = the shared outer padding
     @Binding var edgePadding: EdgePadding
-    // the workspaces put on this monitor; empty = default homes
     @Binding var workspaces: Set<Int>
     let gap: CGFloat
     let padding: CGFloat
@@ -123,7 +113,6 @@ private struct MonitorCard: View {
     var body: some View {
         let size = screen.frame.size
         SettingsCard {
-            // name and size, with the live preview beside them
             HStack(spacing: HyprSpacing.md) {
                 Image(systemName: "display")
                     .font(.system(size: 14, weight: .medium))
@@ -196,8 +185,6 @@ private struct MonitorCard: View {
     }
 }
 
-/// A row of numbered keys. The chosen ones get a cyan outline and text on
-/// a faint cyan fill.
 private struct NumberPills: View {
     let range: [Int]
     let isOn: (Int) -> Bool
@@ -230,14 +217,11 @@ private struct NumberPills: View {
     }
 }
 
-// MARK: - edge padding
-
 enum EdgePaddingSummary {
     static func pt(_ value: CGFloat) -> String {
         String(format: "%g", Double(value))
     }
 
-    // "Default (8 pt)", "Top 40 pt", "Top 40 pt, Left 0 pt"
     static func text(_ edges: EdgePadding, fallback: CGFloat) -> String {
         if edges.isEmpty { return "Default (\(pt(fallback)) pt)" }
         let sides = [("Top", edges.top), ("Left", edges.left), ("Bottom", edges.bottom), ("Right", edges.right)]
@@ -250,7 +234,6 @@ enum EdgePaddingSummary {
     }
 }
 
-// popover: one field per screen edge around a small screen diagram
 struct EdgePaddingEditor: View {
     let monitorName: String
     let aspect: CGFloat
@@ -258,7 +241,6 @@ struct EdgePaddingEditor: View {
     let fallback: CGFloat
     @Environment(\.dismiss) private var dismiss
 
-    // field text per side, so a half-typed number isn't reformatted
     @State private var top: String
     @State private var left: String
     @State private var bottom: String
@@ -324,7 +306,6 @@ struct EdgePaddingEditor: View {
          edgePadding.bottom ?? fallback, edgePadding.right ?? fallback)
     }
 
-    // not to scale: big enough that 8 pt still shows
     private var screenDiagram: some View {
         let width: CGFloat = 150
         let height = width / max(aspect, 0.5)
@@ -347,7 +328,6 @@ struct EdgePaddingEditor: View {
             .accessibilityHidden(true)
     }
 
-    // empty = the outer padding, shown as the dimmed placeholder
     private func field(_ name: String, _ text: Binding<String>,
                        _ side: WritableKeyPath<EdgePadding, CGFloat?>) -> some View {
         HStack(spacing: HyprSpacing.xs) {

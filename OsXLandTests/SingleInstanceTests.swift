@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// flock belongs to the open file, not the process, so two opens in one
-// process shut each other out the same way two copies of the app do.
 final class SingleInstanceTests: XCTestCase {
     private var directory: URL!
     private var held: [SingleInstance.Claim] = []
@@ -36,8 +34,6 @@ final class SingleInstanceTests: XCTestCase {
         return false
     }
 
-    // MARK: the lock
-
     func testFirstCopyHoldsTheLockAndSecondIsTurnedAway() {
         XCTAssertTrue(isHeld(keep(SingleInstance.tryClaim(at: lockURL))))
         XCTAssertEqual(SingleInstance.tryClaim(at: lockURL), .taken)
@@ -50,12 +46,9 @@ final class SingleInstanceTests: XCTestCase {
         XCTAssertTrue(isHeld(keep(SingleInstance.tryClaim(at: lockURL))))
     }
 
-    // the release and the Debug app use one file: no bundle id in its name
     func testEveryBuildUsesTheSameLockFile() {
         XCTAssertEqual(lockURL, directory.appendingPathComponent("instance.lock"))
     }
-
-    // MARK: naming the running copy
 
     func testTurnedAwayCopyCanNameTheHolder() {
         guard case let .held(descriptor) = keep(SingleInstance.tryClaim(at: lockURL)) else {
@@ -72,7 +65,6 @@ final class SingleInstanceTests: XCTestCase {
                 + "this copy (com.jhayonline.OsXLand.debug) is quitting")
     }
 
-    // the next holder's shorter name must not keep the tail of the last one
     func testNewHolderReplacesTheLastHoldersName() {
         let debug = SingleInstance.tryClaim(at: lockURL)
         guard case let .held(first) = debug else { return XCTFail("expected the lock") }
@@ -125,14 +117,11 @@ final class SingleInstanceTests: XCTestCase {
     }
 
     func testUnusableLockFileLetsTheAppRun() throws {
-        // a regular file where the folder should be: the lock can't be created
         let blocker = directory.appendingPathComponent("not-a-folder")
         try Data().write(to: blocker)
         let url = SingleInstance.lockURL(directory: blocker)
         XCTAssertEqual(SingleInstance.claim(at: url, pause: { _ in XCTFail("must not wait") }), .unavailable)
     }
-
-    // MARK: waiting for a copy that is quitting
 
     func testNewCopyTakesOverWhenTheOldOneFinishesQuitting() {
         let old = SingleInstance.tryClaim(at: lockURL)
@@ -155,7 +144,6 @@ final class SingleInstanceTests: XCTestCase {
         XCTAssertEqual(now, 103, accuracy: 0.001)
     }
 
-    // a pause that runs long must not stretch the wait past the grace
     func testSlowPausesDoNotStretchTheWait() {
         keep(SingleInstance.tryClaim(at: lockURL))
         var now: TimeInterval = 100
@@ -192,13 +180,10 @@ final class SingleInstanceTests: XCTestCase {
         XCTAssertTrue(isHeld(keep(claim)))
     }
 
-    // MARK: launches the guard leaves alone
-
     func testOrdinaryLaunchIsGuarded() {
         XCTAssertTrue(SingleInstance.guards(arguments: ["/Applications/OsXLand.app/Contents/MacOS/OsXLand"],
                                             environment: ["PATH": "/usr/bin"],
                                             debugApp: false, debugBuild: false))
-        // defaults overrides and unknown flags are still an ordinary launch
         XCTAssertTrue(SingleInstance.guards(arguments: ["OsXLand", "-iCloudSyncEnabled", "<false/>", "--glass-fallback"],
                                             environment: [:], debugApp: true, debugBuild: true))
     }
@@ -221,15 +206,12 @@ final class SingleInstanceTests: XCTestCase {
         }
     }
 
-    // a release build ignores these flags and starts the window manager,
-    // so there they are an ordinary launch
     func testReleaseBuildGuardsEvenWithDiagnosticFlags() {
         for flag in ["--request-accessibility", "--check-accessibility", "--check-input-monitoring",
                      "--preview-overlays", "--probe-frame"] {
             XCTAssertTrue(SingleInstance.guards(arguments: ["OsXLand", flag], environment: [:],
                                                 debugApp: false, debugBuild: false), flag)
         }
-        // the accessibility flags exist only in the Debug app
         XCTAssertTrue(SingleInstance.guards(arguments: ["OsXLand", "--check-accessibility"], environment: [:],
                                             debugApp: false, debugBuild: true))
     }

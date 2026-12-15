@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// the classifier's whole table, as docs/architecture.md writes it:
-// 16 codes by 4 kinds of call, plus a code the SDK does not have.
-
 final class AXFaultTests: XCTestCase {
     private typealias Row = (read: AXFault, write: AXFault, action: AXFault, subscribe: AXFault)
 

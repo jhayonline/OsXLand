@@ -1,17 +1,8 @@
-// osxland:// links: the two status bar links (docs/status-bar.md) and
-// `osxland://action/<name>` for other apps like BetterTouchTool
-// (docs/external-control.md). Parsing only; WindowManager runs them.
-
 import Cocoa
 
-/// A `osxland://` link. Anything else, or a bad argument, is nil.
 enum ExternalCommand: Equatable {
-    /// `osxland://workspace?n=4`
     case workspace(Int)
-    /// `osxland://focus?workspace=4`: switch there, or on a repeat call
-    /// while already there, focus the next window of that workspace
     case focus(Int)
-    /// `osxland://action/cycleWorkspace?delta=1`
     case action(Action)
 
     static func parse(_ url: URL) -> ExternalCommand? {
@@ -26,7 +17,6 @@ enum ExternalCommand: Equatable {
             guard parts.path.isEmpty || parts.path == "/" else { return nil }
             return workspaceArgument("workspace", in: query).map(Self.focus)
         case "action":
-            // exactly one path part, the action's name
             let path = parts.path.split(separator: "/", omittingEmptySubsequences: false)
             guard path.count == 2, path[0].isEmpty,
                   let build = actionBuilders[path[1].lowercased()] else { return nil }
@@ -36,14 +26,6 @@ enum ExternalCommand: Equatable {
         }
     }
 
-    /// The names a link can run. Frozen once shipped, like the `Action`
-    /// wire keys. These are the Swift case names, not the wire keys, so
-    /// `switchWorkspace` is not the legacy `switchDesktop`.
-    ///
-    /// Left out on purpose: `runCommand`, `launchApp`, `saveLayout` and
-    /// `toggleCustomScratchpad` (it launches its apps). A web page can open a
-    /// osxland:// link once the browser asks, so no link may run a program or
-    /// overwrite saved state.
     static let actionNames: [String] = [
         "focusDirection", "swapDirection", "resizeDirection", "moveWindowToMonitor",
         "switchWorkspace", "moveToWorkspace", "moveToWorkspaceAndFollow",
@@ -56,7 +38,6 @@ enum ExternalCommand: Equatable {
 
     private typealias Builder = ([URLQueryItem]) -> Action?
 
-    // keyed by lowercased name
     private static let actionBuilders: [String: Builder] = {
         func direction(_ make: @escaping (Direction) -> Action) -> Builder {
             { query in single("dir", in: query).flatMap { Direction(rawValue: $0.lowercased()) }.map(make) }
@@ -106,14 +87,12 @@ enum ExternalCommand: Equatable {
         return Dictionary(uniqueKeysWithValues: builders.map { ($0.key.lowercased(), $0.value) })
     }()
 
-    // the one value of `key`, nil when missing or repeated
     private static func single(_ key: String, in query: [URLQueryItem]) -> String? {
         let values = query.filter { $0.name == key }
         guard values.count == 1 else { return nil }
         return values[0].value
     }
 
-    // a whole number 1–10 in plain digits
     private static func workspaceArgument(_ key: String, in query: [URLQueryItem]) -> Int? {
         guard let raw = single(key, in: query),
               (1...2).contains(raw.count), raw.allSatisfy({ ("0"..."9").contains($0) }),
@@ -121,9 +100,6 @@ enum ExternalCommand: Equatable {
         return n
     }
 
-    /// The window a repeat `focus` call moves to: the one after the focused
-    /// window on `workspace`, wrapping. nil when focus is not on a window of
-    /// that workspace, and the call is an ordinary switch.
     static func nextFocusTarget(on workspace: Int, in snapshot: StatusSnapshot) -> CGWindowID? {
         guard snapshot.focusedWorkspace == workspace,
               let windows = snapshot.workspaces.first(where: { $0.id == workspace })?.windows,
@@ -131,8 +107,6 @@ enum ExternalCommand: Equatable {
         return windows[(index + 1) % windows.count].id
     }
 
-    /// Which gate a command needs. The two status bar links also open with
-    /// the status export on, so existing bar setups keep working.
     static func isAllowed(_ command: ExternalCommand, externalControl: Bool, statusExport: Bool) -> Bool {
         switch command {
         case .workspace, .focus: return externalControl || statusExport

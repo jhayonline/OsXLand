@@ -1,10 +1,6 @@
 import Cocoa
 @testable import OsXLand
 
-// shared fixtures for BSP tests.
-// HyprWindow only uses windowID for equality + hashing, so tests construct windows
-// with synthetic IDs. the AXUIElement is a placeholder — BSP code never touches it.
-
 func makeWindow(id: CGWindowID, pid: pid_t = 0) -> HyprWindow {
     let element = AXUIElementCreateApplication(pid)
     return HyprWindow(element: element, windowID: id, ownerPID: pid)
@@ -27,7 +23,6 @@ func acceptingFrameSizingIOFactory()
 }
 
 #if DEBUG
-/// The lines `body` logged, every level, in order.
 func loggedLines(_ body: () -> Void) -> [String] {
     var lines: [String] = []
     hyprLogTap = { _, _, line in lines.append(line) }
@@ -37,22 +32,13 @@ func loggedLines(_ body: () -> Void) -> [String] {
 }
 #endif
 
-// reasonable defaults for layout-dependent tests
 let defaultRect = CGRect(x: 0, y: 0, width: 1920, height: 1080)
 let narrowRect = CGRect(x: 0, y: 0, width: 800, height: 1600)
 let defaultGap: CGFloat = 8
 let defaultPadding: CGFloat = 8
 let defaultMinSlot: CGFloat = 500
 
-/// Base class for the screens tests build by hand.
-///
-/// A screen made with `init()` has no display behind it. AppKit answers
-/// most questions about such a screen anyway on macOS 15, but on macOS 27
-/// it traps when asked for the name, the device description, the backing
-/// scale or equality. Every subclass keeps its own `frame` and
-/// `visibleFrame`; the rest is answered here so the suite runs on both.
 class SyntheticScreen: NSScreen {
-    // well above the fixed numbers some fixtures use (41, 42, 77, 81, 82)
     private static var nextNumber: UInt32 = 1000
     private let number: UInt32
 

@@ -2,10 +2,6 @@ import Carbon
 import XCTest
 @testable import OsXLand
 
-// issue #28: rebinding Cycle Floating (super+shift+t) without shift put it on
-// toggle floating's chord. a keybind's id is its chord, so the two rows shared
-// an id, the next edit overwrote whichever bind came first on that chord, and
-// the list filled with copies of one bind while another disappeared.
 final class KeybindEditingTests: XCTestCase {
     private let toggle = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: .superKey, action: .toggleFloating)
     private let cycle = Keybind(keyCode: UInt16(kVK_ANSI_T), modifiers: [.superKey, .shift], action: .focusFloating)
@@ -46,7 +42,6 @@ final class KeybindEditingTests: XCTestCase {
     }
 
     func testAnEditReplacesTheEditedBindNotTheFirstOneOnItsChord() {
-        // a config already saved with two binds on super+t
         let binds = [toggle, cycleWithoutShift]
 
         let edited = binds.replacingBind(cycleWithoutShift, with: cycle)

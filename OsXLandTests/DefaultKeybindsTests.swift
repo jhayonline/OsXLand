@@ -2,12 +2,7 @@ import XCTest
 @testable import OsXLand
 import Carbon
 
-// DefaultKeybindsTests verify the shipped default keybind table.
-// these are cheap structural invariants — we don't simulate hotkey
-// dispatch, just confirm the table is internally consistent.
-
 final class DefaultKeybindsTests: XCTestCase {
-
     func testToggleFloatDefaultAndDisplaysOmitShift() throws {
         let binds = Keybind.defaults.filter { $0.action == .toggleFloating }
         XCTAssertEqual(binds.count, 1)
@@ -111,7 +106,6 @@ final class DefaultKeybindsTests: XCTestCase {
     }
 
     func testDefaultsCoverEachWorkspaceNumber() {
-        // SUPER+1..0 → switchWorkspace(1...10), shifted → moveToWorkspace(1...10).
         var switchN: Set<Int> = []
         var moveN: Set<Int> = []
         for kb in Keybind.defaults {
@@ -133,8 +127,6 @@ final class DefaultKeybindsTests: XCTestCase {
         })
     }
 
-    // SUPER+Ctrl+Shift+1..9 and +0 move the window and follow it. Ctrl+Shift
-    // on a digit was free: that modifier pair only ever went with the arrows.
     func testMoveAndFollowDefaultsUseSuperControlShiftDigits() throws {
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                       kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9, kVK_ANSI_0].map { UInt16($0) }
@@ -157,7 +149,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(third.actionDescription, "Move to Workspace 3 and Follow")
         XCTAssertEqual(KeybindCategory.from(third.action), .workspaces)
 
-        // the only other SUPER+Ctrl+Shift defaults are the resize arrows
         let others = Keybind.defaults.filter {
             $0.modifiers == [.superKey, .control, .shift] && !followers.contains($0)
         }
@@ -186,9 +177,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(actions, [.moveToWorkspaceAndFollow(3), .moveToWorkspace(3)])
     }
 
-    // a native modifier SUPER key is judged by the keyDown's own flags, not
-    // by combinedSessionState, which reads Control as up here and used to
-    // drop real chords as "stale".
     func testNativeModifierSuperChordSurvivesWhenKeyDownCarriesTheFlag() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
@@ -208,7 +196,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(actions, [.switchWorkspace(1)])
     }
 
-    // a dropped keyUp (sleep, lock) still clears: the keyDown lacks the flag.
     func testNativeModifierSuperClearsWhenKeyDownLacksTheFlag() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
@@ -222,9 +209,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertNotNil(manager.handleEvent(.keyDown, one), "plain 1 must pass through, not fire SUPER+1")
     }
 
-    // an upgrade injects the ten follow binds onto free chords only. a chord
-    // the user already bound keeps the user's bind, and that one number has
-    // no follow bind until the user adds it in Settings.
     func testDefaultMergeSkipsAFollowChordTheUserAlreadyBound() {
         let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.superKey, .control, .shift],
                              action: .runCommand(label: "Notes", command: "/usr/bin/open -a Notes"))
@@ -245,7 +229,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(UserConfig.mergeNewDefaults(saved: merged), merged)
     }
 
-    // a follow action the user already bound elsewhere is not injected again
     func testDefaultMergeKeepsACustomFollowChord() {
         let custom = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: [.superKey, .option],
                              action: .moveToWorkspaceAndFollow(3))
@@ -336,7 +319,6 @@ final class DefaultKeybindsTests: XCTestCase {
             run, tilingEnabled: true, isRepeat: true))
         XCTAssertTrue(HotkeyManager.shouldDispatchAction(
             run, tilingEnabled: true, isRepeat: false))
-        // same rule as launchApp: paused tiling parks it too
         XCTAssertFalse(HotkeyManager.actionIsAvailable(run, tilingEnabled: false))
         XCTAssertTrue(HotkeyManager.ignoresAutorepeat(run))
         XCTAssertFalse(HotkeyManager.ignoresAutorepeat(.closeWindow))
@@ -354,9 +336,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertFalse(Keybind.defaults.contains { if case .runCommand = $0.action { return true }; return false })
     }
 
-    // a SUPER key with no other job keeps pause and help while paused.
-    // Caps Lock and the typing keys don't (#94); see the paused tests in
-    // PhysicalCapsLockTests
     func testPausedEventPathPassesOrdinaryChordAndDispatchesPauseAndHelp() {
         let manager = HotkeyManager()
         manager.updateKeybinds(Keybind.defaults)
@@ -443,7 +422,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertEqual(bind.modifiers, .superKey)
     }
 
-    // a user who already bound SUPER+R keeps it; retile stays in the menu
     func testDefaultMergeDoesNotShadowOccupiedSuperR() {
         let custom = Keybind(keyCode: UInt16(kVK_ANSI_R), modifiers: .superKey,
                              action: .launchApp(bundleID: "com.apple.reminders"))
@@ -456,8 +434,6 @@ final class DefaultKeybindsTests: XCTestCase {
         XCTAssertFalse(merged.contains { $0.action == .retileAll })
     }
 
-    // a user who already put something on SUPER+Ctrl+S keeps it; restore
-    // still arrives on its own free chord
     func testDefaultMergeDoesNotShadowOccupiedSuperControlS() {
         let custom = Keybind(keyCode: UInt16(kVK_ANSI_S), modifiers: [.superKey, .control],
                              action: .runCommand(label: "Screenshot", command: "/usr/sbin/screencapture -i"))

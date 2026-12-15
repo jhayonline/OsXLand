@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// the Scratchpads cards and Pin apps read one list of rules, so a pin shows
-// on both sides (owner call: pinning and membership are one thing)
 final class ScratchpadSettingsTests: XCTestCase {
     private let terminal = ScratchpadDefinition(id: 101, name: "Terminal")
     private let notes = ScratchpadDefinition(id: 102, name: "Notes")
@@ -40,7 +38,6 @@ final class ScratchpadSettingsTests: XCTestCase {
         let rules = [rule("slack", 3), rule("term", 101), rule("odd", 50)]
         let plan = ScratchpadSettings.planAdding(["mail", "slack", "term", "odd", "mail"],
                                                  to: .scratchpad(custom), rules: rules)
-        // a rule naming no real home (a hand edit) pins nothing, so it just joins
         XCTAssertEqual(plan.add, ["mail", "odd"])
         XCTAssertEqual(plan.move, [.init(bundleID: "slack", from: .workspace(3))])
     }

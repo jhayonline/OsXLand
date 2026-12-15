@@ -2,7 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class MenuBarPresentationTests: XCTestCase {
-    // the voiceover text lists only workspaces in use, in plain words
     func testWorkspaceNumbersReadAsPlainWords() {
         XCTAssertEqual(MenuBarPresentation.workspaceNumbers(
             active: [4], occupied: [1, 2, 3, 4, 6]), "Workspaces 1, 2, 3, 4, 6, showing 4")
@@ -24,7 +23,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(MenuBarPresentation.numbersAccessibilityLabel(numbersText: strip, scratchpadHasWindows: true,
                                                                      scratchpadVisible: true),
                        "Workspaces 1, 4, showing 4. Windows in the scratchpad, shown")
-        // the label never names the old tray
         XCTAssertFalse(MenuBarPresentation.numbersAccessibilityLabel(numbersText: "", scratchpadHasWindows: true)
             .lowercased().contains("tray"))
     }
@@ -46,8 +44,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertNil(MenuBarPresentation.numbersImage([]))
     }
 
-    // a menu bar label keeps one image, so the scratchpad mark is drawn in.
-    // it has no count, and its badge is a shown workspace's badge
     func testNumbersImageDrawsTheScratchpadMark() throws {
         let entries = MenuBarPresentation.workspaceNumberEntries(active: [4], occupied: [1])
         let plain = try XCTUnwrap(MenuBarPresentation.numbersImage(entries))
@@ -59,26 +55,20 @@ final class MenuBarPresentationTests: XCTestCase {
                        plain.size.width + mark.size.width + MenuBarPresentation.numbersStripGap)
         XCTAssertEqual(shown.size, marked.size)
         XCTAssertTrue(marked.isTemplate)
-        // the mark is as high as a number badge
         XCTAssertEqual(marked.size.height, MenuBarPresentation.numbersBadgeHeight)
-        // a scratchpad alone still draws, and nothing parked draws no mark
         XCTAssertNotNil(MenuBarPresentation.numbersImage([], scratchpadHasWindows: true, scratchpadVisible: true))
         XCTAssertNil(MenuBarPresentation.numbersImage([], scratchpadHasWindows: false))
     }
 
-    // the S badge is the shown workspace's badge: same width as a one-digit
-    // badge, same height
     func testScratchpadMarkMatchesTheShownWorkspaceBadge() throws {
         let mark = MenuBarPresentation.scratchpadMarkImage(visible: true)
         let one = try XCTUnwrap(MenuBarPresentation.numbersImage([MenuBarNumberEntry(id: 4, isActive: true)]))
         XCTAssertEqual(mark.size, one.size)
-        // a filled S badge and a filled 4 badge carry about the same ink
         let markInk = try inkFraction(mark)
         let oneInk = try inkFraction(one)
         XCTAssertEqual(markInk, oneInk, accuracy: 0.1)
     }
 
-    // outlined while windows are parked, filled with the S cut out while it is up
     func testScratchpadMarkFillsWhileTheScratchpadIsUp() throws {
         let parked = MenuBarPresentation.scratchpadMarkImage(visible: false)
         let shown = MenuBarPresentation.scratchpadMarkImage(visible: true)
@@ -90,12 +80,9 @@ final class MenuBarPresentationTests: XCTestCase {
         let shownInk = try inkFraction(shown)
         XCTAssertGreaterThan(parkedInk, 0.1)
         XCTAssertGreaterThan(shownInk, parkedInk + 0.2)
-        // the S is cut out, so the filled mark is not a solid square
-        // (only the rounded corners would miss ink then, about 2%)
         XCTAssertLessThan(shownInk, 0.9)
     }
 
-    // a window filling a shown display swaps the numbers for the fullscreen icon
     func testFullscreenDrawsTheIconInPlaceOfTheNumbers() throws {
         let few = MenuBarPresentation.workspaceNumberEntries(active: [1], occupied: [])
         let many = MenuBarPresentation.workspaceNumberEntries(active: [1], occupied: [2, 3, 4, 5, 6])
@@ -106,7 +93,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertGreaterThan(withMark.size.width, manyFull.size.width)
     }
 
-    // share of the image's area that is drawn, from its alpha
     private func inkFraction(_ image: NSImage) throws -> Double {
         let scale = 4
         let width = Int(image.size.width) * scale, height = Int(image.size.height) * scale
@@ -164,7 +150,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(compactLabel(10), .symbol("10.square"))
     }
 
-    // every badge is one 20x20 template image so the item never changes width
     func testCompactImageIsOneFixedSizeTemplate() {
         for symbol in ["3.square", "10.square.fill", "w.square", "z.square.fill"] {
             let image = MenuBarPresentation.compactImage(symbol: symbol)
@@ -188,13 +173,11 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(focusedScreen(focused: 0, cursor: 1, switchedTo: nil), 1)
     }
 
-    // the live log: monitor A switched to empty 3, focus still on a window on 2
     func testEmptySwitchBeatsFocusOnOtherMonitor() {
         XCTAssertEqual(focusedScreen(focused: 20, cursor: 1, visible: [3, 2], switchedTo: 3), 0)
         XCTAssertEqual(focusedScreen(focused: 20, cursor: 0, visible: [3, 2], switchedTo: nil), 1)
     }
 
-    // a one-letter name takes the number's place in the badge
     func testCompactPutsAOneLetterNameInTheBadge() {
         XCTAssertEqual(compactLabel(3, names: ["3": "R", "1": "W"]), .symbol("r.square"))
         XCTAssertEqual(compactLabel(3, names: ["3": "r"]), .symbol("r.square"))
@@ -203,8 +186,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(compactLabel(3, names: ["3": "7"]), .symbol("7.square"))
     }
 
-    // a longer name, or one character with no symbol, is text in full;
-    // the fullscreen icon sits beside it
     func testCompactShowsAnyOtherNameAsText() {
         XCTAssertEqual(compactLabel(3, names: ["3": "terminal"]),
                        .name("terminal", fullscreen: false))
@@ -213,27 +194,22 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(compactLabel(3, names: ["3": "⌘"]), .name("⌘", fullscreen: false))
     }
 
-    // no name, or a blank one, keeps the numbered badge
     func testCompactKeepsTheNumberWithoutAName() {
         XCTAssertEqual(compactLabel(3, names: ["1": "W"]), .symbol("3.square"))
         XCTAssertEqual(compactLabel(3, maximized: true, names: ["3": "  "]), .symbol("3.square.fill"))
     }
 
-    // floating windows mark nothing; a maximized window fills the square
     func testCompactSymbolShowsTheMaximizedState() {
         XCTAssertEqual(compactLabel(3), .symbol("3.square"))
         XCTAssertEqual(compactLabel(3, maximized: true), .symbol("3.square.fill"))
     }
 
-    // the label for workspace `id` in that state, with these names
     private func compactLabel(_ id: Int, maximized: Bool = false,
                               names: [String: String] = [:]) -> MenuBarCompactLabel {
         MenuBarPresentation.compactLabel(
             MenuBarCompactWorkspace(id: id, isMaximized: maximized), names: names)
     }
 
-    // two screens: the left shows 4 (windows 11, 12), the right shows 2
-    // (window 20). 7 is hidden and holds 70.
     private func focusedScreen(focused: CGWindowID, cursor: Int?,
                                visible: [Int] = [4, 2], switchedTo: Int? = nil) -> Int? {
         StatusSnapshot.focusedScreenIndex(
@@ -265,7 +241,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertNil(focusedScreen(focused: 0, cursor: nil, visible: []))
     }
 
-    // a hidden window still assigned to a showing workspace is not focus
     func testHiddenFocusedWindowIsNotFocus() {
         let index = StatusSnapshot.focusedScreenIndex(
             visibleWorkspaces: [4, 2], assigned: [4: [11], 2: [20]], hidden: [11],
@@ -273,7 +248,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(index, 1)
     }
 
-    // index based: two monitors of one model with the same name stay apart
     func testSameNamedScreensAreToldApartByIndex() {
         let input = StatusSnapshot.Input(
             screens: [.init(name: "DELL", visibleWorkspace: 4), .init(name: "DELL", visibleWorkspace: 2)],
@@ -291,7 +265,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(focusedScreen(focused: 0, cursor: 0).map { labels[$0] }, .symbol("4.square.fill"))
     }
 
-    // a burst of moves schedules one check; the next move after it schedules another
     func testCursorScreenWatchSchedulesOneCheckPerBurst() {
         var watch = CursorScreenWatch()
         XCTAssertEqual(CursorScreenWatch.delay, 0.25)
@@ -350,7 +323,6 @@ final class MenuBarPresentationTests: XCTestCase {
                              version: "v0.25.1", highlighted: false))
     }
 
-    // a pending update takes over the row and shows the version it brings
     func testTheUpdateRowNamesThePendingUpdate() {
         XCTAssertEqual(MenuBarPresentation.updateRow(for: .available(version: "0.26.0"), currentVersion: "0.25.1"),
                        .init(title: "Update available", icon: "arrow.down.circle.fill",
@@ -360,7 +332,6 @@ final class MenuBarPresentationTests: XCTestCase {
                              version: "v0.26.0", highlighted: true))
     }
 
-    // an external manager replaces the update row with who updates OsXLand
     func testTheManagedUpdatesRowNamesWhoUpdates() {
         XCTAssertEqual(MenuBarPresentation.managedUpdatesTitle(nixInstall: true),
                        "Updates are managed by Nix")
@@ -368,7 +339,6 @@ final class MenuBarPresentationTests: XCTestCase {
                        "Updates are managed by your package manager")
     }
 
-    // the Updates panel keeps the menu's wording; only the key can be undone
     func testTheManagedUpdatesPanelSaysHowToTurnTheUpdaterBackOn() {
         XCTAssertEqual(MenuBarPresentation.managedUpdatesHint(nixInstall: true),
                        "Update OsXLand through Nix.")
@@ -387,8 +357,6 @@ final class MenuBarPresentationTests: XCTestCase {
         XCTAssertEqual(UpdateNotice.ready(version: "0.26.0").version, "0.26.0")
     }
 
-    // the menu bar draws label text at its own size, so the mark is a
-    // glyph that is small at any size
     func testTheMenuBarDotIsABullet() {
         XCTAssertEqual(MenuBarUpdateDot.glyph, "•")
     }

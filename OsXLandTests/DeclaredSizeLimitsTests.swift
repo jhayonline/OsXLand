@@ -2,11 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// the declared-vs-enforced verdict behind the measurement logs, and the
-// one-fixed-size reading that floats a window AX still calls resizable
-
 final class DeclaredSizeLimitsTests: XCTestCase {
-
     private func limits(min: CGSize) -> DeclaredSizeLimits {
         DeclaredSizeLimits(min: min, max: CGSize(width: 100_000, height: 100_000), preferred: .zero)
     }
@@ -18,7 +14,6 @@ final class DeclaredSizeLimitsTests: XCTestCase {
     }
 
     func testAMatchingFloorWithinAPointIsAMatch() {
-        // Teams declared and enforced 414x414
         XCTAssertEqual(verdict(limits(min: CGSize(width: 414, height: 414)),
                                enforced: CGSize(width: 414, height: 414), height: true), .match)
         XCTAssertEqual(verdict(limits(min: CGSize(width: 600.5, height: 0)),
@@ -26,7 +21,6 @@ final class DeclaredSizeLimitsTests: XCTestCase {
     }
 
     func testADeclaredFloorAboveTheEnforcedOneIsDeclaredHigh() {
-        // Fantastical declared 838 wide and took 541
         XCTAssertEqual(verdict(limits(min: CGSize(width: 838, height: 480)),
                                enforced: CGSize(width: 541, height: 835), width: true), .declaredHigh)
     }
@@ -41,13 +35,11 @@ final class DeclaredSizeLimitsTests: XCTestCase {
             XCTAssertEqual(verdict(limits(min: floor), enforced: CGSize(width: 600, height: 400), width: true),
                            .undeclared)
         }
-        // a non-resizable window reads all zeros
         XCTAssertEqual(verdict(DeclaredSizeLimits(min: .zero, max: .zero, preferred: .zero),
                                enforced: CGSize(width: 600, height: 400), height: true), .undeclared)
     }
 
     func testOnlyTheRefusedAxisCounts() {
-        // the width is far off, but only the height was refused
         XCTAssertEqual(verdict(limits(min: CGSize(width: 900, height: 480)),
                                enforced: CGSize(width: 541, height: 480), height: true), .match)
     }
@@ -89,7 +81,6 @@ final class DeclaredSizeLimitsTests: XCTestCase {
         XCTAssertFalse(DeclaredSizeLimits.isEmpty(limits(min: CGSize(width: 637, height: 320))))
     }
 
-    // the fake window id reads nil, so every re-read stays empty
     private func watch(_ engine: TilingEngine, readAtAssign: DeclaredSizeLimits?) -> () -> [TimeInterval] {
         var waits: [TimeInterval] = []
         var pending: [() -> Void] = []
@@ -127,8 +118,6 @@ final class DeclaredSizeLimitsTests: XCTestCase {
         XCTAssertEqual(drain().count, 1, "the first read was already scheduled; it finds the window gone")
     }
 
-    // MARK: - one fixed size (BetterTouchTool's About window)
-
     private func fixed(_ w: CGFloat, _ h: CGFloat) -> DeclaredSizeLimits {
         DeclaredSizeLimits(min: CGSize(width: w, height: h), max: CGSize(width: w, height: h),
                            preferred: CGSize(width: w, height: h))
@@ -141,11 +130,9 @@ final class DeclaredSizeLimitsTests: XCTestCase {
     }
 
     func testAnOpenAxisOrNoLimitsIsNotFixed() {
-        // System Settings: a fixed width, any height
         XCTAssertFalse(DeclaredSizeLimits(min: CGSize(width: 715, height: 470),
                                           max: CGSize(width: 715, height: 100_000), preferred: .zero).isFixedSize)
         XCTAssertFalse(limits(min: CGSize(width: 740, height: 540)).isFixedSize)
-        // a window that can't resize reads all zeros, and a new one 0x0 for a while
         XCTAssertFalse(fixed(0, 0).isFixedSize)
         XCTAssertFalse(fixed(1, 1).isFixedSize)
     }
@@ -162,5 +149,4 @@ final class DeclaredSizeLimitsTests: XCTestCase {
                      "an app that did not answer is not floated for good")
         XCTAssertEqual(reads, 3, "no SkyLight read unless AX said yes")
     }
-
 }

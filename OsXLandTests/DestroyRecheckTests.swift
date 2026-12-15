@@ -1,11 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// DestroyRecheckTests pin the bounded re-poll that follows a destroy
-// notification whose poll saw nothing gone yet.
-
 final class DestroyRecheckTests: XCTestCase {
-
     func testDestroyResolvedByAGoneWindowOwnedByThatPID() {
         var recheck = DestroyRecheck()
         recheck.noteDestroy(pid: 7)
@@ -67,7 +63,6 @@ final class DestroyRecheckTests: XCTestCase {
         recheck.noteDestroy(pid: 7)
         XCTAssertTrue(recheck.resolve(goneIDs: [], ownersBefore: owners, runningPIDs: [7]))
         XCTAssertTrue(recheck.resolve(goneIDs: [], ownersBefore: owners, runningPIDs: [7]))
-        // a second close arrives before the first budget is spent
         recheck.noteDestroy(pid: 7)
         XCTAssertEqual(recheck.pending[7], 0)
         XCTAssertTrue(recheck.resolve(goneIDs: [], ownersBefore: owners, runningPIDs: [7]))

@@ -1,48 +1,29 @@
-// The notch's interaction rules as one explicit state machine. It never
-// touches a timer or a window: `handle` returns the timers to start or stop,
-// and the surface carries them out. That keeps every rule in one place and
-// lets tests step through hover, click and switch sequences without waiting.
-
 import Foundation
 
 struct NotchInteraction: Equatable {
     enum Phase: Equatable {
-        /// compact (or bare when there is nothing to show)
         case resting
-        /// briefly showing the workspace strip after a switch
         case peeking
-        /// the workspace switcher is open
         case expanded
-        /// a new screenshot is showing
         case capturing
     }
 
     enum Timer: Equatable, Hashable {
-        /// the pointer has to stay a moment before hover opens the switcher
         case hoverDwell
-        /// ends a peek
         case peekEnd
-        /// a short grace after the pointer leaves before the switcher closes
         case exitGrace
-        /// puts a screenshot away; paused while the pointer is on it
         case captureEnd
     }
 
     enum Event: Equatable {
         case pointerEntered
         case pointerExited
-        /// a click on the surface
         case clicked
-        /// a click anywhere else
         case clickedOutside
-        /// the workspace shown on this screen changed
         case workspaceChanged
         case timerFired(Timer)
-        /// the surface lost its content (tiling paused, screen disabled)
         case contentCleared
-        /// a new screenshot arrived on this screen
         case captureArrived
-        /// the screenshot was closed, deleted or opened
         case captureDismissed
     }
 
@@ -54,14 +35,11 @@ struct NotchInteraction: Equatable {
     static let hoverDwell: TimeInterval = 0.12
     static let peekDuration: TimeInterval = 1.2
     static let exitGrace: TimeInterval = 0.3
-    /// how long a screenshot shows when nobody touches it
     static let captureDuration: TimeInterval = 6
-    /// how long it stays after the pointer leaves it
     static let captureLinger: TimeInterval = 2.5
 
     private(set) var phase: Phase = .resting
     private(set) var pointerInside = false
-    /// Off when the user turns hover-to-open off; a click still opens.
     var opensOnHover = true
 
     @discardableResult
@@ -89,7 +67,6 @@ struct NotchInteraction: Equatable {
             return [.cancel(.hoverDwell)]
 
         case .clicked:
-            // a screenshot's own buttons handle clicks on it
             guard phase != .expanded, phase != .capturing else { return [] }
             return expand()
 
@@ -101,8 +78,6 @@ struct NotchInteraction: Equatable {
         case .workspaceChanged:
             switch phase {
             case .expanded, .capturing:
-                // the switcher already shows the new workspace; a
-                // screenshot keeps the stage
                 return []
             case .resting, .peeking:
                 phase = .peeking
@@ -123,7 +98,6 @@ struct NotchInteraction: Equatable {
             return []
 
         case .contentCleared:
-            // a screenshot needs no workspace content: it stays
             if phase != .capturing { phase = .resting }
             return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace)]
 
@@ -151,7 +125,6 @@ struct NotchInteraction: Equatable {
         return [.cancel(.hoverDwell), .cancel(.peekEnd), .cancel(.exitGrace)]
     }
 
-    /// What to draw for this phase.
     func presentation(hasContent: Bool) -> NotchPresentation {
         if phase == .capturing { return .capture }
         guard hasContent else { return .rest }

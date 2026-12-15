@@ -7,7 +7,6 @@ final class UpdatePresentationTests: XCTestCase {
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.26.0", build: nil), "v0.26.0")
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.26.0", build: ""), "v0.26.0")
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.26.0", build: "0.26.0"), "v0.26.0")
-        // a build worked out from the version adds nothing
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.29.1", build: "290199"), "v0.29.1")
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.30.0-beta.1", build: "300001"), "v0.30.0-beta.1")
         XCTAssertEqual(UpdatePresentation.versionLabel(version: "0.30.0-beta.1", build: "1"), "v0.30.0-beta.1 (1)")
@@ -21,7 +20,6 @@ final class UpdatePresentationTests: XCTestCase {
         XCTAssertTrue(row.enabled)
     }
 
-    // sparkle refuses a check while it downloads in the background
     func testBackgroundCheckDisablesTheCheck() {
         let row = UpdatePresentation.sidebarRow(for: nil, canCheckForUpdates: false)
         XCTAssertEqual(row.title, "Check for Updates")
@@ -29,8 +27,6 @@ final class UpdatePresentationTests: XCTestCase {
         XCTAssertFalse(row.enabled)
     }
 
-    // the session holding a downloaded update keeps canCheckForUpdates false;
-    // nothing is checking, so the row must not say so
     func testReadyUpdateReplacesTheCheckAndNeverSaysChecking() {
         for canCheck in [true, false] {
             let row = UpdatePresentation.sidebarRow(for: .ready(version: "0.27.0"), canCheckForUpdates: canCheck)
@@ -49,7 +45,6 @@ final class UpdatePresentationTests: XCTestCase {
         XCTAssertTrue(row.enabled)
     }
 
-    // the sidebar row and the menu bar dot's tooltip name the update the same way
     func testDetailMatchesTheMenuBarTooltip() {
         for notice in [UpdateNotice.available(version: "1.0"), .ready(version: "1.0")] {
             XCTAssertEqual(UpdatePresentation.sidebarRow(for: notice, canCheckForUpdates: true).detail,
@@ -57,7 +52,6 @@ final class UpdatePresentationTests: XCTestCase {
         }
     }
 
-    // a downloaded update installs without asking Sparkle for a check
     func testCanActivate() {
         XCTAssertTrue(UpdatePresentation.canActivate(notice: nil, canCheckForUpdates: true))
         XCTAssertFalse(UpdatePresentation.canActivate(notice: nil, canCheckForUpdates: false))
@@ -81,7 +75,6 @@ final class UpdateChannelTests: XCTestCase {
         super.tearDown()
     }
 
-    // the same sum as scripts/release.sh
     func testBuildNumberSortsBetasBelowTheirFinal() {
         XCTAssertEqual(UpdateChannel.buildNumber(for: "0.29.1"), 290199)
         XCTAssertEqual(UpdateChannel.buildNumber(for: "0.30.0-beta.1"), 300001)
@@ -90,7 +83,6 @@ final class UpdateChannelTests: XCTestCase {
         XCTAssertEqual(UpdateChannel.buildNumber(for: "0.30.1"), 300199)
         XCTAssertEqual(UpdateChannel.buildNumber(for: "0.31.0-beta.1"), 310001)
         XCTAssertEqual(UpdateChannel.buildNumber(for: "1.2.3"), 1020399)
-        // above every counted build so far
         XCTAssertGreaterThan(UpdateChannel.buildNumber(for: "0.29.1")!, 117)
         for bad in ["0.30", "0.30.0-beta.0", "0.30.0-beta.99", "0.30.0-beta.01", "0.30.0-rc.1",
                     "0.100.0", "0.30.100", "01.2.3", "0.08.0", "v0.30.0", "0.30.0-beta.1-beta.2", ""] {
@@ -114,8 +106,6 @@ final class UpdateChannelTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: UpdateChannel.betaUpdatesKey))
     }
 
-    // the switch reaches Sparkle through allowedChannels, and every change
-    // resets its cycle
     func testSwitchSetsTheChannelsAndResetsTheCycle() {
         let channel = UpdateChannel(defaults: defaults, runningVersion: "0.29.1")
         var resets = 0
@@ -128,7 +118,6 @@ final class UpdateChannelTests: XCTestCase {
         XCTAssertEqual(resets, 2)
     }
 
-    // installing a beta is the opt-in, and it lasts past the final
     func testBetaBuildCountsAsOnUntilTheUserChanges() {
         let beta = UpdateChannel(defaults: defaults, runningVersion: "0.30.0-beta.1")
         XCTAssertTrue(beta.getsBetaUpdates)
@@ -138,7 +127,6 @@ final class UpdateChannelTests: XCTestCase {
         XCTAssertEqual(final.allowedChannels, ["beta"])
     }
 
-    // off on a beta keeps the beta, and the next stable picks the Mac up
     func testTurningItOffOnABetaStaysOff() {
         let beta = UpdateChannel(defaults: defaults, runningVersion: "0.30.0-beta.3")
         beta.getsBetaUpdates = false
@@ -164,7 +152,6 @@ final class UpdateChannelTests: XCTestCase {
         XCTAssertTrue(UpdateSettingsText.footer.hasPrefix("Betas come more often"))
         XCTAssertTrue(UpdateSettingsText.footer.contains("next stable release"))
         XCTAssertTrue(UpdateSettingsText.runningBeta("0.30.0-beta.1").contains("0.30.0-beta.1"))
-        // the Experimental card has no switches in 0.30, so search skips it
         XCTAssertEqual(SettingsSearchIndex.matches("beta").map(\.title), ["Get beta updates"])
         XCTAssertEqual(SettingsSearchIndex.matches("stable").map(\.title), ["Get beta updates"])
     }

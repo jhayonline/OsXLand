@@ -1,23 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// KeybindDecoderToleranceTests pin the wire-format contract for user configs.
-//
-// the JSON shapes here are byte-identical to what shipped in v0.4.2 user
-// configs. any decoder change that breaks them breaks every existing user.
-//
-// these tests also pin the decoder-hardening behaviors:
-//   - malformed direction strings log + fall back to .right (was: crash)
-//   - mixed action shapes (with/without payload) coexist in one keybinds array
-//   - encoder output stays on the v0.4.2 case keys (switchDesktop/moveToDesktop)
-//
-// and the per-keybind tolerance in SavedConfig's decoder: one unreadable
-// keybind is skipped, the rest of the config survives.
-
 final class KeybindDecoderToleranceTests: XCTestCase {
-
-    // MARK: - real-config wire-format round-trips
-
     func testOverlayAccentRoundTrips() throws {
         let json = #"{"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true,"overlayAccentHex":"30D158"}"#
         let saved = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
@@ -60,7 +44,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testMoveWorkspaceToMonitorWireFormatDecodes() throws {
-        // legacy wire key — decodes to the repurposed moveWindowToMonitor case
         let json = #"{"action":{"moveWorkspaceToMonitor":{"_0":"left"}},"keyCode":123,"modifiers":9}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .moveWindowToMonitor(.left))
@@ -88,15 +71,12 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testRunCommandMissingLabelDecodesAsEmpty() throws {
-        // a hand-edited config may omit the label; that is not an error
         let json = #"{"action":{"runCommand":{"command":"/usr/bin/true"}},"keyCode":1,"modifiers":1}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .runCommand(label: "", command: "/usr/bin/true"))
     }
 
     func testRunCommandMissingCommandThrows() {
-        // no command means no action — same treatment launchApp gives a
-        // missing bundleID
         let json = #"{"action":{"runCommand":{"label":"Screenshot"}},"keyCode":1,"modifiers":1}"#
         XCTAssertThrowsError(try JSONDecoder().decode(Keybind.self, from: Data(json.utf8)))
     }
@@ -121,8 +101,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         """
         let saved = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
         XCTAssertEqual(saved.keybinds.count, 1)
-        // re-encode the whole config and read it back — the shape has to be
-        // stable across a save/load cycle, not just one decode
         let reloaded = try JSONDecoder().decode(
             SavedConfig.self, from: try JSONEncoder().encode(saved))
         XCTAssertEqual(reloaded.keybinds.first?.action, kb.action)
@@ -151,7 +129,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
                        .cycleWindowFocus(-1))
     }
 
-    // a hand-edited step keeps its direction and moves one window
     func testCycleWindowFocusOddStepKeepsItsSign() throws {
         for (step, expected) in [(3, 1), (0, 1), (-4, -1)] {
             let json = #"{"action":{"cycleWindowFocus":{"_0":\#(step)}},"keyCode":126,"modifiers":3}"#
@@ -160,7 +137,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         }
     }
 
-    // a config with the focus cycle round-trips; one without it is untouched
     func testCycleWindowFocusRoundTripsThroughSavedConfig() throws {
         let with = #"{"keybinds":[{"action":{"cycleWindowFocus":{"_0":1}},"keyCode":126,"modifiers":3},"# +
             #"{"action":{"cycleWindowFocus":{"_0":-1}},"keyCode":125,"modifiers":3},"# +
@@ -180,7 +156,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
             .contains("cycleWindowFocus"))
     }
 
-    // a bad focus-cycle bind drops alone; the rest of the config loads
     func testMalformedCycleWindowFocusDropsOnlyThatBind() throws {
         let json = #"{"keybinds":[{"action":{"cycleWindowFocus":{"_0":"next"}},"keyCode":126,"modifiers":3},"# +
             #"{"action":{"focusDirection":{"_0":"left"}},"keyCode":123,"modifiers":1}],"# +
@@ -242,8 +217,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(reloaded.keybinds.map(\.action), [.saveLayout, .restoreLayout])
     }
 
-    // a build from before these actions sees an unknown key; it must drop
-    // just that bind. this is the shape such a build reads.
     func testUnknownLayoutActionBesideKnownOnesKeepsTheRest() throws {
         let json = """
         {"keybinds":[
@@ -273,7 +246,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(reloaded.keybinds.map(\.action), [.retileAll])
     }
 
-    // an older build meets retileAll as an unknown key and drops only that bind
     func testUnknownActionBesideRetileAllKeepsTheRest() throws {
         let json = """
         {"keybinds":[
@@ -297,8 +269,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(reloaded.keybinds.map(\.action), [.showWindowRules])
     }
 
-    // an older build meets showWindowRules as unknown and drops only that
-    // bind; the rules key beside it decodes on its own
     func testAnUnknownBindBesideShowWindowRulesKeepsTheRest() throws {
         let json = """
         {"keybinds":[
@@ -312,8 +282,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(saved.floatingRules?.count, 1)
     }
 
-    // the unreleased one-click actions are gone: a config that has one drops
-    // that bind alone
     func testTheDroppedRuleActionsDecodeAsUnknown() throws {
         let json = """
         {"keybinds":[
@@ -326,9 +294,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(saved.keybinds.map(\.action), [.retileAll])
     }
 
-    // SUPER+I is a new default. an existing config gets it through
-    // mergeNewDefaults when the chord is free, and keeps its own bind when
-    // the user already put something on SUPER+I
     func testSuperIIsAddedOnlyWhenTheChordIsFree() {
         let free = UserConfig.mergeNewDefaults(saved: [Keybind(keyCode: 15, modifiers: .superKey, action: .retileAll)])
         XCTAssertTrue(free.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
@@ -348,8 +313,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(kb.modifiers, [.superKey, .control, .shift])
     }
 
-    // its own frozen key with the same {"_0": N} payload as moveToDesktop,
-    // never the silent move's key
     func testMoveToWorkspaceAndFollowEncodesUnderItsOwnKey() throws {
         let kb = Keybind(keyCode: 20, modifiers: [.superKey, .control, .shift],
                          action: .moveToWorkspaceAndFollow(3))
@@ -363,10 +326,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(reloaded.keybinds, [kb])
     }
 
-    // a build from before this action reads it as an unknown key, the way
-    // this build reads the made-up one below. only those binds go: the
-    // silent move, the valid follow bind and every setting survive. a follow
-    // bind with no workspace number is dropped the same way.
     func testUnknownOrBrokenFollowBindBesideKnownOnesKeepsTheRest() throws {
         let json = """
         {"keybinds":[
@@ -385,12 +344,9 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(saved.excludedBundleIDs, ["com.apple.FaceTime"])
     }
 
-    // MARK: - malformed-direction tolerance (was crash, now log + fallback)
-
     func testMalformedFocusDirectionFallsBack() throws {
         let json = #"{"action":{"focusDirection":{"_0":"diagonal"}},"keyCode":123,"modifiers":1}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
-        // does not crash; falls back to .right per the documented contract.
         XCTAssertEqual(kb.action, .focusDirection(.right))
     }
 
@@ -412,8 +368,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(kb.action, .moveWindowToMonitor(.right))
     }
 
-    // MARK: - mixed-shape arrays
-
     func testMixedActionShapesInArrayDecode() throws {
         let json = """
         [
@@ -432,12 +386,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(kbs[2].action, .cycleWorkspace(-1))
         XCTAssertEqual(kbs[3].action, .launchApp(bundleID: "com.apple.Terminal"))
     }
-
-    // MARK: - encoder byte-equality contract
-
-    // these guard the JSON case-key freeze: the encoder must continue producing
-    // "switchDesktop" / "moveToDesktop" after the in-code rename to switchWorkspace
-    // / moveToWorkspace, so user configs never see noisy churn.
 
     func testEncoderProducesSwitchDesktopKey() throws {
         let kb = Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1))
@@ -474,8 +422,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
                       "expected moveToNextEmptyWorkspace:{} in encoded JSON: \(s)")
     }
 
-    // MARK: - default keybinds round-trip
-
     func testAllDefaultKeybindsRoundTrip() throws {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()
@@ -487,13 +433,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
             XCTAssertEqual(decoded.action, kb.action)
         }
     }
-
-    // MARK: - alias-key tolerance
-
-    // the JSON case keys "switchDesktop" / "moveToDesktop" are frozen forever.
-    // the in-code rename to switchWorkspace / moveToWorkspace is internal-only.
-    // hand-edited configs using the new spellings must still decode — old
-    // configs from v0.4.2 must continue decoding indefinitely.
 
     func testSwitchWorkspaceAliasDecodesAsSwitchDesktop() throws {
         let json = #"{"action":{"switchWorkspace":{"_0":4}},"keyCode":21,"modifiers":1}"#
@@ -508,15 +447,12 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testMoveWindowToMonitorAliasDecodes() throws {
-        // hand-edited configs may use the new in-code spelling
         let json = #"{"action":{"moveWindowToMonitor":{"_0":"right"}},"keyCode":124,"modifiers":9}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         XCTAssertEqual(kb.action, .moveWindowToMonitor(.right))
     }
 
     func testEncoderProducesMoveWorkspaceToMonitorKey() throws {
-        // the legacy wire key is frozen — moveWindowToMonitor must encode
-        // under "moveWorkspaceToMonitor" so existing configs see no churn
         let kb = Keybind(keyCode: 124, modifiers: [.superKey, .control], action: .moveWindowToMonitor(.right))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
         XCTAssertTrue(s.contains(#""moveWorkspaceToMonitor":{"_0":"right"}"#),
@@ -524,9 +460,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testEncoderDoesNotEmitWorkspaceAliases() throws {
-        // canonical form: encoder must always write the v0.4.2 key, never the alias.
-        // re-encoding a config decoded via the alias should produce the canonical
-        // form so configs converge on stable wire output over time.
         let json = #"{"action":{"switchWorkspace":{"_0":4}},"keyCode":21,"modifiers":1}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
         let s = String(data: try JSONEncoder().encode(kb), encoding: .utf8)!
@@ -536,18 +469,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
                        "encoder must not emit alias keys")
     }
 
-    // MARK: - unknown action keys
-
-    // an unknown case key means this build can't represent the action: a typo
-    // in a hand-edited config, or an action a newer build added. Keybind's own
-    // decoder throws on it, and that stays true: a single keybind either
-    // decodes exactly or not at all.
-    //
-    // the tolerance lives one level up. SavedConfig decodes its keybinds
-    // element by element (see ConfigStore.swift) and drops just the ones that
-    // throw, so an unknown action costs the user that one bind instead of
-    // their whole config. the tests below pin that.
-
     func testUnknownActionKeyThrows() throws {
         let json = #"{"action":{"deletEverything":{"_0":42}},"keyCode":99,"modifiers":1}"#
         XCTAssertThrowsError(
@@ -555,11 +476,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         )
     }
 
-    // MARK: - SavedConfig per-keybind tolerance
-
     func testSavedConfigSkipsUnknownActionKeybind() throws {
-        // "deletEverything" is what an older build sees when a newer one adds
-        // an action. the rest of the config must survive it.
         let json = """
         {"keybinds":[
             {"action":{"deletEverything":{"_0":42}},"keyCode":99,"modifiers":1},
@@ -594,8 +511,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testSavedConfigSkipsMalformedKeybindElements() throws {
-        // elements that aren't keybind objects at all: a number, a string, a
-        // null, an object missing keyCode. none of them may abort the decode.
         let json = """
         {"keybinds":[
             42,
@@ -613,7 +528,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     }
 
     func testSavedConfigKeepsEveryGoodKeybind() throws {
-        // no bad entries, so the tolerant path must not drop anything.
         let saved = SavedConfig(
             version: nil, keybinds: Keybind.defaults,
             gapSize: 8, outerPadding: 8, enabled: true,
@@ -634,13 +548,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(decoded.keybinds.map(\.action), Keybind.defaults.map(\.action))
     }
 
-    // MARK: - documented hand-edit examples
-
-    // the hand-edit section of docs/keybinds-and-actions.md once showed
-    // "modifiers": { "rawValue": 1 }. ModifierFlags is an OptionSet with the
-    // standard RawRepresentable coding, so the wire format is a bare number.
-    // the object form fails that one keybind, and the per-keybind tolerance
-    // drops it without a word to the user.
     func testRawValueObjectModifiersAreDropped() throws {
         let documented = #"{ "keyCode": 123, "modifiers": { "rawValue": 1 }, "action": { "focusDirection": { "_0": "left" } } }"#
         XCTAssertThrowsError(try JSONDecoder().decode(Keybind.self, from: Data(documented.utf8)))
@@ -652,10 +559,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertTrue(saved.keybinds.isEmpty)
     }
 
-    // every line of every ```json block in docs/keybinds-and-actions.md must
-    // decode: a line with keyCode as a Keybind (alone and inside a config,
-    // where the tolerance would hide a bad one), any other line as an Action.
-    // this keeps the documented examples from drifting off the wire format.
     func testDocumentedJSONExamplesDecode() throws {
         let doc = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -688,12 +591,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
             }
         }
     }
-
-    // MARK: - SavedConfig wire format is unchanged
-
-    // the custom decoder must not touch what the encoder writes. these pin the
-    // key set and the stability of a re-encode, so a renamed or dropped
-    // CodingKey shows up here instead of in a user's synced config.
 
     func testSavedConfigEncodedKeySetUnchanged() throws {
         let saved = SavedConfig(

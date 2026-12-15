@@ -2,19 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// NextParityTests pin what automatic passes do on layouts that fit, as
-// 67cf0c6 (next) did them: the frames written, how many batches and setter
-// calls, the tree's ratios and pins, and the floors kept. The layout fit
-// work may change a pass only where windows truly can't fit, so every
-// expectation here comes from running this same file on next.
-//
-// only APIs present on next and on the fit branch, so the file runs on both.
-// synthetic screens and a fake app, so it runs headless.
-
 final class NextParityTests: XCTestCase {
-
-    // MARK: - admission
-
     func testAdmissionOfTwoThreeAndFourWindowsLandscape() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
         assertAdmissions(rig, expected: [
@@ -33,7 +21,6 @@ final class NextParityTests: XCTestCase {
         ])
     }
 
-    /// a known floor that fits: next pre-shapes the split before writing
     func testAdmissionBesideAFittingObservedFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
         let a = rig.window(11), b = rig.window(12)
@@ -43,8 +30,6 @@ final class NextParityTests: XCTestCase {
         rig.engine.tileWindows([a, b], onWorkspace: 1, screen: rig.screen)
         XCTAssertEqual(rig.fingerprint(), "setters=6 batches=[11:1100x1064,12:796x1064] frames=[11:8,-1072,1100x1064 12:1116,-1072,796x1064] tree=(0.5798 Ha 11 12) last=1920x1080 floors=[11:1100x0/observed]")
     }
-
-    // MARK: - removal, switch, retile, config
 
     func testCloseRetile() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
@@ -68,7 +53,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=0 batches=[] frames=[24:8,-1072,948x1064 25:964,-1072,948x700 26:964,-364,948x356] tree=(0.5000 Va 25 26) last=1920x1080 floors=[25:0x700/observed]")
     }
 
-    /// the windows come back from the parking corner on a workspace switch
     func testSwitchRevealWithAFittingFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
         let windows = [rig.window(31), rig.window(32), rig.window(33)]
@@ -112,10 +96,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=9 batches=[51:942x1064,52:942x522,53:942x522] frames=[51:8,-1072,942x1064 52:970,-1072,942x522 53:970,-530,942x522] tree=(0.5000 Ha 51 (0.5000 Va 52 53)) last=1920x1080 floors=[51:900x0/observed]")
     }
 
-    // MARK: - startup
-
-    /// seeded guesses on a portrait screen: the candidate is refused, and the
-    /// recovery's retry rebuilds with what it learned
     func testStartupRetryWithSeededFloorsOnAPortraitScreen() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1080, height: 1920)])
         rig.engine.maxSplitsPerMonitor[rig.screen.localizedName] = 2
@@ -142,9 +122,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("published=\(retry.published) " + rig.fingerprint(), "published=true setters=24 batches=[61:528x948,62:528x948,63:528x948,64:528x948 | 61:1064x470,62:1064x470,63:1064x470,64:1064x470] frames=[61:8,-478,1064x470 62:8,-1434,1064x470 63:8,-1912,1064x470 64:8,-956,1064x470] tree=(0.5000 Va (0.5000 Va 63 62) (0.5000 Va 64 61)) last=1080x1920 floors=[61:574x0/observed 62:420x300/seeded 63:708x0/observed 64:640x0/observed]")
     }
 
-    // MARK: - floors that fit
-
-    /// 491 over a 488 slot is inside next's 5 pt slack: no pre-shape
     func testAFloorInsideTheSlackKeepsHalf() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1000, height: 700)])
         let a = rig.window(71), b = rig.window(72)
@@ -153,8 +130,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=6 batches=[71:488x684,72:488x684] frames=[71:8,-692,488x684 72:504,-692,488x684] tree=(0.5000 Ha 71 72) last=1000x700 floors=[71:491x0/observed]")
     }
 
-    /// [A|(B,C)]: A's floor narrows the right column, so B and C turn by
-    /// aspect and stack. no pin stays behind
     func testAnAspectTurnLeavesNoPin() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 2560, height: 1080)])
         let windows = [rig.window(81), rig.window(82), rig.window(83)]
@@ -164,15 +139,12 @@ final class NextParityTests: XCTestCase {
         rig.app.reset()
         rig.engine.tileWindows(windows, onWorkspace: 1, screen: rig.screen)
         let first = rig.fingerprint()
-        // a later pass of the same windows
         rig.app.reset()
         rig.engine.tileWindows(windows, onWorkspace: 1, screen: rig.screen)
         XCTAssertEqual(first, "setters=9 batches=[81:1700x1064,82:414x1064,83:414x1064] frames=[81:8,-1072,1700x1064 82:1716,-1072,414x1064 83:2138,-1072,414x1064] tree=(0.6698 Ha 81 (0.5000 Ha 82 83)) last=2560x1080 floors=[81:1700x0/observed]")
         XCTAssertEqual(rig.fingerprint(), "setters=0 batches=[] frames=[81:8,-1072,1700x1064 82:1716,-1072,414x1064 83:2138,-1072,414x1064] tree=(0.6698 Ha 81 (0.5000 Ha 82 83)) last=2560x1080 floors=[81:1700x0/observed]")
     }
 
-    /// the same shape restored with free splits: once A has its 1700, the
-    /// right column is portrait and B and C stack. no pin stays behind
     func testAnAspectTurnOfFreeSplitsStacksWithoutAPin() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 2560, height: 1080)])
         let a = rig.window(84), b = rig.window(85), c = rig.window(86)
@@ -195,8 +167,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=0 batches=[] frames=[84:8,-1072,1700x1064 85:1716,-1072,836x528 86:1716,-536,836x528] tree=(0.6698 84 (0.5000 85 86)) last=2560x1080 floors=[84:1700x0/observed]")
     }
 
-    /// [(A/B)|C]: an observed A and a seeded B. next sizes the column for A
-    /// only; the guess does not steer it
     func testASeededFloorDoesNotSteerTheColumn() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1400)])
         let a = rig.window(91), b = rig.window(92), c = rig.window(93)
@@ -214,8 +184,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=9 batches=[91:1100x688,92:1100x688,93:796x1384] frames=[91:8,-1392,1100x688 92:8,-696,1100x688 93:1116,-1392,796x1384] tree=(0.5798 (0.5000 91 92) 93) last=nil floors=[91:1100x0/observed 92:1100x0/seeded]")
     }
 
-    /// the windows already stand on the plain layout, under a floor that
-    /// rules it out. next pre-shapes from the floor and writes
     func testAKnownFloorPreShapesALayoutTheWindowsStandOn() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1000, height: 700)])
         let a = rig.window(101), b = rig.window(102)
@@ -226,8 +194,6 @@ final class NextParityTests: XCTestCase {
         rig.engine.tileWindows([a, b], onWorkspace: 1, screen: rig.screen)
         XCTAssertEqual(rig.fingerprint(), "setters=6 batches=[101:700x684,102:276x684] frames=[101:8,-692,700x684 102:716,-692,276x684] tree=(0.7154 Ha 101 102) last=1000x700 floors=[101:700x0/observed]")
     }
-
-    // MARK: - publish points
 
     func testUnplugMigratesAFittingTreeAndTheRevealWritesIt() {
         let laptop = ParityScreen(x: 4000, width: 1512, height: 982)
@@ -246,7 +212,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(screen: laptop), "setters=12 batches=[ | 111:744x966 | 111:744x966 | 112:744x479 | 112:744x479 | 113:744x479 | 113:744x479] frames=[111:4008,-974,744x966 112:4760,-974,744x479 113:4760,-487,744x479] tree=(0.5000 Ha 111 (0.5000 Va 112 113)) last=1512x982 floors=[111:640x0/observed]")
     }
 
-    /// landscape to portrait: the turn drops the automatic pins, as next
     func testMigrationToAPortraitScreen() {
         let portrait = ParityScreen(x: 4000, width: 1080, height: 1920)
         let desk = ParityScreen(x: 0, width: 1920, height: 1080)
@@ -320,10 +285,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=9 batches=[151:948x1064,152:948x634,153:948x422] frames=[151:8,-1072,948x1064 152:964,-1072,948x634 153:964,-430,948x422] tree=(0.5000 151 (0.6000 V 152 153)) last=nil floors=[152:800x0/observed]")
     }
 
-    // MARK: - user actions on layouts that fit
-
-    /// [A|B] turned to a stack: A's 700 high floor fits, so next pre-shapes
-    /// the new split before writing
     func testToggleSplitPreShapesForAFittingFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(201), b = rig.window(202)
@@ -334,8 +295,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(ParityRig.describe(outcome) + " " + rig.fingerprint(), "accepted setters=7 batches=[201:1904x700,202:1904x356] frames=[201:8,8,1904x700 202:8,716,1904x356] tree=(0.6617 V 201 202) last=1920x1080 floors=[201:0x700/observed]")
     }
 
-    /// [A|(B/C)] turned to a stack: the inner split keeps its automatic
-    /// vertical pin, so B and C stack 260 high in the wide bottom slot
     func testToggleSplitOfTheRootWithAFittingFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let windows = [rig.window(203), rig.window(204), rig.window(205)]
@@ -346,8 +305,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(ParityRig.describe(outcome) + " " + rig.fingerprint(), "accepted setters=11 batches=[203:1904x528,204:1904x260,205:1904x260] frames=[203:8,8,1904x528 204:8,544,1904x260 205:8,812,1904x260] tree=(0.5000 V 203 (0.5000 Va 204 205)) last=1920x1080 floors=[204:700x0/observed]")
     }
 
-    /// 393 over a 390 slot is inside next's 5 pt slack: the toggle writes
-    /// the even split (B2)
     func testToggleSplitIntoTheSlackZoneWritesTheEvenSplit() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 804, height: 1000)], listed: true)
         let a = rig.window(206), b = rig.window(207)
@@ -358,9 +315,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(ParityRig.describe(outcome) + " " + rig.fingerprint(), "accepted setters=7 batches=[206:390x984,207:390x984] frames=[206:8,8,393x984 207:406,8,390x984] tree=(0.5000 H 206 207) last=804x1000 floors=[206:393x0/observed]")
     }
 
-    /// B's app refuses below 700 high and the memory has no entry yet.
-    /// next writes the even stack, B stops at 700, and the adjusted pass
-    /// settles the ratio
     func testToggleSplitIntoAnUnknownFloorWritesAndSettles() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(208), b = rig.window(209)
@@ -384,8 +338,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(ParityRig.describe(second) + " " + rig.fingerprint(), "accepted setters=9 batches=[211:1043x1064,212:853x581,213:853x475] frames=[211:8,8,1043x1064 212:1059,8,853x581 213:1059,597,853x475] tree=(0.5500 Ha u 211 (0.5500 Va u 212 213)) last=1920x1080 floors=[]")
     }
 
-    /// B is seeded 900 wide; a step right leaves its slot 853. next writes
-    /// 853 and the guess comes down to what B took
     func testKeyboardResizeAcrossASeededFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(214), b = rig.window(215)
@@ -396,9 +348,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(ParityRig.describe(outcome) + " " + rig.fingerprint(), "accepted setters=6 batches=[214:1043x1064,215:853x1064] frames=[214:8,8,1043x1064 215:1059,8,853x1064] tree=(0.5500 Ha u 214 215) last=1920x1080 floors=[215:853x0/seeded]")
     }
 
-    /// B refuses below 870; a step right leaves its slot 853, 17 short.
-    /// next writes 853, B stops at 870, and the adjusted pass settles the
-    /// ratio at 0.5410. a second step does the same and lands there again
     func testKeyboardResizeJustPastAnObservedFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(216), b = rig.window(217)
@@ -407,14 +356,12 @@ final class NextParityTests: XCTestCase {
         rig.app.reset()
         let outcome = rig.engine.resizeInDirection(a, direction: .right, onWorkspace: 1, screen: rig.screen)
         let first = ParityRig.describe(outcome) + " " + rig.fingerprint()
-        // the same step again
         rig.app.reset()
         let again = rig.engine.resizeInDirection(a, direction: .right, onWorkspace: 1, screen: rig.screen)
         XCTAssertEqual(first, "accepted setters=12 batches=[216:1043x1064,217:853x1064 | 216:1026x1064,217:870x1064] frames=[216:8,8,1026x1064 217:1042,8,870x1064] tree=(0.5410 Ha u 216 217) last=1920x1080 floors=[217:870x0/observed]")
         XCTAssertEqual(ParityRig.describe(again) + " " + rig.fingerprint(), "accepted setters=12 batches=[216:1121x1064,217:775x1064 | 216:1026x1064,217:870x1064] frames=[216:8,8,1026x1064 217:1042,8,870x1064] tree=(0.5410 Ha u 216 217) last=1920x1080 floors=[217:870x0/observed]")
     }
 
-    /// [A|(B/C)] with A's 1100 floor: A trades places with B
     func testSwapInOneTreeWithAFittingFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let windows = [rig.window(221), rig.window(222), rig.window(223)]
@@ -426,8 +373,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("can=\(can) " + ParityRig.describe(outcome) + " " + rig.fingerprint(), "can=true accepted setters=10 batches=[221:1100x528,222:796x1064,223:1100x528] frames=[221:812,8,1100x528 222:8,8,796x1064 223:812,544,1100x528] tree=(0.4202 Ha 222 (0.5000 Va 221 223)) last=1920x1080 floors=[221:1100x0/observed]")
     }
 
-    /// B on the left screen trades places with C on the right one, whose
-    /// 1100 floor then sits in B's old slot
     func testSwapAcrossMonitorsWithAFittingFloor() {
         let left = ParityScreen(x: 0, width: 1920, height: 1080)
         let right = ParityScreen(x: 1920, width: 1920, height: 1080)
@@ -444,9 +389,6 @@ final class NextParityTests: XCTestCase {
                        + rig.fingerprint(trees: [(1, left), (2, right)]), "can=true accepted setters=13 batches=[231:796x1064,233:1100x1064 | 232:1100x1064,234:796x1064] frames=[231:8,8,796x1064 232:1928,8,1100x1064 233:812,8,1100x1064 234:3036,8,796x1064] trees=[ws1:(0.4202 Ha 231 233) last=1920x1080 ws2:(0.5798 Ha 232 234) last=1920x1080] floors=[233:1100x0/observed]")
     }
 
-    /// C, the lower right tile on a 2560 desk, trades places with D on a
-    /// laptop, where E keeps a 500 wide floor that fits. swap is next's
-    /// own flow again, so neither tree is judged or dropped from
     func testSwapAcrossUnequalMonitorsWithAFittingFloor() {
         let desk = ParityScreen(x: 0, width: 2560, height: 1440)
         let laptop = ParityScreen(x: 2560, width: 1512, height: 982)
@@ -464,7 +406,6 @@ final class NextParityTests: XCTestCase {
                        + rig.fingerprint(trees: [(1, desk), (2, laptop)]), "can=true accepted setters=16 batches=[251:1268x1424,252:1268x708,254:1268x708 | 253:744x966,255:744x966] frames=[251:8,8,1268x1424 252:1284,8,1268x708 253:2568,466,744x966 254:1284,724,1268x708 255:3320,466,744x966] trees=[ws1:(0.5000 Ha 251 (0.5000 Va 252 254)) last=2560x1440 ws2:(0.5000 Ha 253 255) last=1512x982] floors=[255:500x0/observed]")
     }
 
-    /// a seeded 1700 no ratio can hold: next refuses before any write (B5)
     func testSwapRefusedByASeededFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let windows = (241...244).map { rig.window(CGWindowID($0)) }
@@ -481,11 +422,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(before, "setters=0 batches=[] frames=[241:8,8,948x528 242:964,8,948x528 243:964,544,948x528 244:8,544,948x528] tree=(0.5000 Ha (0.5000 Va 241 244) (0.5000 Va 242 243)) last=1920x1080 floors=[241:1700x0/seeded]")
     }
 
-    // MARK: - moves, as the engine calls next's moves make
-
-    /// moveToWorkspace to a workspace shown on another monitor: the outlook
-    /// fits, so the window leaves by membership and the retile lays out
-    /// each screen
     func testMoveToAVisibleWorkspaceOnAnotherMonitor() {
         let left = ParityScreen(x: 0, width: 1920, height: 1080)
         let right = ParityScreen(x: 1920, width: 1920, height: 1080)
@@ -504,8 +440,6 @@ final class NextParityTests: XCTestCase {
                        + rig.fingerprint(trees: [(1, left), (2, right)]), "outlook=fits setters=15 batches=[301:948x1064,302:948x1064 | 303:796x528,304:1100x1064,305:796x528] frames=[301:8,8,948x1064 302:964,8,948x1064 303:3036,544,796x528 304:1928,8,1100x1064 305:3036,8,796x528] trees=[ws1:(0.5000 Ha 301 302) last=1920x1080 ws2:(0.5798 Ha 304 (0.5000 Va 305 303)) last=1920x1080] floors=[304:1100x0/observed]")
     }
 
-    /// moveToWorkspace to a hidden workspace: parked, the source retiled,
-    /// and the switch's reveal lays the destination out with it
     func testMoveToAHiddenWorkspaceThenReveal() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(311), b = rig.window(312), c = rig.window(313)
@@ -520,7 +454,6 @@ final class NextParityTests: XCTestCase {
         rig.park([c])
         rig.engine.tileWindows([a, b], onWorkspace: 1, screen: rig.screen)
         let moved = rig.fingerprint(trees: [(1, rig.screen), (3, rig.screen)])
-        // the switch to 3
         rig.park([a, b])
         rig.app.reset()
         rig.engine.tileWindows([f, g, c], onWorkspace: 3, screen: rig.screen)
@@ -528,9 +461,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(trees: [(1, rig.screen), (3, rig.screen)]), "setters=10 batches=[ | 314:1100x1064 | 315:796x528 | 313:796x528 | 313:796x528] frames=[311:1919,1079,948x1064 312:1919,1079,948x1064 313:1116,544,796x528 314:8,8,1100x1064 315:1116,8,796x528] trees=[ws1:(0.5000 Ha 311 312) last=1920x1080 ws3:(0.5798 Ha 314 (0.5000 Va 315 313)) last=1920x1080] floors=[314:1100x0/observed]")
     }
 
-    /// moveToWorkspace with follow to a hidden workspace: no park and no
-    /// source retile, the switch reveals the destination with the window
-    /// where it stands, and the source comes back on the way home
     func testMoveWithFollowToAHiddenWorkspace() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(321), b = rig.window(322), c = rig.window(323)
@@ -543,11 +473,9 @@ final class NextParityTests: XCTestCase {
         rig.app.reset()
         let outlook = rig.engine.admissionOutlook(c, onWorkspace: 3, screen: rig.screen)
         rig.engine.removeWindowMembershipOnly(c, fromWorkspace: 1)
-        // the switch to 3
         rig.park([a, b])
         rig.engine.tileWindows([f, g, c], onWorkspace: 3, screen: rig.screen)
         let followed = rig.fingerprint(trees: [(1, rig.screen), (3, rig.screen)])
-        // and back to 1
         rig.park([f, g, c])
         rig.app.reset()
         rig.engine.tileWindows([a, b], onWorkspace: 1, screen: rig.screen)
@@ -555,9 +483,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(trees: [(1, rig.screen), (3, rig.screen)]), "setters=6 batches=[ | 321:948x1064 | 322:948x1064] frames=[321:8,8,948x1064 322:964,8,948x1064 323:1919,1079,796x528 324:1919,1079,1100x1064 325:1919,1079,796x528] trees=[ws1:(0.5000 Ha 321 322) last=1920x1080 ws3:(0.5798 Ha 324 (0.5000 Va 325 323)) last=1920x1080] floors=[321:0x700/observed 324:1100x0/observed]")
     }
 
-    /// moveWindows with two windows for a visible workspace on another
-    /// monitor: the destination is laid out for its projected members
-    /// first, then the sources leave and every visible space is retiled
     func testBatchMoveToAVisibleWorkspaceOnAnotherMonitor() {
         let left = ParityScreen(x: 0, width: 1920, height: 1080)
         let right = ParityScreen(x: 1920, width: 1920, height: 1080)
@@ -584,10 +509,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(trees: [(1, left), (2, right)]), "setters=6 batches=[331:1100x1064,332:796x1064] frames=[331:8,8,1100x1064 332:1116,8,796x1064 333:2884,8,948x528 334:2884,544,948x528 335:1928,8,948x1064] trees=[ws1:(0.5798 Ha 331 332) last=1920x1080 ws2:(0.5000 Ha 335 (0.5000 Va 333 334)) last=1920x1080] floors=[331:1100x0/observed 335:0x600/observed]")
     }
 
-    // MARK: - float to tile, maximize
-
-    /// [A|B] whose ratio A's 1100 floor moved: a floater tiled by hand goes
-    /// in by smart insert on the live ratios (B7)
     func testFloatToTileIntoATreeAFloorShaped() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let a = rig.window(401), b = rig.window(402), c = rig.window(403)
@@ -606,7 +527,6 @@ final class NextParityTests: XCTestCase {
         rig.app.reset()
         let result = rig.engine.maximize(windows[1], onWorkspace: 1, screen: rig.screen)
         let maximized = "\(result) " + rig.fingerprint()
-        // a pass while it fills the screen
         rig.app.reset()
         rig.engine.tileWindows(windows, onWorkspace: 1, screen: rig.screen)
         let pass = rig.fingerprint()
@@ -617,8 +537,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("ended=\(ended) " + rig.fingerprint(), "ended=true setters=9 batches=[411:1100x1064,412:796x528,413:796x528] frames=[411:8,8,1100x1064 412:1116,8,796x528 413:1116,544,796x528] tree=(0.5798 Ha 411 (0.5000 Va 412 413)) last=1920x1080 floors=[411:1100x0/observed]")
     }
 
-    // MARK: - tiled drags
-
     func testDragSwapInOneTree() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
         let windows = [rig.window(501), rig.window(502), rig.window(503)]
@@ -628,8 +546,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(outcome + " " + rig.fingerprint(), "committed setters=9 batches=[501:1100x528,502:1100x528,503:796x1064] frames=[501:812,544,1100x528 502:812,8,1100x528 503:8,8,796x1064] tree=(0.4202 Ha 503 (0.5000 Va 502 501)) last=1920x1080 floors=[501:1100x0/observed]")
     }
 
-    /// 1 and 3 seeded 420 high, 1 dropped under 3 on a 1200x800 screen: no
-    /// ratio holds both, so next refuses with noRoom (B3)
     func testDragDropRefusedBySeededFloors() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1200, height: 800)], listed: true)
         let windows = [rig.window(511), rig.window(512), rig.window(513)]
@@ -643,8 +559,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(outcome + " " + rig.fingerprint(), "rejectedRestored(preflight(OsXLand.TiledDragRejection.noRoom)) setters=9 batches=[511:588x784,512:588x388,513:588x388] frames=[511:8,8,588x784 512:604,8,588x388 513:604,404,588x388] tree=(0.5000 Ha 511 (0.5000 Va 512 513)) last=1200x800 floors=[511:0x420/seeded 513:0x420/seeded]")
     }
 
-    /// 1 seeded 230 high, dropped under 3: next moves the new split for it
-    /// (B4)
     func testDragDropSteersTheRatioForASeededFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1200, height: 800)], listed: true)
         let windows = [rig.window(521), rig.window(522), rig.window(523)]
@@ -655,9 +569,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(outcome + " " + rig.fingerprint(), "committed setters=9 batches=[521:1184x230,522:1184x388,523:1184x150] frames=[521:8,562,1184x230 522:8,8,1184x388 523:8,404,1184x150] tree=(0.5000 Va 522 (0.3969 V 523 521)) last=1200x800 floors=[521:0x230/seeded]")
     }
 
-    /// 2's observed 1012 wide swaps into 1's column: the most the 0.85
-    /// ratio gives is 1000, 12 short, inside the drop's 20 pt margin, so
-    /// next writes it. the app takes the 1000
     func testDragDropJustShortOfAnObservedFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1200, height: 800)], listed: true)
         let windows = [rig.window(531), rig.window(532), rig.window(533)]
@@ -667,8 +578,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(outcome + " " + rig.fingerprint(), "committed setters=9 batches=[531:174x388,532:1002x784,533:174x388] frames=[531:1018,8,174x388 532:8,8,1002x784 533:1018,404,174x388] tree=(0.8500 Ha 532 (0.5000 Va 531 533)) last=1200x800 floors=[532:1012x0/observed]")
     }
 
-    /// 1's right edge dragged to 700 wide leaves 2 at 476, under its 500
-    /// floor: next refuses with noRoom and puts 1 back
     func testDragResizeAcrossAnObservedFloor() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1200, height: 800)], listed: true)
         let a = rig.window(541), b = rig.window(542)
@@ -678,12 +587,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(outcome + " " + rig.fingerprint(), "rejectedRestored(preflight(OsXLand.TiledDragRejection.noRoom)) setters=6 batches=[541:588x784,542:588x784] frames=[541:8,8,588x784 542:604,8,588x784] tree=(0.5000 Ha 541 542) last=1200x800 floors=[542:500x0/observed]")
     }
 
-    // MARK: - floors, recovery floats, restores and snapshots, as next
-
-    /// 3's learned floor is 7 pt over its 788 slot: outside the fit's 5 pt
-    /// slack, inside the 10 pt lowering delta. the press retests and 3
-    /// takes the slot, and the floor stays. the next retile pre-shapes the
-    /// slot for it again
     func testARetestKeepsAFloorFiveToTenPointsStaleAndARetileWidensTheSlot() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1600, height: 1000)], listed: true)
         let a = rig.window(601), b = rig.window(602), c = rig.window(603)
@@ -701,10 +604,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=9 batches=[601:781x984,602:795x488,603:795x488] frames=[601:8,8,781x984 602:797,8,795x488 603:797,504,795x488] tree=(0.4956 Ha 601 (0.5000 Va 602 603)) last=1600x1000 floors=[603:795x0/observed]")
     }
 
-    /// a newcomer that turns out to have one fixed size floats at the
-    /// recovery's turn with no retry and no rule prompt reason. the move
-    /// onto its screen first is for fit drops only, which the branch's
-    /// AdmissionRecoveryTests pin with its own seams
     func testAFixedSizeNewcomerFloatsWhereItStands() {
         let screen = ParityScreen(x: 0, width: 1920, height: 1080)
         let window = makeWindow(id: 611)
@@ -732,13 +631,9 @@ final class NextParityTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
 
-    /// the restored shape is refused (1 never moves), and 5, a newcomer
-    /// smart insert found no slot for, is left where it stands: the live
-    /// tree stays and nothing goes to the admission recovery
     func testARefusedVisibleRestoreLeavesANewcomerWithNoSlotAsNext() {
         let restore = ParityRestoreRig()
         let rig = restore.rig
-        // two splits deep: the grid fills it, so 5 finds no slot
         rig.engine.maxSplitsPerMonitor[rig.screen.localizedName] = 2
         let tiled = (621...624).map { restore.assign(CGWindowID($0), toWorkspace: 1) }
         rig.engine.tileWindows(tiled, onWorkspace: 1, screen: rig.screen)
@@ -758,9 +653,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(), "setters=24 batches=[621:948x528,622:948x528,623:948x528,624:948x528 | 621:948x528,622:948x528,623:948x528,624:948x528] frames=[621:8,8,948x528 622:964,8,948x528 623:964,544,948x528 624:8,544,948x528 625:60,50,520x380] tree=(0.5000 Ha (0.5000 Va 621 624) (0.5000 Va 622 623)) last=1920x1080 floors=[]")
     }
 
-    /// unplugging the desk moves its workspaces to the laptop. ws2 already
-    /// lived on the laptop, hidden, with a user ratio: its tree stays as
-    /// it was, and nothing is written
     func testUnplugLeavesAHiddenFittingTreeOnTheKeptScreenUnchanged() {
         let laptop = ParityScreen(x: 4000, width: 1512, height: 982)
         let desk = ParityScreen(x: 0, width: 2560, height: 1440)
@@ -783,11 +675,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual(rig.fingerprint(trees: [(1, laptop), (2, laptop), (3, laptop)]), "setters=0 batches=[] frames=[641:8,-1432,1268x1424 642:1284,-1432,1268x1424 643:5511,-1,744x966 644:5511,-1,744x479 645:5511,-1,744x479 646:5511,-1,1268x1424 647:5511,-1,1268x1424] trees=[ws1:(0.5000 Ha 641 642) last=1512x982 ws2:(0.5500 Ha u 643 (0.5000 Va 644 645)) last=1512x982 ws3:(0.5000 Ha 646 647) last=1512x982] floors=[643:600x0/observed]")
     }
 
-    // MARK: - a user ratio next's adjusted pass settles
-
-    /// a hidden restore of a hand-set 0.3 split under A's 700 floor. the
-    /// pre-shape keeps the user ratio, the reveal is refused, and next's
-    /// adjusted pass gives the ratio way
     func testAHiddenRestoreWhoseUserRatioTheAdjustedPassMoves() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
         let a = rig.window(901), b = rig.window(902)
@@ -803,7 +690,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("outcome=\(outcome) published=\(published) " + rig.fingerprint(), "outcome=rebuilt(inserted: 0, refusedNewcomers: []) published=(0.3000 H u 901 902) last=nil setters=12 batches=[ | 901:567x1064 | 902:1329x1064 | 901:700x1064,902:1196x1064] frames=[901:8,-1072,700x1064 902:716,-1072,1196x1064] tree=(0.3697 H u 901 902) last=1920x1080 floors=[901:700x0/observed]")
     }
 
-    /// the same user ratio on a visible restore of three windows
     func testAVisibleRestoreWhoseUserRatioTheAdjustedPassMoves() {
         let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)])
         let a = rig.window(921), b = rig.window(922), c = rig.window(923)
@@ -817,9 +703,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("outcome=\(outcome) " + rig.fingerprint(), "outcome=rebuilt(inserted: 0, refusedNewcomers: []) setters=18 batches=[921:567x1064,922:660x1064,923:660x1064 | 921:700x1064,922:594x1064,923:594x1064] frames=[921:8,-1072,700x1064 922:716,-1072,594x1064 923:1318,-1072,594x1064] tree=(0.3697 H u 921 (0.5000 922 923)) last=nil floors=[921:700x0/observed]")
     }
 
-    /// a split resized by keyboard on a 2560 desk, then unplugged to the
-    /// laptop with A's 800 floor known. the reveal writes next's pre-shape,
-    /// is refused, and the adjusted pass moves the user ratio
     func testAnUnplugWhoseUserRatioTheAdjustedPassMoves() {
         let big = ParityScreen(x: 0, width: 2560, height: 1440)
         let laptop = ParityScreen(x: 3000, width: 1512, height: 982)
@@ -839,9 +722,6 @@ final class NextParityTests: XCTestCase {
         XCTAssertEqual("before=\(before) published=\(published) " + rig.fingerprint(screen: laptop), "before=(0.3500 Ha u 931 932) last=2560x1440 published=(0.3500 Ha u 931 932) last=1512x982 setters=14 batches=[ | 931:520x966 | 931:520x966 | 932:968x966 | 932:968x966 | 931:800x966,932:688x966] frames=[931:3008,8,800x966 932:3816,8,688x966] tree=(0.5374 Ha u 931 932) last=1512x982 floors=[931:800x0/observed]")
     }
 
-    // MARK: - helpers
-
-    /// two, then three, then four windows, one arriving at a time
     private func assertAdmissions(_ rig: ParityRig, expected: [String],
                                   file: StaticString = #filePath, line: UInt = #line) {
         var windows = [rig.window(1)]
@@ -855,8 +735,6 @@ final class NextParityTests: XCTestCase {
     }
 }
 
-// MARK: - rig
-
 private final class ParityRig {
     var screens: [NSScreen]
     let app = ParityApp()
@@ -865,9 +743,6 @@ private final class ParityRig {
 
     var screen: NSScreen { screens[0] }
 
-    /// `listed`: the display manager lists the screens, as a live one does.
-    /// a drag needs that to find its screen. the older tests keep the empty
-    /// list they were pinned with
     init(screens: [NSScreen], listed: Bool = false) {
         self.screens = screens
         var source: (() -> [NSScreen])?
@@ -878,7 +753,6 @@ private final class ParityRig {
         if listed { engine.displayManager.refresh() }
     }
 
-    /// a new window, standing on the first screen away from any tile
     func window(_ id: CGWindowID) -> HyprWindow {
         let window = makeWindow(id: id)
         windows[id] = window
@@ -894,21 +768,17 @@ private final class ParityRig {
         engine.primeMinimumSizes([window])
     }
 
-    /// a guess from the window's AX minimum, not something the app refused
     func seed(_ window: HyprWindow, _ size: CGSize) {
         window.observedMinSize = size
         window.minSizeProvenance = .seeded
         engine.primeMinimumSizes([window])
     }
 
-    /// observed, and the app really refuses below it
     func refuse(_ window: HyprWindow, _ size: CGSize) {
         app.floors[window.windowID] = size
         observe(window, size)
     }
 
-    /// a press on `id`, the window moved by `offset` or resized to `size`,
-    /// and the release with `mode`
     func drag(_ id: CGWindowID, by offset: CGSize = .zero, resizeTo size: CGSize? = nil,
               mode: TiledDragMode?) -> String {
         let captured = engine.captureTiledDrag(draggedID: id, workspace: 1, screen: screen, floatingIDs: [])
@@ -923,7 +793,6 @@ private final class ParityRig {
         return Self.describe(outcome)
     }
 
-    /// in the parking corner, as a hidden workspace's windows stand
     func park(_ list: [HyprWindow]) {
         let union = screens.map { engine.displayManager.cgRect(for: $0) }.reduce(CGRect.null) { $0.union($1) }
         for window in list {
@@ -932,7 +801,6 @@ private final class ParityRig {
         }
     }
 
-    /// on the frames the tree lays them out at now
     func placeOnLayout(_ list: [HyprWindow]) {
         let rect = engine.displayManager.cgRect(for: screen)
         guard let tree = engine.existingTree(forWorkspace: 1, screen: screen) else { return }
@@ -954,7 +822,6 @@ private final class ParityRig {
         return Self.describe(tree.root) + " last=" + last
     }
 
-    /// writes, frames, the tree and the floors, as one line
     func fingerprint(screen: NSScreen? = nil) -> String {
         let screen = screen ?? self.screen
         let batches = app.batches.map { batch in
@@ -972,7 +839,6 @@ private final class ParityRig {
             + " floors=[\(floors)]"
     }
 
-    /// the same line with several trees, each by workspace
     func fingerprint(trees keys: [(Int, NSScreen)]) -> String {
         let line = fingerprint()
         guard let treeStart = line.range(of: " tree="), let floorStart = line.range(of: " floors=") else { return line }
@@ -1025,9 +891,6 @@ private final class ParityRig {
     }
 }
 
-/// A layout restore on a ParityRig's engine: the workspace manager, the
-/// orchestrator and the admission recovery a restore runs through, with
-/// the recovery's timers held.
 private final class ParityRestoreRig {
     let rig = ParityRig(screens: [ParityScreen(x: 0, width: 1920, height: 1080)], listed: true)
     let workspaceManager: WorkspaceManager
@@ -1075,13 +938,10 @@ private final class ParityRestoreRig {
     }
 }
 
-/// Windows that will not shrink below `floors`. A batch is the writes
-/// between two reads.
 private final class ParityApp {
     var frames: [CGWindowID: CGRect] = [:]
     var floors: [CGWindowID: CGSize] = [:]
     var failNextSizeWriteID: CGWindowID?
-    /// windows that answer every write and never move
     var frozen: Set<CGWindowID> = []
     private(set) var batches: [[CGWindowID: CGSize]] = []
     private(set) var setters = 0
@@ -1141,7 +1001,6 @@ private final class ParityApp {
 
 private final class ParityScreen: SyntheticScreen {
     let bounds: NSRect
-    /// nil keeps the synthetic name
     let name: String?
 
     init(x: CGFloat, width: CGFloat, height: CGFloat, name: String? = nil) {

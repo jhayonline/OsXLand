@@ -2,7 +2,6 @@ import AppKit
 import Combine
 import ServiceManagement
 
-/// Coordinates OsXLand's login item without changing it until the user asks.
 @MainActor
 final class LoginItemController: ObservableObject {
     enum ServiceStatus: Equatable {
@@ -53,12 +52,10 @@ final class LoginItemController: ObservableObject {
         }
     }
 
-    /// Reads the current service state. This never registers or opens Settings.
     func refresh() {
         apply(statusProvider())
     }
 
-    /// Attempts registration only in response to an explicit user action.
     func enable() {
         switch statusProvider() {
         case .enabled:

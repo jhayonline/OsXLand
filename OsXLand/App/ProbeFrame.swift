@@ -1,17 +1,7 @@
-// `--probe-frame`: one AX frame write against one window, with every
-// raw error and both readbacks written to a file. Debug builds only.
-// Exists because the live log shows only the final verdict — this asks
-// the same question `FrameSizingAttempt` asks, in isolation, with the
-// window manager not running.
-
 #if DEBUG
 import Cocoa
 
-/// Parsed `--probe-frame <windowID> <x> <y> <w> <h> [--order …] [--out …]
-/// [--wrapper] [--restore]`. Pure: no AX, no filesystem.
-/// `ProbeFrame.run` does the work.
 struct ProbeFrameArguments: Equatable {
-    /// Write sequence. `sizePositionSize` mirrors `FrameSizingAttempt`.
     enum Order: String, Equatable {
         case sizePositionSize = "size-position-size"
         case positionSize = "position-size"
@@ -47,16 +37,9 @@ struct ProbeFrameArguments: Equatable {
     let frame: CGRect
     var order: Order = .sizePositionSize
     var outputPath: String = ProbeFrameArguments.defaultOutputPath
-    /// Bracket the writes in the AXEnhancedUserInterface toggle
-    /// production uses, so the probe and `FrameSizingAttempt` differ only
-    /// in timing.
     var wrapper: Bool = false
-    /// Write the frame read before the probe back at the end, and report
-    /// that readback and its status separately.
     var restore: Bool = false
 
-    /// `nil` when this is not a probe launch at all, so the caller can
-    /// tell "no probe asked for" from "probe asked for, badly".
     static func parse(_ arguments: [String]) -> Result<ProbeFrameArguments, Failure>? {
         guard let start = arguments.firstIndex(of: flag) else { return nil }
         let rest = Array(arguments[(start + 1)...])
@@ -98,8 +81,6 @@ struct ProbeFrameArguments: Equatable {
                 parsed.restore = true
                 index += 1
             default:
-                // launch services appends its own arguments (-psn_0_…);
-                // only a mistyped long flag is worth failing on.
                 if token.hasPrefix("--") { return .failure(.unknownFlag(token)) }
                 index += 1
             }
@@ -108,11 +89,8 @@ struct ProbeFrameArguments: Equatable {
     }
 }
 
-/// Every AX call the probe makes, behind closures, so the report shape
-/// and the restoration ordering are testable without a desktop window.
 struct ProbeFrameOperations {
     var trusted: () -> Bool
-    /// Owning pid, or nil when no AX window matches the id.
     var resolve: (CGWindowID) -> pid_t?
     var setMessagingTimeout: (TimeInterval) -> AXError
     var readPosition: () -> (AXError, CGPoint?)
@@ -127,7 +105,6 @@ struct ProbeFrameOperations {
     var screenLines: (CGRect?) -> [String]
 }
 
-/// Runs one parsed probe and exits the process.
 enum ProbeFrame {
     static let messagingTimeout: TimeInterval = 1.0
     static let firstReadDelay: TimeInterval = 0.3
@@ -138,8 +115,6 @@ enum ProbeFrame {
         return finish(report.lines, arguments, failed: report.failed)
     }
 
-    /// The probe itself. Returns the report body and whether any AX call
-    /// failed — including a failed restoration.
     static func execute(_ arguments: ProbeFrameArguments,
                         operations: ProbeFrameOperations) -> (lines: [String], failed: Bool) {
         var lines: [String] = [
@@ -231,9 +206,6 @@ enum ProbeFrame {
 
         lines += operations.screenLines(late.frame ?? early.frame)
 
-        // restoration is the last thing the probe does, and it reports its
-        // own readback and status so a good probe with a bad restore is not
-        // mistaken for a clean run
         if arguments.restore {
             guard let baseline = before.frame else {
                 return (lines + ["restore: skipped, no readable baseline", "restore result=error"],
@@ -266,8 +238,6 @@ enum ProbeFrame {
         return (lines, failed)
     }
 
-    /// AX position and size as one labelled pair, plus the CG rect they
-    /// make. Errors carry their raw code and fail the probe.
     private static func read(_ operations: ProbeFrameOperations, label: String,
                              started: TimeInterval,
                              now: () -> TimeInterval) -> (lines: [String], frame: CGRect?) {
@@ -321,10 +291,6 @@ enum ProbeFrame {
         )
     }
 
-    /// Every screen's frame and visibleFrame in both coordinate spaces,
-    /// with the one holding the window marked. CG conversion uses
-    /// `DisplayManager.cgRect` semantics: anchored on the primary
-    /// screen's height, top-left origin.
     private static func screenLines(windowFrame: CGRect?) -> [String] {
         let displays = DisplayManager()
         let primaryHeight = displays.primaryScreenHeight

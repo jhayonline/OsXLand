@@ -2,12 +2,8 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// the hold's bookkeeping, its two decisions, and hover under it. what
-// Universal Control itself does with the keyboard needs an iPad and the MacBook.
-
 final class UniversalControlHoldTests: XCTestCase {
     private let uc = UniversalControlHold.bundleID
-    // notify bits from its log: 0x1 keyboard away, 0x2 pointer away
     private let bothAway: UInt64 = 0x3
     private let keyboardAway: UInt64 = 0x1
     private let pointerAway: UInt64 = 0x2
@@ -18,8 +14,6 @@ final class UniversalControlHoldTests: XCTestCase {
                        "user.uid.501.com.apple.universalcontrol.inputstate")
     }
 
-    // MARK: the notify key
-
     func testClickOnTheOtherDeviceTakesTheKeyboard() {
         var hold = UniversalControlHold()
         XCTAssertEqual(hold.inputStateChanged(bothAway, at: 10), .tookKeyboard)
@@ -28,7 +22,6 @@ final class UniversalControlHoldTests: XCTestCase {
     }
 
     func testHoverOnlyVisitNeverHolds() {
-        // the pointer goes over and back with no click there
         var hold = UniversalControlHold()
         XCTAssertEqual(hold.inputStateChanged(pointerAway, at: 10), .none)
         XCTAssertFalse(hold.holdsKeyboard)
@@ -42,7 +35,6 @@ final class UniversalControlHoldTests: XCTestCase {
         XCTAssertEqual(hold.inputStateChanged(keyboardAway, at: 12), .none)
         XCTAssertEqual(hold.pointerBackAt, 12)
         XCTAssertFalse(hold.pointerMoved(at: 12.1), "the return is already noted")
-        // one hand-back on the MacBook came 55 s after the return
         XCTAssertTrue(hold.holdsKeyboard)
     }
 
@@ -69,16 +61,12 @@ final class UniversalControlHoldTests: XCTestCase {
         var hold = UniversalControlHold()
         _ = hold.inputStateChanged(bothAway, at: 10)
         _ = hold.activated(bundleID: uc, at: 10)
-        // another app taking the front leaves the keys where they are
         XCTAssertEqual(hold.activated(bundleID: "com.apple.TextEdit", at: 11), .none)
         XCTAssertTrue(hold.holdsKeyboard)
-        // and a click on a menu bar item activates nothing, yet the keys are back
         _ = hold.activated(bundleID: uc, at: 12)
         XCTAssertNotEqual(hold.inputStateChanged(0, at: 13), .none)
         XCTAssertFalse(hold.holdsKeyboard)
     }
-
-    // MARK: before the key has published anything
 
     func testFrontAppStandsInUntilTheKeyIsLive() {
         var hold = UniversalControlHold()
@@ -107,8 +95,6 @@ final class UniversalControlHoldTests: XCTestCase {
         XCTAssertEqual(hold.activated(bundleID: nil, at: 12), .none)
     }
 
-    // MARK: hover under the hold
-
     func testHoverIsVisualOnlyWhileTheKeysAreAway() {
         var hold = UniversalControlHold()
         XCTAssertEqual(hold.hoverFocus(11), .front)
@@ -130,18 +116,15 @@ final class UniversalControlHoldTests: XCTestCase {
         var hold = UniversalControlHold()
         _ = hold.inputStateChanged(bothAway, at: 10)
         _ = hold.hoverFocus(11)
-        _ = hold.inputStateChanged(pointerAway, at: 11)  // keys back, pointer away again
+        _ = hold.inputStateChanged(pointerAway, at: 11)
         XCTAssertEqual(hold.inputStateChanged(bothAway, at: 20), .tookKeyboard)
         XCTAssertNil(hold.deferredWindowID)
         XCTAssertNil(hold.pointerBackAt)
     }
 
-    // MARK: after the hand-back
-
     func testAClickHereIsLeftToLand() {
         XCTAssertEqual(UniversalControlHold.followUp(byClick: true, pressedSince: false, buttonDown: false,
                                                      deferred: 13, keyboardActionJustRan: false), .leaveToClick)
-        // the press reached OsXLand after the hand-back
         XCTAssertEqual(UniversalControlHold.followUp(byClick: false, pressedSince: true, buttonDown: false,
                                                      deferred: 13, keyboardActionJustRan: false), .leaveToClick)
         XCTAssertEqual(UniversalControlHold.followUp(byClick: false, pressedSince: false, buttonDown: true,
@@ -153,16 +136,12 @@ final class UniversalControlHoldTests: XCTestCase {
                                                      deferred: 13, keyboardActionJustRan: false), .frontDeferred)
         XCTAssertEqual(UniversalControlHold.followUp(byClick: false, pressedSince: false, buttonDown: false,
                                                      deferred: nil, keyboardActionJustRan: false), .refocus)
-        // a keyboard action in the moment since keeps its pick
         XCTAssertEqual(UniversalControlHold.followUp(byClick: false, pressedSince: false, buttonDown: false,
                                                      deferred: 13, keyboardActionJustRan: true), .keepKeyboardPick)
-        // the pointer kept moving and hover already fronted its window: no second focus
         XCTAssertEqual(UniversalControlHold.followUp(byClick: false, pressedSince: false, buttonDown: false,
                                                      deferred: 13, keyboardActionJustRan: false,
                                                      hoverFrontedSince: true), .hoverTookOver)
     }
-
-    // MARK: the tracker
 
     private let tile = HyprWindow(element: AXUIElementCreateApplication(100), windowID: 11, ownerPID: 100)
     private let otherTile = HyprWindow(element: AXUIElementCreateApplication(200), windowID: 13, ownerPID: 200)
@@ -180,7 +159,6 @@ final class UniversalControlHoldTests: XCTestCase {
              StackedWindow(windowID: 13, ownerPID: 200, layer: 0,
                            bounds: CGRect(x: 808, y: 0, width: 800, height: 1000), alpha: 1)]
         }
-        // Universal Control is front while it has the keys
         tracker.frontmostPID = { 300 }
         tracker.ownPID = 999
         tracker.cachedWindow = { [tile, otherTile] in [11: tile, 13: otherTile][$0] }
@@ -195,7 +173,6 @@ final class UniversalControlHoldTests: XCTestCase {
     }
 
     func testHoverStillRecordsAndReachesFocusWithUniversalControlFront() {
-        // the old hold refused the move here and the dim stood still
         var last: CGWindowID = 11
         var focused: [CGWindowID] = []
         let tracker = makeTracker(last: { last }, focused: { focused.append($0) }, recorded: { last = $0 })
@@ -207,7 +184,6 @@ final class UniversalControlHoldTests: XCTestCase {
     }
 
     func testRefocusAfterHandBackReachesTheRecordedWindow() {
-        // hover recorded 13 while the keys were away
         var focused: [CGWindowID] = []
         let tracker = makeTracker(last: { 13 }, focused: { focused.append($0) })
 
@@ -221,7 +197,6 @@ final class UniversalControlHoldTests: XCTestCase {
     func testRefocusAfterHandBackFallsBackToCachedRects() {
         var focused: [CGWindowID] = []
         let tracker = makeTracker(last: { 13 }, focused: { focused.append($0) })
-        // the window list has nothing under the pointer
         tracker.readWindowList = { [] }
         tracker.refocusUnderCursor()
         XCTAssertEqual(focused, [])

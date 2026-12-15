@@ -1,8 +1,3 @@
-// Owning container for one binary space partition tree. `TilingEngine`
-// keeps one per `(workspace, screen)` pair; this type is agnostic to
-// that mapping. Pure with respect to AX and AppKit — geometry is all
-// `CGRect` / `CGSize`, so the type is directly unit-testable.
-
 import Foundation
 
 enum BSPTargetEdge: CaseIterable, Equatable {
@@ -12,15 +7,6 @@ enum BSPTargetEdge: CaseIterable, Equatable {
     case bottom
 }
 
-/// Owns a BSP tree's root node and exposes the structural and layout
-/// API the tiling engine drives.
-///
-/// Default insert places the new window at the deepest-right leaf,
-/// matching the dwindle convention. `LayoutEngine.smartInsertFitting`
-/// tries the focused tile first, then backtracks to shallower leaves when a
-/// child would fall below `TilingConfig.minSlotDimension` on a constrained
-/// monitor (typical vertical displays). Long-form algorithm walkthroughs
-/// live in `docs/tiling-algorithm.md`.
 class BSPTree {
     struct StructuralFingerprint: Equatable {
         struct Node: Equatable {
@@ -41,9 +27,6 @@ class BSPTree {
 
     var root: BSPNode = BSPNode()
 
-    /// The rect the tree was last laid out in. The automatic pins were
-    /// chosen for a rect of its orientation, so a pass in one of the other
-    /// orientation drops them. nil until the first pass.
     var lastLayoutRect: CGRect?
 
     func structuralFingerprint() -> StructuralFingerprint {
@@ -93,8 +76,6 @@ class BSPTree {
         return tree
     }
 
-    /// Take `other`'s nodes, and the rect they were laid out in: a
-    /// candidate accepted in place of this tree.
     func adopt(_ other: BSPTree) {
         root = other.root
         lastLayoutRect = other.lastLayoutRect
@@ -122,11 +103,6 @@ class BSPTree {
         return candidate
     }
 
-    // MARK: - cross-tree candidates
-
-    /// A clone without `windowID`, for a window leaving this tree for
-    /// another screen's. The sibling is promoted as on a close. nil when the
-    /// window is not here.
     func candidateTree(removing windowID: CGWindowID) -> BSPTree? {
         guard let window = allWindows.first(where: { $0.windowID == windowID }) else { return nil }
         let candidate = deepClone()
@@ -135,10 +111,6 @@ class BSPTree {
         return candidate
     }
 
-    /// A clone with `window` split in beside `targetID` on `edge`, for a
-    /// window arriving from another screen's tree. The same split a
-    /// same-tree drop makes. nil when the target is missing, the window is
-    /// already here, or the split would pass `maxDepth`.
     func candidateTree(inserting window: HyprWindow, beside targetID: CGWindowID,
                        edge: BSPTargetEdge, maxDepth: Int) -> BSPTree? {
         let originalIDs = allWindows.map(\.windowID)
@@ -157,8 +129,6 @@ class BSPTree {
         return candidate
     }
 
-    /// A tree holding only `window` at its root, for a window arriving on a
-    /// workspace with no tiles. nil when this tree has any.
     func candidateTree(rootedAt window: HyprWindow) -> BSPTree? {
         guard allWindows.isEmpty else { return nil }
         let candidate = BSPTree()
@@ -166,9 +136,6 @@ class BSPTree {
         return candidate
     }
 
-    /// Put `replacement` in the leaf that holds the window with its id.
-    /// Topology and ratios untouched. For a window whose app re-created
-    /// its AX element; the object the leaf held is dead.
     @discardableResult
     func replaceWindowObject(with replacement: HyprWindow) -> Bool {
         guard let leaf = root.find(replacement) else { return false }
@@ -176,9 +143,6 @@ class BSPTree {
         return true
     }
 
-    /// A clone with `replacement` in `windowID`'s leaf, topology and ratios
-    /// untouched, for a swap across trees. nil when the window is not here
-    /// or the replacement already is.
     func candidateTree(replacing windowID: CGWindowID, with replacement: HyprWindow) -> BSPTree? {
         guard !allWindows.contains(where: { $0.windowID == replacement.windowID }),
               let window = allWindows.first(where: { $0.windowID == windowID }) else { return nil }
@@ -188,9 +152,6 @@ class BSPTree {
         return candidate
     }
 
-    /// Split leaf `target` in two on `edge`: `window` on that side, the
-    /// tenant on the other. Horizontal for left/right, vertical for
-    /// top/bottom, at the default ratio with the ratio memory cleared.
     private static func split(_ target: BSPNode, adding window: HyprWindow, edge: BSPTargetEdge) {
         let existing = target.window
         let addedNode = BSPNode(window: window)
@@ -214,10 +175,6 @@ class BSPTree {
         target.pendingSplitOverrideIsAutomatic = false
     }
 
-    /// Split `target`, a leaf or a whole subtree, with `window` on the side
-    /// it left from, on the axis and at the ratio the split had: a member
-    /// coming back to the slot it was taken out of. The tenant moves down
-    /// into a child, so `target` keeps its place under its parent.
     func insert(_ window: HyprWindow, beside target: BSPNode, onLeft: Bool,
                 direction: SplitDirection, automatic: Bool = true, ratio: CGFloat, userSet: Bool) {
         let tenant = BSPNode(window: target.window)
@@ -229,9 +186,6 @@ class BSPTree {
         tenant.userSetRatio = target.userSetRatio
         tenant.splitOverride = target.splitOverride
         tenant.splitOverrideIsAutomatic = target.splitOverrideIsAutomatic
-        // the boundary the target remembered is the one this restore puts
-        // back. kept on the tenant, the next new window to split it took
-        // the old window's side and ratio
         tenant.pendingSplitRatio = target.pendingSplitRatio
         tenant.pendingSplitOverride = target.pendingSplitOverride
         tenant.pendingSplitOverrideIsAutomatic = target.pendingSplitOverrideIsAutomatic
@@ -245,8 +199,6 @@ class BSPTree {
         target.splitRatio = ratio
         target.userSetRatio = userSet
         target.splitOverride = direction
-        // a pin the user set with togglesplit comes back as the user's, not
-        // as one a migration may drop
         target.splitOverrideIsAutomatic = automatic
         target.savedSplitRatio = nil
         target.savedChildWasLeft = nil
@@ -257,8 +209,6 @@ class BSPTree {
         target.pendingSplitOverrideIsAutomatic = false
     }
 
-    /// The node whose subtree holds exactly `ids`, or nil when those
-    /// windows no longer form one.
     func node(holdingExactly ids: Set<CGWindowID>) -> BSPNode? {
         guard let first = ids.first,
               let start = allWindows.first(where: { $0.windowID == first }),
@@ -271,13 +221,6 @@ class BSPTree {
         }
     }
 
-    /// Lay the tree out in `rect` from now on, and drop the automatic axis
-    /// pins when the last rect had the other orientation: a screen turned
-    /// in place, or a migration to one of the other orientation. The axes
-    /// chosen there would stack a landscape layout on a portrait monitor.
-    /// A pin against a rect that did not turn stays: smart insert chose
-    /// that axis because the pair did not fit the other way. Pins from
-    /// `togglesplit` stay.
     func dropAutomaticSplitOverrides(ifTurnedTo rect: CGRect) {
         defer { lastLayoutRect = rect }
         guard let last = lastLayoutRect,
@@ -285,12 +228,6 @@ class BSPTree {
         root.clearAutomaticSplitOverrides()
     }
 
-    /// Insert a window via plain dwindle: split the deepest-right leaf.
-    ///
-    /// Plain dwindle. Tests only.
-    ///
-    /// - Returns: `false` if splitting the deepest-right leaf would exceed
-    ///   `maxDepth`; `true` otherwise. On false, the tree is unchanged.
     @discardableResult
     func insert(_ window: HyprWindow, maxDepth: Int = Int.max) -> Bool {
         if root.isEmpty {
@@ -300,8 +237,6 @@ class BSPTree {
 
         guard let target = deepestRightLeaf(root) else { return false }
 
-        // splitting this leaf creates children at depth+1
-        // if that exceeds maxDepth, refuse the insert
         if target.depth >= maxDepth {
             return false
         }
@@ -310,19 +245,6 @@ class BSPTree {
         return true
     }
 
-    /// Dwindle insert with backtracking on constrained monitors. Tests and
-    /// `compact` only; production uses `LayoutEngine.smartInsertFitting`.
-    ///
-    /// Walks leaves deepest-right first; the first leaf whose split would
-    /// produce children at or above `minSlotDimension` on both axes wins.
-    /// If no leaf meets the minimum, falls back to the deepest-right leaf
-    /// regardless — the new window will be smaller than the floor, but no
-    /// window is dropped. Backtracking is what produces balanced 2×2 grids
-    /// on vertical monitors instead of dwindle's deeper spiral.
-    ///
-    /// - Returns: `true` if the window was inserted (always succeeds when
-    ///   any leaf has `depth < maxDepth`); `false` only if every leaf is
-    ///   already at the depth ceiling.
     @discardableResult
     func smartInsert(_ window: HyprWindow, maxDepth: Int, in rect: CGRect,
                      gap: CGFloat, padding: CGFloat, minSlotDimension: CGFloat) -> Bool {
@@ -354,7 +276,6 @@ class BSPTree {
             }
         }
 
-        // no leaf meets the minimum — fall back to deepest-right anyway
         if let fallback = leaves.first(where: { $0.depth < maxDepth }) {
             fallback.insert(window)
             hyprLog(.debug, .lifecycle, "smart insert fallback — no slot met \(Int(minSlotDimension))px minimum")
@@ -364,9 +285,6 @@ class BSPTree {
         return false
     }
 
-    /// Remove `window` from the tree. No-op if `window` isn't present.
-    /// Replaces the root with a fresh empty node when removing the last
-    /// window — callers don't need to special-case the empty case.
     func remove(_ window: HyprWindow) {
         guard let node = root.find(window) else { return }
 
@@ -378,14 +296,8 @@ class BSPTree {
         node.remove()
     }
 
-    /// Rebuild the tree from scratch in left-to-right window order.
-    ///
-    /// Not called on removal — sibling promotion in `BSPNode.remove`
-    /// preserves the surviving arrangement, and rebuilding here reshuffled
-    /// unrelated windows on every close/hide. Tests only. All split overrides and
-    /// user-set ratios are dropped — a structural rebuild voids both.
     func compact(maxDepth: Int, in rect: CGRect, gap: CGFloat, padding: CGFloat, minSlotDimension: CGFloat) {
-        let windows = allWindows // left-to-right preserves insertion order
+        let windows = allWindows
         guard windows.count > 1 else { return }
 
         root = BSPNode()
@@ -399,34 +311,23 @@ class BSPTree {
         root.find(window) != nil
     }
 
-    /// Swap the windows occupying two leaves. Topology and ratios are
-    /// preserved — only the window references change. No-op if either window
-    /// isn't in the tree (callers handle cross-tree swaps separately).
     func swap(_ a: HyprWindow, _ b: HyprWindow) {
         guard let nodeA = root.find(a), let nodeB = root.find(b) else { return }
         nodeA.window = b
         nodeB.window = a
     }
 
-    /// Hyprland-style togglesplit. Flips the parent node's split direction
-    /// (horizontal ↔ vertical) regardless of what dwindle would have picked
-    /// from rect aspect ratio. Sets `splitOverride` so the choice survives
-    /// retiles. No-op if `window` is the root (no parent to flip).
     func toggleSplit(for window: HyprWindow, in rect: CGRect, gap: CGFloat, padding: CGFloat) {
         guard let leaf = root.find(window), let parent = leaf.parent else { return }
 
-        // figure out what direction this parent would normally use
-        // we need to compute the rect this parent occupies to know the default direction
         let paddedRect = rect.insetBy(dx: padding, dy: padding)
         let currentDir = resolveDirection(of: parent, in: paddedRect, gap: gap)
 
-        // flip it
         let newDir: SplitDirection = (currentDir == .horizontal) ? .vertical : .horizontal
         parent.splitOverride = newDir
         parent.splitOverrideIsAutomatic = false
     }
 
-    // walk the tree to find what rect a given node occupies, then get its direction
     private func resolveDirection(of target: BSPNode, in rect: CGRect, gap: CGFloat) -> SplitDirection {
         return resolveDirectionHelper(node: root, target: target, rect: rect, gap: gap) ?? .horizontal
     }
@@ -466,19 +367,12 @@ class BSPTree {
         }
     }
 
-    /// Locate the rect that `target` occupies in the laid-out tree.
-    /// Returns nil if `target` isn't reachable from `root`. Used by smart-insert
-    /// backtracking and adjustForMinSizes to query post-layout geometry without
-    /// re-running the full layout pass.
     func rectForNode(_ target: BSPNode, in rect: CGRect, gap: CGFloat, padding: CGFloat) -> CGRect? {
         let padded = rect.insetBy(dx: padding, dy: padding)
         return rectForNodeHelper(node: root, target: target, rect: padded, gap: gap)
     }
 
-    /// `target`'s rect when `node` is laid out in `rect`. nil when `target`
-    /// is not below `node`
     private func rectForNodeHelper(node top: BSPNode, target: BSPNode, rect: CGRect, gap: CGFloat) -> CGRect? {
-        // walk up to the top, then cut down the path: O(depth), not a search
         var path: [BSPNode] = [target]
         while path[path.count - 1] !== top, let parent = path[path.count - 1].parent { path.append(parent) }
         guard path[path.count - 1] === top else { return nil }
@@ -508,28 +402,6 @@ class BSPTree {
         return current
     }
 
-    /// Pass-2 ratio redistribution after a min-size conflict.
-    ///
-    /// Each `(window, actualSize)` describes a leaf where the app refused to
-    /// shrink to its allocated rect — `actualSize` is what setFrame readback
-    /// observed. For each conflict the algorithm walks up from the leaf to
-    /// the nearest matching-axis ancestor and biases its splitRatio toward
-    /// the conflicted child (clamped to [minRatio, maxRatio]).
-    ///
-    /// Width and height conflicts are processed independently because the
-    /// immediate parent often splits the wrong axis.
-    ///
-    /// - Important: Adjustment is bounded to **one** ancestor per axis. This
-    ///   is intentional (see `adjustAxisRatio`): cascading 0.85/0.15 ratios
-    ///   through multiple ancestors produces effective 1/16 slots that defeat
-    ///   the depth ceiling. One window's min-size conflict will not push
-    ///   another window outside its slot.
-    /// `givingWayOnUserSet` lets a split the user set by hand move when no
-    /// other ancestor on the axis can make room. The verified pass asks for
-    /// that after a real refusal: the alternative is a layout that is
-    /// refused, rolled back and refused again on every retile. Fit checks
-    /// never ask, so a hand-set ratio still refuses a swap or an arrival
-    /// up front.
     func adjustForMinSizes(_ conflicts: [(window: HyprWindow, actual: CGSize)],
                            in rect: CGRect, gap: CGFloat, padding: CGFloat,
                            givingWayOnUserSet: Bool = false) {
@@ -561,8 +433,6 @@ class BSPTree {
         }
     }
 
-    /// `true` when an ancestor on `axis` was found to tune (whether or not
-    /// its ratio needed to move); `false` when every one was skipped.
     @discardableResult
     private func adjustAxisRatio(from leaf: BSPNode, needed: CGFloat,
                                  axis: SplitDirection, rect: CGRect, gap: CGFloat,
@@ -596,21 +466,11 @@ class BSPTree {
                 }
             }
 
-            // see adjustForMinSizes doc comment: one conflict tunes one
-            // ancestor on this axis. stacking 0.15/0.85 across multiple
-            // ancestors creates effective 1/16 slots even with depth respected.
             return true
         }
         return false
     }
 
-    /// Convert a manual user resize back into split-ratio updates.
-    ///
-    /// Walks from the resized leaf upward, recomputing each ancestor's
-    /// splitRatio from the new frame's edge position. Touched ancestors are
-    /// flagged `userSetRatio = true` so subsequent retiles preserve them.
-    /// Sub-pixel changes below `TilingConfig.manualResizeRatioTolerance` are
-    /// skipped to avoid AX writes from drag jitter.
     func applyResizeDelta(for window: HyprWindow, newFrame: CGRect,
                           in rect: CGRect, gap: CGFloat, padding: CGFloat) {
         let padded = rect.insetBy(dx: padding, dy: padding)
@@ -628,9 +488,6 @@ class BSPTree {
 
             switch dir {
             case .horizontal:
-                // the shared edge is at: origin.x + width * ratio
-                // if this node is the left child, its right edge = the split line
-                // if right child, its left edge = the split line
                 let splitX: CGFloat
                 if isLeft {
                     splitX = newFrame.maxX + gap / 2
@@ -665,9 +522,6 @@ class BSPTree {
         }
     }
 
-    /// Compute layout rects for every window in the tree, with outer padding
-    /// applied. Output is in tree iteration order (left-to-right). Pure
-    /// function — no side effects on the tree.
     func layout(in rect: CGRect, gap: CGFloat, padding: CGFloat) -> [(HyprWindow, CGRect)] {
         let padded = rect.insetBy(dx: padding, dy: padding)
         return root.layout(in: padded, gap: gap)
@@ -677,7 +531,6 @@ class BSPTree {
         root.allWindows()
     }
 
-    /// The most recently inserted window — i.e., the dwindle spiral's tip.
     func deepestRightLeafWindow() -> HyprWindow? {
         return deepestRightLeaf(root)?.window
     }
@@ -687,18 +540,6 @@ class BSPTree {
         return deepestRightLeaf(node.right ?? node.left ?? node)
     }
 
-    // MARK: - snapshot / restore
-
-    /// Opaque snapshot of every per-node knob (window, splitRatio, userSetRatio,
-    /// splitOverride, and both halves of the ratio memory: the saved boundary a
-    /// leaf carries and the pending restore a fresh split is waiting on).
-    /// Pair with `restore(_:)` to scope a speculative mutation —
-    /// e.g., `swapFit` mutates the tree to test a hypothetical layout
-    /// and rewinds via the snapshot.
-    ///
-    /// Topology (left/right pointers) is **not** captured. Speculative paths
-    /// that need topology rewind must restore that themselves; today's callers
-    /// only change window references and ratios, not topology.
     struct Snapshot {
         fileprivate let states: [NodeState]
         fileprivate struct NodeState {

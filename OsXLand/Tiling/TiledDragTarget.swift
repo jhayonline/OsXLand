@@ -21,10 +21,6 @@ struct TiledDragTargetResolver {
         return TiledDragTarget(windowID: windowID, edge: edge(of: pointer, in: frame))
     }
 
-    /// The tile nearest `pointer`, for a release on another monitor. A
-    /// pointer inside a tile picks it; one in a gap or the padding picks the
-    /// closest tile, lower id on a tie. The edge uses the same normalized
-    /// rule, measured from the pointer clamped into that tile.
     static func nearest(pointer: CGPoint, slots: [CGWindowID: CGRect]) -> TiledDragTarget? {
         guard pointer.x.isFinite, pointer.y.isFinite else { return nil }
         let ranked = slots.filter { _, frame in
@@ -42,10 +38,6 @@ struct TiledDragTargetResolver {
         return TiledDragTarget(windowID: best.windowID, edge: edge(of: clamped, in: best.frame))
     }
 
-    /// The one tile within `band` of `pointer`, for a press that hit no
-    /// tile: macOS starts an edge resize just outside the window. Unlike
-    /// `nearest`, a tie picks none, so the middle of a gap belongs to
-    /// neither side.
     static func nearest(pointer: CGPoint, slots: [CGWindowID: CGRect],
                         within band: CGFloat) -> CGWindowID? {
         guard band > 0 else { return nil }
@@ -57,16 +49,12 @@ struct TiledDragTargetResolver {
         return first.windowID
     }
 
-    /// How far `pointer` is from `frame`: zero on or inside it.
     static func distance(from pointer: CGPoint, to frame: CGRect) -> CGFloat {
         let dx = max(frame.minX - pointer.x, 0, pointer.x - frame.maxX)
         let dy = max(frame.minY - pointer.y, 0, pointer.y - frame.maxY)
         return (dx * dx + dy * dy).squareRoot()
     }
 
-    /// Every tile `nearest` weighed, in id order: its frame, its distance
-    /// from the pointer, and the normalized distance to each edge from the
-    /// pointer clamped into it. For the drop decision's log line.
     static func trace(pointer: CGPoint, slots: [CGWindowID: CGRect]) -> String {
         func number(_ value: CGFloat) -> String { String(format: "%g", Double(value)) }
         func fraction(_ value: CGFloat) -> String { String(format: "%.3f", Double(value)) }
@@ -85,8 +73,6 @@ struct TiledDragTargetResolver {
         }.joined(separator: "; ")
     }
 
-    /// Nearest normalized edge of `frame` to `pointer`. Ties go left, right,
-    /// top, bottom.
     private static func edge(of pointer: CGPoint, in frame: CGRect) -> BSPTargetEdge {
         let distances: [(BSPTargetEdge, CGFloat)] = [
             (.left, (pointer.x - frame.minX) / frame.width),
@@ -100,24 +86,14 @@ struct TiledDragTargetResolver {
     }
 }
 
-/// What a tiled release at a point would do. The drop and its live preview
-/// both come from `TiledDropPlanner`, so they cannot disagree.
 enum TiledDropPlan: Equatable {
-    /// a tile of the source tree: insert beside it, or swap with it
     case sameTree(TiledDragTarget)
-    /// another monitor's tree: beside or swapped with its nearest tile, or
-    /// its root when it has none
     case otherMonitor(TiledDragTarget?)
-    /// nothing takes the window here, so the drop restores
     case none
 }
 
-/// Where the release point is, as far as the plan cares.
 enum TiledDropRelease: Equatable {
-    /// the source display, or a point on no display
     case source
-    /// another display. `slots` is its tree's layout, empty for a workspace
-    /// with no tiles, nil when the drop there would decline
     case otherMonitor(slots: [CGWindowID: CGRect]?)
 }
 
@@ -134,8 +110,6 @@ struct TiledDropPlanner {
         return otherMonitorTarget(pointer: pointer, slots: slots).map { .otherMonitor($0) } ?? .none
     }
 
-    /// The source tile under the point. Only a point on the source's tiling
-    /// rect counts, and a gap there takes nothing.
     static func sameTreeTarget(pointer: CGPoint, draggedID: CGWindowID, sourceTiles: CGRect,
                                sourceSlots: [CGWindowID: CGRect]) -> TiledDragTarget? {
         guard sourceTiles.contains(pointer) else { return nil }
@@ -143,15 +117,11 @@ struct TiledDropPlanner {
                                                intendedSlots: sourceSlots)
     }
 
-    /// The tile of another monitor's tree the point is nearest.
     static func otherMonitorTarget(pointer: CGPoint,
                                    slots: [CGWindowID: CGRect]) -> TiledDragTarget? {
         TiledDragTargetResolver.nearest(pointer: pointer, slots: slots)
     }
 
-    /// A tree's slots as the engine lays them out. The drop and the preview
-    /// both pick the release screen's target from these, never from a live
-    /// read, so both see the same tiles.
     static func slots(of tree: BSPTree, in usableFrame: CGRect, gap: CGFloat,
                       padding: CGFloat) -> [CGWindowID: CGRect] {
         Dictionary(tree.layout(in: usableFrame, gap: gap, padding: padding)

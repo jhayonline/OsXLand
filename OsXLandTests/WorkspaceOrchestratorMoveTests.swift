@@ -2,15 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins what WorkspaceOrchestrator.moveToWorkspace does with a destination that
-// refuses the window: a structural refusal never touches the screen and leaves
-// the window where it was, and a refusal by learned bounds alone buys one
-// revalidation — parked for the reveal when the destination is hidden, because
-// unparking its tenants over the visible workspace to run an experiment is not
-// what the user asked for.
-
 final class WorkspaceOrchestratorMoveTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var workspaceManager: WorkspaceManager!
     private var tilingEngine: TilingEngine!
@@ -56,16 +48,12 @@ final class WorkspaceOrchestratorMoveTests: XCTestCase {
         orchestrator.screenUnderCursor = { [weak self] in self?.screen ?? NSScreen.main! }
 
         source = workspaceManager.workspaceForScreen(screen)
-        // any other workspace anchored to this screen is hidden, which is the
-        // only destination a single-display host can offer
         let others = workspaceManager.workspacesAnchoredTo(screen).filter { $0 != source }.sorted()
         try XCTSkipIf(others.count < 2, "needs two more workspaces anchored to this screen")
         destination = others[0]
         elsewhere = others[1]
     }
 
-    /// Seed the hidden destination with one tenant carrying `minimum` under
-    /// `provenance`, and return the window the test will try to move there.
     private func seedDestination(minimum: CGSize, provenance: MinSizeProvenance) -> HyprWindow {
         let tenant = makeWindow(id: 801)
         let usable = displayManager.cgRect(for: screen)
@@ -92,10 +80,6 @@ final class WorkspaceOrchestratorMoveTests: XCTestCase {
         return CGSize(width: usable.width * 1.2, height: 0)
     }
 
-    /// the mover leaves the source by membership only: the one retile after
-    /// the move lays the source out once the window has gone. a retile at
-    /// the removal grew the neighbour under the window while it still stood
-    /// there, and then wrote every remaining tile a second time
     func testAMoveToAHiddenWorkspaceWritesTheSourceNothingBeforeThePark() throws {
         let mover = makeWindow(id: 811)
         let neighbour = makeWindow(id: 812)
@@ -165,8 +149,6 @@ final class WorkspaceOrchestratorMoveTests: XCTestCase {
         XCTAssertEqual(workspaceManager.workspaceFor(mover.windowID), destination)
     }
 
-    /// a move's retile is judged like any pass: no pre-shape scope is left
-    /// around it
     func testAMoveRetilesOutsideThePreShapeScope() throws {
         _ = seedDestination(minimum: .zero, provenance: .seeded)
         var scoped: [Bool] = []
@@ -201,7 +183,6 @@ final class WorkspaceOrchestratorMoveTests: XCTestCase {
         orchestrator.moveToWorkspace(destination)
         XCTAssertEqual(revalidation.pendingWindowIDs, [mover.windowID])
 
-        // on to a third workspace, which has no tree refusing it
         orchestrator.moveToWorkspace(elsewhere)
 
         XCTAssertEqual(workspaceManager.workspaceFor(mover.windowID), elsewhere)
@@ -210,7 +191,6 @@ final class WorkspaceOrchestratorMoveTests: XCTestCase {
     }
 }
 
-/// Minimal AX stand-in that records which windows the engine wrote to.
 private final class MoveTrace {
     var frames: [CGWindowID: CGRect] = [:]
     var written: Set<CGWindowID> = []

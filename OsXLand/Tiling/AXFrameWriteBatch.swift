@@ -165,8 +165,6 @@ enum AXFrameValueDecoder {
     static func point(error: AXError, value: AnyObject?) -> (AXError, CGPoint?) {
         guard error == .success else { return (error, nil) }
         guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return (.failure, nil) }
-        // cf type id checked above
-        // swiftlint:disable:next force_cast
         let axValue = value as! AXValue
         guard AXValueGetType(axValue) == .cgPoint else { return (.failure, nil) }
         var point = CGPoint.zero
@@ -179,8 +177,6 @@ enum AXFrameValueDecoder {
     static func size(error: AXError, value: AnyObject?) -> (AXError, CGSize?) {
         guard error == .success else { return (error, nil) }
         guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return (.failure, nil) }
-        // cf type id checked above
-        // swiftlint:disable:next force_cast
         let axValue = value as! AXValue
         guard AXValueGetType(axValue) == .cgSize else { return (.failure, nil) }
         var size = CGSize.zero

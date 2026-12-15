@@ -2,8 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// #89: a workspace mapping per set of connected displays, and proof that a
-// config without one resolves as it did before
 final class WorkspaceDisplaySetMappingTests: XCTestCase {
     private let builtIn = "Built-in Retina Display"
     private let sidecar = "Sidecar Display (AirPlay)"
@@ -11,7 +9,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
     private let dell = "DELL U4021QW"
     private let lg = "LG SDQHD"
 
-    // tioan's three setups
     private var docked: DisplaySetWorkspaces {
         DisplaySetWorkspaces(displays: [dell, lg], workspaceMonitors: [dell: [1, 2, 3, 4, 5, 6], lg: [7, 8, 9, 10]])
     }
@@ -34,8 +31,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         manager.initializeMonitors()
         return (manager, display)
     }
-
-    // MARK: - per display set
 
     func testEachSetupUsesItsOwnMapping() {
         let dellScreen = SetScreen(x: 0, name: dell)
@@ -77,10 +72,8 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
             [1, 2, 3], for: builtIn, connectedNames: [sidecar, builtIn], perSet: [docked], fallback: fallback))
         XCTAssertEqual(edited.first, docked)
         XCTAssertEqual(edited.count, 2)
-        // seeded from the fallback's connected monitors: none, so just the edit
         XCTAssertEqual(edited[1], DisplaySetWorkspaces(displays: [builtIn, sidecar], workspaceMonitors: [builtIn: [1, 2, 3]]))
 
-        // a second edit on the road changes only the road entry
         let again = try XCTUnwrap(WorkspaceHomeResolver.editing(
             [3, 4], for: sidecar, connectedNames: [builtIn, sidecar], perSet: edited, fallback: fallback))
         XCTAssertEqual(again, [docked, DisplaySetWorkspaces(displays: [builtIn, sidecar],
@@ -93,11 +86,9 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         let fallback = [dell: [1, 2, 3], lg: [4, 5]]
         let (workspaces, _) = manager({ [dellScreen, hotel] }, fallback: fallback, perSet: [docked, road])
         XCTAssertEqual(workspaces.mappingInForce(), fallback)
-        // the Dell keeps 1–3; the LG's 4 and 5 and the rest use the formula
         XCTAssertEqual(workspaces.workspacesAnchoredTo(dellScreen), [1, 2, 3, 5, 7, 9])
         XCTAssertEqual(workspaces.workspacesAnchoredTo(hotel), [4, 6, 8, 10])
 
-        // no fallback either: the formula
         let (plain, _) = manager({ [dellScreen, hotel] }, perSet: [docked])
         XCTAssertEqual(plain.workspacesAnchoredTo(dellScreen), [1, 3, 5, 7, 9])
     }
@@ -107,12 +98,10 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         let twoLGs = DisplaySetWorkspaces(displays: [lg, lg], workspaceMonitors: [lg: [1, 2]])
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [lg], perSet: [twoLGs], fallback: [lg: [3]]), [lg: [3]])
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [lg, lg], perSet: [twoLGs], fallback: [lg: [3]]), [lg: [1, 2]])
-        // a subset or superset is a different set
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [dell], perSet: [docked], fallback: [:]), [:])
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [dell, lg, builtIn], perSet: [docked], fallback: [:]), [:])
     }
 
-    // two of one model: their entry applies, and the leftmost takes the name
     func testTwoMonitorsOfOneModel() {
         let first = SetScreen(x: 0, name: lg)
         let second = SetScreen(x: 2000, name: lg)
@@ -122,8 +111,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         XCTAssertEqual(workspaces.workspacesAnchoredTo(second), [6, 8, 10])
     }
 
-    // the set is what is plugged in: turning tiling off on one monitor
-    // keeps the same entry in force
     func testADisabledMonitorStillCountsInTheSet() {
         let dellScreen = SetScreen(x: 0, name: dell)
         let lgScreen = SetScreen(x: 3840, name: lg)
@@ -138,7 +125,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         XCTAssertEqual(workspaces.workspacesAnchoredTo(builtInScreen), [])
     }
 
-    // an entry wins over the fallback on its own set, even an empty one
     func testAnEntryWinsOverTheFallbackOnItsSet() {
         let fallback = [dell: [7, 8, 9, 10]]
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [lg, dell], perSet: [docked], fallback: fallback),
@@ -147,10 +133,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         XCTAssertEqual(WorkspaceHomeResolver.mapping(forDisplays: [dell, lg], perSet: [cleared], fallback: fallback), [:])
     }
 
-    // MARK: - first edit
-
-    // the seeded entry gives the homes the set had, except the one checkbox,
-    // and matches what the same edit did to workspaceMonitors before #89
     func testTheFirstEditOnASetKeepsEveryOtherHome() throws {
         var rng = SeededGenerator(seed: 89)
         var checked = 0
@@ -177,8 +159,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
                 enabledNames: enabled, mapping: LegacyWorkspaceHomeResolver.setting(workspaces, for: name, in: fallback))
             XCTAssertEqual(after, legacyAfter, "fallback \(fallback) on \(connected) edit \(name) → \(workspaces)")
 
-            // a number checked on two monitors goes to the one edited, as
-            // it always did, so only a mapping without those moves one home
             let before = WorkspaceHomeResolver.resolve(enabledNames: enabled, mapping: fallback)
             let shared = WorkspaceHomeResolver.owners(fallback, among: enabled).duplicates
             if shared.isEmpty && !before.mappingIgnored && !after.mappingIgnored {
@@ -199,10 +179,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
                                                    connectedNames: [dell, lg], perSet: [docked], fallback: [:]))
     }
 
-    // MARK: - upgrade equivalence
-
-    // no per-set field: every desk resolves exactly as before #89, except a
-    // number under two monitors whose sorts-first one is not here
     func testWithoutPerSetEntriesEveryDeskResolvesAsBefore() {
         var rng = SeededGenerator(seed: 2026)
         var same = 0
@@ -210,7 +186,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         for round in 0..<6000 {
             let (connected, disabled) = randomDesk(&rng)
             let enabled = connected.filter { !disabled.contains($0) }
-            // every fourth config has no mapping at all, as most users
             let fallback = round % 4 == 0 ? [:] : randomMapping(&rng)
             let inForce = WorkspaceHomeResolver.mapping(forDisplays: connected, perSet: [], fallback: fallback)
             XCTAssertEqual(inForce, fallback)
@@ -227,8 +202,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         XCTAssertGreaterThan(changed, 50, "the generator must reach the one intended difference")
     }
 
-    // the same through WorkspaceManager, screens and all, for every subset
-    // and order of a three-monitor desk with and without each disabled
     func testWorkspaceManagerHomesMatchTheOldResolverOnEveryLayout() {
         let names = ["Alpha", "Built-in Retina Display", "Zulu"]
         let mappings: [[String: [Int]]] = [
@@ -262,8 +235,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         }
     }
 
-    // A laptop: no mapping, the built-in display alone or with one
-    // external, or lid closed on it
     func testAConfigWithNoMappingIsTheFormulaOnEveryLaptopSetup() {
         let setups: [[String]] = [[builtIn], [builtIn, "BL450"], ["BL450"], [builtIn, sidecar], [builtIn, "BL450", sidecar]]
         for setup in setups {
@@ -275,8 +246,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
                            Constants.workspaceRange.map { ($0 - 1) % setup.count })
         }
     }
-
-    // MARK: - monitor-config
 
     func testPerSetEntriesRoundTripAndAreLeftOutWhenNil() throws {
         let original = SavedMonitorConfig(maxSplitsPerMonitor: nil, disabledMonitors: nil,
@@ -310,7 +279,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
          ]}
         """#
         let decoded = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(json.utf8))
-        // the second A+B entry loses to the first
         XCTAssertEqual(decoded.workspaceMonitorsPerDisplaySet, [
             DisplaySetWorkspaces(displays: ["A", "B"], workspaceMonitors: ["A": [1, 2]]),
             DisplaySetWorkspaces(displays: ["D"], workspaceMonitors: [:]),
@@ -331,10 +299,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(null.utf8)).workspaceMonitorsPerDisplaySet)
     }
 
-    // MARK: - helpers
-
-    // part A's only intended change: a number listed under two monitors,
-    // the one that sorts first is absent or disabled and another is here
     private func partAChanges(_ mapping: [String: [Int]], enabled: [String]) -> Bool {
         let here = Set(enabled)
         for n in 1...10 {
@@ -349,7 +313,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
 
     private func randomDesk(_ rng: inout SeededGenerator) -> (connected: [String], disabled: Set<String>) {
         let count = Int.random(in: 1...4, using: &rng)
-        // names repeat sometimes: two monitors of one model
         let connected = (0..<count).map { _ in pool.randomElement(using: &rng)! }
         let disabled = Set(connected.filter { _ in Int.random(in: 0..<5, using: &rng) == 0 })
         return (connected, disabled)
@@ -374,8 +337,6 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
     }
 }
 
-// the resolver as it was at 345cea1, before #89. kept verbatim so the
-// equivalence tests compare against the real old answer
 private enum LegacyWorkspaceHomeResolver {
     static func owners(_ mapping: [String: [Int]],
                        workspaceCount: Int = Constants.workspaceCount) -> (owners: [Int: String], duplicates: [Int]) {
@@ -414,7 +375,6 @@ private enum LegacyWorkspaceHomeResolver {
     }
 }
 
-// deterministic, so a failure reproduces
 private struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { state = seed }

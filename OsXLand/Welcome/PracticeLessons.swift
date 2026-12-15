@@ -1,15 +1,6 @@
-// Lessons 3 to 7, on the practice windows. Each task ticks itself off when
-// its key ran (osXLandActionDispatched) and OsXLand's state shows the
-// result: the workspace on screen, where a window went, what floats, a rule
-// saved, tiling paused. Without the helper, the key alone counts where the
-// result can't be seen.
-
 import Combine
 import SwiftUI
 
-// MARK: - shared
-
-/// When each action last ran.
 final class ActionRecorder {
     private var last: [String: Date] = [:]
     private var observer: NSObjectProtocol?
@@ -39,16 +30,12 @@ final class ActionRecorder {
         onAction(action)
     }
 
-    /// The action ran in the last 2.5 s: the live check saw results land
-    /// about 1 s after the key.
     func recent(_ action: String, within window: TimeInterval = 2.5) -> Bool {
         guard let date = last[action] else { return false }
         return now().timeIntervalSince(date) <= window
     }
 }
 
-/// One practice lesson: watches the practice session and the actions, and
-/// re-checks its tasks after every change.
 class PracticeLessonModel: ObservableObject {
     let practice: PracticeSession
     let config: UserConfig
@@ -82,11 +69,8 @@ class PracticeLessonModel: ObservableObject {
         cancellables = []
     }
 
-    /// hook: the lesson opened
     func didStart() {}
-    /// hook: an action ran, before `evaluate`
     func noteAction(_ action: String) {}
-    /// hook: re-check the tasks
     func evaluate() {}
 
     func mark<Model: PracticeLessonModel>(_ model: Model, _ key: ReferenceWritableKeyPath<Model, Bool>) {
@@ -98,8 +82,6 @@ class PracticeLessonModel: ObservableObject {
         config.keybinds.first { match($0.action) }
     }
 
-    /// "Caps Lock+Shift+T", for a quiet line: modifiers as words, since
-    /// a lone ⌃ or ⇧ in a sentence reads as punctuation
     func chordText(_ match: (Action) -> Bool) -> String? {
         guard let bind = bind(match) else { return nil }
         let labels = bind.badgeLabels()
@@ -111,24 +93,17 @@ class PracticeLessonModel: ObservableObject {
     }
 }
 
-// MARK: - 3 workspaces
-
 final class WorkspacesLessonModel: PracticeLessonModel {
     @Published var wentAway = false
     @Published var cameBack = false
     @Published var sent = false
 
-    /// practice windows last seen on the practice workspace. A window parked
-    /// on another workspace drops out of what OsXLand reports, so a send
-    /// shows as one of these going missing.
     private var lastHome: Set<Int> = []
 
     var practiceWorkspace: Int { practice.practiceWorkspace ?? 1 }
-    /// nil without a second empty workspace; the lesson then says so
     var otherWorkspace: Int? { practice.otherWorkspace }
 
     override func noteAction(_ action: String) {
-        // no helper: the send can't be seen
         if action == "moveToWorkspace", !practice.isRunning { mark(self, \.sent) }
     }
 
@@ -143,7 +118,6 @@ final class WorkspacesLessonModel: PracticeLessonModel {
             let left = practice.workspace == practiceWorkspace && !lastHome.isEmpty && home.count < lastHome.count
             if arrived || left { mark(self, \.sent) }
         }
-        // only while on the practice workspace: away, nothing is listed
         if practice.workspace == practiceWorkspace { lastHome = home }
     }
 }
@@ -183,39 +157,24 @@ struct WorkspacesLessonBar: View {
     }
 }
 
-// MARK: - 4 floating
-
-/// Lesson 4. With Keep floating windows in front on, floaters stay in front
-/// of the tile you click, so it's float two, click the tile, tile one back.
-/// Off, they tuck behind it, so bringing each back with SUPER+Shift+T comes
-/// before tiling one back.
 final class FloatingLessonModel: PracticeLessonModel {
     @Published var floatedTwo = false
     @Published var clickedTile = false
     @Published var broughtBack = false
     @Published var tiledBack = false
 
-    /// lesson 4 teaches floating with exactly windows 1 to 3
     static let windowsNeeded = [1, 2, 3]
 
     private var peak = 0
-    /// floaters focused by SUPER+Shift+T since the tile was clicked
     private var forward: Set<Int> = []
-    // without the helper, the keys count
     private var floatKeys = 0
     private var forwardKeys = 0
     private var setupChecks: [DispatchWorkItem] = []
-    /// windows found away or floating at the last check: one is put back
-    /// only when two checks in a row find it so, since a fresh practice's
-    /// windows take a moment to show up
     private var suspects: Set<Int> = []
-    /// when after the lesson opens the windows are checked
     var setupDelays: [TimeInterval] = [1.5, 3, 4.5]
 
-    /// Floaters stay in front of the tiles, so nothing needs bringing back.
     var floatersStayInFront: Bool { config.keepFloatingWindowsInFront }
 
-    /// the step before tiling one back is done
     private var readyToTileBack: Bool { floatersStayInFront ? clickedTile : broughtBack }
 
     private var floating: [Int] {
@@ -225,8 +184,6 @@ final class FloatingLessonModel: PracticeLessonModel {
     }
 
     override func didStart() {
-        // window 3 can still be on lesson 3's other workspace, or one may
-        // float from before: start from three tiles
         suspects = []
         setupChecks = setupDelays.map { delay in
             let check = DispatchWorkItem { [weak self] in self?.setUpWindows() }
@@ -241,9 +198,6 @@ final class FloatingLessonModel: PracticeLessonModel {
         setupChecks = []
     }
 
-    /// One check: each of windows 1 to 3 that's away, floating or closed,
-    /// at this check and the one before, comes back tiled. Nothing happens
-    /// until OsXLand lists a practice window here.
     func setUpWindows() {
         guard practice.isRunning,
               practice.windows.values.contains(where: { $0.workspace == practice.practiceWorkspace }) else { return }
@@ -280,7 +234,6 @@ final class FloatingLessonModel: PracticeLessonModel {
         }
         peak = max(peak, count)
         guard let focused = practice.focused else { return }
-        // back on the tile: the floaters stay in front of it, or tuck behind
         if floatedTwo, !clickedTile, count >= 2,
            let window = practice.windows[focused], !window.floating, window.workspace == practice.practiceWorkspace {
             mark(self, \.clickedTile)
@@ -328,8 +281,6 @@ struct FloatingLessonBar: View {
     }
 }
 
-// MARK: - 5 fix a window
-
 final class FixWindowLessonModel: PracticeLessonModel {
     @Published var openedRules = false
     @Published var fixed = false
@@ -337,7 +288,6 @@ final class FixWindowLessonModel: PracticeLessonModel {
     static let floatingWindow = 4
 
     override func didStart() {
-        // a window that landed wrong, on purpose; closed, it lands wrong again
         practice.floatsOnReopen.insert(Self.floatingWindow)
         practice.openWindow(Self.floatingWindow, floating: true)
         practice.preselectTileRule(true)
@@ -345,7 +295,6 @@ final class FixWindowLessonModel: PracticeLessonModel {
 
     override func stop() {
         super.stop()
-        // the normal first row everywhere else
         practice.preselectTileRule(false)
     }
 
@@ -359,7 +308,6 @@ final class FixWindowLessonModel: PracticeLessonModel {
         }
         let windowFloats = practice.windows[Self.floatingWindow]?.floating ?? false
         if ruled, !windowFloats { mark(self, \.fixed) }
-        // fixed, it tiles if it opens again
         if fixed { practice.floatsOnReopen.remove(Self.floatingWindow) }
     }
 }
@@ -385,8 +333,6 @@ struct FixWindowLessonBar: View {
             onNext: onNext)
     }
 }
-
-// MARK: - 6 menu bar and keys
 
 final class MenuBarAndKeysLessonModel: PracticeLessonModel {
     @Published var jumped = false
@@ -429,19 +375,13 @@ struct MenuBarAndKeysLessonBar: View {
     }
 }
 
-// MARK: - 7 pause
-
 final class PauseLessonModel: PracticeLessonModel {
     @Published var paused = false
     @Published var resumed = false
 
-    /// Set while tiling is off because this lesson turned it off. Local
-    /// defaults, not the synced config, so a crash mid-lesson can't leave
-    /// another Mac paused; the next launch resumes and clears it.
     static let ownedPauseKey = "tutorialPausedTiling"
 
     private let defaults: UserDefaults
-    /// tiling was on when the lesson opened; started paused, it's never ours
     private var startedOn = true
     private var lastEnabled = true
 
@@ -454,13 +394,11 @@ final class PauseLessonModel: PracticeLessonModel {
     override func didStart() {
         startedOn = config.enabled
         lastEnabled = config.enabled
-        // opened paused: Pause is done and Resume Tiling shows at once
         evaluate()
     }
 
     override func evaluate() {
         let on = config.enabled
-        // only an on → off during the lesson is ours, and off → on settles it
         if startedOn, lastEnabled, !on { defaults.set(true, forKey: Self.ownedPauseKey) }
         if !lastEnabled, on { defaults.removeObject(forKey: Self.ownedPauseKey) }
         lastEnabled = on
@@ -471,8 +409,6 @@ final class PauseLessonModel: PracticeLessonModel {
         }
     }
 
-    /// Tiling back on if this lesson paused it, then forget. Run when the
-    /// tutorial ends and at launch, for a tutorial a crash cut short.
     static func resumeOwnedPause(config: UserConfig, defaults: UserDefaults = .standard) {
         guard defaults.bool(forKey: ownedPauseKey) else { return }
         defaults.removeObject(forKey: ownedPauseKey)
@@ -515,8 +451,6 @@ struct PauseLessonBar: View {
         return "Paused, \(config.superKey.displayName) types normally. Resume here or from \(place)."
     }
 }
-
-// MARK: - finish
 
 struct FinishView: View {
     @ObservedObject var config: UserConfig = .shared

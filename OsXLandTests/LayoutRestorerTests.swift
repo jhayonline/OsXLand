@@ -2,14 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// LayoutRestorerTests pin what a layout restore reports. A restore that
-// moved nothing and rebuilt nothing must not say it restored, and one that
-// applied half of the snapshot must say so. Saved windows that simply are
-// not open do not make a restore partial.
-//
-// runs on synthetic screens with frame i/o that accepts every write unless
-// a window is told to ignore it, so it executes headless.
-
 private final class RestorerScreen: SyntheticScreen {
     let bounds: NSRect
     let name: String
@@ -37,8 +29,6 @@ private final class RestorerRig {
     let recovery = AdmissionRecovery()
     var frames: [CGWindowID: CGRect] = [:]
     var ignoresWrites: Set<CGWindowID> = []
-    /// a size under a window's floor reads back at the floor, as a real app
-    /// keeps it. unlike `ignoresWrites`, the position still lands
     var floors: [CGWindowID: CGSize] = [:]
     var sizesWritten: [(CGWindowID, CGSize)] = []
     var windows: [CGWindowID: HyprWindow] = [:]
@@ -72,7 +62,6 @@ private final class RestorerRig {
             suppressions: SuppressionRegistry(),
             revalidation: revalidation)
         revalidation.workspaceFor = { [workspaceManager] in workspaceManager.workspaceFor($0) }
-        // the retry timer never fires here; tests read what was recorded
         recovery.schedule = { _, _ in }
         io = { [unowned self] generation in self.frameIO(generation) }
         orchestrator.allWindows = { [unowned self] in self.all }
@@ -117,7 +106,6 @@ private final class RestorerRig {
             currentGeneration: generation)
     }
 
-    /// assign `ids` to `workspace`, tiled on its home screen unless `tile` is false
     @discardableResult
     func fill(_ workspace: Int, _ ids: [Int], tile: Bool = true, screen: NSScreen? = nil) -> [HyprWindow] {
         let made: [HyprWindow] = ids.map { raw in
@@ -147,8 +135,6 @@ private final class RestorerRig {
 
     func workspace(of raw: Int) -> Int? { workspaceManager.workspaceFor(CGWindowID(raw)) }
 
-    /// observed floors the engine already knows and, unless `enforced` is
-    /// false, the fake app enforces. a zero side is no floor on that axis
     func observe(_ floors: [CGWindowID: CGSize], enforced: Bool = true) {
         for (id, floor) in floors {
             guard let window = windows[id] else { continue }
@@ -163,7 +149,6 @@ private final class RestorerRig {
         engine.existingTree(forWorkspace: workspace, screen: screens[index])
     }
 
-    /// the usable rect of screen `index`, which is the layout rect here
     func rect(on index: Int = 0) -> CGRect { displayManager.cgRect(for: screens[index]) }
 
     func treeIDs(_ workspace: Int) -> Set<CGWindowID> {
@@ -187,15 +172,10 @@ private final class RestorerRig {
         }
     }
 
-    /// set by `wireRecovery`: every retile reports to the recovery, as the
-    /// production pass does
     private var notesRecovery = false
     private var recoveryTimers: [() -> Void] = []
-    /// what the recovery floated, with its reason
     private(set) var floated: [(id: CGWindowID, reason: String)] = []
 
-    /// the admission recovery as `WindowManager` wires it, on this rig's
-    /// state, with its timers held until `fireRecovery`
     func wireRecovery() {
         notesRecovery = true
         engine.pendingRecoverySource = { [unowned self] in recovery.pendingWindowIDs }
@@ -220,7 +200,6 @@ private final class RestorerRig {
         recovery.placeOnScreen = { [unowned self] window, frame, _ in frames[window.windowID] = frame }
     }
 
-    /// run the recovery's timers armed so far, once
     func fireRecovery() {
         let timers = recoveryTimers
         recoveryTimers = []
@@ -238,7 +217,6 @@ private final class RestorerRig {
         return restorer.restore(snapshot, windows: all)
     }
 
-    /// every window in at most one tree, across screens and workspaces
     func assertEachWindowInOneTree(file: StaticString = #filePath, line: UInt = #line) {
         var seen: [CGWindowID: String] = [:]
         for ws in Constants.workspaceRange {
@@ -266,7 +244,6 @@ private func grid(_ a: CGWindowID, _ b: CGWindowID, _ c: CGWindowID, _ d: CGWind
 }
 
 final class LayoutRestorerTests: XCTestCase {
-
     func testNoSnapshotSaysSo() {
         let rig = RestorerRig()
         let outcome = rig.restorer.restore(nil, windows: rig.all)
@@ -313,7 +290,6 @@ final class LayoutRestorerTests: XCTestCase {
         let visible = rig.visible(on: 0)
         rig.fill(visible, [1, 2])
 
-        // window 9 was saved but is not open; its leaf collapses
         let outcome = rig.restore([visible: split(leaf(1), split(leaf(2), leaf(9)), .vertical)])
 
         XCTAssertEqual(outcome.verdict, .complete)
@@ -329,7 +305,6 @@ final class LayoutRestorerTests: XCTestCase {
         rig.fill(visible, [1, 2, 3, 4])
         rig.fill(hidden, [5])
 
-        // 5 belongs on the visible workspace, which is already at its four tiles
         let outcome = rig.restore([visible: split(leaf(1), split(leaf(2), leaf(5)))])
 
         XCTAssertEqual(outcome.verdict, .partial)
@@ -349,7 +324,6 @@ final class LayoutRestorerTests: XCTestCase {
         let before = rig.shape(visible)
         rig.engine.maxSplitsPerMonitor[rig.screens[0].localizedName] = 1
 
-        // saved at depth 2 on the visible workspace, which now allows 1
         let outcome = rig.restore([visible: split(leaf(1), split(leaf(2), leaf(3))),
                                    hidden: split(leaf(5), leaf(4))])
 
@@ -391,9 +365,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(rig.shape(visible), before)
     }
 
-    /// the restored grid is refused, and 5, a newcomer smart insert found
-    /// no slot for, stays where it stands: it is not handed to the
-    /// admission recovery, as next
     func testARefusedRestoreLeavesASmartInsertRefusalAlone() {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
@@ -432,7 +403,6 @@ final class LayoutRestorerTests: XCTestCase {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
         rig.fill(visible, [1, 2, 3, 4])
-        // just opened, assigned, never admitted
         rig.fill(visible, [5], tile: false)
 
         let outcome = rig.restore([visible: grid(4, 3, 2, 1)])
@@ -454,7 +424,6 @@ final class LayoutRestorerTests: XCTestCase {
         let before = rig.shape(visible)
         rig.ignoresWrites = [1, 2, 3, 4]
 
-        // 5 can't join a full workspace, and the workspace refuses its new shape
         let outcome = rig.restore([visible: split(leaf(5), grid(4, 3, 2, 1))])
 
         XCTAssertEqual(outcome.verdict, .failed)
@@ -491,7 +460,6 @@ final class LayoutRestorerTests: XCTestCase {
         let rig = RestorerRig(screenCount: 2)
         let visible = rig.visible(on: 0)
         rig.fill(visible, [1, 2])
-        // a leftover ws tree on the other screen still holding window 1
         rig.engine.tileWindows([rig.windows[1]!], onWorkspace: visible, screen: rig.screens[1])
 
         let outcome = rig.restore([visible: split(leaf(2), leaf(1), .vertical)])
@@ -501,10 +469,6 @@ final class LayoutRestorerTests: XCTestCase {
         rig.assertEachWindowInOneTree()
     }
 
-    // MARK: - the judge at the publish point
-
-    /// a hidden workspace's saved side-by-side pair whose observed floors
-    /// only fit stacked is published stacked, still marked unverified
     func testHiddenRebuildOfAnInfeasibleSnapshotPublishesStacked() throws {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
@@ -522,7 +486,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(rig.engine.unverifiedGeometryWindowIDs, [1, 2], "the show still verifies it")
     }
 
-    /// a saved shape that fits keeps its pin and ratios
     func testHiddenRebuildOfAFittingSnapshotKeepsItsShape() {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
@@ -536,8 +499,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(rig.tree(hidden)?.root.splitOverrideIsAutomatic, false, "still the saved pin")
     }
 
-    /// a visible restore of a shape that cannot fit writes the stacked one
-    /// first: no side-by-side size ever goes out
     func testVisibleRestoreReshapesBeforeWriting() throws {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
@@ -555,16 +516,12 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(rig.tree(visible)?.root.direction(for: rig.rect()), .vertical)
     }
 
-    /// windows already standing on the restored shape, under a learned
-    /// floor that rules it out. the floor fits once the split moves, so the
-    /// pass writes next's pre-shape, as next does, and the floor stays
     func testVisibleRestoreAlreadyStandingWritesNextsPreShape() throws {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
         rig.fill(visible, [1, 2])
         let saved = try XCTUnwrap(rig.shape(visible))
         let standing = try XCTUnwrap(rig.frames[1]).width
-        // learned, but the app takes less
         rig.observe([1: CGSize(width: 1400, height: 0)], enforced: false)
         XCTAssertLessThan(standing, 1400 - 10, "precondition: the floor is above what 1 stands at")
         rig.sizesWritten = []
@@ -580,13 +537,10 @@ final class LayoutRestorerTests: XCTestCase {
                        "the floor stays")
     }
 
-    /// a fallback pin comes back from a snapshot as a user pin. when it
-    /// blocks the fit, it gives way like any user pin after a display change
     func testARestoredFallbackPinGivesWayWhenItBlocksFit() throws {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
         rig.fill(hidden, [1, 2])
-        // too tall to stack in 1600, narrow enough side by side
         rig.observe([1: CGSize(width: 0, height: 900), 2: CGSize(width: 0, height: 900)])
 
         _ = rig.restore([hidden: split(leaf(1), leaf(2), .vertical)])
@@ -596,9 +550,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertTrue(root.splitOverride == nil || root.splitOverrideIsAutomatic, "no user pin left")
     }
 
-    /// the bug end to end: a hidden restore of a side-by-side pair that
-    /// only fits stacked, then the reveal. the restore publishes it stacked,
-    /// and the show writes it stacked: no overlap, no size under a floor
     func testHiddenSideBySideRestoreRevealsStackedWithNoOverlap() throws {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
@@ -612,7 +563,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(rig.tree(hidden)?.root.direction(for: rig.rect()), .vertical,
                        "published stacked while hidden")
 
-        // parked in the corner while hidden, as a switch away leaves them
         for id: CGWindowID in [1, 2] { rig.frames[id] = CGRect(x: 2399, y: 1599, width: 1400, height: 700) }
         rig.sizesWritten = []
         _ = rig.workspaceManager.switchWorkspace(hidden, cursorScreen: rig.screens[0])
@@ -631,11 +581,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertTrue(rig.engine.unverifiedGeometryWindowIDs.isEmpty, "the show verified it")
     }
 
-    // MARK: - the no-fit outcome
-
-    /// a hidden workspace's saved shape where 1 and 2 cannot share the
-    /// screen any way: the restore publishes the fewest left out, hands the
-    /// one it dropped to the recovery, and writes nothing
     func testHiddenRebuildWhereNothingFitsDropsTheFewest() throws {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
@@ -655,9 +600,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertTrue(rig.sizesWritten.isEmpty, "a hidden rebuild writes nothing")
     }
 
-    /// a window dropped while its workspace is hidden keeps the workspace:
-    /// it is out of every tree, but still assigned there, so occupancy and
-    /// the ghost rules read it as before
     func testADroppedIncumbentOnAHiddenWorkspaceKeepsItsWorkspace() throws {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
@@ -677,12 +619,6 @@ final class LayoutRestorerTests: XCTestCase {
         rig.assertEachWindowInOneTree()
     }
 
-    /// the bug end to end, where nothing fits: three windows restored side
-    /// by side on a hidden workspace. 1 and 2 cannot share the screen even
-    /// stacked, but only their widths are known, so the restore publishes a
-    /// stack. the reveal is refused with the originals parked, and the
-    /// refusal teaches the heights. the fewest float in place at the next
-    /// turn, with one notice and no refusal, and no two tiles overlap
     func testHiddenRestoreWhereNothingFitsFloatsTheFewestAtTheReveal() throws {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
@@ -697,7 +633,6 @@ final class LayoutRestorerTests: XCTestCase {
         _ = rig.restore([hidden: split(leaf(1), split(leaf(2), leaf(3)))])
         XCTAssertEqual(rig.treeIDs(hidden), [1, 2, 3], "what is known while hidden rules nobody out")
 
-        // parked in the corner while hidden, as a switch away leaves them
         for id: CGWindowID in [1, 2, 3] { rig.frames[id] = CGRect(x: 2399, y: 1599, width: 1400, height: 900) }
         _ = rig.workspaceManager.switchWorkspace(hidden, cursorScreen: rig.screens[0])
         let lines = loggedLines {
@@ -712,8 +647,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertTrue(kept.isDisjoint(with: rig.floated.map(\.id)))
         let usable = rig.engine.displayManager.cgRect(for: rig.screens[0])
         let floatedFrame = try XCTUnwrap(rig.frames[try XCTUnwrap(rig.floated.first?.id)])
-        // the reveal wrote it before the judge learned enough to leave it
-        // out, so it floats where that write left it: on the screen
         XCTAssertNotEqual(floatedFrame.origin, CGPoint(x: 2399, y: 1599), "not in the corner")
         XCTAssertTrue(floatedFrame.isSubstantiallyVisible(on: usable), "on its screen: \(floatedFrame)")
         let tiles = rig.frames.filter { kept.contains($0.key) }
@@ -747,8 +680,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(LayoutRestoreOutcome.noSnapshot.hud.title, "No saved layout")
     }
 
-    // a window sent to a hidden workspace joins its tree only when shown;
-    // a save still has to know which workspace it is on
     func testCaptureKeepsAWindowParkedOnAHiddenWorkspace() {
         let rig = RestorerRig()
         let visible = rig.visible(on: 0)
@@ -764,7 +695,6 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertEqual(layouts[1].unplaced, [RestorerRig.ref(3)])
     }
 
-    // floaters, scratchpad members and closed-but-alive windows are never saved
     func testCaptureSkipsFloatersScratchpadAndGhosts() {
         let rig = RestorerRig()
         let hidden = rig.hidden(on: 0)
@@ -793,7 +723,6 @@ final class LayoutRestorerTests: XCTestCase {
         rig.assertEachWindowInOneTree()
     }
 
-    // mid-transition the key and the trees are in flux; save and restore wait
     func testSaveAndRestoreWaitOutADisplayTransition() {
         XCTAssertTrue(ActionPolicy.isDroppedMidDisplayTransition(.saveLayout))
         XCTAssertTrue(ActionPolicy.isDroppedMidDisplayTransition(.restoreLayout))
@@ -801,15 +730,12 @@ final class LayoutRestorerTests: XCTestCase {
         XCTAssertFalse(ActionPolicy.isDroppedMidDisplayTransition(.focusDirection(.left)))
     }
 
-    // a Dock resize or arrangement drag settles under the same key and must
-    // not pull back an older snapshot
     func testOnlyANewDisplaySetRestoresAfterSettle() {
         XCTAssertFalse(DisplaySettle.restoresAfterSettle(from: "A:1512x982", to: "A:1512x982"))
         XCTAssertTrue(DisplaySettle.restoresAfterSettle(from: "A:1512x982|B:2560x1440", to: "A:1512x982"))
         XCTAssertTrue(DisplaySettle.restoresAfterSettle(from: "A:1512x982", to: "A:1512x982|B:2560x1440"))
     }
 
-    // saving changes no layout, so a pending admission retry stays armed
     func testSaveLeavesPendingRecoveryAloneButRestoreCancelsIt() {
         XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(.saveLayout))
         XCTAssertTrue(ActionPolicy.cancelsPendingRecovery(.restoreLayout))

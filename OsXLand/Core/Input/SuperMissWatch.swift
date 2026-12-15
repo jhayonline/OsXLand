@@ -1,40 +1,21 @@
-// Spots a physical Caps Lock press that never became SUPER. The keyboard
-// reader (`PhysicalKeyMonitor`) sees the key below the remap; the event tap
-// sees the F18 the remap makes. On a MacBook, 507 presses in a day reached
-// the tap 0–31 ms after the keyboard's own down. A press with no `super ↓`
-// inside `grace` was lost on the way, and the log line written then says
-// what stood in the way: secure input, a disabled tap, a lost remap, a
-// mouse button held, or another app's keyboard tap.
-
 import AppKit
 import Carbon
 
-/// Pure bookkeeping for missed presses: which press missed, the rate limit
-/// on the log line, and one secure input notice per run of misses. A run
-/// (an "episode") lasts from the first miss to the next `super ↓`.
 struct SuperMissWatch {
-    /// longest wait for the F18 after the keyboard's own down
     static let grace: TimeInterval = 0.15
-    /// the F18 can land a little before the keyboard reader's callback
     static let lead: TimeInterval = 0.05
-    /// at most one full line this often; the rest are counted
     static let logInterval: TimeInterval = 10
 
     struct Miss: Equatable {
         let pressAt: TimeInterval
-        /// first miss since SUPER last worked
         let startsEpisode: Bool
-        /// write the full line now; false inside the rate limit
         let log: Bool
-        /// misses not written since the last line, this one excluded
         let unlogged: Int
-        /// misses so far in this run, this one included
         let episodeMisses: Int
     }
 
     struct Recovery: Equatable {
         let misses: Int
-        /// from the first missed press to the `super ↓` that ended the run
         let duration: TimeInterval
     }
 
@@ -45,7 +26,6 @@ struct SuperMissWatch {
     private var unlogged = 0
     private var noticeShown = false
 
-    /// The tap saw SUPER go down. Ends a run of misses.
     mutating func superDown(at time: TimeInterval) -> Recovery? {
         lastSuperDown = time
         guard let start = episodeStart else { return nil }
@@ -56,7 +36,6 @@ struct SuperMissWatch {
         return recovery
     }
 
-    /// `grace` after a press: nil when a `super ↓` came with it.
     mutating func check(pressAt: TimeInterval, now: TimeInterval) -> Miss? {
         if let down = lastSuperDown, down >= pressAt - Self.lead { return nil }
         let starts = episodeStart == nil
@@ -77,22 +56,17 @@ struct SuperMissWatch {
                     unlogged: due ? skipped : unlogged, episodeMisses: episodeMisses)
     }
 
-    /// true once per run: the secure input notice goes up on the first
-    /// miss that finds secure input on, not on each press after it.
     mutating func claimNotice() -> Bool {
         guard !noticeShown else { return false }
         noticeShown = true
         return true
     }
 
-    /// SUPER key changed, paused, or the tap restarted: start clean.
     mutating func reset() {
         self = SuperMissWatch()
     }
 }
 
-/// Who holds Secure Event Input. While it is on, macOS gives event taps no
-/// keys at all, OsXLand's included, and nothing can override it.
 struct SecureInputState: Equatable {
     let enabled: Bool
     let pid: pid_t?
@@ -108,9 +82,6 @@ struct SecureInputState: Equatable {
         return SecureInputState(enabled: enabled, pid: pid, appName: name)
     }
 
-    /// The holder from the registry's console user list. Not from
-    /// `CGSessionCopyCurrentDictionary`: on macOS 15 its copy of the same
-    /// key names the frontmost app, whoever holds secure input.
     static func holderPID(consoleUsers: [[String: Any]], uid: uid_t) -> pid_t? {
         for user in consoleUsers {
             guard (user["kCGSSessionUserIDKey"] as? NSNumber)?.uint32Value == uid,
@@ -120,7 +91,6 @@ struct SecureInputState: Equatable {
         return nil
     }
 
-    /// For the notice: the app by name when macOS says which one it is.
     var holderDescription: String {
         if let appName { return appName }
         if let pid { return "pid \(pid)" }
@@ -128,20 +98,16 @@ struct SecureInputState: Equatable {
     }
 }
 
-/// Another process's tap that can hold or drop keys before OsXLand's.
 struct KeyTapInfo: Equatable {
     let pid: pid_t
     let name: String?
     let atHID: Bool
     let enabled: Bool
 
-    // no latency: the list's latency fields read as hundreds of seconds for idle taps
     var description: String {
         "\(name ?? "?")(\(pid)) \(atHID ? "hid" : "session")\(enabled ? "" : " off")"
     }
 
-    /// Active (filtering) taps of other processes that take key downs.
-    /// Listen-only taps can't drop anything, so they're left out.
     static func readOthers() -> [KeyTapInfo] {
         var count: UInt32 = 0
         guard CGGetEventTapList(0, nil, &count) == .success, count > 0 else { return [] }
@@ -153,7 +119,6 @@ struct KeyTapInfo: Equatable {
             guard tap.tappingProcess != own,
                   tap.options == .defaultTap,
                   tap.eventsOfInterest & keyDown != 0,
-                  // a per-app tap only sees that app's events; annotated taps come after ours
                   tap.processBeingTapped == 0,
                   tap.tapPoint == .cghidEventTap || tap.tapPoint == .cgSessionEventTap else { return nil }
             let name = NSRunningApplication(processIdentifier: tap.tappingProcess)?.localizedName
@@ -163,7 +128,6 @@ struct KeyTapInfo: Equatable {
     }
 }
 
-/// The remap as the event system holds it right now.
 enum SuperRemapState: Equatable {
     case present
     case missing
@@ -174,8 +138,6 @@ enum SuperRemapState: Equatable {
         return list.contains(KeyMappingMerge.ours) ? .present : .missing
     }
 
-    /// Keyboards whose own copy lacks the remap: Caps Lock there stays
-    /// Caps Lock (#103). A keyboard with no copy at all counts too.
     static func keyboardsWithout(_ keyboards: [HIDKeyboardMapping]) -> [String] {
         keyboards.filter { kb in
             guard kb.hasList else { return true }
@@ -185,20 +147,15 @@ enum SuperRemapState: Equatable {
     }
 }
 
-/// Everything the miss line reports. Built on main from live reads; the
-/// line itself is pure so tests can pin it.
 struct SuperMissReport {
     var miss: SuperMissWatch.Miss
     var secureInput: SecureInputState
-    /// nil when there is no tap
     var tapEnabled: Bool?
-    /// seconds since the tap last saw any key or modifier; nil if never
     var lastKeyEventAgo: TimeInterval?
     var hidButtonDown: Bool
     var sessionButtonDown: Bool
     var osXLandButtonDown: Bool
     var menuTracking: Bool
-    /// seconds since OsXLand's last synthetic focus click, and its target
     var lastSyntheticClickAgo: TimeInterval?
     var lastSyntheticClickTarget: String?
     var remap: SuperRemapState

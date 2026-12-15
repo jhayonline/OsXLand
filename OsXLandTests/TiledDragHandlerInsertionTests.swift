@@ -93,8 +93,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
         XCTAssertEqual(feedback.reconcile(.failed(
             key: key, generation: 11, requiredIDs: [11, 12, 99], recoveryPending: true)), [])
 
-        // The verifier is deliberately app-agnostic: a new member from any
-        // app is recovery when the whole key publishes exactly what is due.
         XCTAssertEqual(feedback.reconcile(.accepted(
             key: key, generation: 12, publishedIDs: [11, 12, 99],
             expectedIDs: [11, 12, 99])), [.cancelDegraded(key: key)])
@@ -178,7 +176,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
             1: CGRect(x: 10, y: 20, width: 300, height: 200)
         ]
 
-        // a release with nowhere to land is not a refused arrangement
         XCTAssertNil(TiledDragFeedbackPolicy.feedback(for: .rejectedRestored(
             reason: .preflight(.noTarget), actualFrames: frames)))
         XCTAssertEqual(TiledDragFeedbackPolicy.feedback(for: .rejectedRestored(
@@ -544,8 +541,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
             2: CGRect(x: 2, y: 2, width: 20, height: 20),
             3: CGRect(x: 3, y: 3, width: 30, height: 30)
         ]
-        // the classification read failed before any setter went out. macOS
-        // moved the dragged window, nobody moved the others
         let outcome = TiledDragDropOutcome.degraded(
             candidateReason: .sizing(.readFailed(1, .cannotComplete)),
             restorationReason: .readFailed(1, .cannotComplete),
@@ -571,8 +566,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
             2: CGRect(x: 2, y: 2, width: 20, height: 20),
             3: CGRect(x: 3, y: 3, width: 30, height: 30)
         ]
-        // the candidate reached window 1, the rollback reached 1 and 2, and
-        // nothing reached 3
         var progress = FrameSizingProgressReport()
         progress.candidate.possiblyWritten = [1]
         var restoration = FrameSizingAttempt.Progress()
@@ -625,8 +618,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
                                                        affectedIDs: [1, 2, 3])
             let updated = TiledDragCacheUpdate.applying(outcome, draggedID: 1,
                                                         affectedIDs: [1, 2, 3], to: existing)
-            // whatever the tiled-position cache did for a window is exactly
-            // what the frame cache is told to do for it
             for id in [CGWindowID(1), 2, 3] {
                 switch actions[id] {
                 case let .refresh(frame): XCTAssertEqual(updated[id], frame)
@@ -679,7 +670,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
                                                 alsoAwaiting: [release: [10, 11]]), [])
         XCTAssertEqual(Set(reconciler.pendingKeys), [source, release])
 
-        // the source verified on its own is not enough
         XCTAssertEqual(reconciler.reconcile(.accepted(key: source, generation: 11,
                                                       publishedIDs: [1, 2], expectedIDs: [1, 2])), [])
         XCTAssertTrue(reconciler.hasPendingFeedback)
@@ -708,11 +698,9 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
         let release = TiledDragFeedbackKey(workspace: 2, displayID: 4)
         _ = reconciler.beginDegraded(key: source, generation: 10, affectedIDs: [1, 2],
                                      alsoAwaiting: [release: [10, 11]])
-        // a same-tree drop from the same source then degrades too
         XCTAssertEqual(reconciler.beginDegraded(key: source, generation: 12, affectedIDs: [1, 3]), [])
         XCTAssertEqual(Set(reconciler.pendingKeys), [source, release])
 
-        // the source must publish both failures' windows, after the second one
         XCTAssertEqual(reconciler.reconcile(.accepted(key: source, generation: 11,
                                                       publishedIDs: [1, 2, 3],
                                                       expectedIDs: [1, 2, 3])), [],
@@ -774,7 +762,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
         for id: CGWindowID in [1, 2, 10, 11] { XCTAssertEqual(committed[id], verified[id]) }
         XCTAssertEqual(committed[99], existing[99])
 
-        // the candidate reached 1 and 10; nothing reached 2 or 11
         var progress = FrameSizingProgressReport()
         progress.candidate.possiblyWritten = [1, 10]
         let degraded = TiledDragCachePolicy.actions(
@@ -802,8 +789,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
             report: { _ in },
             isCrossMonitor: { point, _ in point.x >= 1000 })
 
-        // a same-tree target wins, a miss on the source stays a miss, and
-        // only a release on another monitor carries its pointer across
         let releases: [(CGFloat, Bool)] = [(50, false), (500, false), (1500, false), (1500, true)]
         for (index, release) in releases.enumerated() {
             coordinator.mouseDown(at: .zero)
@@ -1168,7 +1153,6 @@ final class TiledDragHandlerInsertionTests: XCTestCase {
                              142: actualTarget], generation: 1)
         let point = CGPoint(x: actualTarget.maxX - 2, y: actualTarget.midY)
 
-        // the drop's own resolution, as WindowManager asks it at release
         let resolved = TiledDropPlanner.sameTreeTarget(
             pointer: point, draggedID: snapshot.draggedID,
             sourceTiles: snapshot.context.usableFrame, sourceSlots: snapshot.originalFrames)
@@ -1272,8 +1256,6 @@ private final class DeferredScheduler {
 }
 
 final class TiledDragFeedbackPolicyTests: XCTestCase {
-    /// a release with nowhere to land puts the window back; it is not an
-    /// arrangement that was refused, so it neither beeps nor flashes
     func testAReleaseWithNoTargetGivesNoFeedback() {
         XCTAssertNil(TiledDragFeedbackPolicy.feedback(
             for: .rejectedRestored(reason: .preflight(.noTarget), actualFrames: [:])))

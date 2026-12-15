@@ -108,9 +108,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
                                                   screen: fixture.screen) === candidate)
     }
 
-    /// Zed's Open panel refused 829 pt, the main window borrowed it, and a
-    /// drag of the border could not make the main window narrower. A drag is
-    /// the user asking, so another window's floor is set aside.
     func testAResizeDragSetsABorrowedAppHintAside() throws {
         let fixture = try makeFixture()
         let tree = try XCTUnwrap(fixture.engine.existingTree(forWorkspace: 1, screen: fixture.screen))
@@ -119,14 +116,12 @@ final class TilingEngineTiledDragTests: XCTestCase {
         let rect = fixture.engine.displayManager.cgRect(for: fixture.screen)
         let floor = (rect.width * 0.7).rounded()
 
-        // another zed window refuses most of the screen on ws2
         let other = makeWindow(id: 4)
         other.bundleID = "dev.zed.Zed"
         let tenant = makeWindow(id: 5)
         fixture.trace.frames[4] = rect
         fixture.trace.frames[5] = rect
         fixture.trace.sizeFloors[4] = CGSize(width: floor, height: 0)
-        // readback only calls a refusal settled once time passes
         fixture.trace.advancesClock = true
         fixture.engine.tileWindows([tenant], onWorkspace: 2, screen: fixture.screen)
         fixture.engine.tileWindows([tenant, other], onWorkspace: 2, screen: fixture.screen)
@@ -148,8 +143,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         }
         let took = try XCTUnwrap(actualFrames[1]).width
         XCTAssertEqual(took, original.width - 100, accuracy: 1)
-        // the borrowed entry comes down to what the window took, so the
-        // next pass does not pull the tile back out to the sibling's floor
         let entry = try XCTUnwrap(fixture.engine.knownMinimumSizes[1])
         XCTAssertEqual(entry.provenance, .appHint)
         XCTAssertEqual(entry.size.width, took, accuracy: 1)
@@ -178,9 +171,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
                                                   screen: fixture.screen) === sourceTree)
     }
 
-    // a raised padding whose retile was refused leaves the tiles in the old
-    // strip. a drag that restores must put them back there, not call them
-    // off the padded rect
     func testRestoreAfterRaisedPaddingVerifiesAgainstTheUnpaddedScreen() throws {
         let fixture = try makeFixture(screen: DragTestScreen())
         fixture.engine.outerPaddingPerMonitor = [fixture.screen.localizedName: EdgePadding(top: 40)]
@@ -249,8 +239,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         guard case .captured = result else { return XCTFail("expected pointer capture") }
     }
 
-    // carrot's AX frame stays at its old spot over a tile. the window list
-    // has the tile in front at the press, so the tile is dragged
     func testStaleFloaterFrameOverATileNoLongerRefusesItsDrag() throws {
         let fixture = try makeFixture()
         let pointer = center(of: fixture.trace.frames[1])
@@ -278,12 +266,9 @@ final class TilingEngineTiledDragTests: XCTestCase {
     func testPressOccludersFollowTheWindowList() {
         let carrot = makeWindow(id: 40)
         let point = CGPoint(x: 10, y: 10)
-        // a floater in front: not a tiled drag
         XCTAssertNil(TiledDragController.pressOccluders(at: point, hit: .window(40), floaters: [carrot]))
-        // a tile in front: no floater covers the press
         XCTAssertEqual(TiledDragController.pressOccluders(at: point, hit: .window(1), floaters: [carrot])?
             .map(\.windowID), [])
-        // no list hit: every floater is checked, as before
         XCTAssertEqual(TiledDragController.pressOccluders(at: point, hit: nil, floaters: [carrot])?
             .map(\.windowID), [40])
         XCTAssertEqual(TiledDragController.pressOccluders(at: point, hit: WindowStacking.Hit.none,
@@ -524,15 +509,12 @@ final class TilingEngineTiledDragTests: XCTestCase {
         }
     }
 
-    // MARK: - across monitors
-
     func testCrossMonitorInsertCommitsBothTreesAndMovesOnlyTheDraggedWindow() throws {
         let fixture = makeCrossFixture()
         let sourceTree = try XCTUnwrap(fixture.engine.existingTree(forWorkspace: 1,
                                                                   screen: fixture.tall))
         let targetTree = try XCTUnwrap(fixture.engine.existingTree(forWorkspace: 2,
                                                                   screen: fixture.wide))
-        // a floater over the wide screen does not block the release
         let snapshot = try captureCross(fixture, floatingIDs: [40])
         let slot = try XCTUnwrap(fixture.trace.frames[10])
         fixture.trace.frames[1]?.origin = CGPoint(x: 300, y: 200)
@@ -555,7 +537,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertTrue(publishedTarget === cross.targetCandidate)
         XCTAssertFalse(publishedSource === sourceTree)
         XCTAssertFalse(publishedTarget === targetTree)
-        // every window on both screens sits on its published slot, as read back
         for id: CGWindowID in [1, 2, 3, 10, 11] {
             let onSource = [2, 3].contains(id)
             let slot = fixture.engine.intendedRect(for: id, onWorkspace: onSource ? 1 : 2,
@@ -645,13 +626,9 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertEqual(reason, .preflight(.maxDepthExceeded))
         XCTAssertEqual(fixture.trace.frames, originals)
         XCTAssertEqual(Set(frames.keys), [1, 2, 3])
-        // refused before any write, so the release screen was never touched
         XCTAssertEqual(Set(fixture.trace.writes), [1, 2, 3])
         XCTAssertTrue(fixture.engine.existingTree(forWorkspace: 1, screen: fixture.tall) === sourceTree)
         XCTAssertTrue(fixture.engine.existingTree(forWorkspace: 2, screen: fixture.wide) === targetTree)
-        // nothing was written before the refusal and the verified rollback
-        // put the source back on its slots: both keys still speak for their
-        // geometry, and the drift monitor keeps watching the source
         XCTAssertTrue(fixture.engine.unverifiedLayouts.isEmpty)
     }
 
@@ -663,7 +640,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         let snapshot = try captureCross(fixture)
         let slot = try XCTUnwrap(originals[10])
         fixture.trace.frames[1]?.origin = CGPoint(x: 300, y: 200)
-        // 10 will not give up any of its width to make room
         fixture.trace.sizeFloors[10] = slot.size
         fixture.trace.advancesClock = true
 
@@ -682,8 +658,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertEqual(fixture.engine.windowIDs(inTreeForWorkspace: 2, screen: fixture.wide), [10, 11])
     }
 
-    // both screens raised their top padding after the last layout. each
-    // tree rolls back into its old strip
     func testCrossMonitorRollbackAfterRaisedPaddingVerifiesBothScreens() throws {
         let fixture = makeCrossFixture()
         fixture.engine.outerPaddingPerMonitor = [
@@ -715,7 +689,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         fixture.trace.frames[1]?.origin = CGPoint(x: 300, y: 200)
         fixture.trace.writes.removeAll()
 
-        // a disabled monitor or the scratchpad layer gives no location
         let outcome = fixture.engine.dropTiledDrag(
             snapshot, mode: .crossMonitor(pointer: CGPoint(x: 400, y: 300), swapRequested: false),
             currentLocation: { (1, fixture.tall, []) }, releaseLocation: { nil })
@@ -734,7 +707,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         let targetTree = fixture.engine.existingTree(forWorkspace: 2, screen: fixture.wide)
         let originals = fixture.trace.frames
         let snapshot = try captureCross(fixture)
-        // resized well past the threshold and standing on the other screen
         fixture.trace.frames[1] = CGRect(x: 300, y: 200, width: 600, height: 500)
 
         let outcome = dropCross(fixture, snapshot, at: CGPoint(x: 500, y: 400), swap: false)
@@ -751,7 +723,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         let snapshot = try captureCross(fixture)
         let slot = try XCTUnwrap(fixture.trace.frames[10])
         fixture.trace.frames[1]?.origin = CGPoint(x: 300, y: 200)
-        // Messages, live: 101 ms to refuse the position write
         fixture.trace.positionWriteAnswer[1] = 0.15
 
         let outcome = dropCross(fixture, snapshot,
@@ -776,9 +747,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
             pointer: CGPoint(x: original.midX, y: original.minY + 20), occludingWindows: [],
             currentLocation: { (1, fixture.tall, []) })
         guard case let .captured(snapshot) = result else { throw TestFailure.capture }
-        // the 14:50:09 shape: the pointer is over the wide screen's first
-        // tile, the window still mostly on the tall one, and the app took
-        // 178 points off its own height on the way
         var released = original.offsetBy(dx: 250, dy: -130)
         released.size.height -= 178
         fixture.trace.frames[1] = released
@@ -798,10 +766,7 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertEqual(sourceRatio, TilingConfig.defaultRatio)
     }
 
-    // MARK: - live drop preview
-
     func testPreviewShowsExactlyWhereEachDropAcrossMonitorsLands() throws {
-        // points relative to the wide screen's two tiles, 10 left and 11 right
         let cases: [(name: String, swap: Bool, point: (CGRect, CGRect) -> CGPoint)] = [
             ("left of 10", false, { a, _ in CGPoint(x: a.minX + 5, y: a.midY) }),
             ("bottom of 11", false, { _, b in CGPoint(x: b.midX, y: b.maxY - 3) }),
@@ -948,10 +913,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertTrue(Set(fixture.trace.writes).isDisjoint(with: [10, 11]))
     }
 
-    // MARK: - the shared fit rule
-
-    /// Puts these floors in the engine's memory with this provenance, the
-    /// way a prime takes a window's mirror.
     private func remember(_ fixture: Fixture, _ floors: [CGWindowID: CGSize],
                           as provenance: MinSizeProvenance) throws {
         let tree = try XCTUnwrap(fixture.engine.existingTree(forWorkspace: 1, screen: fixture.screen))
@@ -966,7 +927,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         }
     }
 
-    /// Drags 1 under 3, so 3 and 1 stack in one column of an 800 pt screen.
     private func dropUnderThree(_ fixture: Fixture) throws -> TiledDragDropOutcome {
         let snapshot = try capture(fixture)
         fixture.trace.frames[1]?.origin.x += 40
@@ -975,9 +935,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
                                             currentLocation: { (1, fixture.screen, []) })
     }
 
-    /// Observed floors decide: 420 + 420 + gap cannot stack in the column.
-    /// The drop restores before any candidate write, keeps the tree and
-    /// marks nothing. Records behavior that held before.
     func testARefusedDropRestoresWithNoCandidateWrite() throws {
         let fixture = try makeFixture(screen: DragTestScreen())
         try remember(fixture, [1: CGSize(width: 0, height: 420), 3: CGSize(width: 0, height: 420)],
@@ -996,9 +953,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
         XCTAssertTrue(fixture.engine.unverifiedLayouts.isEmpty, "a preflight refusal marks nothing")
     }
 
-    /// The same floors borrowed from another window of the app are set
-    /// aside, as the drag's floor closure always did. Records behavior that
-    /// held before.
     func testADropStillSetsBorrowedAppHintsAside() throws {
         let fixture = try makeFixture(screen: DragTestScreen())
         try remember(fixture, [1: CGSize(width: 0, height: 420), 3: CGSize(width: 0, height: 420)],
@@ -1060,9 +1014,7 @@ final class TilingEngineTiledDragTests: XCTestCase {
 
     private struct CrossFixture {
         let engine: TilingEngine
-        /// primary, workspace 2
         let wide: NSScreen
-        /// to its left, workspace 1, where the drags start
         let tall: NSScreen
         let trace: DragSizingTrace
     }
@@ -1110,7 +1062,6 @@ final class TilingEngineTiledDragTests: XCTestCase {
             releaseLocation: { (2, fixture.wide, floatingIDs) })
     }
 
-    /// what the live preview shows for a release at `point` on the wide screen
     private func previewFrame(_ fixture: CrossFixture, _ snapshot: TiledDragSnapshot,
                               at point: CGPoint, swap: Bool) -> CGRect? {
         let target = fixture.engine.tiledDragPreviewTarget(for: snapshot,
@@ -1143,8 +1094,6 @@ private final class DragTestScreen: SyntheticScreen {
     }
 }
 
-/// One of two side-by-side displays for drops across monitors. Usable
-/// frame is the whole frame, and the display number is fixed.
 private final class CrossDragScreen: SyntheticScreen {
     private let bounds: NSRect
     private let name: String
@@ -1178,14 +1127,8 @@ private final class DragSizingTrace {
     var cleanupError: AXError?
     var readCalls = 0
     var nextReadError: AXError?
-    /// a window never takes a size below its floor, like an app refusing
-    /// to shrink. the answer still returns success
     var sizeFloors: [CGWindowID: CGSize] = [:]
-    /// off by default: the clock stands still and only the sample limit
-    /// ends a settle loop
     var advancesClock = false
-    /// seconds a window takes to answer a position write. a shorter call
-    /// timeout is used up whole and gets `cannotComplete`
     var positionWriteAnswer: [CGWindowID: TimeInterval] = [:]
     private var time: TimeInterval = 0
 

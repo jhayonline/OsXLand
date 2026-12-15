@@ -1,23 +1,10 @@
 import XCTest
 @testable import OsXLand
 
-// WindowDiscoveryServiceTests pin the diff semantics that pollWindowChanges
-// used to compute inline. tests inject snapshots + runningPID sets directly
-// via computeChanges, so the service is exercised without AX or NSWorkspace.
-//
-// drift detection and auto-float-on-disabled-monitor depend on NSScreen-keyed
-// state and aren't exercisable at this level — those land in the manual smoke
-// checklist.
-
-/// answers the minimized/app-hidden query with a scripted value so the
-/// gone path's reservation branch is testable without live AX.
 final class StubAccessibility: AccessibilityManager {
     var stateAnswer: AccessibilityManager.HiddenWindowState?
-    /// ids the service asked about, so tests can pin who gets re-verified.
     var queries: [CGWindowID] = []
-    /// pids the walk is backing off from
     var backingOff: Set<pid_t> = []
-    /// when the walk would next ask a skipped app
     var backoffWake: TimeInterval?
 
     override func isBackingOff(pid: pid_t) -> Bool { backingOff.contains(pid) }
@@ -30,7 +17,6 @@ final class StubAccessibility: AccessibilityManager {
 }
 
 final class WindowDiscoveryServiceTests: XCTestCase {
-
     func testFloatingAdmissionPolicyIsSharedAndConservative() {
         XCTAssertEqual(
             FloatingAdmissionPolicy.reason(isExcluded: true, isSizeSettable: nil),
@@ -43,8 +29,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(FloatingAdmissionPolicy.reason(isExcluded: false, isSizeSettable: true))
         XCTAssertNil(FloatingAdmissionPolicy.reason(isExcluded: false, isSizeSettable: nil))
     }
-
-    // MARK: - fixtures
 
     private func makeService(
         cache: WindowStateCache = WindowStateCache(),
@@ -87,8 +71,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         )
     }
 
-    // MARK: - empty / no-op
-
     func testEmptySnapshotEmptyCacheProducesEmptyChanges() {
         let (svc, _, _) = makeService()
         let changes = compute(svc, snapshot: [])
@@ -101,8 +83,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(changes.focusedWindowGone)
         XCTAssertFalse(changes.needsRetile)
     }
-
-    // MARK: - admit-only pass under a workspace switch's hold
 
     private func admit(_ svc: WindowDiscoveryService, _ snapshot: [HyprWindow],
                        unreadable: Set<CGWindowID> = []) -> WindowChanges {
@@ -121,9 +101,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(changes.screenDrift.isEmpty)
     }
 
-    // the switch parks and reveals known windows, and a walk mid-hold reads
-    // them at stale frames. the admit-only pass must change nothing about
-    // them, nor about ghosts, minimized windows or one missing from the walk
     func testTheAdmitOnlyPassLeavesEveryWindowItAlreadyKnowsAlone() {
         let (svc, cache, workspaces) = makeService()
         cache.knownWindowIDs = [10, 11, 12]
@@ -131,9 +108,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         cache.reservedHiddenWindowIDs = [21]
         cache.floatingWindowIDs = [11]
         for id: CGWindowID in [10, 11, 12, 20, 21] { cache.windowOwners[id] = 5000 }
-        // 10 tiled on the revealed workspace, 11 a floater being parked, 20 a
-        // ghost, 21 minimized. 30 is unknown to discovery but already on a
-        // workspace: the switch's to move, not a newcomer
         workspaces.assignWindow(10, toWorkspace: 2)
         workspaces.assignWindow(11, toWorkspace: 1)
         workspaces.assignWindow(20, toWorkspace: 1)
@@ -142,7 +116,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         let known = cache.knownWindowIDs, hidden = cache.hiddenWindowIDs
         let reserved = cache.reservedHiddenWindowIDs, owners = cache.windowOwners
 
-        // 12 is missing from this walk, 40 could not be read
         let changes = admit(svc, [10, 11, 20, 21, 30, 40].map { makeWindow(id: $0, pid: 5000) },
                             unreadable: [40])
 
@@ -171,8 +144,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         _ = admit(svc, [w])
         XCTAssertTrue(compute(svc, snapshot: [w], runningPIDs: [5000]).newWindows.isEmpty)
     }
-
-    // MARK: - new-window detection
 
     func testNewWindowAppearsInNewWindowsAndUpdatesCache() {
         let (svc, cache, _) = makeService()
@@ -207,8 +178,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(changes.newWindows.count, 1)
         XCTAssertTrue(cache.floatingWindowIDs.contains(1))
         XCTAssertTrue(w.isFloating)
-        // excluded apps still get a workspace assignment in the caller's apply
-        // loop — only disabled-monitor autofloat goes into newOnDisabledMonitor.
         XCTAssertFalse(changes.newOnDisabledMonitor.contains(1))
     }
 
@@ -260,8 +229,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(w.isFloating)
     }
 
-    // MARK: - app pop-ups (#114)
-
     func testPopupShapeNeedsAFixedSizeNoTitleAndNoCloseButton() {
         XCTAssertTrue(FloatingAdmissionPolicy.isPopup(isSizeSettable: false, title: "", hasCloseButton: { false }))
         XCTAssertTrue(FloatingAdmissionPolicy.isPopup(isSizeSettable: false, title: nil, hasCloseButton: { false }))
@@ -308,8 +275,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(cache.popupWindowIDs, [])
     }
 
-    /// Never tile floats Outlook's windows before the size check, and its
-    /// pop-ups are still pop-ups
     func testAPopupOfANeverTileAppIsStillMarked() {
         let (svc, cache, _) = makeService(bundleIDForPID: { _ in "com.example.Mail" },
                                           isWindowSizeSettable: { _ in false },
@@ -339,9 +304,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(cache.popupWindowIDs, [])
     }
 
-    /// apps often set a window's title or add its close button a moment
-    /// after it opens. the fixed-size re-checks ask again, and a window that
-    /// is no pop-up after all gets hover focus back
     func testAWindowThatGetsItsTitleLateLosesThePopupMark() {
         var title = ""
         let (svc, cache, workspaces) = makeService(isWindowSizeSettable: { _ in false },
@@ -364,8 +326,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(2), "still a fixed-size floater")
     }
 
-    /// the same for a Never tile app's window, which floats before the size
-    /// check: its close button arrives late
     func testANeverTileWindowThatGetsItsCloseButtonLateLosesThePopupMark() {
         var closable = false
         let (svc, cache, workspaces) = makeService(bundleIDForPID: { _ in "com.example.Mail" },
@@ -391,8 +351,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(cache.popupWindowIDs, [])
     }
 
-    // MARK: - gone (alive pid → hidden)
-
     func testMassGoneGuardRequestsPromptRecheck() {
         let (svc, cache, _) = makeService()
         cache.knownWindowIDs = [1, 2, 3, 4]
@@ -411,12 +369,9 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(fourth.requestsRecheck)
     }
 
-    // MARK: - lock and display sleep
-
     private static let locked = "com.apple.screenIsLocked"
     private static let unlocked = "com.apple.screenIsUnlocked"
 
-    /// five windows on one live pid, the shape of the 09:36 lock log
     private func lockFixture() -> (WindowDiscoveryService, WindowStateCache, [HyprWindow]) {
         let (svc, cache, _) = makeService()
         let windows = (1...5).map { makeWindow(id: CGWindowID($0), pid: 8000) }
@@ -429,8 +384,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         let (svc, cache, windows) = lockFixture()
         svc.noteSystemInterruption(Self.locked)
 
-        // well past the three mass-gone skips, and through a display sleep
-        // and wake that both happen while the lock screen is up
         for poll in 0..<8 {
             if poll == 2 { svc.noteSystemInterruption(NSWorkspace.screensDidSleepNotification.rawValue) }
             if poll == 5 { svc.noteSystemInterruption(NSWorkspace.screensDidWakeNotification.rawValue) }
@@ -509,8 +462,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
 
     func testNotificationsThatOpenNoSpanChangeNothing() {
         let (svc, _, _) = lockFixture()
-        // a system wake says nothing about the lock, and an unlock with no
-        // lock before it has nothing to end
         svc.noteSystemInterruption(NSWorkspace.didWakeNotification.rawValue)
         svc.noteSystemInterruption(Self.unlocked)
 
@@ -527,7 +478,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
     }
 
     func testTheSpanIsReadableForTheRecoveryRetry() {
-        // the admission recovery's own timer reads this, not a poll
         let (svc, _, _) = lockFixture()
         XCTAssertFalse(svc.isSessionInterrupted)
         svc.noteSystemInterruption(NSWorkspace.screensDidSleepNotification.rawValue)
@@ -550,16 +500,10 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(changes.fullyForgottenIDs.contains(10))
         XCTAssertFalse(cache.knownWindowIDs.contains(10))
         XCTAssertTrue(cache.hiddenWindowIDs.contains(10))
-        // owner pid retained so the un-hide path can restore the wid as "returned"
         XCTAssertEqual(cache.windowOwners[10], 8000)
         XCTAssertTrue(changes.needsRetile)
     }
 
-    // MARK: - unreadable windows
-
-    /// the window server still shows the window; its app just did not
-    /// answer. it stays known, on its workspace and in its tree, and nobody
-    /// asks the same app whether the window is minimized
     func testAnUnreadableWindowIsHeldNotHidden() {
         let stub = StubAccessibility()
         let (svc, cache, _) = makeService(accessibility: stub)
@@ -576,8 +520,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(stub.queries.isEmpty)
     }
 
-    /// once the app answers again the window is simply present: not
-    /// returned, not new, nothing to retile
     func testAHeldWindowThatReadsAgainIsNoChange() {
         let (svc, cache, _) = makeService(accessibility: StubAccessibility())
         cache.knownWindowIDs = [10, 11]
@@ -592,7 +534,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(changes.needsRetile)
     }
 
-    /// a whole app that stops answering is not a mass close
     func testHeldWindowsDoNotTripTheMassGoneGuard() {
         let (svc, cache, _) = makeService(accessibility: StubAccessibility())
         cache.knownWindowIDs = [1, 2, 3, 4]
@@ -605,7 +546,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(cache.knownWindowIDs, [1, 2, 3, 4])
     }
 
-    /// a window its app answered for and no longer lists is gone as before
     func testAMissingWindowOfAReadableAppIsStillGone() {
         let (svc, cache, _) = makeService(accessibility: StubAccessibility())
         cache.knownWindowIDs = [10, 11]
@@ -619,20 +559,14 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(changes.needsRetile)
     }
 
-    /// #98: the list read fails, then answers again, but its one element
-    /// times out on the role read. the walk can't say which window that is,
-    /// so the app's on-screen window stays held instead of going hidden
-    /// until the next good read
     func testAWindowStaysHeldWhenItsAppListsAnElementThatDoesNotAnswer() {
         let stub = StubAccessibility()
         let (svc, cache, _) = makeService(accessibility: stub)
         cache.knownWindowIDs = [10907]
         cache.windowOwners = [10907: 8000]
 
-        // list read failed: the walk holds every on-screen window of the app
         _ = compute(svc, snapshot: [], runningPIDs: [8000], unreadable: [10907])
 
-        // list answered; its element's role read hit the messaging timeout
         let unanswered = AccessibilityManager.isUnanswered(.cannotComplete) ? 1 : 0
         let held = AccessibilityManager.heldForUnansweredElements(unanswered, visible: [10907], read: [])
         let changes = compute(svc, snapshot: [], runningPIDs: [8000], unreadable: held)
@@ -643,9 +577,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(cache.hiddenWindowIDs.contains(10907))
     }
 
-    /// an element with no role, or one already destroyed, answered: it holds
-    /// nothing, so a real close is still seen. a window the walk read needs
-    /// no hold
     func testOnlyAnUnansweredElementHoldsItsAppsWindows() {
         XCTAssertTrue(AccessibilityManager.isUnanswered(.cannotComplete))
         XCTAssertTrue(AccessibilityManager.isUnanswered(.failure))
@@ -656,8 +587,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(AccessibilityManager.heldForUnansweredElements(0, visible: [1, 2], read: []), [])
         XCTAssertEqual(AccessibilityManager.heldForUnansweredElements(1, visible: [1, 2], read: [1, 9]), [2])
     }
-
-    // MARK: - hidden-window workspace reservations
 
     func testVerifiedClosedHiddenWindowDoesNotReserveItsWorkspaceSlot() {
         let access = StubAccessibility()
@@ -686,10 +615,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
     }
 
     func testWindowStillListedByItsAppReservesItsWorkspaceSlot() {
-        // another Space or native full-screen: the app still lists it, it is
-        // not minimized, and it comes back on its own — not a close. held
-        // first (below); once the hold passes it is hidden with its slot
-        // reserved.
         let access = StubAccessibility()
         access.stateAnswer = .present
         let (svc, cache, _) = makeService(accessibility: access)
@@ -706,10 +631,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.reservedHiddenWindowIDs.contains(12))
     }
 
-    // MARK: - reopened after a close
-
-    /// hide window 20 with the stub answering `state`, then bring it back.
-    /// window 10 stays on screen throughout
     private func hideAndReturn(_ state: AccessibilityManager.HiddenWindowState?) -> WindowChanges {
         let access = StubAccessibility()
         access.stateAnswer = state
@@ -720,7 +641,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         cache.windowOwners = [10: 8300, 20: 8300]
         let windows = [makeWindow(id: 10, pid: 8300), makeWindow(id: 20, pid: 8300)]
         _ = compute(svc, snapshot: [windows[0]], runningPIDs: [8300])
-        // a window its app still lists is held first; past the span it is hidden
         clock += WindowDiscoveryService.listedHoldSpan + 1
         _ = compute(svc, snapshot: [windows[0]], runningPIDs: [8300])
         XCTAssertTrue(cache.hiddenWindowIDs.contains(20))
@@ -741,7 +661,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         }
     }
 
-    /// unreadable when it went, then read as closed while still missing
     func testAnUnreadableHideLaterVerifiedClosedIsReopenedAfterClose() {
         let access = StubAccessibility()
         access.stateAnswer = nil
@@ -760,12 +679,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(changes.reopenedAfterClose, [20])
     }
 
-    // MARK: - windows off the screen their app still lists
-
-    /// a native full-screen app on the display, or a Space switched away:
-    /// the window server stops showing the window, its app still lists it
-    /// and it is not minimized. taking it out of its tree expanded the
-    /// neighbour over its slot and put it back somewhere else a second later
     func testAWindowItsAppStillListsIsHeldBeforeItIsHidden() {
         let access = StubAccessibility()
         access.stateAnswer = .present
@@ -821,8 +734,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(svc.heldWindowIDs.isEmpty)
     }
 
-    /// the hold ends on its own; the caller polls then, not at the next
-    /// ten-second reconcile
     func testAHoldSaysWhenItEnds() {
         let access = StubAccessibility()
         access.stateAnswer = .present
@@ -859,8 +770,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.hiddenWindowIDs.contains(12))
     }
 
-    // issue #73: the poll follows a minimized window's return, never a
-    // closed id's reuse
     func testAMinimizedReturnIsMarkedAsAUserHideReturn() {
         let access = StubAccessibility()
         access.stateAnswer = .minimized
@@ -875,8 +784,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(changes.returnedFromUserHide, [12])
     }
 
-    // a slow app's window that dropped out of one walk must not pull the
-    // user to its workspace
     func testAnUnreadableThenReturnedWindowIsNotAUserHideReturn() {
         let access = StubAccessibility()
         access.stateAnswer = nil
@@ -944,15 +851,11 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         _ = compute(svc, snapshot: [], runningPIDs: [8300])
         for _ in 0..<10 { _ = compute(svc, snapshot: [], runningPIDs: [8300]) }
 
-        // one query when it vanished plus a bounded number of re-checks
         XCTAssertEqual(access.queries.filter { $0 == 13 }.count, 1 + 5)
         XCTAssertTrue(cache.hiddenWindowIDs.contains(13))
         XCTAssertTrue(cache.reservedHiddenWindowIDs.contains(13))
     }
 
-    /// while the walk backs off from an app, a re-check of its hidden
-    /// window would time out too; it is skipped and spends none of the few
-    /// asks the re-check gets
     func testAReCheckOfABackedOffAppSpendsNoAsk() {
         let access = StubAccessibility()
         access.stateAnswer = nil
@@ -981,7 +884,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.hiddenWindowIDs.contains(12))
         XCTAssertTrue(cache.reservedHiddenWindowIDs.contains(12))
 
-        // AX reads fine on the next cycle and says the window is gone
         access.stateAnswer = .absent
         _ = compute(svc, snapshot: [], runningPIDs: [8200])
 
@@ -990,10 +892,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
     }
 
     func testReturningUnverifiedWindowIsNotReVerifiedAsClosed() {
-        // a flapping window comes back in the same cycle the re-verify runs.
-        // asking AX then answers "not minimized" for a window that is plainly
-        // on screen, which would strip the reservation and misfile the return
-        // as a recycled-id reopen.
         let access = StubAccessibility()
         access.stateAnswer = nil
         let (svc, cache, _) = makeService(accessibility: access)
@@ -1031,9 +929,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(cache.reservedHiddenWindowIDs.contains(13))
     }
 
-    // the reopen drift is the one a pin may redirect: a verified close back
-    // on screen while its recorded workspace is hidden. a minimize keeps its
-    // workspace, and a reopen on its own visible workspace does not drift
     func testOnlyAReopenOntoAHiddenWorkspaceIsMarked() {
         let screen = DiscoveryDriftScreen()
         let display = DisplayManager(screenSource: { [screen] })
@@ -1068,10 +963,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(back.reopenedOntoHiddenWorkspace, [15])
     }
 
-    // a floater gets the same reopen drift (Spotify, never tile): left on its
-    // hidden workspace, the park repair parked it in the corner. any other
-    // floater keeps skipping drift: back on its visible workspace, back from
-    // a minimize, or one that never left
     func testOnlyAFloaterReopenedOntoAHiddenWorkspaceDrifts() {
         let screen = DiscoveryDriftScreen()
         let display = DisplayManager(screenSource: { [screen] })
@@ -1112,16 +1003,12 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(back.reopenedOntoHiddenWorkspace, [15])
         XCTAssertTrue(cache.floatingWindowIDs.isSuperset(of: [15, 16, 17, 18]), "still floating")
 
-        // the next poll sees it on ws4's screen like any floater
         workspaces.moveWindow(15, toWorkspace: 4)
         let after = compute(svc, snapshot: [closedOnHidden, minimized, closedOnVisible, neverLeft],
                             runningPIDs: [8500])
         XCTAssertTrue(after.screenDrift.isEmpty)
     }
 
-    // a member closed while the layer is down and reopened with the same id
-    // is not a recycled-id reopen onto a hidden workspace: the drift would
-    // move it out of the scratchpad and onto the workspace it reopened over
     func testAScratchpadMemberReopenedWithItsIdStaysInTheScratchpad() {
         scratchpadReopenStaysPut(workspace: ScratchpadID.main.workspace)
     }
@@ -1163,8 +1050,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         scratchpadReopenStaysPut(workspace: ScratchpadID.firstCustom)
     }
 
-    // ordinary drift skips a floater: one dragged onto the other display
-    // keeps its workspace, where a tiled one moves with it
     func testAFloaterThatNeverLeftDoesNotDrift() {
         let left = DiscoveryDriftScreen()
         let right = DiscoveryRightDriftScreen()
@@ -1195,8 +1080,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(changes.reopenedOntoHiddenWorkspace.isEmpty)
     }
 
-    // a floater back after a close whose frame is still the park sliver is
-    // not seen on screen: no drift, as for a tiled one
     func testAFloaterReopenedInTheParkCornerDoesNotDrift() {
         let screen = DiscoveryDriftScreen()
         let display = DisplayManager(screenSource: { [screen] })
@@ -1223,12 +1106,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(back.reopenedOntoHiddenWorkspace.isEmpty)
     }
 
-    // MARK: - windows on a Space their display does not show
-
-    /// one screen showing ws3. 30 and 33 on ws1, 32 on ws2, 34 beside the
-    /// video on ws3, 31 the video that goes native full screen. an app lists
-    /// only the current Space's windows, so AX answers every desktop window
-    /// absent while the full-screen Space is in front (macOS 15 and 27)
     private struct SpaceScene {
         let svc: WindowDiscoveryService
         let cache: WindowStateCache
@@ -1264,10 +1141,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
     private let parkedFrame = CGRect(x: 1599, y: 999, width: 800, height: 600)
     private let tileFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
 
-    // Dia's video goes native full screen and comes back, again and again.
-    // its other window, on a hidden workspace, read as closed, came back as
-    // a reopen, and the recycled-id drift moved it onto the video's
-    // workspace: Dia puts it back on screen when the video leaves full screen
     func testANativeFullScreenExcursionKeepsEveryDesktopWindowInPlace() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1287,7 +1160,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(scene.svc.heldWindowIDs, [30, 32, 33, 34])
         XCTAssertTrue(scene.access.queries.isEmpty, "the window server answered; AX was not asked")
 
-        // back on the desktop: 30 stands on screen, the others parked
         scene.svc.windowSpaces = { ids in SpaceAnswers(answered: ids) }
         let back = compute(scene.svc, snapshot: [
             video, DiscoveryFramedWindow(id: 30, frame: tileFrame),
@@ -1303,12 +1175,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(scene.svc.heldWindowIDs.isEmpty)
     }
 
-    // issue #104 on a notched MacBook: leaving full screen, Dia listed none
-    // of its windows for half a second. the video was on the full-screen
-    // Space, not off it, and the transition window stood at (0,0,1512,982),
-    // 33 points off the video's last frame, so no tab hold caught it either.
-    // it was hidden as a close, and came back as a reopen: rules re-run,
-    // remembered slot forgotten
     func testTheFullScreenWindowItselfIsHeldWhileItLeavesFullScreen() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1321,7 +1187,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         let video = DiscoveryFramedWindow(id: 31, frame: CGRect(x: 0, y: 33, width: 1600, height: 967))
         _ = compute(scene.svc, snapshot: [video], runningPIDs: [8500])
 
-        // the exit: nothing listed, the video on no hidden Space
         for _ in 0..<3 {
             now += 0.2
             let leaving = compute(scene.svc, snapshot: [], runningPIDs: [8500])
@@ -1344,7 +1209,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(scene.svc.heldWindowIDs.isEmpty)
     }
 
-    // a full-screen window closed for good is a close once the hold runs out
     func testAFullScreenWindowThatStaysGoneIsClosedAfterTheHold() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1365,11 +1229,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(scene.svc.heldWindowIDs.isEmpty)
     }
 
-    // the desktop shown again while the video stays in full screen on its
-    // own Space. held, its leaf kept a slot for the hold's five seconds:
-    // the tile beside it was written half size on the way back and grew
-    // again when the hold ran out. it leaves the desktop at once, keeps its
-    // workspace and comes back the same window each time
     func testAFullScreenWindowOnItsOwnSpaceLeavesTheDesktopAtOnce() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1413,8 +1272,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         }
     }
 
-    // a desktop Space switched away: hidden after the off-screen hold, with
-    // its slot reserved, and back as the same window
     func testAWindowOnAnotherDesktopSpaceIsReservedAndComesBackTheSameWindow() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1440,8 +1297,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(scene.workspaces.workspaceFor(30), 1)
     }
 
-    // a reservation AX could not verify when the window left is not released
-    // later just because AX does not list a window on another Space
     func testAnUnverifiedReservationOnAnotherSpaceIsKept() {
         let scene = makeSpaceScene()
         scene.access.stateAnswer = nil
@@ -1464,9 +1319,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         }
     }
 
-    // poll 1: AX unreadable, no Space answer: an unverified guess. poll 2:
-    // the window server has it on another Space. poll 3: closed there. the
-    // slot must go then, as for any reservation on another Space
     func testAGuessLaterSeenOnAnotherSpaceIsStillReleasedWhenItCloses() {
         let scene = makeSpaceScene()
         let others = [31, 32, 33, 34].map { DiscoveryFramedWindow(id: CGWindowID($0), frame: parkedFrame) }
@@ -1485,9 +1337,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(scene.cache.reservedHiddenWindowIDs.contains(30), "closed there")
     }
 
-    // poll 1: on another Space and AX unreadable. poll 2: the Space query
-    // fails and AX does not list it (it cannot, on another Space). the
-    // window server said where it is; a failed question must not undo that
     func testAFailedSpaceQueryNeverReleasesAWindowSeenOnAnotherSpace() {
         let scene = makeSpaceScene()
         let others = [31, 32, 33, 34].map { DiscoveryFramedWindow(id: CGWindowID($0), frame: parkedFrame) }
@@ -1506,8 +1355,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(back.reopenedAfterClose.isEmpty)
     }
 
-    // back on the current Space and on screen, but its app did not answer
-    // for it this walk: AX cannot match it, and that is not a close
     func testAReservedWindowBackOnScreenButUnreadableIsKept() {
         for initialAX: AccessibilityManager.HiddenWindowState? in [.absent, nil] {
             let scene = makeSpaceScene()
@@ -1532,27 +1379,20 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         }
     }
 
-    // every transition of a reservation under a check. AX is asked only
-    // where the row says so
     func testEveryReservationCheckTransition() {
         typealias Check = ReservationCheck
         let last = WindowDiscoveryService.maxReverifyAttempts - 1
         let rows: [(Check, Check.SpaceRead, AccessibilityManager.HiddenWindowState?, Check.Step, Bool)] = [
-            // seen on another Space: kept as such, AX not asked
             (.offSpace, .offSpace, .absent, .keep(.offSpace), false),
             (.unverified(attempts: 2), .offSpace, .absent, .keep(.offSpace), false),
             (.unverified(attempts: 2), .offSpace, nil, .keep(.offSpace), false),
-            // known on another Space, failed question: kept, AX not asked
             (.offSpace, .noAnswer, .absent, .keep(.offSpace), false),
             (.offSpace, .noAnswer, nil, .keep(.offSpace), false),
-            // off it now: AX decides
             (.offSpace, .elsewhere, .absent, .release, true),
             (.offSpace, .elsewhere, .minimized, .settled(minimizedOrAppHidden: true), true),
             (.offSpace, .elsewhere, .appHidden, .settled(minimizedOrAppHidden: true), true),
             (.offSpace, .elsewhere, .present, .settled(minimizedOrAppHidden: false), true),
             (.offSpace, .elsewhere, nil, .keep(.unverified(attempts: 0)), true),
-            // an AX guess, with or without an answer: AX decides, as before
-            // Spaces were asked
             (.unverified(attempts: 0), .elsewhere, .absent, .release, true),
             (.unverified(attempts: 0), .noAnswer, .absent, .release, true),
             (.unverified(attempts: 0), .noAnswer, .minimized, .settled(minimizedOrAppHidden: true), true),
@@ -1569,8 +1409,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
             XCTAssertEqual(step, expected, label)
             XCTAssertEqual(asked, asksAX, label)
         }
-        // AX cannot be asked (the walk backs off the app): the window
-        // server's word still counts, and nothing else changes
         let backedOff: [(Check, Check.SpaceRead, Check.Step)] = [
             (.unverified(attempts: 1), .offSpace, .keep(.offSpace)),
             (.unverified(attempts: 1), .elsewhere, .keep(.unverified(attempts: 1))),
@@ -1584,10 +1422,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         }
     }
 
-    // poll 1: an AX guess. poll 2: the walk backs off the app, and the
-    // window server has the window on another Space. poll 3: the app
-    // answers again, AX does not list it, the Space query fails. the window
-    // server's word from poll 2 must stand
     func testAnOffSpaceAnswerDuringAnAXBackoffIsKept() {
         let scene = makeSpaceScene()
         let others = [31, 32, 33, 34].map { DiscoveryFramedWindow(id: CGWindowID($0), frame: parkedFrame) }
@@ -1607,8 +1441,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(scene.cache.reservedHiddenWindowIDs.contains(30))
     }
 
-    // one held window, no tab in sight. a poll whose Space question fails
-    // must not turn the hold into a close: AX cannot see the window there
     func testAFailedSpaceQueryDoesNotEndAFullScreenHold() {
         let scene = makeSpaceScene()
         let others = [31, 32, 33, 34].map { DiscoveryFramedWindow(id: CGWindowID($0), frame: parkedFrame) }
@@ -1624,13 +1456,10 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(failed.goneIDs.isEmpty)
         XCTAssertEqual(scene.svc.heldWindowIDs, [30])
 
-        // the window server says it is on no Space now: AX decides again
         scene.svc.windowSpaces = { ids in SpaceAnswers(answered: ids) }
         XCTAssertEqual(compute(scene.svc, snapshot: others, runningPIDs: [8500]).goneIDs, [30])
     }
 
-    // the same during the desktop Space's five-second hold: a failed poll
-    // keeps it on another Space, and it is hidden with its slot, not closed
     func testAFailedSpaceQueryDuringTheDesktopHoldIsNotAClose() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1650,7 +1479,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(back.reopenedAfterClose.isEmpty)
     }
 
-    // a window closed while full screen is in front is on no Space: a close
     func testAWindowOnNoSpaceIsStillAClose() {
         let scene = makeSpaceScene()
         scene.svc.windowSpaces = { ids in
@@ -1673,7 +1501,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(back.screenDrift.map(\.windowID), [30], "the recycled-id reopen still lands where it opened")
     }
 
-    /// 30 hidden on another desktop Space with its slot reserved
     private func hideOnAnotherDesktop(_ scene: SpaceScene, advance: (TimeInterval) -> Void, others: [HyprWindow]) {
         scene.svc.windowSpaces = { ids in
             SpaceAnswers(offSpace: Dictionary(uniqueKeysWithValues: ids.intersection([30]).map { ($0, .onOtherDesktop) }),
@@ -1685,9 +1512,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(scene.cache.reservedHiddenWindowIDs.contains(30))
     }
 
-    // closed while it sat on another Space (Teams ends a call there): the
-    // window server has it on no Space now, and AX has no word of it. the
-    // reservation goes, and a same-id return is a reopen with its rules
     func testAWindowClosedWhileOnAnotherDesktopReleasesItsReservation() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1704,8 +1528,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(back.reopenedAfterClose, [30])
     }
 
-    // a window-server question that fails says nothing: the window stays
-    // reserved, it is not read as closed
     func testAnOffSpaceReservationIsKeptWhenTheWindowServerDoesNotAnswer() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1717,15 +1539,12 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         _ = compute(scene.svc, snapshot: others, runningPIDs: [8500])
         XCTAssertTrue(scene.cache.reservedHiddenWindowIDs.contains(30))
 
-        // back on screen with no answer either: the same window, not a reopen
         let back = compute(scene.svc, snapshot: others + [DiscoveryFramedWindow(id: 30, frame: tileFrame)],
                            runningPIDs: [8500])
         XCTAssertTrue(back.reopenedAfterClose.isEmpty)
         XCTAssertTrue(back.screenDrift.isEmpty)
     }
 
-    // with no answer at first sight, the verdict is AX's alone, as it was
-    // before the window server was asked: absent reads as a close
     func testWithNoWindowServerAnswerAMissingWindowIsLeftToAX() {
         let scene = makeSpaceScene()
         scene.svc.windowSpaces = { _ in SpaceAnswers() }
@@ -1737,9 +1556,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(scene.cache.reservedHiddenWindowIDs.contains(30))
     }
 
-    // most of the desktop on another Space: the off-screen hold runs out,
-    // the mass-gone guard skips a few polls, then they are hidden with their
-    // slots. the hold must not start over after each skip
     func testAMajorityOnAnotherDesktopIsHiddenOnceTheHoldAndGuardPass() {
         let scene = makeSpaceScene()
         var now = scene.clock
@@ -1773,7 +1589,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(WindowSpaces.standing(windowSpaces: [1], displays: [fullScreen, other]), .behindFullScreen)
         XCTAssertEqual(WindowSpaces.standing(windowSpaces: [3], displays: [desktop]), .onOtherDesktop)
 
-        // the full-screen window itself, with another Space shown
         let typed = WindowSpaces.Display(current: 1, currentIsFullScreen: false, spaces: [1, 3, 1096, 1097],
                                          fullScreenSpaces: [1096, 1097])
         let otherFullScreen = WindowSpaces.Display(current: 1097, currentIsFullScreen: true,
@@ -1785,8 +1600,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(WindowSpaces.standing(windowSpaces: [1097], displays: [otherFullScreen]), "on the current Space")
     }
 
-    // MARK: - gone (dead pid → fully forgotten)
-
     func testGoneWindowWithDeadPIDIsFullyForgotten() {
         let (svc, cache, _) = makeService()
         cache.knownWindowIDs = [20]
@@ -1796,7 +1609,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         cache.originalFrames[20] = .zero
         cache.floatingWindowIDs = [20]
 
-        // pid 9000 is NOT in runningPIDs
         let changes = compute(svc, snapshot: [], runningPIDs: [])
 
         XCTAssertTrue(changes.goneIDs.contains(20))
@@ -1810,25 +1622,18 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(cache.floatingWindowIDs.contains(20))
     }
 
-    // MARK: - what admission recovery reads
-
     func testAVanishedNewcomerStopsLookingLiveToAdmissionRecovery() {
         let (svc, cache, _) = makeService()
         cache.knownWindowIDs = [26]
         cache.windowOwners[26] = 9100
         cache.cachedWindows[26] = makeWindow(id: 26, pid: 9100)
 
-        // the liveness probe WindowManager hands the recovery: a window is
-        // live only while discovery still calls it known and not hidden.
-        // this is the discovery half only — the production closure also
-        // checks NSRunningApplication, which needs the whole manager graph
         func looksLive(_ id: CGWindowID) -> Bool {
             cache.knownWindowIDs.contains(id) && !cache.hiddenWindowIDs.contains(id)
                 && cache.cachedWindows[id] != nil
         }
         XCTAssertTrue(looksLive(26))
 
-        // the window went away while its app kept running
         let changes = compute(svc, snapshot: [], runningPIDs: [9100])
 
         XCTAssertTrue(changes.goneIDs.contains(26))
@@ -1836,8 +1641,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertFalse(looksLive(26),
                        "a vanished newcomer leaves recovery through ordinary cleanup")
     }
-
-    // MARK: - returned (hidden → present)
 
     func testReturnedWindowComesBackFromHidden() {
         let (svc, cache, _) = makeService()
@@ -1855,14 +1658,11 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(changes.needsRetile)
     }
 
-    // MARK: - sweep stale state
-
     func testSweepRemovesHiddenWindowOwnedByDeadPID() {
         let (svc, cache, _) = makeService()
         cache.hiddenWindowIDs = [50]
         cache.windowOwners[50] = 13000
 
-        // pid 13000 not running → sweep should fully forget
         let changes = compute(svc, snapshot: [], runningPIDs: [])
 
         XCTAssertTrue(changes.fullyForgottenIDs.contains(50))
@@ -1872,7 +1672,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
 
     func testSweepForgetsFloatingIDWithoutKnownOrHidden() {
         let (svc, cache, _) = makeService()
-        // wid 60 marked floating but never added to known/hidden — leaked state.
         cache.floatingWindowIDs = [60]
 
         let changes = compute(svc, snapshot: [], runningPIDs: [])
@@ -1893,17 +1692,13 @@ final class WindowDiscoveryServiceTests: XCTestCase {
 
     func testSweepDoesNotBumpNeedsRetile() {
         let (svc, cache, _) = makeService()
-        cache.windowOwners[80] = 99 // leaked owner entry, will be swept
+        cache.windowOwners[80] = 99
 
         let changes = compute(svc, snapshot: [], runningPIDs: [99])
 
         XCTAssertTrue(changes.fullyForgottenIDs.contains(80))
-        // sweep-only forget is silent state hygiene; needsRetile gates on
-        // new/gone/returned/drift, not on sweep.
         XCTAssertFalse(changes.needsRetile)
     }
-
-    // MARK: - focusedWindowGone
 
     func testFocusedWindowGoneFlagSetWhenFocusedIDDisappears() {
         let (svc, cache, _) = makeService()
@@ -1932,15 +1727,12 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         cache.windowOwners[100] = 1000
         cache.windowOwners[200] = 1000
 
-        // wid 200 disappears, focused id is 100 (still present)
         let w = makeWindow(id: 100, pid: 1000)
         let changes = compute(svc, snapshot: [w], runningPIDs: [1000], focusedID: 100)
 
         XCTAssertTrue(changes.goneIDs.contains(200))
         XCTAssertFalse(changes.focusedWindowGone)
     }
-
-    // MARK: - forgetApp
 
     func testForgetAppReturnsAllWIDsForPID() {
         let (svc, cache, _) = makeService()
@@ -1962,10 +1754,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(svc.forgetApp(99999).isEmpty)
     }
 
-    // MARK: - quick looks for windows not ready yet
-
-    /// a window its app lists before the window server shows it gets no
-    /// event when it appears. it used to wait for the ten-second reconcile
     func testANewWindowListedBeforeItIsOnScreenGetsQuickLooks() {
         let access = StubAccessibility()
         let (svc, _, _) = makeService(accessibility: access)
@@ -1978,12 +1766,10 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(svc.secondsUntilARetryIsDue!, 0.25, accuracy: 0.001)
         XCTAssertEqual(svc.windowsAwaitingALook, [50])
 
-        // a poll before the look is due spends nothing
         clock += 0.1
         _ = compute(svc, snapshot: [])
         XCTAssertEqual(svc.secondsUntilARetryIsDue!, 0.15, accuracy: 0.001)
 
-        // each due poll spends one look, with a longer gap, until they run out
         var gaps: [TimeInterval] = []
         clock += 0.15
         for _ in 0..<4 {
@@ -2011,8 +1797,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(svc.secondsUntilARetryIsDue)
     }
 
-    /// on screen by the window server's account, unreadable to AX: a new
-    /// id was not held and got no second look
     func testANewUnreadableWindowGetsQuickLooks() {
         let (svc, cache, _) = makeService()
         svc.now = { Date(timeIntervalSinceReferenceDate: 1000) }
@@ -2022,8 +1806,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(svc.secondsUntilARetryIsDue!, 0.25, accuracy: 0.001)
     }
 
-    /// a known window its app lists off screen has the listed hold and its
-    /// own wake-up; it takes no quick looks
     func testAKnownListedWindowTakesNoQuickLooks() {
         let access = StubAccessibility()
         access.stateAnswer = .present
@@ -2037,9 +1819,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNotNil(svc.secondsUntilAHoldEnds)
     }
 
-    /// a held window of a stalled app is read when the app is asked again.
-    /// the poll for that comes when its backoff ends, after the quick looks
-    /// have run out too
     func testAHeldWindowOfAStalledAppWakesWhenTheBackoffEnds() {
         let access = StubAccessibility()
         let (svc, cache, _) = makeService(accessibility: access)
@@ -2058,8 +1837,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(svc.secondsUntilARetryIsDue)
     }
 
-    /// a look still due after a cycle means the cycle was guarded and
-    /// checked nothing; the wake must not undercut the guard's half second
     func testAnOverdueLookDoesNotAskForATightPoll() {
         let access = StubAccessibility()
         let (svc, _, _) = makeService(accessibility: access)
@@ -2070,8 +1847,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         clock += 5
         XCTAssertEqual(svc.secondsUntilARetryIsDue, WindowDiscoveryService.overdueRetry)
     }
-
-    // MARK: - fixed-size auto-float re-check
 
     private func fixedSizeFixture(settable: @escaping () -> Bool?)
         -> (WindowDiscoveryService, WindowStateCache, WorkspaceManager, HyprWindow, () -> Void) {
@@ -2084,8 +1859,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         return (svc, cache, workspaces, w, { clock += svc.secondsUntilARetryIsDue ?? 100 })
     }
 
-    /// floated once at first sight, never asked again: a window its app made
-    /// resizable a moment later stayed floating
     func testAWindowThatBecomesResizableGoesBackToTiling() {
         var settable: Bool? = false
         let (svc, cache, _, w, advance) = fixedSizeFixture { settable }
@@ -2114,7 +1887,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(svc.secondsUntilARetryIsDue)
     }
 
-    /// the user tiled it before the check: the check leaves it alone
     func testAWindowTheUserTiledIsNotRechecked() {
         var settable: Bool? = false
         let (svc, cache, _, w, advance) = fixedSizeFixture { settable }
@@ -2125,7 +1897,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertNil(svc.secondsUntilARetryIsDue)
     }
 
-    /// a scratchpad member floats for the scratchpad, whatever its size says
     func testAScratchpadMemberIsNotHandedToTiling() {
         var settable: Bool? = false
         let (svc, cache, workspaces, w, advance) = fixedSizeFixture { settable }
@@ -2146,7 +1917,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(2))
     }
 
-    /// an unreadable cycle keeps the check's turn
     func testAHeldWindowKeepsItsRecheck() {
         var settable: Bool? = false
         let (svc, cache, _, w, advance) = fixedSizeFixture { settable }
@@ -2154,7 +1924,6 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         advance()
         _ = compute(svc, snapshot: [], runningPIDs: [100], unreadable: [2])
         XCTAssertTrue(cache.floatingWindowIDs.contains(2))
-        // no tight loop of polls while it is held
         XCTAssertGreaterThanOrEqual(svc.secondsUntilARetryIsDue!, 0.25)
         var unfloated: Set<CGWindowID> = []
         for _ in 0..<3 where unfloated.isEmpty {
@@ -2164,21 +1933,14 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertEqual(unfloated, [2])
     }
 
-    // MARK: - needsRetile derivation
-
     func testNeedsRetileOnlyTrueForLifecycleChanges() {
         let (svc, _, _) = makeService()
 
-        // empty: no retile needed
         XCTAssertFalse(compute(svc, snapshot: []).needsRetile)
 
-        // new window: retile
         XCTAssertTrue(compute(svc, snapshot: [makeWindow(id: 1, pid: 1)]).needsRetile)
     }
 
-    /// 'About BetterTouchTool' declares 1015x639 as min and max while AX
-    /// calls its size settable. it was tiled, refused the slot, and its
-    /// width became the app's min-size hint
     func testAWindowDeclaringOneFixedSizeFloatsOnAdmission() {
         let declared = DeclaredSizeLimits(min: CGSize(width: 1015, height: 639),
                                           max: CGSize(width: 1015, height: 639),
@@ -2192,10 +1954,8 @@ final class WindowDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(cache.floatingWindowIDs.contains(64832))
         XCTAssertTrue(w.isFloating)
     }
-
 }
 
-/// the walk's backoff for apps whose window list does not answer
 final class StallBackoffTests: XCTestCase {
     private let t0 = Date(timeIntervalSinceReferenceDate: 1000)
 
@@ -2234,8 +1994,6 @@ final class StallBackoffTests: XCTestCase {
         XCTAssertEqual(backoff.noteFailure(7, now: t0.addingTimeInterval(2)), 0.5)
     }
 
-    /// only a timeout backs off. an app that answers with any other error,
-    /// one still launching, is asked again on the next walk
     func testOnlyATimeoutStartsTheBackoff() {
         var backoff = StallBackoff()
         for error in [AXError.failure, .apiDisabled, .notImplemented, .attributeUnsupported, .invalidUIElement] {
@@ -2259,10 +2017,6 @@ final class StallBackoffTests: XCTestCase {
 }
 
 extension StallBackoffTests {
-    /// codex 4: one due app is probed per walk, and it was the first in
-    /// enumeration order. with walks ten seconds apart and an eight-second
-    /// cap, an earlier app that always stalls was due on every walk and a
-    /// later one that had recovered was never asked again
     func testARecoveredAppIsNotStarvedByOneThatAlwaysStalls() {
         var backoff = StallBackoff()
         var now = t0
@@ -2298,8 +2052,6 @@ extension StallBackoffTests {
         XCTAssertNil(backoff.probeTarget(among: [4], now: later))
     }
 
-    /// a reveal retry's read answered: the walk that retiles the held tile
-    /// right after asks the app instead of skipping it as stalled
     func testAnAppThatAnsweredOutsideTheWalkIsNoLongerStalled() {
         let ax = AccessibilityManager()
         ax.now = { [t0] in t0 }
@@ -2313,15 +2065,12 @@ extension StallBackoffTests {
         XCTAssertTrue(ax.stallBackoff.stalledPIDs.isEmpty)
     }
 
-    /// fable A: nothing polled when a backoff ended, so an app that
-    /// stalled once waited for the next unrelated event or the reconcile
     func testTheWakeUpIsWhenTheNextBackoffEnds() {
         var backoff = StallBackoff()
         XCTAssertNil(backoff.secondsUntilNextProbe(now: t0))
         backoff.noteFailure(7, now: t0)
         XCTAssertEqual(backoff.secondsUntilNextProbe(now: t0)!, 0.5, accuracy: 0.001)
         XCTAssertEqual(backoff.secondsUntilNextProbe(now: t0.addingTimeInterval(0.3))!, 0.2, accuracy: 0.001)
-        // due but not asked: another walk soon, not at once
         XCTAssertEqual(backoff.secondsUntilNextProbe(now: t0.addingTimeInterval(0.6))!, StallBackoff.dueRetry,
                        accuracy: 0.001)
         backoff.noteSuccess(7)
@@ -2329,9 +2078,6 @@ extension StallBackoffTests {
     }
 }
 
-/// a stalled app the window server shows with a new window is asked at
-/// once. find my's window sat on screen 300 ms while it backed off and
-/// word took the walk's one probe (perf audit 2026-11-30, item 4)
 extension StallBackoffTests {
     func testAStalledAppWithANewWindowIsAskedBeforeItsBackoffEnds() {
         var backoff = StallBackoff()
@@ -2351,7 +2097,6 @@ extension StallBackoffTests {
         XCTAssertEqual(backoff.probeTargets(among: [7], now: soon), [])
     }
 
-    /// the find my case: word, never probed, used to win the one probe
     func testAnAppWithANewWindowWinsOverOneWithNothingNew() {
         var backoff = StallBackoff()
         let findMy: pid_t = 58500, word: pid_t = 900
@@ -2373,7 +2118,6 @@ extension StallBackoffTests {
         XCTAssertEqual(backoff.probeTargets(among: [7], now: t0), [])
     }
 
-    /// a napping app behind a window it already showed keeps its backoff
     func testTheSameWindowEarnsOneEarlyAsk() {
         var backoff = StallBackoff()
         backoff.noteFailure(7, now: t0)
@@ -2389,7 +2133,6 @@ extension StallBackoffTests {
         XCTAssertEqual(backoff.probeTargets(among: [7], now: later), [7], "a second new window")
     }
 
-    /// an early ask that fails does not push the backoff out
     func testAFailedEarlyAskKeepsTheBackoffItCutShort() {
         var backoff = StallBackoff()
         backoff.noteFailure(7, now: t0)
@@ -2408,8 +2151,6 @@ extension StallBackoffTests {
         XCTAssertEqual(backoff.noteFailure(7, now: due), 2, "a due probe's failure doubles as before")
     }
 
-    /// once due, an app whose new window is still unknown keeps first place
-    /// after its early ask failed
     func testAFailedEarlyAskStillGoesFirstWhenDue() {
         var backoff = StallBackoff()
         backoff.noteFailure(1, now: t0)
@@ -2422,7 +2163,6 @@ extension StallBackoffTests {
         XCTAssertEqual(backoff.probeTargets(among: [1, 2], now: due), [1])
     }
 
-    /// each probe costs at most one 0.25 s timeout; two fit the budget
     func testAtMostTwoNewWindowAppsAreAskedPerWalk() {
         var backoff = StallBackoff()
         for pid: pid_t in [1, 2, 3] { backoff.noteFailure(pid, now: t0) }
@@ -2457,7 +2197,6 @@ extension StallBackoffTests {
     }
 }
 
-/// the discovery walk's whole-walk time budget
 final class WalkPacingTests: XCTestCase {
     func testPastTheBudgetOnlyAppsKnownToBeFastAreAsked() {
         var pacing = WalkPacing()
@@ -2469,8 +2208,6 @@ final class WalkPacingTests: XCTestCase {
         XCTAssertTrue(pacing.shouldSkip(3, elapsed: 0.6), "an app not read yet might be slow")
     }
 
-    /// codex 10: ten apps timing out for the first time cost a walk two
-    /// and a half seconds on the main thread
     func testFirstTimeStallsCannotStretchAWalk() {
         var pacing = WalkPacing()
         let pids: [pid_t] = Array(1...10)
@@ -2486,7 +2223,6 @@ final class WalkPacingTests: XCTestCase {
         XCTAssertLessThanOrEqual(elapsed, WalkPacing.budget + 0.25)
         XCTAssertEqual(asked, [1, 2])
         XCTAssertEqual(pacing.secondsUntilRetry, WalkPacing.skippedRetry)
-        // the skipped apps are asked first next walk, so none waits forever
         XCTAssertEqual(Array(pacing.order(pids).prefix(2)), [3, 4])
     }
 
@@ -2507,7 +2243,6 @@ final class WalkPacingTests: XCTestCase {
     }
 }
 
-/// how one app's AX windows pair with its CG windows
 final class AXWindowMatcherTests: XCTestCase {
     private func element(_ frame: CGRect, spi: CGWindowID?) -> AXWindowMatcher.Element {
         .init(frame: frame, spiID: spi)
@@ -2525,9 +2260,6 @@ final class AXWindowMatcherTests: XCTestCase {
         XCTAssertTrue(result.unbound.isEmpty)
     }
 
-    /// codex 2 / B6: window A is off screen and named correctly by the SPI;
-    /// B is on screen but not in this AX list yet. A's element took B's id,
-    /// so B's frame writes went to A
     func testAnOffScreenSPIIDIsNeverReboundToAnotherWindow() {
         let result = AXWindowMatcher.match([element(left, spi: 100)], candidates: [candidate(200, left)],
                                            used: [], isRealWindow: { $0 == 100 })
@@ -2556,7 +2288,6 @@ final class AXWindowMatcherTests: XCTestCase {
         XCTAssertEqual(result.bound.map(\.windowID), [100])
     }
 
-    /// the fallback had no distance limit: any unused id would do
     func testTheFallbackRefusesAFarWindow() {
         let result = AXWindowMatcher.match([element(left, spi: nil)], candidates: [candidate(200, right)],
                                            used: [], isRealWindow: { _ in true })
@@ -2570,8 +2301,6 @@ final class AXWindowMatcherTests: XCTestCase {
         XCTAssertEqual(result.unbound.map(\.reason), [.noCandidate])
     }
 
-    /// closest pairs first, so the order the app lists windows in can't
-    /// hand the nearer element's window to the farther one
     func testTheFallbackPairsTheClosestFirst() {
         let a = left.offsetBy(dx: 30, dy: 0)
         let b = left.offsetBy(dx: 2, dy: 0)

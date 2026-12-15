@@ -1,65 +1,30 @@
-// Corner brackets shown around the focused window while the SUPER key is
-// held. Screenshot-tool style: four L-shaped marks at the window corners,
-// scale-in on SUPER-down, fade-out on SUPER-up. Independent of the
-// focus-border toggle, off when the bracket style is off.
-
 import Cocoa
 
-/// Camera/screenshot-style corner brackets pointing at the focused
-/// window's corners. Single borderless `NSPanel` at `.floating` tier
-/// hosting four `CAShapeLayer`s — one per corner. On a window above that
-/// tier, like a modal dialog, the panel goes just above it (`ChromeLevel`).
-///
-/// Lifecycle:
-/// ```
-/// hidden  --show()-->     visible   (scale-in + fade-in)
-/// visible --updatePos()-> visible   (re-stamp paths, no animation)
-/// visible --hide()-->     hidden   (fade-out + orderOut)
-/// ```
-///
-/// Threading: main-thread only.
 class FocusBrackets {
     private(set) var trackedWindowID: CGWindowID?
     private(set) var isVisible = false
 
     private var panel: NSPanel?
     private var hostView: NSView?
-    // ordered [topLeft, topRight, bottomLeft, bottomRight]
     private var cornerLayers: [CAShapeLayer] = []
-    // contrast outline drawn behind each corner. same path, wider stroke,
-    // color picked from accent brightness (white outline behind dark
-    // accent, black outline behind light accent).
     private var outlineLayers: [CAShapeLayer] = []
     private var trackedFrame: CGRect?
-    // set while the marks travel to a teleported window's new frame
     private var glideTarget: CGRect?
     private(set) var style: FocusBracketStyle = .rounded
     private(set) var markRadius: CGFloat = UserConfigDefaults.focusBracketRadius
     private(set) var markThickness: CGFloat = UserConfigDefaults.focusBracketThickness
     private(set) var markLength: CGFloat = UserConfigDefaults.focusBracketLength
 
-    /// Set by `applyAppearance` from the bracket color.
     var accentCGColor: CGColor = UserConfigDefaults.focusBracketColor.cgColor
 
-    /// Primary screen height for CG → NS coordinate flip. Set from
-    /// `WindowManager` alongside `FocusBorder.primaryScreenHeight`.
     var primaryScreenHeight: CGFloat = 0
 
-    /// Live CG layers by window id. The panel takes its level from the
-    /// marked window (`ChromeLevel`), so the marks draw on a modal dialog
-    /// and not under it. Tests inject it.
     var windowLayers: ([CGWindowID]) -> [CGWindowID: Int] = WindowStacking.layers(of:)
 
-    /// The panel's level, nil before the first show. For tests.
     var currentPanelLevel: NSWindow.Level? { panel?.level }
 
     private enum Tuning {
-        // inset from window edge — brackets sit *inside* the window
-        // padded away from its edge. shared with the floater marks.
         static let inset: CGFloat = CornerMarkGeometry.focusMarkInset
-        // outward translation each corner starts at during scale-in.
-        // brackets snap inward from this offset, mimicking a camera
-        // autofocus locking on.
         static let initialOffset: CGFloat = 6
         static let scaleInDurationSec: TimeInterval = 0.10
         static let fadeOutDurationSec: TimeInterval = 0.12
@@ -69,15 +34,8 @@ class FocusBrackets {
         panel?.orderOut(nil)
     }
 
-    // MARK: - public API
-
-    /// Where the marks sit now, CG coordinates. nil while hidden.
     var frame: CGRect? { isVisible ? trackedFrame : nil }
 
-    /// Show brackets around `rect`. Scale-in animation on first appear,
-    /// re-stamps in place when already visible on a different window or
-    /// frame. With `glide`, a window switch travels from the old window
-    /// instead of scaling in.
     func show(around rect: CGRect, windowID: CGWindowID, glide: TimeInterval? = nil) {
         mainThreadOnly()
         guard style != .off else { hide(); return }
@@ -98,8 +56,6 @@ class FocusBrackets {
         let isWindowSwitch = trackedWindowID != nil && trackedWindowID != windowID
         let glideFrom = glide != nil && !isFirstAppear && isWindowSwitch ? trackedFrame : nil
 
-        // stampCornerPaths needs a tracked id, so set it before the first stamp
-        // (and after every hide, which clears it).
         trackedWindowID = windowID
         if let glideFrom, let glide, self.glide(from: glideFrom, to: rect, duration: glide) {
             applyStrokeColors()
@@ -120,8 +76,6 @@ class FocusBrackets {
         }
     }
 
-    // accent color may have changed since last show — update both
-    // the colored stroke and the contrast outline behind it.
     private func applyStrokeColors() {
         let outline = Self.contrastOutlineColor(for: accentCGColor)
         CATransaction.begin()
@@ -131,7 +85,6 @@ class FocusBrackets {
         CATransaction.commit()
     }
 
-    /// Repaint the marks in `color` when it changed. No re-stamp, no animation.
     func recolor(_ color: CGColor) {
         mainThreadOnly()
         guard color != accentCGColor else { return }
@@ -139,8 +92,6 @@ class FocusBrackets {
         applyStrokeColors()
     }
 
-    /// Re-position brackets to `rect` without animation. Called when the
-    /// focused window changes mid-press (e.g. via SUPER+arrow).
     func updatePosition(_ rect: CGRect) {
         mainThreadOnly()
         guard let p = panel, isVisible else { return }
@@ -152,14 +103,12 @@ class FocusBrackets {
         trackedFrame = rect
     }
 
-    /// Rebuild visible bracket paths after the configured radius changes.
     func refreshCornerRadius() {
         mainThreadOnly()
         guard isVisible else { return }
         stampCornerPaths()
     }
 
-    /// Apply bracket style and color without replaying the entrance animation.
     func applyAppearance(
         style: FocusBracketStyle,
         color: CGColor,
@@ -200,8 +149,6 @@ class FocusBrackets {
         cornerLayers.first?.path?.boundingBox
     }
 
-    /// Fade out and order out. Cheap to call repeatedly — no-op when
-    /// already hidden.
     func hide(fade: Bool = true) {
         mainThreadOnly()
         guard isVisible, let p = panel else { return }
@@ -209,7 +156,6 @@ class FocusBrackets {
         trackedWindowID = nil
         trackedFrame = nil
         glideTarget = nil
-        // a pass about to block the main thread would hold a fade until it ends
         guard fade else {
             p.orderOut(nil)
             return
@@ -229,10 +175,6 @@ class FocusBrackets {
         })
     }
 
-    // MARK: - drawing
-
-    /// `target` is the window's rect in host coordinates. nil is the
-    /// whole host, which is the window except mid-glide.
     private func stampCornerPaths(in target: CGRect? = nil) {
         guard let host = hostView, trackedWindowID != nil else { return }
         let bounds = host.bounds
@@ -258,7 +200,6 @@ class FocusBrackets {
         guard cornerLayers.isEmpty, let hostLayer = host.layer else { return }
         let outlineColor = Self.contrastOutlineColor(for: accentCGColor)
         for _ in 0..<4 {
-            // outline layer first so it sits *behind* the colored stroke.
             let outline = CAShapeLayer()
             outline.fillColor = nil
             outline.strokeColor = outlineColor
@@ -279,26 +220,17 @@ class FocusBrackets {
         }
     }
 
-    /// Pick a contrasting outline color for `accent`. Dark accents get a
-    /// white outline; light accents get a black one. Falls back to black
-    /// for colors whose components can't be resolved.
     static func contrastOutlineColor(for accent: CGColor) -> CGColor {
         guard let ns = NSColor(cgColor: accent)?
                 .usingColorSpace(.deviceRGB) else {
             return NSColor.black.cgColor
         }
-        // ITU-R BT.601 relative luminance
         let lum = 0.299 * ns.redComponent
                 + 0.587 * ns.greenComponent
                 + 0.114 * ns.blueComponent
         return (lum < 0.5 ? NSColor.white : NSColor.black).cgColor
     }
 
-    // MARK: - animation
-
-    /// Travel the marks from `old` to `new`, CG coordinates, while the
-    /// window itself snaps. The panel covers both frames for the trip and
-    /// shrinks back to the window when it lands. Same screen only.
     @discardableResult
     func glide(from old: CGRect, to new: CGRect, duration: TimeInterval) -> Bool {
         mainThreadOnly()
@@ -306,15 +238,12 @@ class FocusBrackets {
         let union = old.union(new)
         p.setFrame(panelRect(for: union), display: false)
         layoutHostView(in: p)
-        // the new frame inside the union panel, NS (y up) host coordinates
         let target = CGRect(x: new.minX - union.minX, y: union.maxY - new.maxY,
                             width: new.width, height: new.height)
         stampCornerPaths(in: target)
         trackedFrame = new
         glideTarget = new
 
-        // where each corner starts, relative to where it lands. CG y grows
-        // down, so the NS offset flips sign. ordered TL, TR, BL, BR
         let top = -(old.minY - new.minY), bottom = -(old.maxY - new.maxY)
         let left = old.minX - new.minX, right = old.maxX - new.maxX
         let offsets = [CGSize(width: left, height: top), CGSize(width: right, height: top),
@@ -340,14 +269,11 @@ class FocusBrackets {
         return true
     }
 
-    /// Move the marks to `new` and play the entrance there, for a window
-    /// sent to another screen, where `glide` can't follow.
     @discardableResult
     func arrive(at new: CGRect) -> Bool {
         mainThreadOnly()
         guard panel != nil, isVisible, cornerLayers.count == 4 else { return false }
         updatePosition(new)
-        // the press's own show() for this frame keeps the entrance running
         glideTarget = new
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in self?.finishGlide(at: new) }
@@ -367,8 +293,6 @@ class FocusBrackets {
         for layer in outlineLayers + cornerLayers { layer.removeAnimation(forKey: "glide") }
     }
 
-    // back to a panel the size of the window, so the rest of the class
-    // can keep assuming panel rect == window rect
     private func finishGlide(at rect: CGRect) {
         guard let glideTarget, glideTarget.equalTo(rect), isVisible, let p = panel else { return }
         self.glideTarget = nil
@@ -380,8 +304,6 @@ class FocusBrackets {
     private func animateScaleIn() {
         guard cornerLayers.count == 4 else { return }
         let off = Tuning.initialOffset
-        // direction each corner translates outward from the window center
-        // during the initial state — TL: (-,+), TR: (+,+), BL: (-,-), BR: (+,-)
         let offsets: [CGSize] = [
             CGSize(width: -off, height: off),
             CGSize(width: off, height: off),
@@ -419,8 +341,6 @@ class FocusBrackets {
         }
     }
 
-    // MARK: - panel setup
-
     private func makePanel(frame: NSRect) -> NSPanel {
         let p = ClickThroughPanel(contentRect: frame,
                                   styleMask: [.borderless, .nonactivatingPanel],
@@ -450,8 +370,6 @@ class FocusBrackets {
         host.frame = content.bounds
     }
 
-    /// Panel rect = window rect exactly (no expansion). Brackets are
-    /// inset *into* the window via path coordinates, not via panel size.
     private func panelRect(for cgRect: CGRect) -> NSRect {
         let primaryH = primaryScreenHeight
         let nsY = primaryH - cgRect.origin.y - cgRect.height
@@ -460,49 +378,32 @@ class FocusBrackets {
     }
 }
 
-/// The four rounded corner marks of the SUPER-key focus marks.
 enum CornerMarkGeometry {
-    /// how far the marks sit inside the window edge
     static let focusMarkInset: CGFloat = 14
 
-    /// The contrast outline behind each mark: the mark's stroke plus a
-    /// point on each side.
     static func outlineWidth(_ thickness: CGFloat) -> CGFloat { thickness + 2 }
 
-    /// The smallest window side the default focus marks fit on. Along each
-    /// axis two corner marks each reach the inset, the arc radius and a leg
-    /// in from the edge, and a gap of one outline stroke keeps their round
-    /// caps apart: 2 × (14 + 20 + 15) + (4.5 + 2) = 104.5 pt. The scale-in
-    /// starts the marks outward, so it needs no more room. Below this the
-    /// marks meet or cross. A pop-up smaller on either side is left alone
-    /// (`WindowAdmissionFilter.minimumPopUpSide`).
     static let smallestMarkedSide: CGFloat =
         2 * (focusMarkInset + UserConfigDefaults.focusBracketRadius + UserConfigDefaults.focusBracketLength)
         + outlineWidth(UserConfigDefaults.focusBracketThickness)
 
-    /// One path per corner, ordered [topLeft, topRight, bottomLeft,
-    /// bottomRight], in NS (y up) coordinates of `frame`. Each is a
-    /// straight leg, a 90° arc of `radius`, and another leg, tangent to
-    /// the edges inset by `inset`.
     static func paths(in frame: CGRect, inset: CGFloat, radius r: CGFloat,
                       legLength leg: CGFloat) -> [CGPath] {
         let x0 = frame.minX, y0 = frame.minY
         let W = frame.maxX
         let H = frame.maxY
 
-        // arc centers chosen so the arc is tangent to the inset edges:
-        // top edge at y = H - inset, left edge at x = inset, etc.
         let centers = [
-            CGPoint(x: x0 + inset + r, y: H - inset - r),  // TL
-            CGPoint(x: W - inset - r, y: H - inset - r),   // TR
-            CGPoint(x: x0 + inset + r, y: y0 + inset + r), // BL
-            CGPoint(x: W - inset - r, y: y0 + inset + r),  // BR
+            CGPoint(x: x0 + inset + r, y: H - inset - r),
+            CGPoint(x: W - inset - r, y: H - inset - r),
+            CGPoint(x: x0 + inset + r, y: y0 + inset + r),
+            CGPoint(x: W - inset - r, y: y0 + inset + r),
         ]
         let arcs: [(CGFloat, CGFloat)] = [
-            (.pi / 2, .pi),         // TL: top tangent → left tangent
-            (0, .pi / 2),           // TR: right tangent → top tangent
-            (.pi, 3 * .pi / 2),     // BL: left tangent → bottom tangent
-            (3 * .pi / 2, 2 * .pi), // BR: bottom tangent → right tangent
+            (.pi / 2, .pi),
+            (0, .pi / 2),
+            (.pi, 3 * .pi / 2),
+            (3 * .pi / 2, 2 * .pi),
         ]
         return (0..<4).map {
             cornerPath(center: centers[$0], arcRadius: r,
@@ -510,9 +411,6 @@ enum CornerMarkGeometry {
         }
     }
 
-    /// Build a single corner bracket: a straight leg, a 90° arc, another
-    /// straight leg. Legs extend tangent to the arc, along the window's
-    /// inset edges.
     private static func cornerPath(center: CGPoint,
                                    arcRadius: CGFloat,
                                    startAngle: CGFloat,
@@ -523,10 +421,6 @@ enum CornerMarkGeometry {
                             y: center.y + arcRadius * sin(startAngle))
         let end = CGPoint(x: center.x + arcRadius * cos(endAngle),
                           y: center.y + arcRadius * sin(endAngle))
-        // tangent unit vectors at start (going away from the arc) and
-        // end (going away from the arc). for a CCW arc, the before-arc
-        // direction at `start` is the radius rotated -90°, and the
-        // after-arc direction at `end` is the radius rotated +90°.
         let startTangent = CGPoint(x: sin(startAngle), y: -cos(startAngle))
         let endTangent = CGPoint(x: -sin(endAngle), y: cos(endAngle))
 
@@ -547,8 +441,6 @@ enum CornerMarkGeometry {
     }
 }
 
-/// Which color the SUPER-key focus marks use: the Floating color on a
-/// floating window, the configured mark color otherwise.
 enum FocusMarkColor {
     static func resolve(focusedIsFloating: Bool, markColor: CGColor,
                         floatingColor: CGColor) -> CGColor {

@@ -1,10 +1,5 @@
-// "Tiling" section of Settings: the gaps with a live preview, Keep floating
-// windows in front with its Screen Recording state, and the float and tile
-// rules. Also the dwindle preview Monitors shares.
-
 import SwiftUI
 
-/// "Tiling": space between tiles, and which apps float or tile.
 struct TilingSettingsView: View {
     @ObservedObject var config = UserConfig.shared
     var screenRecording: ScreenRecordingAccess = .shared
@@ -20,8 +15,6 @@ struct TilingSettingsView: View {
             }
         }
     }
-
-    // MARK: gaps: sliders left, live preview right
 
     private var gapsCard: some View {
         SettingsCard("Gaps") {
@@ -66,8 +59,6 @@ struct TilingSettingsView: View {
         }
     }
 
-    // MARK: floating windows in front
-
     private var floatingCard: some View {
         SettingsCard("Floating windows") {
             SettingsRow("Keep floating windows in front", icon: "square.stack.3d.up",
@@ -85,10 +76,6 @@ struct TilingSettingsView: View {
         }
     }
 
-    // MARK: float and tile rules
-
-    // one list for every rule: an app in Never tile, an app tile rule, and
-    // the rules for one kind of window, made from SUPER+I or an action
     private var rulesCard: some View {
         SettingsCard("Float and tile rules",
                      footer: "A rule for one kind of window beats a rule for its app.") {
@@ -122,20 +109,16 @@ struct TilingSettingsView: View {
 
         if panel.runModal() == .OK, let url = panel.url,
            let bundle = Bundle(url: url), let id = bundle.bundleIdentifier {
-            // through the rule path, so an app tile rule for it goes
             config.addAlwaysFloatApp(id)
         }
     }
 }
-
-// MARK: - dwindle preview
 
 struct DwindlePreview: View {
     let windowCount: Int
     let aspectRatio: CGFloat
     let gap: CGFloat
     let padding: CGFloat
-    // per-side overrides; a nil side uses `padding`
     var edges = EdgePadding()
 
     var body: some View {
@@ -173,16 +156,10 @@ struct DwindlePreview: View {
     }
 }
 
-// MARK: - screen recording state
-
-/// Under Keep floating windows in front: whether Screen Recording is on,
-/// with the one button each state needs.
 struct ScreenRecordingStatusRow: View {
     @ObservedObject var access: ScreenRecordingAccess
 
     var body: some View {
-        // a stack even with no state yet: an empty view never appears, so it
-        // would never ask for one
         VStack(alignment: .leading, spacing: 6) {
             if let state = access.state {
                 Group {

@@ -4,25 +4,7 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-// ConfigMigrationTests pin the persistence-layer contracts:
-//
-// - SavedConfig decodes pre-version-field configs (version = nil → v1)
-// - SavedConfig with the version field set round-trips
-// - SavedConfig with all optional fields missing still decodes (partial
-//   configs from hand-edited files or older releases must not crash)
-// - an optional field this build can't read (an unknown superKey, a changed
-//   type) drops just that field; the core fields stay strict
-// - encoder omits the version field when nil, preserving the byte-equal
-//   contract for unchanged settings
-// - a nil corner-radius override stays omitted so OS defaults remain adaptive
-// - ConfigMigration.resolveMonitorConfig handles the local-only / migrated /
-//   embedded variants
-// - NSColor.fromHex returns nil + does not crash on malformed input
-//   (the actual log call routes through hyprLog and is tested only by
-//   the no-crash assertion — hyprLog has its own test surface)
-
 final class ConfigMigrationTests: XCTestCase {
-
     func testFocusChromeDefaultsUseDimAndBlackCorners() {
         XCTAssertFalse(UserConfigDefaults.showFocusBorder)
         XCTAssertTrue(UserConfigDefaults.dimInactiveWindows)
@@ -136,12 +118,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(saved.dimIntensity, 0.17)
     }
 
-    // MARK: - per-field decode tolerance
-
-    // config.json is shared over iCloud, so this build can meet a value a
-    // newer build wrote. a value it can't read must cost that one field,
-    // not every setting. the fixture sets every optional field, so a field
-    // lost along the way shows up in the comparisons below.
     private let fullConfig = SavedConfig(
         version: nil,
         keybinds: [Keybind(keyCode: 18, modifiers: .superKey, action: .switchWorkspace(1))],
@@ -169,7 +145,6 @@ final class ConfigMigrationTests: XCTestCase {
         notchShowsScreenshots: false,
         doubleTapSuperTogglesCapsLock: true,
         offeredDefaultKeys: ["toggleMaximize"],
-        // both differ from the defaults
         swipeBetweenWorkspaces: false,
         swipeDirection: .natural)
 
@@ -218,8 +193,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(Set(tolerantFields).subtracting(original.keys), [],
                        "the fixture must set every tolerant field")
 
-        // an object is the wrong type for every field. the rest are changes a
-        // newer build or a hand edit could plausibly make.
         var cases: [(String, Any)] = tolerantFields.map { ($0, ["future": "value"]) }
         cases += [
             ("hyprKey", "rightFn"),
@@ -251,7 +224,6 @@ final class ConfigMigrationTests: XCTestCase {
         let first = try encoder.encode(fullConfig)
         XCTAssertEqual(try encoder.encode(JSONDecoder().decode(SavedConfig.self, from: first)), first)
 
-        // once the unreadable fields drop, the next save/load cycle is stable
         var object = try jsonObject(fullConfig)
         object["hyprKey"] = "rightFn"
         object["dimIntensity"] = ["future": "value"]
@@ -272,9 +244,6 @@ final class ConfigMigrationTests: XCTestCase {
         }
     }
 
-    // a branch build wrote overlayStyle before the setting was dropped. it
-    // never shipped, so no migration: the key is ignored and the next save
-    // leaves it out
     func testLeftoverOverlayStyleKeyIsIgnored() throws {
         let expected = try jsonObject(fullConfig) as NSDictionary
         for value in ["classic", "glass"] {
@@ -404,8 +373,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertFalse(merged.contains { $0.action == .toggleMaximize })
     }
 
-    // MARK: - SUPER+F became maximize (v2)
-
     private let oldSuperF = Keybind(keyCode: 3, modifiers: .superKey, action: .moveToNextEmptyWorkspace)
     private let newSuperF = Keybind(keyCode: 3, modifiers: .superKey, action: .toggleMaximize)
 
@@ -444,8 +411,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertFalse(merged.contains { $0.action == .moveToNextEmptyWorkspace })
     }
 
-    // MARK: - offered defaults: added once, a deleted one stays deleted
-
     private let focusNext = Keybind(keyCode: 30, modifiers: .superKey, action: .cycleWindowFocus(1))
     private let focusPrevious = Keybind(keyCode: 33, modifiers: .superKey, action: .cycleWindowFocus(-1))
     private let windowRules = Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)
@@ -454,7 +419,6 @@ final class ConfigMigrationTests: XCTestCase {
         binds.filter { if case .cycleWindowFocus = $0.action { return true }; return false }
     }
 
-    // every default except the two cycle keys: what a config from before them holds
     private var olderDefaults: [Keybind] { Keybind.defaults.filter { cycleBinds([$0]).isEmpty } }
     private var olderOffered: Set<String> {
         Keybind.defaultKeyNames.subtracting(["cycleWindowFocus(1)", "cycleWindowFocus(-1)"])
@@ -477,11 +441,9 @@ final class ConfigMigrationTests: XCTestCase {
         return config
     }
 
-    // the names are config.json data, so they follow the frozen wire keys
     func testDefaultKeyNamesComeFromTheWireFormatAndAreUnique() {
         XCTAssertEqual(Keybind.defaultKeyNames.count, Keybind.defaults.count)
         XCTAssertEqual(Action.cycleWindowFocus(-1).defaultKeyName, "cycleWindowFocus(-1)")
-        // legacy wire keys, not case names
         XCTAssertEqual(Action.switchWorkspace(10).defaultKeyName, "switchDesktop(10)")
         XCTAssertEqual(Action.focusDirection(.left).defaultKeyName, "focusDirection(left)")
         XCTAssertEqual(Action.moveWindowToMonitor(.up).defaultKeyName, "moveWorkspaceToMonitor(up)")
@@ -498,8 +460,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(cycleBinds(config.keybinds), [focusNext, focusPrevious])
     }
 
-    // MARK: - the trackpad swipe: on and Inverted unless the file says otherwise
-
     func testFreshInstallHasTheSwipeOnAndInverted() throws {
         let (store, _, cleanup) = try tempStore()
         defer { cleanup() }
@@ -508,7 +468,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(config.swipeDirection, .inverted)
     }
 
-    // every config from before the swipe has neither key: upgraders get it on
     func testAConfigFromBeforeTheSwipeLoadsWithItOnAndInverted() throws {
         let (store, local, cleanup) = try tempStore()
         defer { cleanup() }
@@ -531,13 +490,10 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(config.swipeDirection, .inverted)
     }
 
-    // a file from before the list: the same keybinds an older build would
-    // load, plus the new cycle keys
     func testOldConfigMigratesWithNoVisibleChange() {
         let custom = Keybind(keyCode: 16, modifiers: .command, action: .toggleSplit)
         let saved = olderDefaults.filter { $0 != windowRules } + [custom]
         let merged = UserConfig.mergeDefaults(saved: saved, offered: nil)
-        // a deleted default comes back on this first load, as it always has
         XCTAssertEqual(merged, saved + [focusNext, focusPrevious, windowRules])
         XCTAssertEqual(merged, UserConfig.mergeNewDefaults(saved: saved))
     }
@@ -547,13 +503,10 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(cycleBinds(first), [focusNext, focusPrevious])
         let all = Keybind.defaultKeyNames
         XCTAssertEqual(UserConfig.mergeDefaults(saved: first, offered: all), first)
-        // deleted afterward: offered already, so it stays out
         let deleted = first.filter { $0 != focusNext }
         XCTAssertEqual(cycleBinds(UserConfig.mergeDefaults(saved: deleted, offered: all)), [focusPrevious])
     }
 
-    // the vim keys sit beside the arrows: a config that has the arrows still
-    // gets them, each on its own name, but never over a chord the user took
     func testAlternateChordsArriveBesideTheirActionsOnFreeChords() {
         let vim = Keybind.defaults.filter { !Keybind.isPrimaryDefault($0) }
         XCTAssertEqual(vim.count, 8, "SUPER and SUPER+Shift with H J K L")
@@ -573,21 +526,16 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(UserConfig.mergeDefaults(saved: saved, offered: Keybind.defaultKeyNames), saved)
     }
 
-    // binds that all failed to decode leave an empty list. better every
-    // default than none
     func testEmptyKeybindsGetEveryDefaultEvenWithAList() {
         XCTAssertEqual(UserConfig.mergeDefaults(saved: [], offered: Keybind.defaultKeyNames), Keybind.defaults)
     }
 
-    // never take a chord the user bound to something else, and don't come
-    // back for it later when the chord frees up
     func testNewDefaultOnATakenChordIsSkippedOnce() {
         let holder = Keybind(keyCode: 30, modifiers: .superKey, action: .retileAll)
         let saved = olderDefaults + [holder]
         let merged = UserConfig.mergeDefaults(saved: saved, offered: olderOffered)
         XCTAssertEqual(merged.filter { $0.id == holder.id }, [holder])
         XCTAssertEqual(cycleBinds(merged), [focusPrevious])
-        // the next load reads the saved list, which names it
         let freed = merged.filter { $0 != holder }
         XCTAssertEqual(cycleBinds(UserConfig.mergeDefaults(saved: freed, offered: Keybind.defaultKeyNames)),
                        [focusPrevious])
@@ -599,9 +547,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(cycleBinds(merged), [custom, focusPrevious])
     }
 
-    // an unknown name, from a newer build, changes nothing here. the save
-    // writes only this build's defaults, so the newer build offers its new
-    // ones again after an older build dropped their binds
     func testSavedListIsThisBuildsDefaults() throws {
         XCTAssertEqual(UserConfig.mergeDefaults(saved: Keybind.defaults,
                                                 offered: Keybind.defaultKeyNames.union(["someFutureAction"])),
@@ -617,7 +562,6 @@ final class ConfigMigrationTests: XCTestCase {
     func testDeletedDefaultStaysDeletedAfterARelaunch() throws {
         let (store, local, cleanup) = try tempStore()
         defer { cleanup() }
-        // a config from before the list and the cycle keys
         let old = SavedConfig(version: 2, keybinds: olderDefaults, gapSize: 8, outerPadding: 8, enabled: true,
                               focusFollowsMouse: nil, superKey: nil, excludedBundleIDs: nil,
                               showMenuBarIndicator: nil, maxSplitsPerMonitor: nil, disabledMonitors: nil,
@@ -644,8 +588,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertFalse(second.keybinds.contains(windowRules))
         XCTAssertEqual(second.keybinds, first.keybinds)
     }
-
-    // MARK: - Restore Default Keys
 
     func testRestoreAddsMissingDefaultsAndKeepsTheUsersBinds() {
         let launcher = Keybind(keyCode: 0, modifiers: [.superKey, .option], action: .launchApp(bundleID: "com.apple.Safari"))
@@ -697,8 +639,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertTrue(written.keybinds.contains(windowRules))
     }
 
-    // an older build (0.29.1) skips keys it doesn't know. the list is one more
-    // optional key, and a value this build can't read only costs the list
     func testOfferedListIsOptionalAndTolerant() throws {
         var object = try jsonObject(fullConfig)
         XCTAssertEqual(object["offeredDefaultKeys"] as? [String], ["toggleMaximize"])
@@ -752,10 +692,7 @@ final class ConfigMigrationTests: XCTestCase {
             isExistingMember: true, tileByDefault: false), .preserve)
     }
 
-    // MARK: - schema versioning
-
     func testSavedConfigWithoutVersionDecodesAsV1() throws {
-        // a v0.4.2 config — no `version` key.
         let json = """
         {"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true}
         """
@@ -774,18 +711,13 @@ final class ConfigMigrationTests: XCTestCase {
     }
 
     func testEncoderOmitsVersionWhenNil() throws {
-        // critical for byte-equal round-trip: the version field must NOT
-        // appear in encoded output until we actually need it.
         let saved = SavedConfig.empty
         let s = String(data: try JSONEncoder().encode(saved), encoding: .utf8)!
         XCTAssertFalse(s.contains("\"version\""),
                        "version field must be omitted from encoded JSON: \(s)")
     }
 
-    // MARK: - partial-config tolerance
-
     func testMinimalSavedConfigDecodes() throws {
-        // every optional field absent. only the four required fields present.
         let json = """
         {"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true}
         """
@@ -839,8 +771,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(decoded.scratchpadTileByDefault, true)
         XCTAssertEqual(decoded.scratchpadRegionInset, 0.03)
     }
-
-    // MARK: - monitor-config migration
 
     func testResolveMonitorConfigPrefersLocalFile() {
         let local = SavedMonitorConfig(
@@ -914,11 +844,9 @@ final class ConfigMigrationTests: XCTestCase {
                        "no monitor data anywhere — nothing to write")
     }
 
-    // MARK: - hex color tolerance
-
     func testFromHexValidSixDigit() {
         XCTAssertNotNil(NSColor.fromHex("007AFF"))
-        XCTAssertNotNil(NSColor.fromHex("#007AFF"))  // strip leading hash
+        XCTAssertNotNil(NSColor.fromHex("#007AFF"))
     }
 
     func testWindowCornerRadiusDefaultsPreservePreviousBehavior() {
@@ -966,8 +894,6 @@ final class ConfigMigrationTests: XCTestCase {
     }
 
     func testFromHexDoesNotCrashOnArbitraryInput() {
-        // sweep a handful of pathological strings — the contract is no
-        // crash, no force-unwrap, just nil + a logged warning.
         let pathological = ["", "#", "##", "12 34 56", "💀💀💀💀💀💀", "\n\n\n"]
         for h in pathological {
             _ = NSColor.fromHex(h)

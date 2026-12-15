@@ -61,7 +61,6 @@ final class PhysicalKeyHoldStateTests: XCTestCase {
     }
 }
 
-/// Stands in for the IOHIDManager reader.
 private final class FakePhysicalCapsLock: PhysicalCapsLockReading {
     var isActive = false
     var isCapsLockDown = false
@@ -89,13 +88,11 @@ private final class FakePhysicalCapsLock: PhysicalCapsLockReading {
         isCapsLockDown = false
     }
 
-    /// Caps Lock goes down on the keyboard.
     func press() {
         isCapsLockDown = true
         onPress?()
     }
 
-    /// The last held Caps Lock comes up.
     func release() {
         isCapsLockDown = false
         onRelease?()
@@ -107,7 +104,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     private var granted = true
     private var manager: HotkeyManager!
     private let chordKey = UInt16(kVK_ANSI_H)
-    // the double tap's clock and its Caps Lock toggle, both faked
     private var clock: TimeInterval = 100
     private var toggles = 0
 
@@ -130,8 +126,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: helpers
-
     private func key(_ code: UInt16, down: Bool) -> CGEvent {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down)!
         event.flags = []
@@ -143,7 +137,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
                      "the SUPER key is always swallowed")
     }
 
-    /// true when the chord key was taken as SUPER+H
     private func chordFires() -> Bool {
         manager.handleEvent(.keyDown, key(chordKey, down: true)) == nil
     }
@@ -153,14 +146,11 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         XCTAssertTrue(physical.isActive)
     }
 
-    // MARK: the #81 path
-
     func testF18ReleaseIsIgnoredWhileCapsLockIsPhysicallyHeld() {
         startMonitor()
         physical.isCapsLockDown = true
         pressSuper(down: true)
         XCTAssertTrue(chordFires())
-        // control comes up and macOS sends the F18 release early
         pressSuper(down: false)
         XCTAssertTrue(chordFires(), "SUPER should still be held")
     }
@@ -178,7 +168,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         startMonitor()
         physical.isCapsLockDown = true
         pressSuper(down: true)
-        // the physical up lands a few ms before the F18 release
         physical.release()
         XCTAssertFalse(chordFires())
         pressSuper(down: false)
@@ -199,14 +188,11 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         XCTAssertEqual(ups, 1)
     }
 
-    // MARK: fallback
-
     func testWithoutTheMonitorF18ReleaseEndsSuperAsBefore() {
         granted = false
         manager.refreshPhysicalKeyMonitor(runLoop: CFRunLoopGetCurrent())
         XCTAssertFalse(physical.isActive)
         XCTAssertEqual(physical.startCount, 0, "no keyboard is opened without access")
-        // even a stale held answer is not trusted while the monitor is off
         physical.isCapsLockDown = true
         pressSuper(down: true)
         pressSuper(down: false)
@@ -214,8 +200,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     }
 
     func testNonCapsLockSuperKeyIgnoresPhysicalState() {
-        // right command: a native modifier, so the tap sees flagsChanged
-        // and the chord carries the command flag
         manager.updateSuperKey(.rightCommand)
         physical.isActive = true
         physical.isCapsLockDown = true
@@ -235,17 +219,11 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         setCommand(down: false)
         XCTAssertFalse(chordFires(), "the held Caps Lock answer must not keep Command held")
 
-        // a physical Caps Lock release does nothing to a Command press
         setCommand(down: true)
         physical.release()
         XCTAssertTrue(chordWithCommand())
     }
 
-    // MARK: plain SUPER keys (#95)
-
-    /// SUPER down, two chords, SUPER up, with a key the tap sees as plain
-    /// keyDown and keyUp. Nothing holds the real key during a test, so the
-    /// system reports it up, as it does once the tap swallows a real press.
     private func assertChordsWhileHeld(_ plain: SuperKey, file: StaticString = #filePath, line: UInt = #line) {
         manager.updateSuperKey(plain)
         var fired: [Action] = []
@@ -280,12 +258,9 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     func testTapInterruptionResetEndsAPlainSuperKeyPress() {
         manager.updateSuperKey(.f13)
         pressSuper(.f13, down: true)
-        // the keyUp was lost to sleep, a lock or a disabled tap
         manager.resetTrackingAfterTapInterruption()
         XCTAssertFalse(chordFires())
     }
-
-    // MARK: safety
 
     func testTapInterruptionResetClearsHeldState() {
         startMonitor()
@@ -309,12 +284,9 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         XCTAssertFalse(chordFires(), "no physical up is coming, so SUPER must not stay held")
     }
 
-    // MARK: lifecycle
-
     func testMonitorRunsOnlyWhileCapsLockIsTheSuperKey() {
         startMonitor()
         XCTAssertEqual(physical.startCount, 1)
-        // updateSuperKey refreshes on the tap's run loop, which tests don't have
         manager.updateSuperKey(.tab)
         XCTAssertFalse(physical.isActive)
         XCTAssertEqual(physical.stopCount, 1)
@@ -338,7 +310,7 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     }
 
     func testOpenFailureKeepsTheOldBehaviorAndRetries() {
-        physical.startResult = IOReturn(bitPattern: 0xE000_02E2) // kIOReturnNotPermitted
+        physical.startResult = IOReturn(bitPattern: 0xE000_02E2)
         manager.refreshPhysicalKeyMonitor(runLoop: CFRunLoopGetCurrent())
         XCTAssertFalse(physical.isActive)
         physical.isCapsLockDown = true
@@ -352,9 +324,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         XCTAssertEqual(physical.startCount, 2)
     }
 
-    // MARK: paused (#94)
-
-    /// the event came back out of the tap instead of being swallowed
     private func passes(_ type: CGEventType, _ code: UInt16, flags: CGEventFlags = []) -> Bool {
         let event = key(code, down: type != .keyUp)
         event.flags = flags
@@ -368,7 +337,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     func testPausedCapsLockSuperKeyIsNotSuper() {
         bindPause()
         manager.updateTilingEnabled(false)
-        // the remap is gone, so F18 here is a real F18 key
         XCTAssertTrue(passes(.keyDown, SuperKey.capsLock.keyCode))
         XCTAssertFalse(chordFires(), "nothing may resume tiling behind a plain key")
         XCTAssertTrue(passes(.keyUp, SuperKey.capsLock.keyCode))
@@ -377,7 +345,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     func testPausingMidPressDropsTheHeldSuper() {
         bindPause()
         pressSuper(down: true)
-        // Caps+P paused tiling; the remap goes away and the F18 release never comes
         manager.updateTilingEnabled(false)
         XCTAssertFalse(chordFires(), "a stuck SUPER would turn a typed key into a resume")
     }
@@ -412,9 +379,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         XCTAssertTrue(passes(.keyDown, chordKey), "released: a plain key again")
     }
 
-    // MARK: double tap toggles Caps Lock
-
-    /// one SUPER tap: down, held for `hold`, up, then `gap` before the next event
     private func tap(_ superKey: SuperKey = .capsLock, hold: TimeInterval = 0.05, gap: TimeInterval = 0.1) {
         pressSuper(superKey, down: true)
         clock += hold
@@ -454,7 +418,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
 
     func testFastChordsDoNotToggle() {
         manager.updateDoubleTapCapsLock(true)
-        // SUPER+H twice in a row
         for _ in 0..<2 {
             pressSuper(down: true)
             XCTAssertTrue(chordFires())
@@ -462,7 +425,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
             pressSuper(down: false)
             clock += 0.05
         }
-        // a tap, then a chord
         tap()
         pressSuper(down: true)
         XCTAssertTrue(chordFires())
@@ -490,7 +452,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
         manager.updateDoubleTapCapsLock(true)
         tap()
         pressSuper(down: true)
-        // a wake or a tap timeout drops the press; that is not a release
         manager.resetTrackingAfterTapInterruption()
         XCTAssertEqual(toggles, 0)
         tap()
@@ -504,7 +465,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
             physical.isCapsLockDown = true
             pressSuper(down: true)
             clock += 0.05
-            // the keyboard's own release lands first, then the F18 keyUp
             physical.release()
             pressSuper(down: false)
             clock += 0.05
@@ -528,7 +488,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
 
     func testDoubleTapDoesNothingWhilePaused() {
         manager.updateDoubleTapCapsLock(true)
-        // right command still runs SUPER shortcuts while paused, but not this
         manager.updateSuperKey(.rightCommand)
         manager.updateTilingEnabled(false)
         let command = UInt16(kVK_RightCommand)
@@ -551,7 +510,6 @@ final class HotkeyManagerPhysicalCapsLockTests: XCTestCase {
     }
 }
 
-/// A physical press with no `super ↓` after it reaches `onSuperMiss`.
 final class HotkeyManagerMissedPressTests: XCTestCase {
     private var physical: FakePhysicalCapsLock!
     private var manager: HotkeyManager!
@@ -587,7 +545,6 @@ final class HotkeyManagerMissedPressTests: XCTestCase {
         _ = manager.handleEvent(down ? .keyDown : .keyUp, event)
     }
 
-    /// time passes and the scheduled checks run
     private func runChecks(after seconds: TimeInterval = SuperMissWatch.grace) {
         clock += seconds
         let due = scheduled
@@ -605,7 +562,6 @@ final class HotkeyManagerMissedPressTests: XCTestCase {
     }
 
     func testF18BeforeTheKeyboardCallbackIsNoMiss() {
-        // the tap can see the F18 first; SUPER is then already held
         pressSuper(down: true)
         physical.press()
         XCTAssertTrue(scheduled.isEmpty, "a key already held as SUPER can't miss")
@@ -648,7 +604,6 @@ final class HotkeyManagerMissedPressTests: XCTestCase {
         XCTAssertEqual(misses.count, 2)
         XCTAssertFalse(misses[1].startsEpisode)
         XCTAssertFalse(manager.claimSecureInputNotice(), "one notice per run of misses")
-        // SUPER works again: the next run gets its own notice
         pressSuper(down: true)
         pressSuper(down: false)
         clock += 5
@@ -660,8 +615,6 @@ final class HotkeyManagerMissedPressTests: XCTestCase {
     }
 }
 
-/// Native modifier SUPER keys derive down/up from event flags so a missed
-/// flagsChanged (Secure Input, USB reconnect, sleep) cannot invert state.
 final class HotkeyManagerNativeModifierTests: XCTestCase {
     private var manager: HotkeyManager!
     private let leftOption = UInt16(kVK_Option)
@@ -704,23 +657,18 @@ final class HotkeyManagerNativeModifierTests: XCTestCase {
     }
 
     func testStaleKeyDownClearDoesNotInvertNextLeftOptionPress() {
-        // Left Option pressed, then its release is lost (Secure Input / USB glitch).
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
-        // A plain keyDown clears stale superKeyDown and must also clear leftOption from tracked modifiers.
         XCTAssertNotNil(send(.keyDown, oneKey, flags: []), "plain 1 passes through")
 
-        // Pressing Left Option again must engage SUPER, not toggle it off.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: leftOptionFlags), "Left Option+1 must still match SUPER+1")
 
-        // Releasing Left Option ends SUPER cleanly.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: []))
         XCTAssertNotNil(send(.keyDown, oneKey, flags: []), "plain 1 passes through after release")
     }
 
     func testDroppedReleaseFollowedImmediatelyByPressDoesNotInvert() {
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
-        // Release missed; user immediately presses Left Option again without typing another key.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: leftOptionFlags), "SUPER must stay down on a second press")
 
@@ -729,11 +677,9 @@ final class HotkeyManagerNativeModifierTests: XCTestCase {
     }
 
     func testDroppedPressFollowedByReleaseDoesNotEngageSuper() {
-        // Left Option went down during Secure Input; only its release reaches the tap.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: []))
         XCTAssertNotNil(send(.keyDown, oneKey, flags: []), "an orphan release must not set superKeyDown")
 
-        // Next real press works normally.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: leftOptionFlags))
     }
@@ -742,15 +688,12 @@ final class HotkeyManagerNativeModifierTests: XCTestCase {
         var fired: [Action] = []
         manager.onAction = { fired.append($0) }
 
-        // Left Option alone: Option flag is stripped so SUPER+1 fires.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: leftOptionFlags))
 
-        // Add Right Option: Option flag stays so SUPER+Option+1 fires.
         XCTAssertNotNil(send(.flagsChanged, rightOption, flags: bothOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: bothOptionFlags))
 
-        // Release Left Option while Right Option stays held: SUPER ends, Right Option+1 passes through.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: rightOptionFlags))
         XCTAssertNotNil(send(.keyDown, oneKey, flags: rightOptionFlags), "Right Option+1 belongs to macOS")
 
@@ -764,10 +707,8 @@ final class HotkeyManagerNativeModifierTests: XCTestCase {
         var fired: [Action] = []
         manager.onAction = { fired.append($0) }
 
-        // Right Option pressed, then its release is lost.
         XCTAssertNotNil(send(.flagsChanged, rightOption, flags: rightOptionFlags))
 
-        // Left Option pressed alone: device bits show Right Option is up, so SUPER+1 (not SUPER+Option+1) fires.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
         XCTAssertNil(send(.keyDown, oneKey, flags: leftOptionFlags))
 
@@ -776,17 +717,13 @@ final class HotkeyManagerNativeModifierTests: XCTestCase {
     }
 
     func testSiblingFlagsChangedClearsStaleSuperKeyDown() {
-        // Left Option pressed, then its release is lost.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: leftOptionFlags))
-        // Right Option pressed alone: device bits show Left Option is up, so stale SUPER clears immediately.
         XCTAssertNotNil(send(.flagsChanged, rightOption, flags: rightOptionFlags))
         XCTAssertNotNil(send(.keyDown, oneKey, flags: rightOptionFlags), "Right Option+1 passes through, not SUPER+Option+1")
     }
 
     func testSyntheticFlagsWithoutDeviceBitsSurviveDroppedRelease() {
-        // Virtual/remapped events may carry only the generic .maskAlternate flag.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: .maskAlternate))
-        // Dropped release, followed immediately by another press with generic flag only.
         XCTAssertNil(send(.flagsChanged, leftOption, flags: .maskAlternate))
         XCTAssertNil(send(.keyDown, oneKey, flags: .maskAlternate), "must stay down when generic flag is set")
 

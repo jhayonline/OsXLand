@@ -1,14 +1,6 @@
-// Onboarding's second step: pick the SUPER key. Caps Lock is preselected and
-// recommended; the rest are Settings → Keys' fixed list. A pick writes
-// superKey at once, the same key Settings writes, so the try-it keycap and
-// every later lesson use it.
-
 import SwiftUI
 
-// MARK: - notes
-
 extension SuperKey {
-    /// One line under each choice: what the user gives up, where it matters.
     var onboardingNote: String {
         switch self {
         case .capsLock:
@@ -34,9 +26,6 @@ extension SuperKey {
     var isFunctionKey: Bool { Self.functionKeys.contains(self) }
 }
 
-// MARK: - hold watcher
-
-/// Whether the SUPER key is down right now, for the try-it keycap.
 final class SuperKeyHoldWatcher: ObservableObject {
     @Published var held = false
     @Published var heldOnce = false
@@ -59,8 +48,6 @@ final class SuperKeyHoldWatcher: ObservableObject {
         held = false
     }
 }
-
-// MARK: - view
 
 struct SuperKeyPickerView: View {
     @ObservedObject var config: UserConfig = .shared
@@ -98,8 +85,6 @@ struct SuperKeyPickerView: View {
         }
     }
 
-    // MARK: list
-
     private var keyList: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -112,7 +97,6 @@ struct SuperKeyPickerView: View {
         .tutorialGlass(cornerRadius: 14)
     }
 
-    /// The function keys share a row, picked by chip.
     private enum Row: Hashable {
         case key(SuperKey)
         case functionKeys
@@ -145,7 +129,6 @@ struct SuperKeyPickerView: View {
         }
     }
 
-    // the pick: an inset accent bar, a colored icon and heavier text
     private func keyRow(_ row: Row) -> some View {
         let picked = isPicked(row)
         let note = row == .functionKeys ? SuperKey.f13.onboardingNote
@@ -218,8 +201,6 @@ struct SuperKeyPickerView: View {
         }
     }
 
-    // MARK: try it
-
     private var tryIt: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Try it")
@@ -259,7 +240,6 @@ struct SuperKeyPickerView: View {
         .tutorialGlass(cornerRadius: 14)
     }
 
-    // three real binds, drawn with the picked key
     private var examples: some View {
         VStack(alignment: .leading, spacing: 9) {
             Text("Your shortcuts will look like")

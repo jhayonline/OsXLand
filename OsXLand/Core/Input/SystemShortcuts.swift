@@ -1,28 +1,12 @@
-// Reads the macOS keyboard shortcuts that are on, so a chord recorder can
-// refuse a chord macOS already holds.
-//
-// CopySymbolicHotKeys lists every system shortcut WindowServer knows, with
-// its chord and whether it is on, but no id and no name. The name comes from
-// the chord: com.apple.symbolichotkeys holds every shortcut the user changed
-// (id -> chord), and `named` holds the default chord of the rest.
-//
-// Another app's global hotkeys (Raycast, Alfred) and the front app's own menu
-// shortcuts can't be read. macOS has no API for either.
-
 import Carbon
 
-/// One macOS shortcut that is on. `modifiers` never holds `.superKey`.
 struct SystemShortcut: Equatable {
     let keyCode: UInt16
     let modifiers: ModifierFlags
-    /// nil when we can't say which shortcut it is
     let name: String?
 }
 
 enum SystemShortcuts {
-    /// The shortcuts macOS holds right now, or nil when they can't be read.
-    /// Read when a key sheet opens and when OsXLand becomes active, so a change
-    /// in System Settings shows up.
     static func read(apiEntries: () -> [[String: Any]]? = liveAPIEntries,
                      userEntries: () -> [String: Any]? = liveUserEntries) -> [SystemShortcut]? {
         guard let api = apiEntries() else {
@@ -32,9 +16,6 @@ enum SystemShortcuts {
         return parse(apiEntries: api, userEntries: userEntries()) + appMenuShortcuts
     }
 
-    /// The shortcuts in a CopySymbolicHotKeys list that are on and that a
-    /// recorder can produce, named where the chord says which one it is.
-    /// `userEntries` is the `AppleSymbolicHotKeys` dictionary.
     static func parse(apiEntries: [[String: Any]], userEntries: [String: Any]?) -> [SystemShortcut] {
         let overrides = parseUserEntries(userEntries ?? [:])
         return apiEntries.compactMap { entry in
@@ -52,17 +33,11 @@ enum SystemShortcuts {
         let modifiers: ModifierFlags
     }
 
-    // MARK: - names
-
-    /// The first named shortcut whose current chord is `chord`. A shortcut
-    /// the user changed or turned off in System Settings is in `overrides`.
     private static func name(for chord: Chord, overrides: [Int: Override]) -> String? {
         for shortcut in named {
             let current: Chord?
             if let override = overrides[shortcut.id] {
                 if override.enabled == false { continue }
-                // a Globe shortcut still on Globe: its arrow chord reads like
-                // the plain Control one
                 if shortcut.chord == nil && override.fnHeld { continue }
                 current = override.chord ?? shortcut.chord
             } else {
@@ -75,14 +50,10 @@ enum SystemShortcuts {
 
     struct Override {
         let enabled: Bool?
-        /// nil when the entry holds no chord, or one a recorder can't produce
         let chord: Chord?
-        /// the stored chord has the Fn bit
         let fnHeld: Bool
     }
 
-    /// `AppleSymbolicHotKeys`: id -> { enabled, value: { parameters: [char, keyCode, modifiers] } }.
-    /// Its modifiers are NSEvent flags, not Carbon ones.
     static func parseUserEntries(_ entries: [String: Any]) -> [Int: Override] {
         var result: [Int: Override] = [:]
         for (key, raw) in entries {
@@ -100,11 +71,6 @@ enum SystemShortcuts {
         return result
     }
 
-    /// Shortcuts from System Settings → Keyboard → Keyboard Shortcuts, with the
-    /// id it stores them under and their default chord. Names are the ones
-    /// System Settings shows. Every id here was checked on macOS 15.8.3 by
-    /// turning it off and on and watching its CopySymbolicHotKeys entry flip.
-    /// An id that isn't here reads "Taken by a macOS shortcut".
     static let named: [(id: Int, chord: Chord?, name: String)] = [
         (64, c(kVK_Space, .command), "Show Spotlight search"),
         (65, c(kVK_Space, [.command, .option]), "Show Finder search window"),
@@ -158,10 +124,6 @@ enum SystemShortcuts {
         (15, c(kVK_ANSI_8, [.command, .option]), "Turn zoom on or off"),
         (25, c(kVK_ANSI_Period, [.command, .option, .control]), "Increase contrast"),
         (26, c(kVK_ANSI_Comma, [.command, .option, .control]), "Decrease contrast"),
-        // these need the Globe (Fn) key, which a recorder can't produce. On
-        // arrows WindowServer stores the same chord as the plain Control one,
-        // so they get no default chord here. Named only once the user moves
-        // them to another chord
         (240, nil, "Tile Left Half"),
         (241, nil, "Tile Right Half"),
         (242, nil, "Tile Top Half"),
@@ -176,9 +138,6 @@ enum SystemShortcuts {
         (239, nil, "Return to Previous Size"),
     ]
 
-    /// Menu shortcuts macOS and nearly every app own, which CopySymbolicHotKeys
-    /// doesn't list. Checked in the Apple, Finder and Terminal menus on macOS
-    /// 15.8.3.
     static let appMenuShortcuts: [SystemShortcut] = [
         (kVK_ANSI_Q, ModifierFlags.command, "Quit"),
         (kVK_ANSI_W, .command, "Close Window"),
@@ -199,11 +158,6 @@ enum SystemShortcuts {
         Chord(keyCode: UInt16(keyCode), modifiers: modifiers)
     }
 
-    // MARK: - modifiers
-
-    /// Arrows, F-keys and the navigation block always carry the Fn bit, so it
-    /// means nothing on them. On any other key it means Fn is held, which a
-    /// recorder can't produce.
     private static let fnCarryingKeys: Set<Int> = [
         kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow,
         kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_ForwardDelete, kVK_Help,
@@ -211,14 +165,12 @@ enum SystemShortcuts {
         kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20
     ]
 
-    /// 65535 is "no key" (a modifier-only shortcut or an unassigned one)
     private static func usableKey(_ keyCode: Int, fnHeld: Bool) -> UInt16? {
         guard keyCode >= 0, keyCode < 0xFFFF else { return nil }
         if fnHeld && !fnCarryingKeys.contains(keyCode) { return nil }
         return UInt16(keyCode)
     }
 
-    /// CopySymbolicHotKeys modifiers are Carbon's
     static func chord(keyCode: Int, carbonModifiers m: Int) -> Chord? {
         guard let key = usableKey(keyCode, fnHeld: m & kEventKeyModifierFnMask != 0) else { return nil }
         var flags = ModifierFlags()
@@ -231,7 +183,6 @@ enum SystemShortcuts {
 
     private static let eventFnMask = 1 << 23
 
-    /// com.apple.symbolichotkeys modifiers are NSEvent's
     static func chord(keyCode: Int, eventModifiers m: Int) -> Chord? {
         guard let key = usableKey(keyCode, fnHeld: m & eventFnMask != 0) else { return nil }
         var flags = ModifierFlags()
@@ -241,8 +192,6 @@ enum SystemShortcuts {
         if m & (1 << 20) != 0 { flags.insert(.command) }
         return Chord(keyCode: key, modifiers: flags)
     }
-
-    // MARK: - live sources
 
     static func liveAPIEntries() -> [[String: Any]]? {
         var list: Unmanaged<CFArray>?

@@ -1,14 +1,8 @@
-// What OsXLand does when a physical Caps Lock press never became SUPER:
-// one rate-limited log line that names the likely cause, a fix for the two
-// causes OsXLand owns (its tap turned off, its remap gone), and a notice
-// when the cause is secure input, which only the app holding it can end.
-
 import AppKit
 
 final class SuperMissResponder {
     let notice = SecureInputNoticeController()
 
-    /// Main thread.
     func handle(_ miss: SuperMissWatch.Miss, hotkeys: HotkeyManager, superKey: SuperKey, enabled: Bool,
                 osXLandButtonDown: Bool, menuTracking: Bool) {
         mainThreadOnly()
@@ -39,7 +33,6 @@ final class SuperMissResponder {
             hyprLog(.notice, .hotkey, report.line)
         }
 
-        // the two causes that are OsXLand's own
         if tapEnabled == false {
             hotkeys.reenableTapAfterMiss()
         }
@@ -47,8 +40,6 @@ final class SuperMissResponder {
             KeyRemapper.reassertSuperKey(superKey, enabled: enabled)
         }
 
-        // macOS gives no tap any key while secure input is on. say so once
-        // per run of misses; it ends when the holder turns it off
         if secure.enabled, hotkeys.claimSecureInputNotice() {
             hyprLog(.notice, .hotkey, "secure input notice: \(secure.holderDescription) "
                     + "pid=\(secure.pid.map(String.init) ?? "?") holds secure input")

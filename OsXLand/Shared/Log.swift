@@ -1,18 +1,10 @@
-// Two-tier logger built on `os.Logger`. Trace tier
-// (`.debug`/`.info`) is developer-only and gated by build
-// configuration plus a per-category filter. Diagnostic tier
-// (`.notice`/`.warning`/`.error`/`.fault`) always emits so users can
-// grab them in Console for bug reports.
-
 import Foundation
 import os
 
-/// Severity for `hyprLog`. Maps onto `os.Logger`'s methods.
 enum LogLevel: Int, Comparable {
     case debug = 0, info, notice, warning, error, fault
     static func < (a: LogLevel, b: LogLevel) -> Bool { a.rawValue < b.rawValue }
 
-    /// Stable name used in the debug log file's `[level]` field.
     var label: String {
         switch self {
         case .debug:   return "debug"
@@ -25,8 +17,6 @@ enum LogLevel: Int, Comparable {
     }
 }
 
-/// Routing category for `hyprLog`. Each maps to an `os.Logger`
-/// instance, enabling Console filters per category.
 enum LogCategory: String, CaseIterable {
     case orchestration, state, focus, tiling, workspace, discovery
     case input, mouse, drag, hotkey, floating
@@ -44,14 +34,6 @@ private let loggers: [LogCategory: Logger] = Dictionary(
     }
 )
 
-/// Runtime knobs for the logger.
-///
-/// `traceMinimum` is the lowest `.debug`/`.info` level honored in DEBUG;
-/// `enabledCategories` filters trace output by category;
-/// `verboseInRelease` reads the `OsXLandVerboseLogging` `UserDefault`
-/// so a user can flip on trace logging in a Release build for a
-/// support session via:
-/// `defaults write com.jhayonline.OsXLand OsXLandVerboseLogging -bool YES`.
 enum LogConfig {
     static var traceMinimum: LogLevel = .debug
     static var enabledCategories: Set<LogCategory> = Set(LogCategory.allCases)
@@ -60,20 +42,11 @@ enum LogConfig {
         UserDefaults.standard.bool(forKey: "OsXLandVerboseLogging")
     }
 
-    /// Frame reads around every setter for the `frame write trace:` line.
-    /// They cost AX round trips inside the write deadline, so they are
-    /// opt-in in every build:
-    /// `defaults write <bundle id> OsXLandFrameWriteTrace -bool YES`.
     static let frameWriteTraceKey = "OsXLandFrameWriteTrace"
     static var frameWriteTrace: Bool {
         UserDefaults.standard.bool(forKey: frameWriteTraceKey)
     }
 
-    /// Mirror every `hyprLog` call into `DebugLogFile`, at every level
-    /// and category, ignoring the trace-tier gating above. On by default
-    /// in DEBUG because os_log discards `.debug` before it persists, so
-    /// the file is the only evidence left after a bug. In Release it
-    /// follows the same `OsXLandVerboseLogging` toggle as trace output.
     #if DEBUG
     static var persistentFileLog = true
     #else
@@ -82,10 +55,6 @@ enum LogConfig {
 }
 
 #if DEBUG
-/// Every line `hyprLog` builds, at every level, before any gating. Tests
-/// set it to read what a call logged; nil in the app, and gone from
-/// Release. One lock covers the setter and each call, so a line logged off
-/// the main thread never races the test reading them.
 var hyprLogTap: ((LogLevel, LogCategory, String) -> Void)? {
     get { hyprLogTapLock.lock(); defer { hyprLogTapLock.unlock() }; return hyprLogTapStorage }
     set { hyprLogTapLock.lock(); defer { hyprLogTapLock.unlock() }; hyprLogTapStorage = newValue }
@@ -100,25 +69,9 @@ private func tapLogLine(_ level: LogLevel, _ category: LogCategory, _ line: () -
 }
 #endif
 
-/// Emit a log line.
-///
-/// `.notice` and above always emit through `os.Logger` and are
-/// visible in Console under `subsystem == "com.jhayonline.OsXLand"`.
-/// `.debug`/`.info` are gated by `LogConfig` in DEBUG and by
-/// `verboseInRelease` in Release.
-///
-/// Independently of all that, every call is appended to
-/// `DebugLogFile` while `LogConfig.persistentFileLog` is on.
-///
-/// `privacy: .public` is applied across the board, so nothing is redacted.
-/// Most lines carry only window IDs, workspace numbers, screen names, action
-/// names and durations. Some lines also carry window titles. Command
-/// text must not enter log strings.
 func hyprLog(_ level: LogLevel = .debug,
              _ category: LogCategory,
              _ message: @autoclosure () -> String) {
-    // file log takes every line regardless of tier or category — it is
-    // the only copy of the trace tier that outlives the process.
     var rendered: String?
     if LogConfig.persistentFileLog {
         let m = message()
@@ -133,7 +86,6 @@ func hyprLog(_ level: LogLevel = .debug,
     }
     #endif
 
-    // diagnostic tier — always emits, visible in Console.app for support.
     if level >= .notice {
         let m = rendered ?? message()
         let logger = loggers[category]!
@@ -146,7 +98,6 @@ func hyprLog(_ level: LogLevel = .debug,
         }
         return
     }
-    // trace tier — gated by build configuration and category filter.
     #if DEBUG
     let allowed = level >= LogConfig.traceMinimum && LogConfig.enabledCategories.contains(category)
     if allowed {

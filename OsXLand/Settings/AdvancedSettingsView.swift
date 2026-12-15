@@ -1,7 +1,3 @@
-// "Advanced" section of Settings: experimental switches, iCloud sync, other
-// apps and status bars, the config and log files, detailed logging and
-// Reset all.
-
 import SwiftUI
 
 struct AdvancedSettingsView: View {
@@ -10,7 +6,6 @@ struct AdvancedSettingsView: View {
     @AppStorage("OsXLandVerboseLogging") private var verboseLogging = false
     @State private var choosingSyncSide = false
     @State private var confirmingResetAll = false
-    // the hook command as typed; saved on Return or when the field loses focus
     @State private var hookDraft = ""
     @FocusState private var hookFocused: Bool
 
@@ -27,8 +22,6 @@ struct AdvancedSettingsView: View {
             if !hookFocused { hookDraft = saved ?? "" }
         }
     }
-
-    // MARK: experimental
 
     private var experimentalCard: some View {
         SettingsCard("Experimental",
@@ -49,9 +42,6 @@ struct AdvancedSettingsView: View {
         .id(SettingsAnchor.experimental)
     }
 
-    // MARK: sync
-
-    // turning sync on asks first when this Mac and iCloud disagree
     private var iCloudSyncBinding: Binding<Bool> {
         Binding(get: { config.iCloudSyncEnabled }, set: { on in
             if on, config.iCloudCopyDiffersFromLocal {
@@ -91,8 +81,6 @@ struct AdvancedSettingsView: View {
             }
         }
     }
-
-    // MARK: other apps
 
     private var otherAppsCard: some View {
         SettingsCard("Other apps", footer: "Both stay on this Mac and don't sync.") {
@@ -145,8 +133,6 @@ struct AdvancedSettingsView: View {
         if value != config.statusHookCommand { config.statusHookCommand = value }
     }
 
-    // MARK: files and logging
-
     private var supportFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("OsXLand", isDirectory: true)
@@ -182,8 +168,6 @@ struct AdvancedSettingsView: View {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
-
-    // MARK: reset all
 
     private var resetCard: some View {
         SettingsCard("Reset") {

@@ -2,11 +2,6 @@ import Foundation
 import XCTest
 @testable import OsXLand
 
-// a source scan for code that treats the scratchpad as workspace 0. each
-// such place asks ScratchpadID instead: isScratchpad(_:) for "any
-// scratchpad", an ID comparison for "this one". the repo's CLAUDE.md has
-// the rule.
-
 final class ScratchpadIDUsageTests: XCTestCase {
     private static let patterns = [
         #"ScratchpadController\.workspace\b"#,
@@ -14,7 +9,6 @@ final class ScratchpadIDUsageTests: XCTestCase {
         #"WindowRule\.scratchpad\b"#,
         #"\b(workspace|ws|recordedWs) (==|!=) 0\b"#,
     ]
-    // the controller's old name for it
     private static let controllerPattern = #"Self\.workspace\b"#
 
     func testNothingTreatsTheScratchpadAsWorkspaceZero() throws {
@@ -45,7 +39,6 @@ final class ScratchpadIDUsageTests: XCTestCase {
         XCTAssertTrue(found.isEmpty, "use ScratchpadID instead:\n" + found.sorted().joined(separator: "\n"))
     }
 
-    // the scan itself: each pattern catches the shape it is for
     func testThePatternsCatchTheOldShapes() throws {
         let regexes = try Self.patterns.map { try NSRegularExpression(pattern: $0) }
         let caught = { (line: String) in

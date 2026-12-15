@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// onboarding then the tutorial: which step comes next, and the focus
-// indicator choice over its two config keys
 final class StageSessionTests: XCTestCase {
     func testOnboardingStartsAtAccessOnlyWhileAccessIsMissing() {
         XCTAssertEqual(StageSession.onboarding(accessGranted: false).screen, .onboarding(.access))
@@ -48,7 +46,6 @@ final class StageSessionTests: XCTestCase {
         return (UserConfig(store: store, iCloudSyncEnabled: false, showDockIcon: false, repairsOnLaunch: false), dir)
     }
 
-    /// A session on a temp config and defaults, with Screen Recording as given.
     private func onboarding(granted: Bool, fresh: Bool = false) throws -> (StageSession, UserConfig, UserDefaults) {
         let (config, dir) = try tempConfig()
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
@@ -84,8 +81,6 @@ final class StageSessionTests: XCTestCase {
         XCTAssertEqual(StageSession.tutorial().screen, .tutorial(.superKey))
     }
 
-    // MARK: keep floating windows in front
-
     func testFloatersInFrontIsPreselectedAndWrittenWhenOnboardingEnds() throws {
         let (session, config, _) = try onboarding(granted: true)
         XCTAssertTrue(session.keepFloatersInFront, "preselected on")
@@ -108,8 +103,6 @@ final class StageSessionTests: XCTestCase {
         XCTAssertTrue(closed)
     }
 
-    // on without the grant: the step asks first, and a reopen on the way
-    // lands in the tutorial that was picked
     func testOnWithoutTheGrantWaitsAndRemembersTheTutorial() throws {
         let (session, config, defaults) = try onboarding(granted: false)
         session.finishOnboarding(takeTutorial: true)
@@ -135,7 +128,6 @@ final class StageSessionTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: AppDelegate.tutorialAfterReopenKey))
         XCTAssertFalse(session.onboardingDone.contains(.makeItYours))
 
-        // skipping the tutorial never asks for it after a reopen
         session.finishOnboarding(takeTutorial: false)
         XCTAssertEqual(session.awaitingScreenRecording, false)
         XCTAssertFalse(defaults.bool(forKey: AppDelegate.tutorialAfterReopenKey))

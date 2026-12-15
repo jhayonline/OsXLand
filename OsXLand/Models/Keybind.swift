@@ -1,14 +1,7 @@
-// Keybind = key chord + action. The default table lives in
-// `DefaultKeybinds.swift`.
-
 import Carbon
 import Cocoa
 
-/// One user-configured key chord paired with the action it triggers.
 struct Keybind: Codable, Equatable, Identifiable {
-    /// Stable identity for SwiftUI lists. Two keybinds with the same
-    /// chord collide on `id` — duplicate chords are not officially
-    /// supported.
     var id: String { "\(modifiers.rawValue)-\(keyCode)" }
 
     let keyCode: UInt16
@@ -16,9 +9,6 @@ struct Keybind: Codable, Equatable, Identifiable {
     let action: Action
 }
 
-/// Modifier mask used by `Keybind`. SUPER is the primary modifier,
-/// distinct from the OS-supplied modifiers; the rest mirror
-/// `NSEvent.ModifierFlags` / `CGEventFlags`.
 struct ModifierFlags: OptionSet, Codable, Equatable, Hashable {
     let rawValue: UInt
 
@@ -28,8 +18,6 @@ struct ModifierFlags: OptionSet, Codable, Equatable, Hashable {
     static let control = ModifierFlags(rawValue: 1 << 3)
     static let command = ModifierFlags(rawValue: 1 << 4)
 
-    /// Construct from per-modifier booleans. Used by the settings UI
-    /// where each modifier toggle is its own checkbox.
     static func from(superKey: Bool = false, shift: Bool = false, control: Bool = false, option: Bool = false, command: Bool = false) -> ModifierFlags {
         var flags = ModifierFlags()
         if superKey {  flags.insert(.superKey) }
@@ -40,9 +28,6 @@ struct ModifierFlags: OptionSet, Codable, Equatable, Hashable {
         return flags
     }
 
-    /// Construct from `CGEventFlags` plus an externally-tracked SUPER
-    /// state. SUPER is not in `CGEventFlags` — it is tracked separately
-    /// by `HotkeyManager`.
     static func from(_ flags: CGEventFlags, superDown: Bool) -> ModifierFlags {
         var result = ModifierFlags()
         if superDown { result.insert(.superKey) }
@@ -53,9 +38,6 @@ struct ModifierFlags: OptionSet, Codable, Equatable, Hashable {
         return result
     }
 
-    /// Construct from `NSEvent.ModifierFlags`. SwiftUI key recorders
-    /// receive these and need the same SUPER-aware translation as the
-    /// `CGEventFlags` form.
     static func fromNS(_ flags: NSEvent.ModifierFlags, superDown: Bool = false) -> ModifierFlags {
         var result = ModifierFlags()
         if superDown { result.insert(.superKey) }
@@ -67,10 +49,7 @@ struct ModifierFlags: OptionSet, Codable, Equatable, Hashable {
     }
 }
 
-// list edits match a bind by value. `id` is the chord, and a saved config can
-// hold two binds on one chord, so an id lookup can land on the wrong bind.
 extension Array where Element == Keybind {
-    /// the bind already on `bind`'s chord, other than the one being edited
     func conflict(with bind: Keybind, editing original: Keybind?) -> Keybind? {
         first { $0.id == bind.id && $0 != original }
     }
@@ -82,10 +61,7 @@ extension Array where Element == Keybind {
         return result
     }
 
-    /// drops `bind` and any exact copies of it, nothing else on its chord
     func removingBind(_ bind: Keybind) -> [Keybind] {
         filter { $0 != bind }
     }
 }
-
-// default keybind table lives in Models/DefaultKeybinds.swift

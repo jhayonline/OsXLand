@@ -6,7 +6,6 @@ final class AccessibilityDragHelperPlacementTests: XCTestCase {
     private let panel = CGSize(width: Placement.panelWidth, height: 64)
     private let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
     private let gap = Placement.gap
-    /// x of the panel that puts its icon in the list's column
     private func aligned(_ settingsX: CGFloat) -> CGFloat {
         settingsX + Placement.listIconCenterX - Placement.padding - Placement.iconSize / 2
     }
@@ -17,15 +16,12 @@ final class AccessibilityDragHelperPlacementTests: XCTestCase {
         XCTAssertEqual(origin, CGPoint(x: aligned(400), y: 300 - gap - 64))
     }
 
-    // no room below: the panel rides inside the window's bottom edge
     func testPanelMovesInsideTheWindowWithNoRoomBelow() {
         let settings = CGRect(x: 400, y: 40, width: 740, height: 600)
         let origin = Placement.panelOrigin(settings: settings, panel: panel, visible: visible)
         XCTAssertEqual(origin.y, 40 + gap)
     }
 
-    // near the right edge the text may run off the screen; the icon stays
-    // in the list's column
     func testIconKeepsItsColumnWhenThePanelOverhangsTheRightEdge() {
         let settings = CGRect(x: 1100, y: 300, width: 740, height: 600)
         let origin = Placement.panelOrigin(settings: settings, panel: panel, visible: visible)
@@ -33,7 +29,6 @@ final class AccessibilityDragHelperPlacementTests: XCTestCase {
         XCTAssertEqual(origin.x, aligned(1100))
     }
 
-    // the window that pressed Grant waits beside System Settings, tops level
     func testWaitingWindowGoesRightOfSystemSettings() {
         let settings = CGRect(x: 100, y: 200, width: 740, height: 700)
         let origin = Placement.besideOrigin(

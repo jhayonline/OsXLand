@@ -2,13 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// the bounded admission recovery: one retry through an injected scheduler,
-// then an explicit float in place. every context check and every
-// cancellation case is driven through the seams, so no wall clock and no
-// live AX are involved.
-
 final class AdmissionRecoveryTests: XCTestCase {
-
     private var screen: NSScreen!
     private var other: NSScreen!
     private var recovery: AdmissionRecovery!
@@ -33,11 +27,7 @@ final class AdmissionRecoveryTests: XCTestCase {
                                      failure: failure, restoredIDs: restored, refusedIDs: refused)
     }
 
-    // MARK: - the identity of the newcomer
-
     func testStrandedNewcomerIsTrackedNotTheWindowTheFailureNamed() {
-        // the failure names 11, an incumbent that refused its frame; 26 is
-        // the window that was new
         recovery.note(failedAdmission([26]))
         XCTAssertEqual(recovery.pendingWindowIDs, [26])
     }
@@ -51,17 +41,12 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testAWindowABypassedPassRefusedOutrightIsStrandedToo() {
-        // nothing routed it: routing inside a bypassed pass would pick its
-        // next workspace with the very bounds that pass is ignoring
         recovery.note(failedAdmission([], published: [11], failure: nil, restored: [],
                                       refused: [26]))
         XCTAssertEqual(recovery.pendingWindowIDs, [26])
         XCTAssertEqual(harness.scheduled.count, 1)
     }
 
-    /// a window that declares one fixed size often reads 0x0 at its first
-    /// pass and min = max by the retry. it floats then, with no second
-    /// refused pass and no "always float this app" prompt reason
     func testAWindowThatTurnsOutFixedSizeFloatsWithoutTheRetry() {
         recovery.isResizable = { $0.windowID == 26 ? false : true }
         recovery.note(failedAdmission([26]))
@@ -79,8 +64,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.attempts.map(\.newcomers), [[26]])
     }
 
-    /// an accepted pass turned away 26 by smart insert and 27 by the fit
-    /// check. only 27 names a cause; 26 floats with none, as next
     func testOnlyANewcomerTheFitCheckTurnedAwayFloatsWithNoFittingSlot() throws {
         harness.add(27)
         var result = failedAdmission([], published: [11], failure: nil, restored: [], refused: [26, 27])
@@ -101,8 +84,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
 
-    // MARK: - which key presses cancel
-
     func testShowingAnotherWorkspaceDoesNotCancelAPendingRetry() {
         XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(.switchWorkspace(3)))
         XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(.cycleWorkspace(1)))
@@ -117,8 +98,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testInTreeGeometryActionsKeepPendingRecovery() {
-        // they only rework the live tree, which never holds the stranded
-        // window, so cancelling here left it with nothing scheduled
         for action: Action in [.resizeDirection(.up), .swapDirection(.left), .toggleSplit] {
             XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(action), "\(action)")
         }
@@ -129,8 +108,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(ActionPolicy.cancelsPendingRecovery(.toggleFloating))
         XCTAssertTrue(ActionPolicy.cancelsPendingRecovery(.moveToNextEmptyWorkspace))
     }
-
-    // MARK: - the one retry
 
     func testSuccessfulRetryTilesTheNewcomerAndClearsPending() throws {
         harness.place = [26]
@@ -161,16 +138,11 @@ final class AdmissionRecoveryTests: XCTestCase {
 
     func testEachNewcomerCarriesOnlyItsOwnAdmissionGeneration() throws {
         recovery.note(failedAdmission([26], generation: 40))
-        // a later pass strands 27 while 26 is still pending and still not in
-        // the published tree
         recovery.note(failedAdmission([27], generation: 55))
         harness.fire()
 
-        // both are retried together and neither inherits the other's reach
         XCTAssertEqual(try XCTUnwrap(harness.attempts.first).bypass, [26: 40, 27: 55])
     }
-
-    // MARK: - final policy
 
     func testTheOutcomePolicyDefaultsToFloatingInPlace() {
         XCTAssertEqual(AdmissionRecovery().outcome, .floatInPlace)
@@ -196,8 +168,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testRepeatedIOFailureFloatsTheNewcomerInPlace() {
-        // an i/o error that is not a timeout. `cannotComplete` is what an AX
-        // messaging timeout returns, so it counts as a timeout below
         harness.failure = .readFailed(26, .failure)
         recovery.note(failedAdmission([26], failure: .writeFailed(11, .failure)))
         harness.fire()
@@ -205,8 +175,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.floated.map(\.id), [26])
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
-
-    // MARK: - timeouts are not refusals
 
     func testTimeoutsAreTheFailuresNobodyRefused() {
         let timeouts: [FrameSizingFailure] = [
@@ -226,8 +194,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testTwoTimeoutsBackOffInsteadOfFloating() throws {
-        // the MacBook case: the move's own layout and the 250 ms retry both
-        // ran out of time with nothing read back
         harness.failure = .deadlineExceeded
         recovery.note(failedAdmission([26], failure: .deadlineExceeded))
         harness.fire()
@@ -269,11 +235,7 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(recovery.phase(of: 26), .awaitingRetry)
     }
 
-    // MARK: - a pass that lost an incumbent
-
     func testAnIncumbentThatVanishedDuringTheRetryDoesNotFloatTheNewcomer() {
-        // 11 closed between the capture and the readback, or the window
-        // server had no description of it. 26 refused nothing
         harness.failures = [.windowUnavailable(11), nil]
         harness.placements = [[], [26]]
         recovery.note(failedAdmission([26], failure: .writeFailed(11, .attributeUnsupported)))
@@ -318,9 +280,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testAnIncumbentClosingUnderItsSetterReachesTheBackoffAndTilesOnceItIsGone() throws {
-        // the setter path end to end: 11 closes under its size setter, the
-        // sizing attempt reports it, and the recovery acts on that report.
-        // the placement depends on 11 being gone, not on a script
         var time: TimeInterval = 0
         let io = FrameSizingIO(
             setMessagingTimeout: { _, _ in .success },
@@ -367,7 +326,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(AdmissionRecovery.unavailableIncumbent(.windowUnavailable(11), newcomers: [26]), 11)
         XCTAssertEqual(AdmissionRecovery.unavailableIncumbent(
             .cleanupFailed(11, primary: .windowUnavailable(11), error: .failure), newcomers: [26]), 11)
-        // both cleanups of a write failed: the transaction wraps twice
         let nested = FrameSizingFailure.cleanupFailed(
             11, primary: .cleanupFailed(11, primary: .windowUnavailable(11), error: .cannotComplete),
             error: .failure)
@@ -399,7 +357,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testAGeometryRefusalAfterATimedOutAdmissionStillFloats() {
-        // the refusal policy is unchanged whatever the admission ran into
         harness.failure = .geometryMismatch(26)
         recovery.note(failedAdmission([26], failure: .deadlineExceeded))
         harness.fire()
@@ -409,9 +366,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testALastTimeoutWithNothingWrittenIsHeldNotFloated() {
-        // the engine keeps only a pass that sent every window its frame. one
-        // that timed out before that has no tile to keep, and a timeout still
-        // floats nothing
         harness.failure = .deadlineExceeded
         harness.keepsTimeouts = false
         recovery.note(failedAdmission([26], failure: .deadlineExceeded))
@@ -447,9 +401,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     func testTheFallbackAsksTheEngineToClearTheMark() {
         recovery.note(failedAdmission([26]))
         harness.fire()
-        // whether it actually clears is the engine's call — it saw every
-        // attempt that marked the key, and this recovery saw two of them.
-        // TilingEngineMembershipTransactionTests pins the refusal.
         XCTAssertEqual(harness.clearedUnverified.map(\.workspace), [2])
     }
 
@@ -462,12 +413,7 @@ final class AdmissionRecoveryTests: XCTestCase {
                        "no routing, no workspace move, no second attempt")
     }
 
-    // MARK: - the incumbents a refused pass left out of the tree
-
     func testTheFallbackRetilesTheKeyOnceSoIncumbentsAreAdmittedAlone() {
-        // a returned incumbent's node was pruned while it was hidden, and the
-        // pass that would have put it back was refused. one ordinary retile
-        // with the newcomer now floating is what puts it in a tree.
         recovery.note(failedAdmission([26]))
         harness.fire()
 
@@ -524,8 +470,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
 
-    // MARK: - what the log says happens next
-
     func testAPreflightRefusalIsNotLoggedAsAScheduledRetry() {
         let judged = AdmissionRecovery.strandedLog(ids: [26], workspace: 2,
                                                    retryIn: nil, cause: nil)
@@ -552,8 +496,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.scheduled.count, 1)
     }
 
-    // MARK: - multiple newcomers
-
     func testOneFailingNewcomerDoesNotFloatTheOthers() throws {
         harness.place = [26]
         recovery.note(failedAdmission([26, 27], published: [11]))
@@ -565,8 +507,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.floated.map(\.id), [27])
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
-
-    // MARK: - narrowing: a refusal that names some of the newcomers
 
     func testARefusalNamingOneNewcomerFloatsOnlyItAndRetriesTheRest() {
         recovery.note(failedAdmission([26, 27]))
@@ -597,8 +537,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testAPreWriteDropFloatsWithTheNamedRefuserBeforeTheRetry() {
-        // the engine dropped 28 before writing, and the pass it ran for the
-        // rest was refused on 27: both go, and 26 gets the pass alone
         harness.add(28)
         recovery.note(failedAdmission([26, 27, 28]))
         harness.failures = [.geometryMismatch(27), nil]
@@ -613,8 +551,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testARefusalNamingAnIncumbentStillFloatsEveryNewcomer() {
-        // nothing says which newcomer squeezed the incumbent, so there is
-        // nothing to narrow by
         recovery.note(failedAdmission([26, 27]))
         harness.failure = .geometryMismatch(11)
 
@@ -652,8 +588,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.scheduled.count, 1, "narrowing never arms a timer")
     }
 
-    /// a key's rounds share one main-thread budget. once it is spent no
-    /// round starts, and the rest float as past the bound
     func testNarrowingStopsOnceTheRoundsBudgetIsSpent() {
         harness.add(28)
         var budgets = 0
@@ -682,9 +616,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
 
-    /// the fallback retile tiled a pending newcomer the round could not
-    /// judge; when its evidence arrives it is resolved, not floated off the
-    /// slot it just got
     func testANewcomerTiledMeanwhileIsResolvedNotFloated() {
         harness.readable.remove(26)
         recovery.note(failedAdmission([26]))
@@ -741,8 +672,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertNil(AdmissionRecovery.narrowing(of: [26, 27], refused: [], failure: nil))
     }
 
-    // MARK: - unreadable newcomer
-
     func testUnreadableNewcomerStaysPendingWithNoSecondTimer() {
         harness.readable.remove(26)
         recovery.note(failedAdmission([26]))
@@ -781,8 +710,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.scheduled.count, 1)
     }
 
-    // MARK: - hidden workspace
-
     func testHiddenWorkspaceRevealGivesOneAttemptThenTheSamePolicy() {
         harness.visibleWorkspaces = []
         recovery.note(failedAdmission([26]))
@@ -798,9 +725,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
     }
 
-    // MARK: - an incumbent dropped for fit
-
-    /// a retile that left incumbent 26 out because nothing fit
     private func droppedAdmission(_ ids: Set<CGWindowID> = [26]) -> TilingEngine.AdmissionResult {
         var result = TilingEngine.AdmissionResult(workspace: 2, screen: screen, generation: 7,
                                                   insertedIDs: [], publishedIDs: [11],
@@ -856,8 +780,6 @@ final class AdmissionRecoveryTests: XCTestCase {
                       "only the float and the retile, no attempt: \(harness.calls)")
     }
 
-    /// a drop noted while a timeout's backoff is armed leaves that timer
-    /// alone: it still runs the retry when it is due
     func testADropLeavesATimeoutBackoffArmed() {
         harness.failure = .deadlineExceeded
         recovery.note(failedAdmission([26], failure: .deadlineExceeded))
@@ -872,11 +794,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.attempts.count, 2, "the backoff still fired")
     }
 
-    /// a float whose window stands mostly off its screen moves onto it
-    /// first; one on screen floats where it stands
-    /// through `finish`: a dropped window parked off its screen is moved
-    /// onto it before it floats, and one on a hidden workspace is never
-    /// moved or floated
     func testADropParkedOffScreenMovesBeforeItFloatsAndNeverWhileHidden() {
         let usable = CGRect(x: 0, y: 0, width: 1000, height: 700)
         var order: [String] = []
@@ -907,9 +824,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(harness.floated.map(\.reason), [AdmissionRecovery.fitDropCause])
     }
 
-    /// only a window the fit check left out is moved before it floats. a
-    /// fixed size, a newcomer the retry gave up on and one smart insert
-    /// refused float where they stand, as next, even off their screen
     func testOnlyAWindowTheFitCheckLeftOutIsMovedOnScreenBeforeItFloats() throws {
         for path in ["fixedSize", "fallback", "smartInsert", "fitRefused"] {
             try setUpWithError()
@@ -944,8 +858,6 @@ final class AdmissionRecoveryTests: XCTestCase {
                        CGRect(x: 0, y: 203.5, width: 1512, height: 600), "clamped to the screen")
     }
 
-    // MARK: - scratchpad
-
     func testScratchpadAdmissionIsNeverTracked() {
         recovery.note(failedAdmission([26], workspace: ScratchpadID.main.workspace))
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
@@ -957,8 +869,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertTrue(recovery.pendingWindowIDs.isEmpty)
         XCTAssertTrue(harness.scheduled.isEmpty)
     }
-
-    // MARK: - cancellation
 
     func testACloseCancelsTheRetry() {
         recovery.note(failedAdmission([26]))
@@ -1006,8 +916,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testALockBeforeTheRetryComesDueKeepsItForTheFirstPollAfterUnlock() throws {
-        // a cross-monitor move whose first layout failed, then a lock inside
-        // the 250 ms. the attempt would read the lock screen's partial list
         recovery.note(failedAdmission([26], generation: 42))
         harness.sessionInterrupted = true
         harness.fire()
@@ -1017,7 +925,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(recovery.phase(of: 26), .awaitingEvidence)
         XCTAssertEqual(harness.scheduled.count, 1, "and no new timer")
 
-        // polls inside the span offer evidence too; they change nothing
         recovery.noteEvidence(for: 26)
         XCTAssertTrue(harness.attempts.isEmpty)
 
@@ -1032,7 +939,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testALockHoldsAJudgedRefusalInsteadOfFloatingAndRetilingFromIt() {
-        // the fallback's retile would read the same partial list
         recovery.note(failedAdmission([], published: [11], failure: nil, restored: [],
                                       refused: [26]))
         harness.sessionInterrupted = true
@@ -1105,8 +1011,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(harness.attempts.first).newcomers, [27])
     }
 
-    // MARK: - click focus ordering
-
     func testAClickPrefersARecoveryNewcomerOverTheTiledIncumbentUnderIt() {
         let overlap = CGRect(x: 100, y: 100, width: 400, height: 300)
         let target = WindowManager.clickFocusTarget(
@@ -1132,7 +1036,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testTheWindowListBeatsTheFrameOfAFloaterATileBuried() {
-        // the floater's frame covers the point, but the tile is on top there
         let target = WindowManager.clickFocusTarget(
             at: CGPoint(x: 200, y: 200),
             overlayFrames: [(id: 12, frame: CGRect(x: 100, y: 100, width: 400, height: 300))],
@@ -1165,10 +1068,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertEqual(target?.reason, "syncTracker-tiled")
     }
 
-    // MARK: - a key a window just left
-
-    /// A pass on ws2 after a window closed or moved away, refused by an AX
-    /// error on the window that should have grown into the gap.
     private func vacatedPass(workspace: Int = 2, vacated: Bool = true,
                              failure: FrameSizingFailure? = .writeFailed(11, .failure),
                              inserted: Set<CGWindowID> = [],
@@ -1205,8 +1104,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testAGeometryRefusalOnAVacatedKeyIsNotRetried() {
-        // the window answered and said no; writing the same frame again
-        // would only resize it and roll it back once more
         recovery.note(vacatedPass(failure: .geometryMismatch(11)))
         XCTAssertTrue(harness.scheduled.isEmpty)
     }
@@ -1231,7 +1128,6 @@ final class AdmissionRecoveryTests: XCTestCase {
 
     func testAnotherPassThatFillsTheKeySettlesThePendingRetry() {
         recovery.note(vacatedPass())
-        // a workspace switch away and back, or a later poll, got there first
         recovery.note(vacatedPass(failure: nil))
         harness.fire()
         XCTAssertTrue(harness.vacatedRetiles.isEmpty)
@@ -1239,7 +1135,6 @@ final class AdmissionRecoveryTests: XCTestCase {
 
     func testAVacatedRetryOnAHiddenWorkspaceIsDropped() {
         recovery.note(vacatedPass())
-        // the switch that hid it lays the key out again when it is shown
         harness.visibleWorkspaces = []
         harness.fire()
         harness.fire()
@@ -1255,7 +1150,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 
     func testANewcomerRetryOwnsAKeyThatAlsoLostAMember() {
-        // the admission retry already lays the key out again, members and all
         recovery.note(vacatedPass(inserted: [26]))
         XCTAssertEqual(harness.scheduled.count, 1)
         harness.fire()
@@ -1334,10 +1228,6 @@ final class AdmissionRecoveryTests: XCTestCase {
         XCTAssertFalse(FrameSizingFailure.superseded.isAXFailure)
     }
 
-    // MARK: - the bookkeeping every pass owes
-
-    /// The drift monitor's re-apply runs the same pass the ordinary retile
-    /// does, so a window it strands has to reach the recovery either way.
     func testAnAdmissionPassReportsWhatItStrandedWhoeverRanIt() throws {
         let passScreen = PrimaryRecoveryScreen()
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { [passScreen] }),
@@ -1374,7 +1264,6 @@ final class AdmissionRecoveryTests: XCTestCase {
     }
 }
 
-/// Drives every seam `AdmissionRecovery` has, and records what it asked for.
 private final class RecoveryHarness {
     struct Attempt {
         let workspace: Int
@@ -1388,37 +1277,21 @@ private final class RecoveryHarness {
     var visibleWorkspaces: Set<Int> = [2]
     var workspaces: [CGWindowID: Int] = [26: 2, 27: 2, 11: 2]
     var floatingIDs: Set<CGWindowID> = []
-    /// ids a published tree holds when the recovery asks
     var tiled: Set<CGWindowID> = []
     var alive: Set<CGWindowID> = [11, 26, 27]
     var readable: Set<CGWindowID> = [11, 26, 27]
 
-    /// ids the next attempt manages to tile
     var place: Set<CGWindowID> = []
-    /// what each attempt places, in order; `place` once it runs out
     var placements: [Set<CGWindowID>] = []
-    /// failures for the next attempts, in order; `failure` once it runs out
     var failures: [FrameSizingFailure?] = []
-    /// ids each attempt's engine refused pre-write, in order; none once it
-    /// runs out
     var refusals: [Set<CGWindowID>] = []
-    /// the engine keeping a timed-out tile: a keepOnTimeout attempt that
-    /// times out places every newcomer it was given
     var keepsTimeouts = true
-    /// ids the fallback retile leaves visible, nonfloating and in no tree
     var leftovers: Set<CGWindowID> = []
-    /// what each vacated-key retile returns, in order; an accepted pass once
-    /// it runs out
     var vacatedResults: [TilingEngine.AdmissionResult] = []
-    /// the workspaces the vacated-key retry laid out again, in order
     private(set) var vacatedRetiles: [Int] = []
-    /// a drag or a workspace transition is settling
     var layoutSuspended = false
-    /// the production retile reports its pass back through `note`
     weak var reportsTo: AdmissionRecovery?
     var failure: FrameSizingFailure? = .geometryMismatch(11)
-    /// an incumbent the pass loses: every attempt fails with `failure`
-    /// while `id` is alive and places its newcomers once it is not
     var lostWhileAlive: (id: CGWindowID, failure: FrameSizingFailure)?
     var displayTransitionPending = false
     var sessionInterrupted = false
@@ -1428,7 +1301,6 @@ private final class RecoveryHarness {
     private(set) var floated: [(id: CGWindowID, reason: String)] = []
     private(set) var clearedUnverified: [(workspace: Int, screen: NSScreen)] = []
     private(set) var retiles: [(workspace: Int, screen: NSScreen)] = []
-    /// every action seam the recovery invoked, in order
     private(set) var calls: [String] = []
     private var windows: [CGWindowID: HyprWindow] = [:]
 
@@ -1438,7 +1310,6 @@ private final class RecoveryHarness {
         for id in [CGWindowID(11), 26, 27] { windows[id] = makeWindow(id: id) }
     }
 
-    /// More newcomers on ws2, alive and readable.
     func add(_ ids: CGWindowID...) {
         for id in ids {
             windows[id] = makeWindow(id: id)
@@ -1474,8 +1345,6 @@ private final class RecoveryHarness {
             self.attempts.append(Attempt(workspace: workspace, bypass: bypass,
                                          keepOnTimeout: keepOnTimeout))
             if let lost = self.lostWhileAlive {
-                // the pass fails for as long as the walk still lists the
-                // window, and tiles every newcomer once it is gone
                 return self.alive.contains(lost.id)
                     ? AdmissionRecovery.AttemptResult(placed: [], failure: lost.failure)
                     : AdmissionRecovery.AttemptResult(placed: Set(bypass.keys), failure: nil)
@@ -1523,7 +1392,6 @@ private final class RecoveryHarness {
         recovery.isLayoutSuspended = { [weak self] in self?.layoutSuspended ?? false }
     }
 
-    /// Run every timer armed so far, once.
     func fire() {
         let pending = scheduled
         for entry in pending { entry.body() }
@@ -1535,11 +1403,7 @@ private final class OtherRecoveryScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-/// The two places a window ends up floating without the user asking: the
-/// recovery fallback, and a float→tile the tree refused. Both must leave the
-/// controller's set and the window's own flag saying the same thing.
 final class FloatingFlagConsistencyTests: XCTestCase {
-
     private var stateCache: WindowStateCache!
     private var displayManager: DisplayManager!
     private var workspaceManager: WorkspaceManager!
@@ -1588,7 +1452,6 @@ final class FloatingFlagConsistencyTests: XCTestCase {
 
     func testARefusedFloatToTileLeavesTheWindowFloatingAndFlashes() throws {
         try XCTSkipIf(workspaceManager.isMonitorDisabled(screen), "monitor is disabled here")
-        // maxDepth 1 fills at two leaves, so a third window is refused
         tilingEngine.maxSplitsPerMonitor[screen.localizedName] = 1
         for id in [CGWindowID(781), 782] {
             XCTAssertEqual(tilingEngine.forceInsertWindow(makeWindow(id: id),
@@ -1626,7 +1489,6 @@ final class FloatToTileRejectionMessageTests: XCTestCase {
             "Could not apply the tiled layout")
     }
 
-    // the try-anyway hint names the user's own bind, or says there is none
     func testTheTryAnywayHintUsesTheLiveChord() {
         let fixed = FixedSize(bundleID: nil, axis: .width, length: 445)
         XCTAssertEqual(FloatToTileRejectionMessage.text(for: .keepsFixedSize(fixed), toggleChord: "SUPER+Shift+F"),
@@ -1659,7 +1521,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         workspaces.assignWindow(12, toWorkspace: workspace)
         let border = FocusBorder()
         let focus = FocusStateController(focusBorder: border)
-        // focus sits on a third tile, so 11 is an unfocused tile over the floater
         let focused = makeWindow(id: 13, pid: tiledPID)
         focused.cachedFrame = CGRect(x: 600, y: 0, width: 400, height: 500)
         cache.cachedWindows[13] = focused
@@ -1673,7 +1534,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
             accessibility: AccessibilityManager(), cursorManager: CursorManager(),
             focusController: focus, focusBorder: border, dimmingOverlay: DimmingOverlay()
         )
-        // the real one fronts whatever process owns these made-up pids
         controller.frontApp = { _ in }
         controller.restoreFocusLifting = { _ in }
         controller.isMouseDown = { false }
@@ -1685,7 +1545,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
             ]
         }
         controller.windowFrameForZOrder = { $0.cachedFrame }
-        // the tile's app is in front unless a test says otherwise
         controller.frontmostPID = { tiledPID }
         return (controller, cache, workspaces, focus)
     }
@@ -1740,7 +1599,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         ), [12])
 
         controller.raiseBehind()
-        // the floater's app activated itself when raised
         front = 200
         for _ in 0..<(FloatingWindowController.frontedRechecks + 1) where !queued.isEmpty {
             queued.removeFirst()()
@@ -1854,7 +1712,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         XCTAssertEqual(queued.map(\.0), [FloatingWindowController.popupRetryDelay],
                        "one pending retry, not one per call")
 
-        // the menu closed before the retry fired
         stack = Self.coveredStack
         let retry = queued.removeFirst().1
         retry()
@@ -1885,8 +1742,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
             queued = body
         }
 
-        // the stack never changes: the raise never lands. each check runs in
-        // turn, and the first miss rests, so nothing raises yet
         controller.raiseBehind()
         for _ in 0...FloatingWindowController.frontedRechecks {
             let next = queued
@@ -1914,7 +1769,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
 
         controller.raiseBehind()
         queued?()
-        // the user clicks the tile later and covers the floater again
         clock += 3
         stack = Self.coveredStack
         controller.raiseBehind()
@@ -1935,13 +1789,11 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         controller.windowListForZOrder = { stack }
         controller.performRaise = { w in
             raises.append(w.windowID)
-            // the floater's app activates itself and comes up
             stack = Self.raisedStack
             front = 200
             return .success
         }
         controller.restoreFocusLifting = { w in
-            // the restore lifted the tile back over the floater
             restores.append(w.windowID)
             stack = Self.coveredStack
             front = 100
@@ -1973,8 +1825,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
 
         XCTAssertEqual(raises, [])
     }
-
-    // MARK: - the rule: behind the focused tile is fine, behind any other isn't
 
     func testAFloaterBehindOnlyTheFocusedTileIsLeftThere() {
         let (controller, _, _, focus) = makeController(tiledPID: 100, floatingPID: 200)
@@ -2011,7 +1861,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
                                                       entry(11, CGRect(x: 0, y: 0, width: 500, height: 500)),
                                                       entry(12, CGRect(x: 50, y: 50, width: 300, height: 300))]
 
-    // focused window, floater, the rest
     func testTheFocusedTileGoesBackOnTopInTheSameTurn() {
         let (controller, _, _, _) = makeController(tiledPID: 100, floatingPID: 200)
         var steps: [String] = []
@@ -2025,8 +1874,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         XCTAssertEqual(steps, ["raise 12", "lift 13"])
     }
 
-    // the old focused tile covers the floater. it has to go up before the new tile
-    // lifts, or it pops over the window taking focus
     func testAFocusChangeRaisesTheFloaterFromUnderTheOldTile() {
         let (controller, cache, _, _) = makeController(tiledPID: 100, floatingPID: 200)
         var steps: [String] = []
@@ -2053,7 +1900,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
     private static let floaterOverTile = [entry(12, CGRect(x: 50, y: 50, width: 300, height: 300)),
                                           entry(11, CGRect(x: 0, y: 0, width: 500, height: 500))]
 
-    // hovering Dia lifted it and hovering Terminal didn't
     func testATileTakingFocusIsLiftedOverAFloaterStillOverIt() {
         let (controller, cache, _, focus) = makeController(tiledPID: 100, floatingPID: 200)
         var raises: [CGWindowID] = []
@@ -2116,7 +1962,7 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         controller.performRaise = { _ in .success }
         controller.scheduleAfter = { _, _ in }
 
-        front = 300 // an app OsXLand doesn't manage: fronting would take its keyboard
+        front = 300
         controller.raiseBehind()
         XCTAssertEqual(fronted, 0)
 
@@ -2138,8 +1984,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         XCTAssertEqual(raises, 0, "switching apps mid press breaks a text selection")
     }
 
-    // keys go to the front app, so fronting the floater's app here would put them
-    // in the floater
     func testAFrontedRaiseWaitsForTypingToStop() {
         let (controller, _, _, _) = makeController(tiledPID: 100, floatingPID: 200)
         var raises = 0
@@ -2174,7 +2018,6 @@ final class FloatingRaiseRegressionTests: XCTestCase {
         XCTAssertEqual(raises, 1, "the first still owns the front app")
     }
 
-    // a slow app missed the 50 ms check, and the pair then rested with the floater buried
     func testASlowFrontedRaiseStillCounts() {
         let (controller, _, _, _) = makeController(tiledPID: 100, floatingPID: 200)
         var queued: [() -> Void] = []
@@ -2279,14 +2122,7 @@ private final class PrimaryRecoveryScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-/// A window leaving a workspace (closed, or moved to another one) leaves a
-/// gap its neighbour should grow into. Seen live on 2026-10-30: the grow
-/// came back with an AX error, the pass rolled the neighbour back to its
-/// half, and nothing laid the key out again until a workspace switch or
-/// SUPER+R. The engine has to say the key was vacated, so the recovery can
-/// lay it out again, and an accepted pass has to fill the gap.
 final class VacatedKeyEngineTests: XCTestCase {
-
     private var screen: PrimaryRecoveryScreen!
     private var io: GrowRefusingIO!
     private var engine: TilingEngine!
@@ -2298,7 +2134,6 @@ final class VacatedKeyEngineTests: XCTestCase {
                               frameSizingIOFactory: { [io] _, generation in io!.io(generation: generation) })
     }
 
-    /// Two windows side by side on ws2. Same app or not, by pid.
     private func tiledPair(pids: (pid_t, pid_t)) -> (HyprWindow, HyprWindow) {
         let left = makeWindow(id: 71, pid: pids.0)
         let right = makeWindow(id: 72, pid: pids.1)
@@ -2369,7 +2204,6 @@ final class VacatedKeyEngineTests: XCTestCase {
 
     func testAFailedPassWithNoWindowLeavingIsNotVacated() throws {
         let (left, right) = tiledPair(pids: (501, 502))
-        // knocked off its tile by the app, and the re-apply cannot grow it back
         let half = try XCTUnwrap(io.frames[left.windowID])
         io.frames[left.windowID] = half.insetBy(dx: 40, dy: 0)
         io.refusingGrowth = [left.windowID]
@@ -2391,8 +2225,6 @@ final class VacatedKeyEngineTests: XCTestCase {
     }
 }
 
-/// Accepts every write except one that widens a window in `refusingGrowth`,
-/// which comes back with `.failure` and changes nothing.
 private final class GrowRefusingIO {
     var frames: [CGWindowID: CGRect] = [:]
     var refusingGrowth: Set<CGWindowID> = []

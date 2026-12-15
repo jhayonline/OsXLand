@@ -1,17 +1,10 @@
 import XCTest
 @testable import OsXLand
 
-// timing for the main-thread layout paths on a big synthetic workload:
-// 10 workspaces x 30 windows, 10 stored snapshots. the numbers land in
-// the test log as measure{} averages; nothing here asserts a budget.
-
 final class LayoutPersistencePerformanceTests: XCTestCase {
-
     private static let workspaces = 10
     private static let perWorkspace = 30
 
-    // 10 apps, so every leaf competes with 29 other windows of its app;
-    // every fifth window has no title and only matches by app
     private static func ref(_ n: Int) -> SavedWindowRef {
         SavedWindowRef(bundleID: "com.perf.app\(n % 10)", title: n % 5 == 0 ? "" : "Document \(n)")
     }
@@ -35,7 +28,6 @@ final class LayoutPersistencePerformanceTests: XCTestCase {
                        timestamp: Date(), isManual: true, workspaces: layouts)
     }
 
-    // every window open, shuffled onto the wrong workspace
     private static var candidates: [LayoutMatcher.Candidate] {
         (0..<workspaces * perWorkspace).map { n in
             let r = ref(n)
@@ -68,7 +60,6 @@ final class LayoutPersistencePerformanceTests: XCTestCase {
         for i in 0..<LayoutSnapshotStore.maxSnapshots - 1 {
             try store.save(displayKey: "display-\(i)", workspaces: Self.layouts, manual: true)
         }
-        // one more save rewrites the full ten-snapshot file each time
         measure { _ = try? store.save(displayKey: "display-last", workspaces: Self.layouts, manual: true) }
         XCTAssertEqual(store.snapshots.count, LayoutSnapshotStore.maxSnapshots)
     }

@@ -3,9 +3,6 @@ import IOSurface
 import XCTest
 @testable import OsXLand
 
-// the stand-in keeps its last picture after the stream stops, as a copy:
-// the stream writes into the same surfaces again
-
 private func surface(width: Int, height: Int, fill: UInt8) -> IOSurface {
     let s = IOSurface(properties: [
         .width: width, .height: height, .bytesPerElement: 4,
@@ -33,7 +30,6 @@ final class FloaterStandInViewTests: XCTestCase {
         XCTAssertTrue(view.showsLivePicture)
 
         view.freezePicture()
-        // the stream reuses the surface for a later frame
         s.lock(options: [], seed: nil)
         memset(s.baseAddress, 0, s.allocationSize)
         s.unlock(options: [], seed: nil)

@@ -1,11 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// no config save may destroy settings it can't get back. every test runs on
-// scratch files through injected paths, so nothing here touches real config.
-
 final class ConfigStoreSafetyTests: XCTestCase {
-
     private var dir: URL!
     private var local: URL!
     private var monitor: URL!
@@ -35,8 +31,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
         try? fm.removeItem(at: dir)
     }
-
-    // MARK: helpers
 
     private func putInICloud(_ data: Data) throws {
         try fm.createDirectory(at: iCloudFile.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -70,8 +64,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         wait(for: [done], timeout: 6)
     }
 
-    // MARK: missing vs unreadable
-
     func testAbsentFileIsMissing() {
         guard case .missing = store.readSavedConfig() else { return XCTFail("expected missing") }
         guard case .missing = store.readSavedMonitorConfig() else { return XCTFail("expected missing") }
@@ -97,7 +89,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         }
     }
 
-    // the log line carries the reason, so it must not carry the file's text
     func testReasonLeavesTheFilesValuesOut() throws {
         try Data(#"{"keybinds":[],"gapSize":"my secret note","outerPadding":1,"enabled":true}"#.utf8).write(to: local)
         guard case .unreadable(let reason) = store.readSavedConfig() else { return XCTFail("expected unreadable") }
@@ -109,10 +100,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(store.loadSavedConfig()?.gapSize, 23)
     }
 
-    // MARK: onboarding sign
-
-    // any config.json, even one that can't be read, means this Mac ran
-    // OsXLand before, so onboarding stays away
     func testAConfigFileAtLoadMarksTheMacAsSetUp() throws {
         XCTAssertFalse(UserConfig(store: store, iCloudSyncEnabled: false).hadConfigFileAtLoad)
         try good.write(to: local)
@@ -121,7 +108,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(UserConfig(store: store, iCloudSyncEnabled: false).hadConfigFileAtLoad)
     }
 
-    // a new Mac with iCloud sync on links to another Mac's config: set up
     func testAConfigTheICloudRelinkBringsInMarksTheMacAsSetUp() throws {
         try putInICloud(good)
         let config = UserConfig(store: store, iCloudSyncEnabled: true)
@@ -129,13 +115,9 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(config.hadConfigFileAtLoad)
     }
 
-    // sync on with nothing in iCloud yet: the fresh copy OsXLand writes there
-    // isn't a sign of an earlier launch
     func testAFreshICloudCopyIsNotASignOfAnEarlierLaunch() {
         XCTAssertFalse(UserConfig(store: store, iCloudSyncEnabled: true).hadConfigFileAtLoad)
     }
-
-    // MARK: unreadable at launch
 
     func testUnreadableConfigIsLeftAloneUntilTheFirstSaveThenCopied() throws {
         try garbage.write(to: local)
@@ -195,8 +177,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertNil(copy(local, "unreadable"))
     }
 
-    // MARK: unreadable while running
-
     func testBadEditWhileRunningKeepsSettingsAndTheEdit() throws {
         try good.write(to: local)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -214,8 +194,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try savedGap(local), 23)
     }
 
-    // MARK: monitor config
-
     func testUnreadableMonitorConfigIsCopiedBeforeTheNextSave() throws {
         try good.write(to: local)
         try garbage.write(to: monitor)
@@ -228,7 +206,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertNotNil(store.loadSavedMonitorConfig())
     }
 
-    // the old-config migration writes the monitor file during launch
     func testMonitorMigrationAtLaunchDoesNotEatAnUnreadableFile() throws {
         try Data(#"{"keybinds":[],"gapSize":1,"outerPadding":1,"enabled":true,"maxSplitsPerMonitor":{"DELL":2}}"#.utf8)
             .write(to: local)
@@ -240,8 +217,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(copy(monitor, "unreadable"), garbage)
     }
 
-    // MARK: failed and interrupted saves
-
     func testAFailedSaveLeavesTheOldFile() throws {
         try good.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
@@ -250,7 +225,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: local), good)
     }
 
-    // copying fails the same way, and the unreadable file has to survive it
     func testAFailedCopyLeavesTheUnreadableFile() throws {
         try garbage.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
@@ -258,8 +232,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
         XCTAssertEqual(try Data(contentsOf: local), garbage)
     }
-
-    // MARK: can't be opened
 
     private func lock(_ url: URL) throws {
         try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
@@ -335,8 +307,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertNotEqual(before, after, "an in-place write can be cut short and truncate the file")
     }
 
-    // MARK: saving through the iCloud link
-
     func testSaveThroughTheLinkKeepsTheLink() throws {
         try putInICloud(good)
         try linkLocalToICloud()
@@ -367,8 +337,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try good.write(to: local)
         XCTAssertEqual(ConfigStore.writeTarget(of: local), local)
     }
-
-    // MARK: not pushing defaults through the link
 
     func testDanglingLinkDoesNotPushDefaultsToICloud() throws {
         try linkLocalToICloud()
@@ -434,7 +402,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try savedGap(iCloudFile), 31)
     }
 
-    // a real config in memory is safe to write if the file goes away later
     func testLosingTheFileWhileRunningStillSaves() throws {
         try putInICloud(good)
         try linkLocalToICloud()
@@ -452,8 +419,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         config.gapSize = 31
         XCTAssertEqual(try savedGap(local), 31)
     }
-
-    // MARK: repair at launch
 
     func testRepairLoadsTheICloudValuesAndCannotWriteOldOnesOver() throws {
         try good.write(to: local)
@@ -507,8 +472,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: iCloudFile), garbage)
     }
 
-    // MARK: turning sync on and off
-
     func testEnablingWithNoLocalFileWritesTheSnapshot() throws {
         store.enableICloudSync(snapshot: { .empty })
         XCTAssertTrue(isLink(local))
@@ -517,7 +480,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
 
     func testEnablingWhenICloudCantBeWrittenLeavesTheLocalFile() throws {
         try good.write(to: local)
-        // a file where the OsXLand folder should be
         try Data().write(to: iCloudRoot.appendingPathComponent("OsXLand"))
 
         store.enableICloudSync(snapshot: { .empty })
@@ -526,7 +488,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: local), good)
     }
 
-    // the local file is the only copy until iCloud holds its data
     func testEnablingWhenTheICloudWriteFailsLeavesTheLocalFile() throws {
         try good.write(to: local)
         let folder = iCloudFile.deletingLastPathComponent()
@@ -577,8 +538,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: iCloudFile.path))
     }
 
-    // MARK: watcher
-
     func testOwnSaveStaysWatchedAndReportsOnce() throws {
         try good.write(to: local)
         var reports = 0
@@ -590,7 +549,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(store.isWatchingFile, "no re-arm gap after our own save")
 
         waitUntil("the saves report") { reports >= 1 }
-        // past the 0.5 s re-arm an outside replace would run
         let settled = expectation(description: "settled")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { settled.fulfill() }
         wait(for: [settled], timeout: 2)
@@ -642,8 +600,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(store.isWatchingFile)
     }
 
-    // MARK: reset
-
     func testResetIsOneUpdateAndKeepsWhatItReplaced() throws {
         try good.write(to: local)
         let monitorText = Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8)
@@ -691,7 +647,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(config.doubleTapSuperTogglesCapsLock, "double tap is on, as on a new install")
     }
 
-    // What's New and the notes promise every reset keeps a copy first
     func testAppearanceResetKeepsCopiesFirst() throws {
         try good.write(to: local)
         try Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8).write(to: monitor)
@@ -716,8 +671,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertNil(copy(local, "replaced"))
     }
 
-    // config.json links into a writable folder, so the save would land while
-    // the copy next to the link can't be written
     private func makeCopyFailButSaveWork() throws {
         let real = dir.appendingPathComponent("real", isDirectory: true)
         try fm.createDirectory(at: real, withIntermediateDirectories: true)
@@ -757,7 +710,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(signals, 0)
     }
 
-    // a file that is there and won't open can't be copied either
     func testResetStopsWhenTheConfigWontOpen() throws {
         try good.write(to: local)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -780,8 +732,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: iCloudFile.path))
     }
 
-    // MARK: files another tool manages (Nix, dotfiles)
-
     private func mode(_ url: URL) throws -> Int {
         ((try fm.attributesOfItem(atPath: url.path))[.posixPermissions] as? NSNumber)?.intValue ?? -1
     }
@@ -800,8 +750,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try! JSONDecoder().decode(SavedConfig.self, from: good)
     }
 
-    // config.json -> generation link -> a file in a folder nobody can write,
-    // the way Home Manager links into the Nix store
     @discardableResult
     private func linkLocalToReadOnlyFile(_ data: Data, named name: String = "store") throws -> URL {
         let folder = dir.appendingPathComponent(name, isDirectory: true)
@@ -822,8 +770,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         return file
     }
 
-    // its folder can be written, the file itself can't. a rename would get
-    // around that, so it must not be used
     func testAReadOnlyFileInAWritableFolderIsNotReplaced() throws {
         try good.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: local.path)
@@ -849,8 +795,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertNil(copy(local, "unreadable"))
     }
 
-    // what a Nix or dotfiles config has to hold at the least. the Nix
-    // module fills in exactly these four keys
     func testTheSmallestConfigAnotherToolCanWriteLoads() throws {
         try linkLocalToReadOnlyFile(Data(#"{"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true}"#.utf8))
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -860,7 +804,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(config.enabled, UserConfigDefaults.enabled)
     }
 
-    // succeeds only while a reader is waiting, and lets it go
     private func unblockReaders(of pipe: URL, after seconds: TimeInterval) {
         let path = pipe.path
         DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
@@ -872,8 +815,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         }
     }
 
-    // a named pipe at the path. opening it to read waits for a writer,
-    // and launch reads on the main thread
     func testAPipeAtTheConfigPathDoesNotHoldUpALaunch() throws {
         XCTAssertEqual(mkfifo(local.path, 0o600), 0)
         XCTAssertEqual(mkfifo(monitor.path, 0o600), 0)
@@ -893,7 +834,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(store.isWatchingFile, "a pipe is not a file to watch")
     }
 
-    // a private config.json stays private into iCloud and back out
     func testTurningSyncOnAndOffKeepsTheFilePrivate() throws {
         try good.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: local.path)
@@ -908,9 +848,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: local), good)
     }
 
-    // the iCloud switch must not take a link it didn't make. turning it on
-    // and off again replaced a Nix or dotfiles link with a regular file,
-    // and the next Home Manager switch then refused to run
     func testTurningSyncOnAndOffLeavesAnotherToolsLinkAlone() throws {
         let file = try linkLocalToReadOnlyFile(good)
         let before = try fm.destinationOfSymbolicLink(atPath: local.path)
@@ -936,7 +873,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: iCloudFile), other)
     }
 
-    // OsXLand -> dotfiles/osxland, with a regular config.json inside
     private func storeInALinkedFolder() throws -> (store: ConfigStore, real: URL) {
         let repo = dir.appendingPathComponent("dotfiles/osxland", isDirectory: true)
         try fm.createDirectory(at: repo, withIntermediateDirectories: true)
@@ -950,8 +886,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         return (linked, repo.appendingPathComponent("config.json"))
     }
 
-    // turning sync on used to swap the checkout's own config.json for a
-    // link into iCloud
     func testSyncDoesNotTakeAFileOutOfALinkedFolder() throws {
         let (linked, real) = try storeInALinkedFolder()
 
@@ -985,7 +919,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: iCloudFile), other)
     }
 
-    // a link into iCloud is ours wherever its folder lives, so off still works
     func testAnICloudLinkInALinkedFolderIsStillOurs() throws {
         let (linked, real) = try storeInALinkedFolder()
         try putInICloud(good)
@@ -998,10 +931,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: real), good)
     }
 
-    // MARK: joining a copy already in iCloud
-
-    // a second Mac turns sync on. the copy in iCloud is the shared one, so
-    // it stays, and this Mac's file is kept beside the link
     func testASecondMacJoiningKeepsTheCopyInICloud() throws {
         try good.write(to: local)
         try putInICloud(other)
@@ -1013,7 +942,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(copy(local, "replaced"), good)
     }
 
-    // the settings that are live after joining are the shared ones
     func testJoiningLoadsTheSettingsInICloud() throws {
         try good.write(to: local)
         try putInICloud(other)
@@ -1030,14 +958,11 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(config.enabled)
         XCTAssertGreaterThanOrEqual(signals, 1, "the window manager is told")
 
-        // a change made now goes to the shared copy, not over it with old values
         config.outerPadding = 7
         XCTAssertEqual(try savedGap(iCloudFile), 41)
         XCTAssertEqual(copy(local, "replaced"), good)
     }
 
-    // a copy in iCloud that won't decode isn't anyone's settings to join.
-    // this Mac's file goes up, and the bad copy is kept
     func testJoiningOverADamagedCopyInICloudUploadsThisMacsFile() throws {
         try good.write(to: local)
         try putInICloud(garbage)
@@ -1049,9 +974,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(copy(local, "replaced"), garbage)
     }
 
-    // MARK: outside changes reach the running config
-
-    // a Home Manager switch: the link now goes to a new read-only file
     func testANewLinkTargetReachesTheRunningConfig() throws {
         try linkLocalToReadOnlyFile(good)
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
@@ -1063,7 +985,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(config.enabled, "every value comes from the new file")
     }
 
-    // a Home Manager switch that changes only monitorSettings
     func testANewMonitorLinkTargetReachesTheRunningConfig() throws {
         try linkLocalToReadOnlyFile(good)
         let folder = dir.appendingPathComponent("monitor-store", isDirectory: true)
@@ -1089,7 +1010,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(config.gapSize, 23)
     }
 
-    // monitorSettings alone, with no config.json at all
     func testAMonitorEditLoadsWithNoMainConfig() throws {
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
         settle(0.5)
@@ -1099,8 +1019,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         waitUntil("monitor settings loaded") { config.maxSplitsPerMonitor == ["DELL": 2] }
         XCTAssertFalse(fm.fileExists(atPath: local.path), "loading one file doesn't create the other")
     }
-
-    // MARK: who owns the file
 
     func testOnlyAFileOrFolderThatCantBeWrittenIsReadOnly() throws {
         XCTAssertFalse(store.isConfigReadOnly, "no file yet")
@@ -1122,7 +1040,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(store.isMonitorConfigReadOnly, "each file is judged on its own")
     }
 
-    // a dotfiles link to a file the user can write is theirs, and saves go through
     func testAWritableLinkFromAnotherToolIsNotReadOnly() throws {
         let real = dir.appendingPathComponent("dotfiles.json")
         try good.write(to: real)
@@ -1158,11 +1075,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(config.isConfigReadOnly)
     }
 
-    // MARK: a file iCloud hasn't downloaded
-
-    // reading a dataless file waits on the network, and launch reads on the
-    // main thread. UF_NODUMP stands in for SF_DATALESS, which only the
-    // system can set
     func testAFileNotDownloadedIsNotReadAtLaunchAndLoadsWhenItArrives() throws {
         let cloudStore = ConfigStore(localConfigURL: local, monitorConfigURL: monitor, iCloudRootURL: iCloudRoot,
                                      watchInterval: 0.15, datalessFlag: UInt32(UF_NODUMP))
@@ -1178,14 +1090,11 @@ final class ConfigStoreSafetyTests: XCTestCase {
         config.gapSize = 5
         XCTAssertEqual(try Data(contentsOf: iCloudFile), other)
 
-        // the download lands
         XCTAssertEqual(chflags(iCloudFile.path, 0), 0)
         waitUntil("the downloaded file loads") { config.gapSize == 41 }
         XCTAssertFalse(cloudStore.writesHeld)
     }
 
-    // the download lands while the watcher sees nothing: the background
-    // read itself has the owner reload
     func testADownloadedFileLoadsWithoutTheWatcher() throws {
         let blind = ConfigStore(localConfigURL: local, monitorConfigURL: monitor, iCloudRootURL: iCloudRoot,
                                 watchInterval: 0.15, watchOpener: { _, _ in -1 },
@@ -1195,7 +1104,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try linkLocalToICloud()
         XCTAssertEqual(chflags(iCloudFile.path, UInt32(UF_NODUMP)), 0)
         let config = UserConfig(store: blind, iCloudSyncEnabled: true)
-        // stopped, so only the background read can report it
         blind.stopFileWatcher()
         XCTAssertEqual(config.gapSize, UserConfigDefaults.gapSize)
 
@@ -1203,8 +1111,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
 
         waitUntil("the downloaded file loads") { config.gapSize == 41 }
     }
-
-    // MARK: the sync switch shows what is on disk
 
     func testTheSwitchGoesBackOffWhenNothingWasSetUp() throws {
         let cloudStore = ConfigStore(localConfigURL: local, monitorConfigURL: monitor, iCloudRootURL: iCloudRoot,
@@ -1223,8 +1129,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try savedGap(local), 23)
     }
 
-    // MARK: choosing a side when both differ
-
     func testOnlyDifferentFilesOnBothSidesAskWhichToKeep() throws {
         XCTAssertFalse(store.iCloudCopyDiffersFromLocal, "nothing on either side")
         try good.write(to: local)
@@ -1237,7 +1141,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(store.iCloudCopyDiffersFromLocal)
     }
 
-    // sync off, an edit here, sync on: the user can keep the edit
     func testChoosingThisMacsSettingsUploadsThemAndKeepsTheICloudCopy() throws {
         try good.write(to: local)
         try putInICloud(other)
@@ -1265,10 +1168,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(copy(local, "replaced"), good, "this Mac's side is kept")
     }
 
-    // MARK: the switch follows the link at runtime
-
-    // sync on, then a dotfiles tool or Home Manager takes the path while
-    // the app runs. the locked switch must not still read on
     func testTheSwitchTurnsOffWhenAnotherToolTakesThePathWhileRunning() throws {
         let watched = ConfigStore(localConfigURL: local, monitorConfigURL: monitor, iCloudRootURL: iCloudRoot,
                                   watchInterval: 0.15)
@@ -1287,8 +1186,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: iCloudFile), good)
     }
 
-    // MARK: copies stay as private as what they copy
-
     func testAResetCopyKeepsTheFilesMode() throws {
         try good.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: local.path)
@@ -1300,7 +1197,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try mode(URL(fileURLWithPath: "\(local.path).replaced")), 0o600)
     }
 
-    // both sides of a join are kept, each as private as it was
     func testJoinCopiesKeepTheModeOfTheSideTheyCameFrom() throws {
         try good.write(to: local)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: local.path)

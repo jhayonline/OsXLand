@@ -2,14 +2,11 @@ import XCTest
 @testable import OsXLand
 
 final class NotchGeometryTests: XCTestCase {
-
-    // a 14-inch MacBook Pro: 1512 × 982 points, a 185 × 32 housing
     private let macBook = NotchGeometry.ScreenMetrics(
         frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
         visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 950),
         safeAreaTop: 32, auxiliaryLeftWidth: 663.5, auxiliaryRightWidth: 663.5)
 
-    // an external display to its right with a 25-point menu bar
     private let external = NotchGeometry.ScreenMetrics(
         frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440),
         visibleFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1415),
@@ -39,7 +36,6 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(g.rest.midX, 1512 + 1280)
         XCTAssertEqual(g.topY, 1437)
         XCTAssertEqual(g.rest.maxY, g.topY)
-        // inside the menu bar band
         XCTAssertGreaterThanOrEqual(g.rest.minY, external.visibleFrame.maxY)
     }
 
@@ -74,7 +70,6 @@ final class NotchGeometryTests: XCTestCase {
             XCTAssertEqual(frame.maxY, 982, "\(presentation)")
             XCTAssertEqual(frame.midX, 663.5 + 92.5, accuracy: 0.001, "\(presentation)")
         }
-        // the flare widens the drawn shape past the body
         XCTAssertEqual(layout.shapeFrame(.rest).width, 185 + 2 * layout.topFlare)
     }
 

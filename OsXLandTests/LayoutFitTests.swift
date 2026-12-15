@@ -1,14 +1,8 @@
 import XCTest
 @testable import OsXLand
 
-// LayoutFit is pure, so every case here is a plain tree of makeWindow
-// windows, a rect and a floor table. no engine, no screens.
-
 final class LayoutFitTests: XCTestCase {
-
     private let square = CGRect(x: 0, y: 0, width: 1000, height: 1000)
-
-    // MARK: - fixtures
 
     private func leaf(_ id: CGWindowID) -> BSPNode {
         BSPNode(window: makeWindow(id: id))
@@ -94,7 +88,6 @@ final class LayoutFitTests: XCTestCase {
         return conflict
     }
 
-    /// every evidence floor fits its slot within the shared slack
     private func assertFloorsHold(_ tree: BSPTree, _ floors: [CGWindowID: LayoutFit.Floor],
                                   rect: CGRect? = nil, gap: CGFloat = 8, padding: CGFloat = 0,
                                   file: StaticString = #filePath, line: UInt = #line) {
@@ -123,14 +116,11 @@ final class LayoutFitTests: XCTestCase {
                                 floor: { floors[$0.windowID] ?? .zero })
     }
 
-    /// four windows that only fit as a 2x2 grid, held in a dwindle chain
     private func chainOfFour(_ last: CGWindowID = 4) -> (BSPTree, [CGWindowID: LayoutFit.Floor]) {
         let chain = tree(split(leaf(1), split(leaf(2), split(leaf(3), leaf(last)))))
         let floor = observed(480, 480)
         return (chain, [1: floor, 2: floor, 3: floor, last: floor])
     }
-
-    // MARK: - extents
 
     func testLeafNeedsItsFloorLessTheSlack() {
         XCTAssertEqual(extent(leaf(1), [1: CGSize(width: 600, height: 400)]),
@@ -147,11 +137,9 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testRatioBoundsRaiseTheMinimumExtent() {
-        // the left child may take at most 85%, so 795 needs (795 + 4) / 0.85
         let wideLeft = split(leaf(1), leaf(2), pin: .horizontal)
         XCTAssertEqual(extent(wideLeft, [1: CGSize(width: 800, height: 10)]).width,
                        (795 + 4) / 0.85, accuracy: 0.001)
-        // and the right child at most 1 - 0.15
         let wideRight = split(leaf(1), leaf(2), pin: .horizontal)
         XCTAssertEqual(extent(wideRight, [2: CGSize(width: 800, height: 10)]).width,
                        (795 + 4) / 0.85, accuracy: 0.001)
@@ -168,11 +156,8 @@ final class LayoutFitTests: XCTestCase {
         let floors = [CGWindowID(1): observed(1000, 500)]
         let single = tree(leaf(1))
         XCTAssertNotNil(fitted(LayoutFit.judge(request(single, floors, policy: .user, padding: 0))))
-        // 8 pt of padding on each side leaves 984, less than 995
         XCTAssertEqual(refusal(LayoutFit.judge(request(single, floors, policy: .user, padding: 8))), 1)
     }
-
-    // MARK: - deep trees
 
     func testADeepTreeThatFitsIsNotRefused() {
         let rect = CGRect(x: 0, y: 0, width: 1600, height: 800)
@@ -180,7 +165,6 @@ final class LayoutFitTests: XCTestCase {
         let chain = tree(split(leaf(1), split(leaf(2), split(leaf(3), leaf(4), pin: .horizontal),
                                              pin: .horizontal), pin: .horizontal))
 
-        // the old helper moves one ancestor per axis and leaves window 4 short
         let oneAncestor = chain.deepClone()
         oneAncestor.adjustForMinSizes([(window: oneAncestor.allWindows[3], actual: CGSize(width: 400, height: 100))],
                                       in: rect, gap: 8, padding: 0)
@@ -192,8 +176,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(solved.root.splitOverride, .horizontal)
         XCTAssertFalse(solved.root.splitOverrideIsAutomatic)
     }
-
-    // MARK: - ratios
 
     func testRatiosThatFitAreKept() {
         let inner = split(leaf(2), leaf(3), ratio: 0.3, pin: .vertical, automatic: true)
@@ -214,7 +196,6 @@ final class LayoutFitTests: XCTestCase {
         guard let lowered = fitted(LayoutFit.judge(request(growRight, [2: observed(300, 100)]))) else { return }
         XCTAssertEqual(lowered.root.splitRatio, 1 - (300 + 4) / 1000, accuracy: 0.0001)
 
-        // the bare solve agrees
         let solved = LayoutFit.solveRatios(growLeft, in: square, gap: 8, padding: 0,
                                            floor: { $0.windowID == 1 ? CGSize(width: 600, height: 100) : .zero })
         XCTAssertEqual(solved?.root.splitRatio ?? 0, 0.604, accuracy: 0.0001)
@@ -232,8 +213,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testASeededGuessNeverMovesAFittingUserRatio() {
-        // the root must move for window 3. window 1's guess would like the
-        // user's 0.3 moved too, but 0.3 already holds every evidence floor
         let top = split(leaf(1), leaf(2), ratio: 0.3, pin: .horizontal, userSet: true)
         let input = tree(split(top, leaf(3), pin: .vertical, automatic: true))
         let floors = [CGWindowID(1): seeded(600, 100), 3: observed(200, 700)]
@@ -244,14 +223,11 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testTheSolveAimsAtTheFullFloorWithNoGap() {
-        // with no gap, a solve that aimed at floor less slack would leave
-        // window 1 at its floor 5 pt over window 2
         let pair = tree(split(leaf(1), leaf(2), pin: .horizontal, automatic: true))
         guard let solved = fitted(LayoutFit.judge(request(pair, [1: observed(600, 100)], gap: 0))) else { return }
         XCTAssertEqual(solved.root.splitRatio, 0.6, accuracy: 0.0001)
         XCTAssertGreaterThanOrEqual(slot(1, in: solved, gap: 0)!.width, 600 - 0.001)
 
-        // full floors that cannot both be met fall back to the slack
         let tight = [CGWindowID(1): observed(602, 100), 2: observed(400, 100)]
         guard let squeezed = fitted(LayoutFit.judge(request(pair, tight, gap: 0))) else { return }
         XCTAssertEqual(squeezed.root.splitRatio, 0.597, accuracy: 0.0001)
@@ -259,8 +235,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testARatioThatFitsWithinTheSlackIsNeverSteered() {
-        // the root holds window 1 within the slack (496 for 500). it moves only
-        // to the full floor at 0.504, never to window 4's guess at 0.704
         let left = split(leaf(1), leaf(4), pin: .vertical, automatic: true)
         let right = split(leaf(2), leaf(3), pin: .vertical, automatic: true)
         let input = tree(split(left, right, pin: .horizontal, userSet: true))
@@ -276,10 +250,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testASplitKeepsItsAxisWhenItsFrameTurns() {
-        // the root must give window 3 its 750. the left pair then sits in
-        // 250x600, where its own aspect would stack it. it stays side by side
-        // with an automatic pin, and the user's 0.6321 moves to give window 1
-        // its 200
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 600)
         let input = tree(split(split(leaf(1), leaf(2), ratio: 0.6321, userSet: true), leaf(3),
                                ratio: 0.7816, userSet: true))
@@ -300,14 +270,11 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertNotEqual(moved.root.splitRatio, 0.5)
         XCTAssertFalse(moved.root.userSetRatio)
 
-        // a user ratio that must move stays the user's, at the nearest fit
         let users = tree(split(leaf(1), leaf(2), pin: .horizontal, automatic: true, userSet: true))
         guard let kept = fitted(LayoutFit.judge(request(users, [1: observed(600, 100)]))) else { return }
         XCTAssertEqual(kept.root.splitRatio, 0.604, accuracy: 0.0001)
         XCTAssertTrue(kept.root.userSetRatio)
     }
-
-    // MARK: - the floor rule
 
     func testSeededFloorsNeverRefuse() {
         let input = tree(split(leaf(1), leaf(2), pin: .horizontal))
@@ -319,7 +286,6 @@ final class LayoutFitTests: XCTestCase {
 
     func testSeededFloorsAreIgnoredWhenNothingMustMove() {
         let input = tree(split(leaf(1), leaf(2), pin: .horizontal, automatic: true))
-        // window 1 would like 0.699, but nothing must move
         let floors = [CGWindowID(1): seeded(700, 100), 2: observed(300, 100)]
         guard let result = fitted(LayoutFit.judge(request(input, floors))) else { return }
         XCTAssertTrue(result === input)
@@ -331,17 +297,14 @@ final class LayoutFitTests: XCTestCase {
             tree(split(split(leaf(1), leaf(3), pin: .vertical, automatic: true), leaf(2),
                        pin: .horizontal, automatic: true))
         }
-        // window 1's evidence needs 0.604. window 3's guess asks for 0.704, and it is free
         let steered = LayoutFit.judge(request(shape(), [1: observed(600, 100), 3: seeded(700, 100)]))
         XCTAssertEqual(fitted(steered)?.root.splitRatio ?? 0, (700 + 4) / 1000, accuracy: 0.0001)
 
-        // a guess that cannot be met leaves the evidence-only solve
         let unmet = LayoutFit.judge(request(shape(), [1: observed(600, 100), 3: seeded(990, 100)]))
         XCTAssertEqual(fitted(unmet)?.root.splitRatio ?? 0, (600 + 4) / 1000, accuracy: 0.0001)
     }
 
     func testASeededGuessNeverFlipsAnAxis() {
-        // the bottom pair holds only guesses. it stays side by side
         let input = tree(split(split(leaf(1), leaf(2), pin: .horizontal, automatic: true),
                                split(leaf(3), leaf(4), pin: .horizontal, automatic: true), pin: .vertical))
         let floors = [CGWindowID(1): observed(900, 100), 2: observed(900, 100),
@@ -369,10 +332,8 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertFalse(observed(0, 0).isEvidence)
 
         let input = tree(split(leaf(1), leaf(2), pin: .horizontal))
-        // with its own evidence, window 1 blocks the user's pin
         XCTAssertNotNil(refusal(LayoutFit.judge(request(input, [1: observed(600, 100), 2: observed(800, 100)],
                                                         policy: .user))))
-        // bypassed, it gives window 2 the room
         guard let solved = fitted(LayoutFit.judge(request(input, [1: .none, 2: observed(800, 100)],
                                                           policy: .user))) else { return }
         XCTAssertEqual(solved.root.splitRatio, 1 - (800 + 4) / 1000, accuracy: 0.0001)
@@ -380,10 +341,7 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertNotNil(fitted(bypassedZero))
     }
 
-    // MARK: - the bug's case
-
     func testMessagesAndTodoistStackInTheBuiltInRect() {
-        // 1512x982 less a 37 pt menu bar, 8 pt padding: 1496 wide inside
         let builtIn = CGRect(x: 0, y: 37, width: 1512, height: 945)
         let messages: CGWindowID = 35440, todoist: CGWindowID = 35441
         let input = tree(split(leaf(messages), leaf(todoist)))
@@ -399,12 +357,7 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertNil(input.root.splitOverride)
     }
 
-    // MARK: - axes
-
     func testAutomaticAxesTheFitAssumedArePinned() {
-        // at 0.5 the right side is 546x500 and splits side by side. once window 1
-        // takes its 700, the right side is 392x500 and its aspect would stack
-        // windows 2 and 3, which are too tall for that
         let wide = CGRect(x: 0, y: 0, width: 1100, height: 500)
         let input = tree(split(leaf(1), split(leaf(2), leaf(3))))
         let floors = [CGWindowID(1): observed(700, 100), 2: observed(150, 300), 3: observed(150, 300)]
@@ -419,8 +372,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testASplitWithNoFloorsStillKeepsItsAxis() {
-        // the same turn, but windows 2 and 3 have no floors. the stack would
-        // hold, but the pair keeps the axis it was judged on
         let wide = CGRect(x: 0, y: 0, width: 1100, height: 500)
         let input = tree(split(leaf(1), split(leaf(2), leaf(3))))
         let floors = [CGWindowID(1): observed(700, 100)]
@@ -436,7 +387,6 @@ final class LayoutFitTests: XCTestCase {
         let right = split(leaf(2), leaf(3), pin: .horizontal, automatic: true)
         let input = tree(split(left, right))
         let floors = [CGWindowID(1): observed(400, 100), 2: observed(400, 100), 3: observed(400, 100)]
-        // flipping the root alone would also fit. the root is higher, so it stays
         guard let result = reshaped(LayoutFit.judge(request(input, floors)), .flippedAxes) else { return }
         XCTAssertNil(result.root.splitOverride)
         XCTAssertEqual(result.root.left!.splitOverride, .vertical)
@@ -444,8 +394,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertTrue(result.root.right!.splitOverrideIsAutomatic)
         assertFloorsHold(result, floors)
     }
-
-    // MARK: - policies
 
     func testUserPolicyNeverFlipsAUserPin() {
         let input = tree(split(leaf(1), leaf(2), pin: .horizontal))
@@ -460,7 +408,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testUserPolicyRefusesNamingTheBiggestOverflow() {
-        // window 1 is 99 over its 496, window 2 is 151 over its 244
         let input = tree(split(leaf(1), split(leaf(2), leaf(3), pin: .horizontal), pin: .horizontal))
         let floors = [CGWindowID(1): observed(600, 100), 2: observed(400, 100)]
         XCTAssertEqual(refusal(LayoutFit.judge(request(input, floors, policy: .user))), 2)
@@ -494,10 +441,6 @@ final class LayoutFitTests: XCTestCase {
         assertFloorsHold(grid, floors)
     }
 
-    // MARK: - drops
-
-    /// windows 2 and 3 cannot share the screen. window 1 has the biggest floor
-    /// and fits beside either
     private func pairThatClashes() -> (BSPTree, [CGWindowID: LayoutFit.Floor]) {
         (tree(split(leaf(1), split(leaf(2), leaf(3), pin: .vertical, automatic: true),
                     pin: .horizontal, automatic: true)),
@@ -506,16 +449,12 @@ final class LayoutFitTests: XCTestCase {
 
     func testDropsFollowTheOrderUntilTheRestFits() {
         let (input, floors) = pairThatClashes()
-        // window 1 has the biggest floor, so it goes first, though dropping
-        // window 2 alone would have been enough. no search for the fewest
         guard let result = dropped(LayoutFit.judge(request(input, floors))) else { return }
         XCTAssertEqual(result.drop, [1, 2])
         XCTAssertEqual(ids(result.rest), [3])
     }
 
     func testDroppingKeepsOneWindowWhenEachFitsAlone() {
-        // no two of windows 1-5 fit together. window 6 fits nowhere, so it goes
-        // first, though it is protected. the loop then stops at one window
         var next: CGWindowID = 0
         let input = tree(split(randomlessChain(5, &next), leaf(6), pin: .horizontal))
         var floors: [CGWindowID: LayoutFit.Floor] = [6: observed(1100, 100)]
@@ -527,7 +466,6 @@ final class LayoutFitTests: XCTestCase {
         assertFloorsHold(result.rest, floors)
     }
 
-    /// windows 1...count in a user-pinned dwindle chain
     private func randomlessChain(_ count: Int, _ next: inout CGWindowID) -> BSPNode {
         next += 1
         let first = leaf(next)
@@ -543,7 +481,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testTheBiggestEvidenceFloorIsDroppedFirst() {
-        // three windows that clash pairwise, and a big guess that clashes with nothing
         let input = tree(split(split(leaf(1), leaf(2)), split(leaf(3), leaf(4))))
         let floors = [CGWindowID(1): observed(620, 620), 2: observed(610, 610), 3: observed(600, 600),
                       4: seeded(900, 900)]
@@ -558,7 +495,6 @@ final class LayoutFitTests: XCTestCase {
         guard let spared = dropped(LayoutFit.judge(request(pair, floors, protected: [1]))) else { return }
         XCTAssertEqual(spared.drop, [2])
 
-        // a protected window that fits nowhere goes, and only it
         let floors2 = [CGWindowID(1): observed(1100, 100), 2: observed(300, 300)]
         guard let forced = dropped(LayoutFit.judge(request(tree(split(leaf(1), leaf(2))), floors2,
                                                            protected: [1]))) else { return }
@@ -585,8 +521,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testALargeTreeDropsInOrderUntilTheRestFits() {
-        // equal floors drop the higher id first. the last drop was needed:
-        // without it the rest still does not fit on its own shape
         let hd = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         var next: CGWindowID = 0
         let input = tree(split(balanced(3, &next), balanced(2, &next), pin: .horizontal, automatic: true))
@@ -602,8 +536,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testOneHundredTwentyEightWindowsWhereNothingFitsStayCheap() {
-        // maxDepth 7 allows 128 tiles. few 600 pt windows fit a 1920x1080
-        // screen; 130 pt ones fit only after some go
         let hd = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         for floor in [observed(600, 600), observed(130, 100)] {
             var next: CGWindowID = 0
@@ -616,14 +548,10 @@ final class LayoutFitTests: XCTestCase {
             guard let result = dropped(verdict) else { return }
             assertFloorsHold(result.rest, floors, rect: hd)
             XCTAssertFalse(result.rest.allWindows.isEmpty)
-            // generous: a Debug build on a loaded machine
             XCTAssertLessThan(took, 2.0, "\(floor.size)")
         }
     }
 
-    // MARK: - arrivals
-
-    /// windows 1 and 2 fit under the user's pin. window 3 fits only if the pin gives way
     private func pinnedPairAndArrival() -> (BSPTree, [CGWindowID: LayoutFit.Floor]) {
         (tree(split(leaf(1), split(leaf(2), leaf(3)), pin: .horizontal)),
          [1: observed(600, 300), 2: observed(300, 300), 3: observed(900, 300)])
@@ -636,7 +564,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(result.rest.root.splitOverride, .horizontal)
         XCTAssertFalse(result.rest.root.splitOverrideIsAutomatic)
 
-        // the same tree with no arrival lets the pin give way
         XCTAssertNotNil(reshaped(LayoutFit.judge(request(input, floors)), .droppedUserPins))
     }
 
@@ -644,7 +571,6 @@ final class LayoutFitTests: XCTestCase {
         let (chain, floors) = chainOfFour()
         guard let result = dropped(LayoutFit.judge(request(chain, floors, newcomers: [4]))) else { return }
         XCTAssertEqual(result.drop, [4])
-        // still the chain: 1 beside the stack of 2 over 3
         XCTAssertEqual(result.rest.root.left?.window?.windowID, 1)
         XCTAssertEqual(result.rest.root.right?.left?.window?.windowID, 2)
         XCTAssertEqual(result.rest.root.right?.right?.window?.windowID, 3)
@@ -653,8 +579,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testAnArrivalNeverFlipsAUserPinOnlyItBlocks() {
-        // the incumbents need pin 10 to give way on their own. pin 11 is in
-        // the way only of the newcomer, window 5
         let top = split(leaf(1), leaf(2), pin: .horizontal)
         let pair = split(leaf(3), leaf(4), pin: .horizontal)
         let bottom = split(pair, leaf(5), pin: .horizontal, automatic: true)
@@ -666,22 +590,18 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(result.drop, [5])
         XCTAssertEqual(result.rest.root.left!.splitOverride, .vertical)
         XCTAssertTrue(result.rest.root.left!.splitOverrideIsAutomatic)
-        // the pair of 3 and 4 keeps the user's pin
         let kept = result.rest.root.right!
         XCTAssertEqual(kept.splitOverride, .horizontal)
         XCTAssertFalse(kept.splitOverrideIsAutomatic)
         XCTAssertEqual(Set(kept.allWindows().map(\.windowID)), [3, 4])
         assertFloorsHold(result.rest, floors)
 
-        // with no arrival both pins give way
         guard let both = reshaped(LayoutFit.judge(request(input, floors)), .droppedUserPins) else { return }
         XCTAssertEqual(ids(both), [1, 2, 3, 4, 5])
         XCTAssertEqual(both.root.right!.left!.splitOverride, .vertical)
     }
 
     func testANewcomerGoesBeforeTheIncumbentsReshape() {
-        // window 1 needs the user's side-by-side root to stack. window 3, new,
-        // goes first; the user's pin then gives way for windows 1 and 2 alone
         let input = tree(split(leaf(1), split(leaf(2), leaf(3), ratio: 0.7, userSet: true), pin: .horizontal))
         let floors = [CGWindowID(1): observed(900, 100), 2: observed(100, 100), 3: observed(400, 100)]
         guard let result = dropped(LayoutFit.judge(request(input, floors, newcomers: [3]))) else { return }
@@ -693,14 +613,12 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testAWindowThatFitsNowhereGoesFirstNewcomerOrNot() {
-        // window 1 fits nowhere. window 2, a newcomer, fits alone and stays
         let pair = tree(split(leaf(1), leaf(2)))
         var floors = [CGWindowID(1): observed(2000, 2000), 2: observed(100, 100)]
         guard let alone = dropped(LayoutFit.judge(request(pair, floors, newcomers: [2]))) else { return }
         XCTAssertEqual(alone.drop, [1])
         XCTAssertEqual(ids(alone.rest), [2])
 
-        // window 3 fits beside window 2, so both stay, with or without an arrival
         floors[3] = observed(100, 100)
         let three = tree(split(leaf(1), split(leaf(2), leaf(3))))
         for newcomers in [Set<CGWindowID>([2]), []] {
@@ -711,8 +629,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testOnlyNewcomersGetTheWholeLadder() {
-        // an empty key's windows are all new. they are judged as incumbents:
-        // rebuilt when that fits, else dropped one at a time, never all at once
         let (chain, floors) = chainOfFour()
         guard let grid = reshaped(LayoutFit.judge(request(chain, floors, newcomers: [1, 2, 3, 4])),
                                   .rebuilt) else { return }
@@ -725,9 +641,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testASplitKeepsItsAxisWhenANeighborResizes() {
-        // the root must give window 1 its 450. the pair of 2 and 3 then sits in
-        // 550x600, where its own aspect would stack it. it keeps side by side
-        // with an automatic pin, and its 0.7 already holds, so it stays
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 600)
         let input = tree(split(leaf(1), split(leaf(2), leaf(3), ratio: 0.7), ratio: 0.3,
                                pin: .horizontal, userSet: true))
@@ -744,8 +657,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testATreeThatHoldsOnlyWithinTheSlackMovesToTheFullFloor() {
-        // 496 for window 1's 499 fits within the slack. the ratio still moves
-        // to the full floor
         let input = tree(split(leaf(1), leaf(2)))
         let floors = [CGWindowID(1): observed(499, 100)]
         guard let result = fitted(LayoutFit.judge(request(input, floors))) else { return }
@@ -758,8 +669,6 @@ final class LayoutFitTests: XCTestCase {
         node.pendingSplitRatio != nil
             || node.left.map(hasPending) == true || node.right.map(hasPending) == true
     }
-
-    // MARK: - purity
 
     private struct State: Equatable {
         let fingerprint: BSPTree.StructuralFingerprint
@@ -809,19 +718,15 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testHeldMembersKeepTheirLeaves() {
-        // window 4 is held: the engine writes nothing to it, but it keeps its leaf
         let (chain, floors) = chainOfFour()
         guard let grid = reshaped(LayoutFit.judge(request(chain, floors)), .rebuilt) else { return }
         XCTAssertTrue(grid.allWindows.contains { $0.windowID == 4 })
 
-        // and its own floor is judged like any other
         let pair = tree(split(leaf(1), leaf(4)))
         guard let stacked = reshaped(LayoutFit.judge(request(pair, [4: observed(900, 300)])),
                                      .flippedAxes) else { return }
         XCTAssertEqual(ids(stacked), [1, 4])
     }
-
-    // MARK: - in place
 
     func testStandsOnUsesOnePointTolerance() {
         let window = makeWindow(id: 1)
@@ -837,9 +742,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertFalse(LayoutFit.standsOn([], originals: [1: target], tolerance: 1))
     }
 
-    // MARK: - agreement with brute force
-
-    /// splitmix64, so the cases are the same on every run
     private struct Seeded {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -874,11 +776,6 @@ final class LayoutFitTests: XCTestCase {
         return [node] + internalNodes(left) + internalNodes(right)
     }
 
-    /// every axis assignment, every 0.1% ratio from 0.15 to 0.85 (finer than
-    /// the plan's 1%, so an error the size of a gap shows). a side only
-    /// gains room as its share grows, so each split binary-searches the
-    /// smallest grid ratio its left side fits and checks the right side there.
-    /// returns the ratios and axes it found
     private func bruteForce(_ root: BSPNode, inner: CGSize, gap: CGFloat,
                             floors: [CGWindowID: CGSize],
                             keepingUserPins: Bool = false) -> [ObjectIdentifier: (SplitDirection, CGFloat)]? {
@@ -968,7 +865,6 @@ final class LayoutFitTests: XCTestCase {
                 continue
             }
 
-            // the oracle's witness, laid out by the real layout code
             let found = bruteForce(input.root, inner: inner, gap: gap, floors: sizes)
             if let found {
                 let witness = input.deepClone()
@@ -982,10 +878,8 @@ final class LayoutFitTests: XCTestCase {
 
             if let claim {
                 claimed += 1
-                // a claim is a layout that really holds every floor, of the same windows
                 assertFloorsHold(claim, floors, rect: rect, gap: gap, padding: padding)
                 XCTAssertEqual(ids(claim), ids(input), "case \(index)")
-                // and the grid finds one too once rounding to it is allowed for
                 let margin = CGFloat(depth(input.root)) * 0.001 * max(inner.width, inner.height) + 1
                 let loosened = sizes.mapValues {
                     CGSize(width: max(0, $0.width - margin), height: max(0, $0.height - margin))
@@ -995,18 +889,14 @@ final class LayoutFitTests: XCTestCase {
                 if found == nil { nearMisses += 1 }
             } else {
                 refused += 1
-                // every grid fit is a real fit, so a refusal means the grid found none
                 XCTAssertNil(found, "case \(index): refused a tree the grid fits")
             }
         }
 
-        // both answers come up often, so the test can fail either way
         XCTAssertGreaterThan(claimed, cases / 5)
         XCTAssertGreaterThan(refused, cases / 5)
         XCTAssertLessThan(nearMisses, cases / 10)
     }
-
-    // MARK: - automatic policy against brute force
 
     private func randomPinnedShape(_ leaves: Int, _ next: inout CGWindowID, _ rng: inout Seeded) -> BSPNode {
         if leaves == 1 {
@@ -1026,7 +916,6 @@ final class LayoutFitTests: XCTestCase {
         }
     }
 
-    /// 0 fits, 1 flipped axes, 2 dropped user pins, 3 rebuilt, 4 + n dropped n
     private func level(_ verdict: LayoutFit.Verdict) -> Int {
         switch verdict {
         case .fits: return 0
@@ -1071,8 +960,6 @@ final class LayoutFitTests: XCTestCase {
             let withoutGuesses = judged(evidence, .automatic)
             seen[min(level(verdict), 4), default: 0] += 1
 
-            // the floor rule: a guess never makes things worse. it can only
-            // help the rebuild's order
             let ours = level(verdict), theirs = level(withoutGuesses)
             if theirs < 3 {
                 XCTAssertEqual(ours, theirs, "case \(index)")
@@ -1098,13 +985,10 @@ final class LayoutFitTests: XCTestCase {
                 assertFloorsHold(rest, floors, rect: rect, gap: gap, padding: padding)
                 XCTAssertEqual(ids(rest).union(drop), ids(input), "case \(index)")
                 XCTAssertTrue(ids(rest).isDisjoint(with: drop), "case \(index)")
-                // drops go one at a time until the rest fits, so the last one
-                // was needed: without it, the grid finds no fit for the rest
                 var almost = input
                 for id in drop.dropLast() { almost = almost.candidateTree(removing: id)! }
                 XCTAssertNil(bruteForce(almost.root, inner: inner, gap: gap, floors: sizes),
                              "case \(index): dropped \(drop) when fewer would fit")
-                // and the rest is empty only when its last window fits nowhere
                 if rest.allWindows.isEmpty, let last = drop.last {
                     let floor = sizes[last] ?? .zero
                     XCTAssertTrue(floor.width > inner.width + 5 || floor.height > inner.height + 5,
@@ -1115,18 +999,12 @@ final class LayoutFitTests: XCTestCase {
             }
         }
 
-        // every kind of answer comes up, so the test can fail each way
         for kind in 0...4 { XCTAssertGreaterThan(seen[kind, default: 0], 0, "verdict level \(kind) never seen") }
         XCTAssertGreaterThan(seen[0, default: 0] + seen[1, default: 0], cases / 5)
         XCTAssertGreaterThan(seen[4, default: 0], cases / 15, "\(seen)")
     }
 
-    // MARK: - large random trees
-
     func testLargeRandomTreesNeverDropEveryWindow() {
-        // up to 128 windows, two fifths of the splits pinned by the user. one
-        // case in four has a window that fits nowhere; every other floor is
-        // within 0.8 of the rect. one case in eight is past 64 windows
         var rng = Seeded(state: 12345)
         let cases = 80
         var drops = 0, worst: TimeInterval = 0
@@ -1171,16 +1049,12 @@ final class LayoutFitTests: XCTestCase {
                 XCTFail("case \(index): automatic policy refused")
                 continue
             }
-            // a claimed fit holds on the real layout, pending ratios applied
             XCTAssertFalse(hasPending(result.root), "case \(index)")
             assertFloorsHold(result, floors, rect: rect)
         }
         XCTAssertGreaterThan(drops, cases / 10)
-        // generous: a Debug build on a loaded machine
         XCTAssertLessThan(worst, 2.0)
     }
-
-    // MARK: - properties on small trees
 
     private struct SmallCase {
         let tree: BSPTree
@@ -1194,9 +1068,6 @@ final class LayoutFitTests: XCTestCase {
         var inner: CGRect { rect.insetBy(dx: padding, dy: padding) }
     }
 
-    /// 2-8 windows, user and automatic pins, user ratios, every kind of floor.
-    /// some floors are larger than the rect, some cases hold only within the
-    /// slack, and some bring newcomers, up to every window
     private func smallCase(_ rng: inout Seeded) -> SmallCase {
         func shape(_ leaves: Int, _ next: inout CGWindowID) -> BSPNode {
             if leaves == 1 {
@@ -1224,7 +1095,6 @@ final class LayoutFitTests: XCTestCase {
         var floors: [CGWindowID: LayoutFit.Floor] = [:]
         for window in input.allWindows {
             var size = CGSize(width: rng.unit() * rect.width * scale, height: rng.unit() * rect.height * scale)
-            // one in ten fits nowhere
             if rng.below(10) == 0 {
                 if rng.below(2) == 0 { size.width = rect.width * (1.05 + rng.unit() * 0.4) }
                 else { size.height = rect.height * (1.05 + rng.unit() * 0.4) }
@@ -1237,8 +1107,6 @@ final class LayoutFitTests: XCTestCase {
             default: floors[window.windowID] = LayoutFit.Floor(size: size, provenance: .observed)
             }
         }
-        // one in four holds only within the slack: each evidence floor sits
-        // 1-4 pt past its slot on one side
         if rng.below(4) == 0 {
             for (window, slot) in input.layout(in: rect, gap: gap, padding: padding) {
                 guard floors[window.windowID]?.isEvidence == true else { continue }
@@ -1268,14 +1136,12 @@ final class LayoutFitTests: XCTestCase {
                                 newcomers: small.newcomers, protected: small.protected))
     }
 
-    /// every knob of a subtree, top down
     private func knobs(_ node: BSPNode) -> [String] {
         internalNodes(node).map {
             "\($0.splitRatio) \($0.userSetRatio) \(String(describing: $0.splitOverride)) \($0.splitOverrideIsAutomatic)"
         }
     }
 
-    /// the subtree laid out its own way in `frame` meets every evidence floor in full
     private func holdsInFull(_ node: BSPNode, in frame: CGRect, _ floors: [CGWindowID: LayoutFit.Floor],
                              gap: CGFloat) -> Bool {
         node.layout(in: frame, gap: gap).allSatisfy { window, slot in
@@ -1289,25 +1155,20 @@ final class LayoutFitTests: XCTestCase {
         return floor.size.width <= small.inner.width + 5.001 && floor.size.height <= small.inner.height + 5.001
     }
 
-    /// the axis the real layout gives a split of `tree`
     private func axis(_ node: BSPNode, in tree: BSPTree, _ small: SmallCase) -> SplitDirection {
         node.direction(for: tree.rectForNode(node, in: small.rect, gap: small.gap, padding: small.padding) ?? .zero)
     }
 
-    /// each split's override, its kind and the axis the real layout gives it, top down
     private func shape(_ tree: BSPTree, _ small: SmallCase) -> [String] {
         internalNodes(tree.root).map { node in
             "\(String(describing: node.splitOverride)) \(node.splitOverrideIsAutomatic) \(axis(node, in: tree, small))"
         }
     }
 
-    /// the ratios at `node` that give both sides their full evidence floors,
-    /// on the axes and in the frame `tree` lays them out with
     private func fullRange(_ node: BSPNode, in tree: BSPTree, _ small: SmallCase) -> ClosedRange<CGFloat>? {
         guard let frame = tree.rectForNode(node, in: small.rect, gap: small.gap, padding: small.padding),
               let left = node.left, let right = node.right else { return nil }
         let along = axis(node, in: tree, small)
-        // minimumExtent takes the slack off; add it back for the full floor
         let full: (HyprWindow) -> CGSize = { window in
             guard let floor = small.floors[window.windowID], floor.isEvidence else { return .zero }
             return CGSize(width: floor.size.width + 5, height: floor.size.height + 5)
@@ -1332,7 +1193,6 @@ final class LayoutFitTests: XCTestCase {
         }
     }
 
-    /// the result when it has the input's windows in the input's places
     private func sameTopology(_ verdict: LayoutFit.Verdict) -> BSPTree? {
         switch verdict {
         case .fits(let tree), .reshaped(let tree, .flippedAxes), .reshaped(let tree, .droppedUserPins): return tree
@@ -1354,7 +1214,6 @@ final class LayoutFitTests: XCTestCase {
                         XCTFail("case \(index) \(policy): held in full, got \(describe(verdict))")
                         continue
                     }
-                    // as it was, even where a window with no floor got no room
                     continue
                 }
                 guard let result = sameTopology(verdict) else { continue }
@@ -1364,7 +1223,6 @@ final class LayoutFitTests: XCTestCase {
                         held += 1
                         XCTAssertEqual(node.splitRatio, original.splitRatio, "case \(index) \(policy)")
                     } else {
-                        // a ratio that held only within the slack, or not at all, moves into the range
                         moved += 1
                         XCTAssertGreaterThanOrEqual(node.splitRatio, range.lowerBound - 1e-9, "case \(index) \(policy)")
                         XCTAssertLessThanOrEqual(node.splitRatio, range.upperBound + 1e-9, "case \(index) \(policy)")
@@ -1398,9 +1256,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testPropertyCTheLayoutIsTheShapeThatWasJudged() {
-        // every tree returned meets the evidence floors on the real layout,
-        // with nothing pending. a fit lays out every split on the axis it had,
-        // and judging the result again changes nothing
         var rng = Seeded(state: 0x4A55_4447_4544_5348)
         var axesChecked = 0, rejudged = 0
         for index in 0..<1000 {
@@ -1409,8 +1264,6 @@ final class LayoutFitTests: XCTestCase {
             for policy in [LayoutFit.Policy.user, .automatic] {
                 let verdict = judged(small, policy)
                 guard let result = verdict.tree else { continue }
-                // the last window stays even when it fits nowhere alone: the
-                // one rest that may overflow, and only when no window fit alone
                 if case .cannotFit = verdict, result.allWindows.count == 1,
                    small.tree.allWindows.allSatisfy({ !fitsAlone($0.windowID, small) }),
                    !LayoutFit.meetsEvidenceFloors(result, in: small.rect, gap: small.gap, padding: small.padding,
@@ -1452,7 +1305,6 @@ final class LayoutFitTests: XCTestCase {
             if nowhere.count < ids.count {
                 XCTAssertFalse(result.allWindows.isEmpty, "case \(index): \(describe(verdict))")
             }
-            // a window that fits nowhere alone goes first, newcomer or not
             if case .cannotFit(let drop, _) = verdict {
                 XCTAssertEqual(Set(drop.prefix(nowhere.count)), Set(nowhere), "case \(index): \(drop)")
             } else {
@@ -1484,13 +1336,8 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertGreaterThan(trees, 300)
     }
 
-    // MARK: - the tolerance
-
     private let tolerance = LayoutFit.tolerance
 
-    /// a small case whose evidence floors are random fractions, sized so the
-    /// root needs within two thousandths of a point of the padded rect, either
-    /// side, on one axis
     private func edgeCase(_ rng: inout Seeded) -> SmallCase {
         let base = smallCase(&rng)
         let axes = Dictionary(uniqueKeysWithValues: internalNodes(base.tree.root).map {
@@ -1509,7 +1356,6 @@ final class LayoutFitTests: XCTestCase {
             })
             return wide ? size.width : size.height
         }
-        // the scale that makes the need hit `target`
         func scale(to target: CGFloat, wide: Bool) -> CGFloat {
             var low: CGFloat = 0, high = target * 40
             for _ in 0..<200 {
@@ -1552,8 +1398,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testANeedAThousandthOverTheRectStillMovesItsRatio() {
-        // 500.0004 and 500.0005 come within the tolerance of 1000. the ratio
-        // must still move off 0.3; a fit that leaves it gives window 1 300 for 505
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let floors = [CGWindowID(1): observed(505.0004, 100), 2: observed(505.0005, 100)]
         for policy in [LayoutFit.Policy.user, .automatic] {
@@ -1569,10 +1413,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testARatioJustPastAOnePointRangeStillMoves() {
-        // both windows need 500.0004, so the full range is the one ratio
-        // 0.5000004, a hair past what fits. a ratio 0.0009 pt above it is
-        // inside the noise of the low bound, but not of the high one: it must
-        // move, or window 2 misses by 0.0017 pt
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let floors = [CGWindowID(1): observed(505.0004, 100), 2: observed(505.0004, 100)]
         for policy in [LayoutFit.Policy.user, .automatic] {
@@ -1586,9 +1426,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testPropertyFloorsBisectedToTheEdgeStillFit() {
-        // each case scales its floors to the last scale the user policy fits,
-        // by bisection, then judges a few relative steps either side. stage B
-        // compares in points and stage C in ratios; at the edge they must agree
         var rng = Seeded(state: 0x4544_4745_4249_5345)
         var judgedCount = 0
         for index in 0..<250 {
@@ -1630,8 +1467,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testTheFloorCheckCatchesABreach() {
-        // at 0.3 window 1 gets 300. 305 plus twice the tolerance holds, a
-        // hair more does not, and a guess never counts
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let input = tree(split(leaf(1), leaf(2), ratio: 0.3, pin: .horizontal))
         func meets(_ floor: LayoutFit.Floor) -> Bool {
@@ -1645,8 +1480,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertFalse(meets(LayoutFit.Floor(size: CGSize(width: 100, height: 900), provenance: .appHint)))
     }
 
-    // MARK: - arrivals and drop order, at random
-
     private func structure(_ node: BSPNode) -> String {
         if let window = node.window { return "\(window.windowID)" }
         guard let left = node.left, let right = node.right else { return "_" }
@@ -1654,9 +1487,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testPropertyAnArrivalLeavesIncumbentsThatFitAsTheyAre() {
-        // steps 1-2 fail with both newcomers and incumbents: no newcomer stays.
-        // when the incumbents alone pass steps 1-2, no user pin flips and
-        // nothing is rebuilt
         var rng = Seeded(state: 0x4152_5249_5641_4C53)
         var mixed = 0, spared = 0
         for index in 0..<3000 {
@@ -1691,9 +1521,6 @@ final class LayoutFitTests: XCTestCase {
     }
 
     func testPropertyAProtectedWindowGoesOnlyAfterEveryOther() {
-        // past stage A's windows and an arrival's newcomers, a protected window
-        // is dropped only once no unprotected window is left. two protected
-        // windows, big floors and some newcomers, so step 5 reaches them
         var rng = Seeded(state: 0x5052_4F54_4543_5444)
         var checked = 0
         for index in 0..<1500 {
@@ -1720,10 +1547,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertGreaterThan(checked, 10)
     }
 
-    // MARK: - drops among overlapping tiles
-
-    /// three tiles on screen where 1 overlaps both others: leaving 1 out
-    /// ends every overlap, so it is the one drop
     func testChooseDropsLeavesOutTheTileThatOverlapsMost() {
         let t = tree(split(leaf(1), split(leaf(2), leaf(3))))
         let frames: [CGWindowID: CGRect] = [
@@ -1734,7 +1557,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(LayoutFit.chooseDrops(request(t, [:]), frames: frames), [1])
     }
 
-    /// a newcomer goes before an incumbent, and a protected window last
     func testChooseDropsPrefersANewcomerAndKeepsTheProtected() {
         let t = tree(split(leaf(1), leaf(2)))
         let frames: [CGWindowID: CGRect] = [
@@ -1746,9 +1568,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(LayoutFit.chooseDrops(request(t, [:], protected: [1]), frames: frames), [2])
     }
 
-    /// five tiles in a row, each over its neighbors: a chain. the greedy
-    /// pick would take the middle one first, as the judge ranks it first,
-    /// and still need two more. the exact search leaves out two
     func testChooseDropsFindsTheFewestForAFewTiles() {
         let t = tree(split(leaf(1), split(leaf(2), split(leaf(5), split(leaf(3), leaf(4))))))
         let row: [CGWindowID] = [1, 2, 5, 3, 4]
@@ -1759,7 +1578,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(Set(LayoutFit.chooseDrops(request(t, [:]), frames: frames)), [2, 3])
     }
 
-    /// a lone window that fits nowhere is never dropped: it stays, overflowing
     func testALoneUnplaceableWindowIsNeverDropped() throws {
         let t = tree(leaf(1))
         let verdict = LayoutFit.judge(request(t, [1: observed(1200, 100)]))
@@ -1768,7 +1586,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(ids(result.rest), [1])
     }
 
-    /// two windows that each fit nowhere: the one protected last stays
     func testTheLastUnplaceableWindowStays() throws {
         let t = tree(split(leaf(1), leaf(2)))
         let floors = [CGWindowID(1): observed(1200, 100), 2: observed(1200, 100)]
@@ -1782,7 +1599,6 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertEqual(arriving.drop, [2], "an incumbent stays before a newcomer")
     }
 
-    /// tiles that only touch, or a frame parked off the rect, drop nothing
     func testChooseDropsIsEmptyWithoutAnOverlap() {
         let t = tree(split(leaf(1), split(leaf(2), leaf(3))))
         let frames: [CGWindowID: CGRect] = [
@@ -1793,18 +1609,13 @@ final class LayoutFitTests: XCTestCase {
         XCTAssertTrue(LayoutFit.chooseDrops(request(t, [:]), frames: frames).isEmpty)
     }
 
-    // MARK: - the source
-
     func testOnlyStageCReadsAGuess() throws {
-        // a tripwire, not the guard: property b is. stage C is the one place
-        // a seeded or no-entry floor is read. outside it, every read of the
-        // floor table checks for evidence on the same line
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("OsXLand/Tiling/LayoutFit.swift")
         let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
-        guard let start = lines.firstIndex(where: { $0.contains("// MARK: - stage C") }),
-              let end = lines.firstIndex(where: { $0.contains("// MARK: - end of stage C") }), start < end else {
-            return XCTFail("no stage C markers in \(url.path)")
+        guard let start = lines.firstIndex(where: { $0.contains("func settleRatios(") }),
+              let end = lines.firstIndex(where: { $0.contains("func checked(_ tree: BSPTree)") }), start < end else {
+            return XCTFail("no stage C functions in \(url.path)")
         }
         let code = lines.map { $0.components(separatedBy: "//").first ?? "" }
         var inside = 0

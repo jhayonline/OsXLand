@@ -1,22 +1,12 @@
-// Color swatch used by Settings → Appearance for the corner marks, the
-// focus border, the floating outline and the overlay accent. The swatch is
-// a button that opens the shared color panel for its row, beside Settings.
-
 import AppKit
 import SwiftUI
 
-/// `HStack` row of label + optional Reset button + color swatch,
-/// sharing the "default vs. user-customized hex" reset semantics.
-/// When `defaultLabel` is set and the color is unset (`!isCustom`),
-/// shows a mono "<token> · default" chip next to the swatch instead
-/// of a Reset button.
 struct ColorPickerRow: View {
     let label: String
     let isCustom: Bool
     let onReset: () -> Void
     @Binding var color: Color
     var defaultLabel: String? = nil
-    /// Read by VoiceOver as "<title> color" when `label` is empty.
     var accessibilityTitle: String = ""
 
     @State private var panelOwner = UUID()
@@ -45,7 +35,6 @@ struct ColorPickerRow: View {
         }
     }
 
-    // a navy key with a rounded swatch and a hairline
     private var swatch: some View {
         RoundedRectangle(cornerRadius: HyprRadius.sm + 1, style: .continuous)
             .fill(color)
@@ -70,7 +59,6 @@ struct ColorPickerRow: View {
     }
 }
 
-// the swatch's AppKit view, so the panel knows its window and where it is
 private final class SwatchViewHolder {
     weak var view: NSView?
 
@@ -94,7 +82,6 @@ private struct SwatchViewReader: NSViewRepresentable {
     }
 }
 
-// dims while pressed, like the other Settings buttons
 private struct SwatchButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -103,19 +90,10 @@ private struct SwatchButtonStyle: ButtonStyle {
     }
 }
 
-/// Hands the shared color panel to one swatch at a time. The swatch that
-/// opened it last gets its changes. A swatch that goes away lets go, and
-/// then no swatch gets them.
-///
-/// While a swatch holds it, the panel rides with the Settings window: a
-/// child window ordered above it at its level, so it stays in front with
-/// Settings and doesn't hide when OsXLand leaves the front. It opens beside
-/// the swatch, unless the user moved it. Letting go puts it back as found.
 @MainActor
 final class ColorPanelRouter: NSObject {
     static let shared = ColorPanelRouter(panel: { NSColorPanel.shared })
 
-    /// The window a swatch sits in, and the swatch's frame on screen.
     struct Anchor {
         let window: NSWindow
         let swatch: NSRect
@@ -124,12 +102,9 @@ final class ColorPanelRouter: NSObject {
     private let panel: () -> NSPanel?
     private(set) var owner: UUID?
     private var onChange: ((NSColor) -> Void)?
-    /// the panel's own settings from before it was attached
     private var saved: (hidesOnDeactivate: Bool, isFloatingPanel: Bool, level: NSWindow.Level)?
-    /// where the panel was last put, on screen and from its window's origin
     private var placed: (frame: NSRect, offset: NSPoint)?
 
-    /// `panel` returns nil in tests that check only the routing.
     init(panel: @escaping () -> NSPanel?) {
         self.panel = panel
     }
@@ -139,7 +114,6 @@ final class ColorPanelRouter: NSObject {
         claim(id, onChange: onChange)
         guard let panel = panel() else { return }
         if let colors = panel as? NSColorPanel {
-            // detach first so setting the start color writes to no one
             colors.setTarget(nil)
             colors.setAction(nil)
             colors.showsAlpha = false
@@ -160,8 +134,6 @@ final class ColorPanelRouter: NSObject {
         self.onChange = onChange
     }
 
-    /// Does nothing unless `id` owns the panel, so an old row going away
-    /// can't cut off the row that took over.
     func release(_ id: UUID) {
         guard owner == id else { return }
         owner = nil
@@ -179,9 +151,6 @@ final class ColorPanelRouter: NSObject {
         onChange?(color)
     }
 
-    /// Make `panel` a child of `window`, above it at its level. It keeps
-    /// showing while OsXLand is not in front. A floating panel drops to the
-    /// normal level when its app leaves the front, so it stops being one.
     func attach(_ panel: NSPanel, to window: NSWindow) {
         if saved == nil {
             saved = (panel.hidesOnDeactivate, panel.isFloatingPanel, panel.level)
@@ -195,7 +164,6 @@ final class ColorPanelRouter: NSObject {
         panel.hidesOnDeactivate = false
     }
 
-    /// Undo `attach`: no parent, and the panel's own settings back.
     func detach(_ panel: NSPanel) {
         panel.parent?.removeChildWindow(panel)
         guard let saved else { return }
@@ -215,19 +183,12 @@ final class ColorPanelRouter: NSObject {
         placed = (frame, NSPoint(x: frame.minX - window.minX, y: frame.minY - window.minY))
     }
 
-    /// Whether the panel is somewhere OsXLand didn't put it. Where it was
-    /// put, or the same distance from its window after Settings moved it
-    /// along, still counts as ours.
     nonisolated static func userMoved(panel: NSRect, window: NSRect,
                           placed: (frame: NSRect, offset: NSPoint)) -> Bool {
         let offset = NSPoint(x: panel.minX - window.minX, y: panel.minY - window.minY)
         return panel.origin != placed.frame.origin && offset != placed.offset
     }
 
-    /// Where the panel opens: touching the window's right edge, else its
-    /// left, else inside the screen's right edge, so the pointer goes from
-    /// the swatch to the panel without crossing a tile. Its middle is level
-    /// with the swatch, kept on the screen. AppKit coordinates.
     nonisolated static func besideFrame(panel size: NSSize, window: NSRect, swatch: NSRect,
                             visible: NSRect) -> NSRect {
         let x: CGFloat

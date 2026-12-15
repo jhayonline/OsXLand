@@ -1,6 +1,3 @@
-// Read-only views of workspace state: the menu bar, the overview, the status
-// export and the state dump. Nothing here changes a window or an assignment.
-
 import Cocoa
 
 final class WorkspaceStatusPresenter {
@@ -13,9 +10,6 @@ final class WorkspaceStatusPresenter {
     private let scratchpad: ScratchpadController
     private let focusController: FocusStateController
     var maximizedFloaterIDs: () -> Set<CGWindowID> = { [] }
-    /// The compact badge and state.json treat this as focused until focus
-    /// moves or the pointer leaves its monitor; an empty workspace switch
-    /// records no focus. Main thread.
     var lastSwitchedWorkspace: Int?
 
     init(config: UserConfig,
@@ -36,13 +30,9 @@ final class WorkspaceStatusPresenter {
         self.focusController = focusController
     }
 
-    /// Regular workspaces that hold at least one live, non-hidden window.
-    /// Hidden windows (minimized or closed apps still running) are excluded
-    /// so the menu bar grid does not show ghost occupancy.
     func occupiedWorkspaces() -> Set<Int> {
         var result = Set<Int>()
         for ws in Constants.workspaceRange {
-            // exclude hidden windows (minimized/closed but app still running)
             let live = workspaceManager.windowIDs(onWorkspace: ws).subtracting(stateCache.hiddenWindowIDs)
             if !live.isEmpty {
                 result.insert(ws)
@@ -51,22 +41,18 @@ final class WorkspaceStatusPresenter {
         return result
     }
 
-    /// Workspace currently visible on each enabled screen, in screen order.
-    /// Disabled monitors are omitted entirely.
     func activeWorkspaces() -> [Int] {
         displayManager.screens
             .filter { !workspaceManager.isMonitorDisabled($0) }
             .map { workspaceManager.workspaceForScreen($0) }
     }
 
-    /// Workspaces with a window filling the display, tiled or floating.
     private func workspacesWithMaximizedWindow() -> Set<Int> {
         let floaters = maximizedFloaterIDs().subtracting(stateCache.hiddenWindowIDs)
         return tilingEngine.maximizedWorkspaces
             .union(floaters.compactMap { workspaceManager.workspaceFor($0) })
     }
 
-    /// Publish the workspace numbers and monitor snapshots for the menu.
     func updateMenuBarState() {
         let active = Set(activeWorkspaces())
         let maximized = workspacesWithMaximizedWindow()
@@ -99,10 +85,8 @@ final class WorkspaceStatusPresenter {
                 isMaximized: maximized.contains(workspace))
         }
         let scratchpadHasWindows = !scratchpad.members(of: .main).isEmpty
-        // the menu bar box means main only
         let scratchpadVisible = scratchpad.activeID == .main
 
-        // focus changes call this in bursts; an unchanged value must not redraw the label
         DispatchQueue.main.async {
             let state = MenuBarState.shared
             if state.numbersText != numbersText { state.numbersText = numbersText }
@@ -116,9 +100,6 @@ final class WorkspaceStatusPresenter {
         }
     }
 
-    /// The enabled screen that has focus, by the compact badge's rule: the
-    /// one just switched on, else the focused window's, else the cursor's.
-    /// The trackpad swipe opens the overview here. nil only with no enabled screen.
     func focusedScreen() -> NSScreen? {
         let screens = workspaceManager.enabledScreensLeftToRight()
         let visible = screens.map { workspaceManager.workspaceForScreen($0) }
@@ -136,10 +117,6 @@ final class WorkspaceStatusPresenter {
             switchedTo: lastSwitchedWorkspace)
     }
 
-    /// Read-only. `windows` is a snapshot the caller already walked, so a
-    /// refresh from a poll or a retile doesn't walk AX a second time.
-    /// The overview's cards in the order it shows them, without building
-    /// them: every workspace with a home display. A trackpad flick walks it.
     func workspaceOverviewRing() -> [Int] {
         Constants.workspaceRange.filter { workspaceManager.homeScreenForWorkspace($0) != nil }
     }
@@ -200,7 +177,6 @@ final class WorkspaceStatusPresenter {
                 hidden: hiddenWindowIDs,
                 reservedHidden: reservedHidden).map { snapshot($0, screenFrame: scratchFrame) }
         }
-        // a custom scratchpad with no window has no group
         let custom = config.scratchpads.compactMap { definition -> ScratchpadOverviewGroup? in
             guard let id = ScratchpadID(workspace: definition.id) else { return nil }
             let windows = scratchWindows(id)
@@ -210,7 +186,6 @@ final class WorkspaceStatusPresenter {
                                         customScratchpads: custom)
     }
 
-    /// Read-only, no AX walk: workspace state plus app names from the owners.
     func statusSnapshot() -> StatusSnapshot {
         let assigned = workspaceManager.regularWorkspaceWindowIDs()
         let members = scratchpad.members(of: .main)
@@ -248,12 +223,6 @@ final class WorkspaceStatusPresenter {
             switchedTo: lastSwitchedWorkspace))
     }
 
-    /// Log a snapshot of workspace, cache and tree state at `.notice`
-    /// so it survives in `log show` as well as the debug log file.
-    ///
-    /// Fired once after the initial tile and on every `SIGUSR1`
-    /// (`kill -USR1 $(pgrep -x 'OsXLand Debug')`). Ids only — no window
-    /// titles ever enter these lines.
     func dumpState(reason: String) {
         let enabled = workspaceManager.enabledScreensLeftToRight()
         var homes: [Int: String] = [:]

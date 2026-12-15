@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// each scratchpad has its own trees. tiling one must never touch another's,
-// and every path that re-lays a scratchpad tree keeps to its region.
-
 private final class LeftScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 1600, height: 1000) }
     override var visibleFrame: NSRect { frame }
@@ -47,8 +44,6 @@ final class ScratchpadIDTreeTests: XCTestCase {
         XCTAssertEqual(Set(engine.scratchpadTileRects(id: custom, screen: left, in: leftRegion).keys), [3])
     }
 
-    // TE:2953. the move to another monitor drops only the moving
-    // scratchpad's old tree
     func testShowingMainOnAnotherScreenKeepsACustomTree() {
         engine.tileScratchpad([makeWindow(id: 1)], id: .main, screen: left, in: leftRegion)
         engine.tileScratchpad([makeWindow(id: 3)], id: custom, screen: left, in: leftRegion)
@@ -72,7 +67,6 @@ final class ScratchpadIDTreeTests: XCTestCase {
         XCTAssertEqual(ids(.main, left), [1])
     }
 
-    // TE:2967. a swap inside a custom layer stays in its region
     func testASwapInsideACustomLayerStaysInItsRegion() {
         let a = makeWindow(id: 5), b = makeWindow(id: 6)
         XCTAssertTrue(engine.tileScratchpad([a, b], id: custom, screen: left, in: leftRegion).isEmpty)

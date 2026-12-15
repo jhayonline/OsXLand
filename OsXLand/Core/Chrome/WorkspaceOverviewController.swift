@@ -26,15 +26,12 @@ struct WorkspaceSnapshot: Identifiable, Equatable {
     let windows: [WorkspaceWindowSnapshot]
 }
 
-/// A custom scratchpad's windows in the overview footer, under its name.
 struct ScratchpadOverviewGroup: Identifiable, Equatable {
     let id: Int
     let name: String
     let windows: [WorkspaceWindowSnapshot]
 }
 
-/// What the overview shows: the workspace cards, main's footer group and
-/// one footer group per custom scratchpad with windows.
 struct WorkspaceOverviewContent: Equatable {
     var workspaces: [WorkspaceSnapshot]
     var scratchpad: [WorkspaceWindowSnapshot] = []
@@ -44,11 +41,6 @@ struct WorkspaceOverviewContent: Equatable {
 enum WorkspaceOverviewPresentation {
     static let columnCount = 5
 
-    /// Fresh windows always render. Known or cached unhidden windows survive
-    /// a transient AX omission until discovery classifies them. Hidden windows
-    /// render only while their tile is deliberately reserved (minimized,
-    /// app-hidden, another Space, or an unresolved AX outage). A hidden id
-    /// with no reservation has been verified closed and must not linger in UI.
     static func displayedWindowIDs(assigned: Set<CGWindowID>,
                                    current: Set<CGWindowID>,
                                    knownOrCached: Set<CGWindowID>,
@@ -100,9 +92,6 @@ enum WorkspaceOverviewPresentation {
         return Constants.workspaceRange.contains(digit) ? digit : nil
     }
 
-    /// Custom scratchpad groups cut to the windows that match `query`; a
-    /// group with none left is dropped. A match on the group's name keeps
-    /// all of its windows.
     static func filteredScratchpadGroups(_ groups: [ScratchpadOverviewGroup],
                                          query: String) -> [ScratchpadOverviewGroup] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
@@ -122,21 +111,16 @@ enum WorkspaceOverviewPresentation {
         }
         let grid = rowHeights.reduce(0, +) + CGFloat(max(0, rowHeights.count - 1) * 12)
         let headerAndInsets: CGFloat = 55 + 16 + 44 + 48
-        // the footer card, then one more label and row per further group
         let groups = (scratchpadCount > 0 ? 1 : 0) + customScratchpadGroups
         let scratchpad: CGFloat = groups > 0 ? CGFloat(62 + (groups - 1) * 44) : 0
         return min(maximum, max(320, grid + headerAndInsets + scratchpad))
     }
 
-    /// The custom name an overview card shows after its number, or nil.
     static func cardName(_ workspace: Int, names: [String: String]) -> String? {
         let name = UserConfig.workspaceDisplayName(workspace, names: names, fallback: "")
         return name.isEmpty ? nil : name
     }
 
-    /// Everything the workspace-switch HUD says. Caption and number (or the
-    /// custom name) only — the monitor name belongs to the overview, not to
-    /// the switch flash.
     static func fullscreenHUDText(isOn: Bool) -> (caption: String, number: String) {
         ("FULLSCREEN", isOn ? "On" : "Off")
     }
@@ -146,13 +130,10 @@ enum WorkspaceOverviewPresentation {
     }
 }
 
-/// What the open overview shows. Discovery pushes fresh snapshots in while
-/// it is open; the view keeps its search text and focus across updates.
 final class WorkspaceOverviewModel: ObservableObject {
     @Published private(set) var snapshots: [WorkspaceSnapshot]
     @Published private(set) var scratchpad: [WorkspaceWindowSnapshot]
     @Published private(set) var customScratchpads: [ScratchpadOverviewGroup]
-    /// the trackpad swipe's pick, outlined; nil when no swipe drives it
     @Published var selected: Int?
 
     init(snapshots: [WorkspaceSnapshot], scratchpad: [WorkspaceWindowSnapshot] = [],
@@ -162,7 +143,6 @@ final class WorkspaceOverviewModel: ObservableObject {
         self.customScratchpads = customScratchpads
     }
 
-    // equal snapshots don't publish, so a quiet poll doesn't redraw the grid
     func update(snapshots: [WorkspaceSnapshot], scratchpad: [WorkspaceWindowSnapshot],
                 customScratchpads: [ScratchpadOverviewGroup] = []) {
         if snapshots != self.snapshots { self.snapshots = snapshots }
@@ -180,11 +160,8 @@ struct WorkspaceHUDGeneration {
 final class WorkspaceOverviewController {
     var onSelectWorkspace: (Int) -> Void = { _ in }
     var onSelectWindow: (Int, CGWindowID) -> Void = { _, _ in }
-    /// Where the overview opens. Wired to the cursor's screen.
     var screenUnderCursor: () -> NSScreen? = { NSScreen.main }
 
-    /// A trackpad swipe driving the open overview. `ring` is the cards in
-    /// the order they show; `displayID` is the display it opened on.
     private struct SwipeSession {
         let ring: [Int]
         let current: Int
@@ -206,9 +183,6 @@ final class WorkspaceOverviewController {
 
     var isOpen: Bool { overviewPanel != nil }
 
-    /// Push fresh snapshots into the open overview. `snapshots` is only
-    /// called while it is open, so a closed overview costs no AX walk.
-    /// The panel keeps its frame; the grid scrolls.
     func refreshIfOpen(_ snapshots: () -> WorkspaceOverviewContent) {
         guard isOpen, let overviewModel else { return }
         let fresh = snapshots()
@@ -216,9 +190,6 @@ final class WorkspaceOverviewController {
                              customScratchpads: fresh.customScratchpads)
     }
 
-    /// A trackpad swipe opens the overview on `screen` with `current`
-    /// selected. An overview already open (SUPER+O) gives way to this one.
-    /// False when it didn't open.
     func beginSwipe(_ content: WorkspaceOverviewContent, on screen: NSScreen, current: Int) -> Bool {
         if isOpen { close() }
         showOverview(content, on: screen)
@@ -229,16 +200,11 @@ final class WorkspaceOverviewController {
         return true
     }
 
-    /// The selection, `steps` along the cards from the current workspace,
-    /// wrapping.
     func moveSwipe(steps: Int) {
         guard let swipe, let overviewModel else { return }
         overviewModel.selected = SwipeRing.target(ring: swipe.ring, current: swipe.current, steps: steps)
     }
 
-    /// The fingers lifted: closes the overview and returns the workspace to
-    /// open. nil when the pick is the current workspace, the swipe was
-    /// cancelled (Esc closes the overview), or its display went away.
     func endSwipe(steps: Int) -> Int? {
         guard let session = swipe else { return nil }
         let target = SwipeRing.target(ring: session.ring, current: session.current, steps: steps)
@@ -257,7 +223,6 @@ final class WorkspaceOverviewController {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     }
 
-    /// Closes the overview only when a swipe drives it.
     func cancelSwipe() {
         guard swipe != nil else { return }
         close()
@@ -286,16 +251,13 @@ final class WorkspaceOverviewController {
         presentHUD(OverviewHostingView(rootView: WorkspaceSwitchHUD(text: text)), on: screen, for: 0.9)
     }
 
-    /// The switch HUD, saying a window started or stopped filling the display.
     func showFullscreenHUD(isOn: Bool, screen: NSScreen) {
         let text = WorkspaceOverviewPresentation.fullscreenHUDText(isOn: isOn)
         presentHUD(OverviewHostingView(rootView: WorkspaceSwitchHUD(text: text)), on: screen, for: 0.9)
     }
 
-    /// The switch HUD's look for a short status, e.g. a layout save.
     func showStatusHUD(caption: String, title: String, detail: String?, failed: Bool, screen: NSScreen) {
         let view = StatusHUD(caption: caption, title: title, detail: detail, failed: failed)
-        // a sentence takes longer to read than a number
         presentHUD(OverviewHostingView(rootView: view), on: screen, for: detail == nil ? 1.1 : 1.8)
     }
 
@@ -309,10 +271,6 @@ final class WorkspaceOverviewController {
         let panel = makePanel(frame: frame, canKey: false)
         hosting.frame = NSRect(origin: .zero, size: size)
         panel.contentView = hosting
-        // the caller is about to block the main thread in AX work, so the
-        // panel has to be on screen before this returns. no fade-in: an
-        // animation needs run-loop turns we are not going to get. draw the
-        // layout, then push the frame to the window server by hand.
         hosting.layoutSubtreeIfNeeded()
         panel.alphaValue = 1
         panel.orderFrontRegardless()
@@ -402,7 +360,6 @@ final class WorkspaceOverviewController {
 }
 
 #if DEBUG
-// the real views in the real panels with sample data, for --preview-overlays
 extension WorkspaceOverviewController {
     func previewHUDPanels() -> [NSPanel] {
         let names = ["4": "Research"]
@@ -503,7 +460,6 @@ private struct WorkspaceSwitchHUD: View {
         VStack(spacing: 5) {
             Text(text.caption).font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .tracking(2).foregroundStyle(.secondary)
-            // a custom name has no length limit; keep the panel on screen
             Text(text.number).font(.system(size: 40, weight: .bold, design: .rounded))
                 .lineLimit(1).frame(maxWidth: 480)
                 .foregroundStyle(.primary)
@@ -557,7 +513,6 @@ struct WorkspaceOverviewView: View {
                         }
                     }
                 }
-                // a tall grid on a short display: keep the swipe's pick in view
                 .onChange(of: model.selected) { selected in
                     if let selected { scroller.scrollTo(selected) }
                 }
@@ -627,8 +582,6 @@ struct WorkspaceOverviewView: View {
         model.scratchpad.filter { WorkspaceOverviewPresentation.windowMatches($0, query: query) }
     }
 
-    /// Custom groups with a window that matches the search, each cut down
-    /// to its matches.
     private var filteredCustomScratchpads: [ScratchpadOverviewGroup] {
         WorkspaceOverviewPresentation.filteredScratchpadGroups(model.customScratchpads, query: query)
     }
@@ -656,7 +609,6 @@ private struct WorkspaceCard: View {
             Button { selectWorkspace(workspace.id) } label: {
                 HStack {
                     let name = WorkspaceOverviewPresentation.cardName(workspace.id, names: config.workspaceNames)
-                    // the number stays: the overview's digit keys switch by it
                     Text("\(workspace.id)").font(.system(size: 20, weight: .bold, design: .rounded))
                     if let name {
                         Text(name).font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1)
@@ -709,11 +661,9 @@ private struct WorkspaceCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(workspace.isActive ? palette.activeSurface : palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.separator))
-        // the trackpad swipe's pick
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 3)
                     .opacity(isSelected ? 1 : 0))
     }
-
 }
 
 private struct WorkspaceAppIcon: View {

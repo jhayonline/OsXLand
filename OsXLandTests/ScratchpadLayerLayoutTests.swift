@@ -2,10 +2,6 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// the scratchpad layer tiles into an inset region of its monitor. every
-// engine path that re-lays its tree (swap, resize, split toggle, intended
-// rects for directional picks) has to use that region, not the full screen.
-
 private final class LayerScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 1600, height: 1000) }
     override var visibleFrame: NSRect { frame }
@@ -60,8 +56,6 @@ final class ScratchpadLayerLayoutTests: XCTestCase {
     }
 
     func testTheWorkspaceUnderTheLayerCannotSwapItsMembers() {
-        // what the dispatcher used to ask for: the screen's workspace, whose
-        // tree doesn't hold the members, so the swap read as "no room"
         let (left, right) = tileTwo()
         XCTAssertFalse(engine.canSwapWindows(left, right, onWorkspace: 1, screen: screen))
     }

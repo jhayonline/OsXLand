@@ -1,12 +1,5 @@
-// Chord recorder shared by the keybind and app-launcher editor
-// sheets.
-
 import SwiftUI
 
-/// Chord recorder. Modifier toggles plus a record button; while
-/// recording, a local `NSEvent` monitor captures the next key down.
-/// Modifier-only key codes are rejected so users cannot bind to a
-/// bare modifier.
 struct KeyRecorderView: View {
     @Binding var keyCode: UInt16
     @Binding var useSuper: Bool
@@ -21,7 +14,6 @@ struct KeyRecorderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HyprSpacing.sm) {
-            // modifier toggles
             HStack(spacing: HyprSpacing.xs + 2) {
                 ModifierToggle("SUPER", isOn: $useSuper)
                 ModifierToggle("⌃ Ctrl",  isOn: $useControl)
@@ -30,7 +22,6 @@ struct KeyRecorderView: View {
                 ModifierToggle("⌘ Cmd",   isOn: $useCommand)
             }
 
-            // chord display / record button
             Button { isRecording.toggle() } label: {
                 HStack(spacing: HyprSpacing.sm) {
                     if isRecording {
@@ -105,8 +96,6 @@ struct KeyRecorderView: View {
     }
 }
 
-// MARK: - modifier toggle
-
 struct ModifierToggle: View {
     let label: String
     @Binding var isOn: Bool
@@ -120,7 +109,6 @@ struct ModifierToggle: View {
         Button { isOn.toggle() } label: {
             Text(label)
                 .font(.hyprMonoSm)
-                // fallback glyphs like ⇧ would otherwise make one pill taller
                 .frame(height: 14)
                 .padding(.horizontal, HyprSpacing.sm)
                 .padding(.vertical, HyprSpacing.xs + 1)
@@ -144,10 +132,6 @@ struct ModifierToggle: View {
     }
 }
 
-// MARK: - conflict caption
-
-/// Under a recorder: what already holds the recorded chord, and a muted line
-/// when macOS shortcuts couldn't be read.
 struct KeyConflictCaption: View {
     let conflict: KeyConflict?
     let systemUnreadable: Bool
@@ -167,8 +151,6 @@ struct KeyConflictCaption: View {
 }
 
 extension View {
-    /// reads macOS shortcuts when the sheet opens and again whenever OsXLand
-    /// becomes active, so a change in System Settings shows up
     func readingSystemShortcuts(into system: Binding<[SystemShortcut]?>) -> some View {
         onAppear { system.wrappedValue = SystemShortcuts.read() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

@@ -1,6 +1,3 @@
-// Translucent highlight of where a tiled drag will land. One borderless,
-// click-through panel at the floating tier, like the focus border's.
-
 import Cocoa
 
 final class TiledDropPreviewPanel {
@@ -10,7 +7,6 @@ final class TiledDropPreviewPanel {
         static let borderWidth: CGFloat = 2
     }
 
-    /// cached primary height for the CG → NS flip. set by the owner
     var primaryScreenHeight: CGFloat = 0
     var accentColor: NSColor = .hyprCyan
     var cornerRadius: CGFloat = 10
@@ -19,12 +15,10 @@ final class TiledDropPreviewPanel {
 
     var isVisible: Bool { panel?.isVisible ?? false }
 
-    /// Show the highlight over `cgRect`, global CG coordinates.
     func show(_ cgRect: CGRect) {
         mainThreadOnly()
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        // CG top-left origin to NS bottom-left, against the primary screen.
         let frame = CoordinateSpace.nsRect(fromCG: cgRect, primaryHeight: primaryScreenHeight)
         panel.setFrame(frame, display: false)
         if let layer = panel.contentView?.layer {
@@ -48,7 +42,6 @@ final class TiledDropPreviewPanel {
         let panel = ClickThroughPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                       backing: .buffered, defer: true)
         panel.isFloatingPanel = true
-        // above ordinary windows, below menus, with the focus border
         panel.level = .floating
         panel.backgroundColor = .clear
         panel.isOpaque = false

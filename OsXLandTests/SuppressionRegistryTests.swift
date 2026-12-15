@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// SuppressionRegistryTests pin date-gated suppression semantics.
-// the registry is pure state (no AX, no AppKit) so all tests run synchronously.
-
 final class SuppressionRegistryTests: XCTestCase {
-
-    // MARK: - basic suppress / isSuppressed / clear
-
     func testNewKeyIsNotSuppressed() {
         let r = SuppressionRegistry()
         XCTAssertFalse(r.isSuppressed(.mouseFocus))
@@ -35,8 +29,6 @@ final class SuppressionRegistryTests: XCTestCase {
         XCTAssertFalse(r.isSuppressed(.workspaceTransition))
     }
 
-    // MARK: - who holds a key
-
     func testASwitchAloneHoldsTheTransitionAsASwitch() {
         let r = SuppressionRegistry()
         XCTAssertFalse(r.isHeldOnlyByWorkspaceSwitch(.workspaceTransition), "not held at all")
@@ -52,7 +44,6 @@ final class SuppressionRegistryTests: XCTestCase {
     }
 
     func testAShorterOtherHoldUnderALongerSwitchHoldStillCounts() {
-        // the expiry is never shortened, but the other hold is not lost
         let r = SuppressionRegistry()
         r.suppress(.workspaceTransition, for: 1.0, source: .workspaceSwitch)
         r.suppress(.workspaceTransition, for: 0.05)
@@ -69,11 +60,8 @@ final class SuppressionRegistryTests: XCTestCase {
         XCTAssertTrue(r.isHeldOnlyByWorkspaceSwitch(.workspaceTransition))
     }
 
-    // MARK: - expiry
-
     func testExpiredKeyReadsFalse() {
         let r = SuppressionRegistry()
-        // negative duration produces an expiry already in the past
         r.suppress(.mouseFocus, for: -1.0)
         XCTAssertFalse(r.isSuppressed(.mouseFocus))
     }
@@ -81,18 +69,13 @@ final class SuppressionRegistryTests: XCTestCase {
     func testZeroDurationExpiresImmediately() {
         let r = SuppressionRegistry()
         r.suppress(.mouseFocus, for: 0)
-        // is...Suppressed compares with >=, so an expiry equal to now is expired
         XCTAssertFalse(r.isSuppressed(.mouseFocus))
     }
-
-    // MARK: - extend semantics (later expiry wins, never shortens)
 
     func testExtendingWithLaterExpiryPersists() {
         let r = SuppressionRegistry()
         r.suppress(.mouseFocus, for: 0.05)
         r.suppress(.mouseFocus, for: 5.0)
-        // first short window has long since elapsed by now in real time, but
-        // the second long suppression should still be active.
         Thread.sleep(forTimeInterval: 0.1)
         XCTAssertTrue(r.isSuppressed(.mouseFocus))
     }
@@ -105,8 +88,6 @@ final class SuppressionRegistryTests: XCTestCase {
         XCTAssertTrue(r.isSuppressed(.mouseFocus))
     }
 
-    // MARK: - keys are independent
-
     func testKeysAreIndependent() {
         let r = SuppressionRegistry()
         r.suppress(.activationSwitch, for: 5.0)
@@ -118,8 +99,6 @@ final class SuppressionRegistryTests: XCTestCase {
         XCTAssertTrue(r.isSuppressed(.workspaceTransition))
     }
 
-    // MARK: - reason logging path doesn't crash
-
     func testReasonOverloadDoesNotCrash() {
         let r = SuppressionRegistry()
         r.suppress(.mouseFocus, for: 0.1, reason: "test reason")
@@ -128,8 +107,6 @@ final class SuppressionRegistryTests: XCTestCase {
 }
 
 final class ExpectedActivationTests: XCTestCase {
-    /// a focus or raise OsXLand asked for is noted by pid and spent by the
-    /// activation that follows, however late that notification arrives
     func testANotedActivationIsConsumedOnce() {
         let r = SuppressionRegistry()
         r.expectActivation(of: 4242)
@@ -138,9 +115,6 @@ final class ExpectedActivationTests: XCTestCase {
         XCTAssertFalse(r.consumeExpectedActivation(of: 4243), "another app's activation is the user's")
     }
 
-    /// a focus of a window of the app already in front activates nothing,
-    /// so nothing consumes a note for it; the user's own Dock click on that
-    /// app moments later must be theirs
     func testNoNoteIsKeptForTheAppAlreadyInFront() {
         let r = SuppressionRegistry()
         r.frontmostPID = { 4242 }

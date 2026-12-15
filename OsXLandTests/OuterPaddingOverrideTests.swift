@@ -2,14 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// OuterPaddingOverrideTests pin the per-monitor, per-side outer padding
-// override: each overridden side moves only its own edge, a monitor or a
-// side without an entry keeps outerPadding, and the engine's layout and its
-// intended rects (what the drift monitor reads) agree on it. runs on
-// synthetic screens so it executes headless.
-
 final class OuterPaddingOverrideTests: XCTestCase {
-
     private let usable = CGRect(x: 0, y: 25, width: 2000, height: 1000)
 
     private func padded(_ rect: CGRect, outer: CGFloat) -> CGRect {
@@ -19,8 +12,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
     private func inner(_ padding: EdgePadding?, outer: CGFloat = 8) -> CGRect {
         padded(TilingEngine.tilingRect(usable, outerPadding: outer, padding: padding), outer: outer)
     }
-
-    // MARK: - tilingRect
 
     func testNoOverrideKeepsTheUsableFrame() {
         XCTAssertEqual(TilingEngine.tilingRect(usable, outerPadding: 8, padding: nil), usable)
@@ -58,7 +49,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertEqual(inner.maxY, usable.maxY - 8)
     }
 
-    // CG y grows down, so the bottom edge is maxY
     func testBottomOverrideMovesOnlyTheBottomEdge() {
         let inner = inner(EdgePadding(bottom: 40))
         XCTAssertEqual(inner.maxY, usable.maxY - 40)
@@ -101,7 +91,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertEqual(sides.minY, usable.minY + 8)
     }
 
-    // size.width/height are raw; CGRect.width/height would hide an inverted rect
     func testOpposingMaxedOverridesNeverInvertTheRect() {
         let huge = EdgePadding(top: 99_999, left: 99_999, bottom: 99_999, right: 99_999)
         for outer: CGFloat in [0, 8, 40] {
@@ -114,13 +103,10 @@ final class OuterPaddingOverrideTests: XCTestCase {
             XCTAssertLessThanOrEqual(rect.maxY - outer, usable.maxY)
         }
 
-        // an exact half on each side would meet in the middle
         let half = TilingEngine.tilingRect(usable, outerPadding: 8,
                                            padding: EdgePadding(top: 500, bottom: 500))
         XCTAssertGreaterThan(half.size.height - 16, 0)
     }
-
-    // MARK: - engine
 
     private func engine(_ screens: [NSScreen]) -> TilingEngine {
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { screens }),
@@ -140,11 +126,9 @@ final class OuterPaddingOverrideTests: XCTestCase {
         let window = makeWindow(id: 1)
 
         XCTAssertTrue(engine.tileWindows([window], onWorkspace: 1, screen: screen).published)
-        // intendedTileRects is what the drift monitor compares against
         XCTAssertEqual(engine.intendedTileRects()[window.windowID],
                        CGRect(x: 8, y: 40, width: 2384, height: 1552))
 
-        // a live change below outerPadding retiles too, and still verifies
         engine.outerPaddingPerMonitor = [screen.localizedName: EdgePadding(top: 2)]
         XCTAssertTrue(engine.tileWindows([window], onWorkspace: 1, screen: screen).published)
         XCTAssertEqual(engine.intendedTileRects()[window.windowID],
@@ -168,8 +152,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         }
     }
 
-    // the tutorial's lesson card: room under one workspace's tiles only,
-    // gone when cleared
     func testABottomInsetRaisesOnlyItsWorkspacesTiles() {
         let (engine, screen) = engineAndScreen()
         engine.workspaceBottomInsets[2] = 150
@@ -196,8 +178,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
                        CGRect(x: 8, y: 8, width: 2384, height: 1584))
     }
 
-    // the live setup from 2026-10-25: a 3440x1440 external with the menu
-    // bar hidden, outerPadding 8, top override 37. the bottom keeps its 8
     func testWideExternalSingleWindowKeepsTheBottomPadding() {
         let (engine, screen) = engineAndScreen(WideTestScreen())
         engine.outerPaddingPerMonitor = [screen.localizedName: EdgePadding(top: 37)]
@@ -219,8 +199,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertEqual(rects[right.windowID], CGRect(x: 1724, y: 37, width: 1708, height: 1395))
     }
 
-    // the override applies to its own screen only. the unpadded screen sits
-    // to the right, so its frame never covers the padded screen's left strip
     func testOverrideOnOneScreenLeavesTheOtherUnchanged() {
         let padded = OuterPaddingTestScreen(), plain = RightOfPrimaryTestScreen()
         let engine = engine([padded, plain])
@@ -234,9 +212,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertEqual(rects[b.windowID], CGRect(x: 2408, y: 8, width: 2384, height: 1584))
     }
 
-    // raising a padding moves the tiling rect off a window that still
-    // stands in the old strip. a refused candidate must roll it back there
-    // instead of calling the original off-screen
     private func assertRefusedLayoutRollsBack(original origin: CGPoint, on screen: NSScreen,
                                               screens: [NSScreen], overrides: [String: EdgePadding],
                                               file: StaticString = #filePath, line: UInt = #line) {
@@ -283,7 +258,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
                                      overrides: [screen.localizedName: EdgePadding(left: 40)])
     }
 
-    // restorationRect must find the padded screen, not the other one or none
     func testRefusedLayoutRestoresAgainstTheRightScreen() {
         let padded = OuterPaddingTestScreen(), plain = RightOfPrimaryTestScreen()
         let overrides = [padded.localizedName: EdgePadding(left: 40)]
@@ -292,8 +266,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         assertRefusedLayoutRollsBack(original: CGPoint(x: 2408, y: 8), on: plain,
                                      screens: [padded, plain], overrides: overrides)
     }
-
-    // MARK: - monitor-config
 
     func testMonitorConfigRoundTripsOuterPadding() throws {
         let padding = ["DELL U3225QE": EdgePadding(top: 37, left: 8), "Built-in": EdgePadding(bottom: 4)]
@@ -304,7 +276,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertEqual(decoded.outerPaddingPerMonitor, padding)
         XCTAssertEqual(decoded.maxSplitsPerMonitor, ["A": 4])
 
-        // a missing side is left out, not written as null
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let dell = try XCTUnwrap((json["outerPaddingPerMonitor"] as? [String: Any])?["DELL U3225QE"]
                                  as? [String: Any])
@@ -312,7 +283,6 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertNil(json["topPaddingPerMonitor"])
     }
 
-    // the unreleased top-only key from PR #51 still loads, and is never written back
     func testLegacyTopPaddingDecodesAsTopOverrides() throws {
         let json = #"{"maxSplitsPerMonitor":{"A":2},"topPaddingPerMonitor":{"A":37,"B":4}}"#
         let decoded = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(json.utf8))
@@ -323,14 +293,11 @@ final class OuterPaddingOverrideTests: XCTestCase {
         XCTAssertFalse(written.contains("topPaddingPerMonitor"))
         XCTAssertTrue(written.contains("outerPaddingPerMonitor"))
 
-        // the new key wins when both are there
         let both = #"{"outerPaddingPerMonitor":{"A":{"left":12}},"topPaddingPerMonitor":{"A":37}}"#
         let newer = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(both.utf8))
         XCTAssertEqual(newer.outerPaddingPerMonitor, ["A": EdgePadding(left: 12)])
     }
 
-    // monitor-config.json is hand-editable. one unreadable value must
-    // cost only that field, or the next save writes the others away.
     func testUnreadableMonitorConfigValueCostsOnlyItsField() throws {
         let badSide = #"{"maxSplitsPerMonitor":{"A":2},"disabledMonitors":["B"],"outerPaddingPerMonitor":{"A":{"top":"37","left":8}}}"#
         let decoded = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(badSide.utf8))

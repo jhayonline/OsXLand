@@ -1,7 +1,3 @@
-// The screenshot card: a print that drops out of the camera and develops,
-// older prints fanned behind it, the file's details, and its actions.
-// Animations are plain state changes, so they run on macOS 13.
-
 import AppKit
 import SwiftUI
 
@@ -10,7 +6,6 @@ struct NotchCaptureCard: View {
     let countdown: NotchViewModel.Countdown?
     let onAction: (NotchCaptureAction, NotchCapture) -> Void
 
-    /// the print flying into the bin, by id
     @State private var trashing: UUID?
     @State private var copiedID: UUID?
 
@@ -55,7 +50,6 @@ struct NotchCaptureCard: View {
         }
     }
 
-    /// The newest print on top, up to two older ones fanned out behind it.
     private func stack(front: NotchCapture) -> some View {
         ZStack {
             ForEach(Array(captures.enumerated().reversed()), id: \.element.id) { index, capture in
@@ -67,7 +61,6 @@ struct NotchCaptureCard: View {
                 .scaleEffect(index == 0 ? 1 : 1 - CGFloat(index) * 0.07)
                 .opacity(index == 0 ? 1 : 0.55 - Double(index) * 0.15)
                 .zIndex(Double(-index))
-                // the bin: shrink, spin and drop toward the delete button
                 .scaleEffect(trashing == capture.id ? 0.08 : 1)
                 .rotationEffect(.degrees(trashing == capture.id ? 40 : 0))
                 .offset(x: trashing == capture.id ? 250 : 0, y: trashing == capture.id ? 40 : 0)
@@ -96,9 +89,6 @@ struct NotchCaptureCard: View {
     }
 }
 
-/// One screenshot as a small photo print. A new front print drops from the
-/// camera and develops: grey, bright and soft at first, then full colour,
-/// with a glint of light across it.
 private struct CapturePrint: View {
     let capture: NotchCapture
     let isFront: Bool
@@ -128,7 +118,6 @@ private struct CapturePrint: View {
                 .blur(radius: developed ? 0 : 6)
                 .overlay(glintBand(width: inner.width))
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            // the copy ripple
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .stroke(Color.green, lineWidth: 2)
                 .scaleEffect(ripple ? 1.25 : 1)
@@ -171,7 +160,6 @@ private struct CapturePrint: View {
     }
 }
 
-/// Name, size and format, sliding in one line after the other.
 private struct CaptureDetails: View {
     let capture: NotchCapture
     @State private var shown = false
@@ -209,7 +197,6 @@ private struct CaptureDetails: View {
     }
 }
 
-/// A rounded action button that pops in after the ones before it.
 private struct ActionPill: View {
     let symbol: String
     let title: String?
@@ -274,8 +261,6 @@ private struct ActionPill: View {
     }
 }
 
-/// A hairline that drains toward the middle as the card's time runs out, and
-/// fills back up while the pointer holds it open.
 private struct CountdownLine: View {
     let countdown: NotchViewModel.Countdown?
 

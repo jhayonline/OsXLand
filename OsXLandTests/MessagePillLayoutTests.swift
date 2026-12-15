@@ -1,7 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// the red-flash and info pill: wraps to a narrow window, one line on a wide one
 final class MessagePillLayoutTests: XCTestCase {
     private let text = FloatingAdmissionPolicy.notResizableTileMessage
     private var oneLineHeight: CGFloat {
@@ -16,7 +15,6 @@ final class MessagePillLayoutTests: XCTestCase {
     }
 
     func testNarrowWindowWrapsInsideTheWindow() {
-        // Calculator-sized
         let window: CGFloat = 230
         let maxWidth = MessagePillLayout.maxWidth(windowWidth: window, screenWidth: 1920)
         XCTAssertEqual(maxWidth, window - MessagePillLayout.margin * 2)
@@ -50,7 +48,6 @@ final class MessagePillLayoutTests: XCTestCase {
 
     func testFrameStaysOnScreen() {
         let screen = NSRect(x: 0, y: 0, width: 1920, height: 1080)
-        // a tiny window at the left edge, pill wider than it
         let window = NSRect(x: 0, y: 500, width: 60, height: 60)
         let f = MessagePillLayout.frame(size: CGSize(width: 160, height: 64), centeredOn: window, within: screen)
         XCTAssertEqual(f.minX, MessagePillLayout.margin)

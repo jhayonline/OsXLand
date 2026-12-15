@@ -2,9 +2,7 @@ import XCTest
 import SwiftUI
 @testable import OsXLand
 
-// the overlay glass: its tint constants and the pinned-header fade in SUPER+/
 final class OverlayGlassTests: XCTestCase {
-
     func testGlassTintsStayNeutralAndSubtle() {
         XCTAssertGreaterThan(OverlayGlassTint.hud, 0)
         XCTAssertLessThan(OverlayGlassTint.hud, OverlayGlassTint.card)
@@ -19,7 +17,6 @@ final class OverlayGlassTests: XCTestCase {
         XCTAssertEqual(locations, locations.sorted())
         XCTAssertEqual(locations.first, 0)
         XCTAssertEqual(locations.last, 1)
-        // clear through the header text, solid before a resting row's text
         let header = OverlayListLayout.headerHeight
         XCTAssertEqual(locations[1] * viewport, header - 4, accuracy: 0.001)
         XCTAssertEqual(locations[2] * viewport, header + 10, accuracy: 0.001)

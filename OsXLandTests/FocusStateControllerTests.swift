@@ -2,10 +2,6 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// FocusStateControllerTests pin focus transition semantics and idempotence.
-// the controller is mostly a logged accessor — tests cover the storage
-// invariants and the no-op-on-same-id contract.
-
 final class FocusStateControllerTests: XCTestCase {
     func testErrorFeedbackTokenCannotCancelNewerUnrelatedFeedback() throws {
         let border = FocusBorder()
@@ -29,8 +25,6 @@ final class FocusStateControllerTests: XCTestCase {
         XCTAssertTrue(FocusBorder.errorFeedbackCanRender(isEnabled: false))
     }
 
-    // MARK: - initial state
-
     func testInitialLastFocusedIsZero() {
         let c = makeController()
         XCTAssertEqual(c.lastFocusedID, 0)
@@ -40,8 +34,6 @@ final class FocusStateControllerTests: XCTestCase {
         let c = makeController()
         XCTAssertNil(c.borderTrackedID)
     }
-
-    // MARK: - recordFocus updates state
 
     func testRecordFocusUpdatesLastFocused() {
         let c = makeController()
@@ -58,21 +50,13 @@ final class FocusStateControllerTests: XCTestCase {
     }
 
     func testRecordFocusZeroIsValid() {
-        // 0 is a sentinel used to mean "no intent" — recording it after a
-        // non-zero must reset the state, not be ignored as a degenerate value.
         let c = makeController()
         c.recordFocus(42, reason: "set")
         c.recordFocus(0, reason: "clear")
         XCTAssertEqual(c.lastFocusedID, 0)
     }
 
-    // MARK: - idempotence
-
     func testRecordFocusSameIDIsNoOp() {
-        // re-recording the same id must not log or mutate. no API surface
-        // exposes the log directly, so the invariant we can pin is "value
-        // unchanged after redundant record" which is trivially true; the
-        // log-skip is the actual contract and is verified by inspection.
         let c = makeController()
         c.recordFocus(42, reason: "first")
         c.recordFocus(42, reason: "redundant")
@@ -136,8 +120,6 @@ final class FocusBorderCornerRadiusTests: XCTestCase {
         XCTAssertNil(border.trackedWindowID)
         XCTAssertEqual(border.visibleOwnedPanelCount, 0)
 
-        // a floater's outline follows the floater marks, not the focus
-        // border (testCornersModeOutlinesFloatersWithTheBorderOff)
         border.setFloaterMarks(.none)
         border.updateFloatingBorders([42: frame], color: NSColor.systemPink.cgColor)
         XCTAssertEqual(border.visibleOwnedPanelCount, 0)
@@ -198,9 +180,6 @@ final class FocusBorderCornerRadiusTests: XCTestCase {
         }
 
         XCTAssertNil(border.trackedWindowID)
-        // Headless Core Animation may defer the fade completion that orders
-        // out the panel. Disable provides deterministic cleanup after the
-        // callback-routing assertion above.
         border.isEnabled = false
         XCTAssertEqual(border.visibleOwnedPanelCount, 0)
     }
@@ -316,7 +295,6 @@ final class FocusBracketAppearanceTests: XCTestCase {
         XCTAssertFalse(brackets.isVisible)
         XCTAssertNil(brackets.trackedWindowID)
     }
-
 
     @MainActor
     func testRapidHideAndReshowKeepsReusablePanelVisible() async {

@@ -1,6 +1,3 @@
-// Parks windows by position alone and checks they stay hidden. Sets no
-// messaging timeouts of its own.
-
 import CoreGraphics
 
 struct ParkAttempt {
@@ -63,11 +60,7 @@ struct ParkAttempt {
                 let actual = CGRect(origin: actualPosition, size: actualSize)
                 let previous = lastFrames[windowID]
                 lastFrames[windowID] = actual
-                // no size check: a window taller than the corner screen comes back
-                // cut to its height (#54). the next show retiles it, as after a switch
                 if Self.isHiddenParkedFrame(actual, on: displayFrames) {
-                    // hidden isn't settled: macOS may still be moving it, so a
-                    // sample only counts when it matches the one before
                     let unchanged = previous.map { Self.framesMatch($0, actual) } ?? false
                     stableSamples[windowID] = unchanged
                         ? stableSamples[windowID, default: 0] + 1 : 1

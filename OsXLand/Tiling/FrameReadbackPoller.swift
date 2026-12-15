@@ -7,55 +7,30 @@ struct FrameReadbackPoller {
         let actual: CGSize
     }
 
-    /// One window's evidence that it refused to shrink. Only produced when
-    /// every guard in `learningRefusal` is satisfied, so a consumer may
-    /// treat it as a constraint the app actually imposed.
     struct Observation {
         let window: HyprWindow
         let target: CGSize
         let actual: CGSize
         let widthConflict: Bool
         let heightConflict: Bool
-        /// the window moved before it was sized: revealed from the hide
-        /// corner or crossing from a screen too small. its refusal may be
-        /// the crossing's, so it stays this window's and never becomes the
-        /// app's hint (issue #43)
         var positionFirst = false
-        /// the size the window stood at before the pass wrote it, when the
-        /// caller handed the originals over. diagnostic only
         var preWriteSize: CGSize?
     }
 
-    /// One window's evidence that it keeps its own size on an axis: it moved
-    /// where it was told and took the other axis, and on this one it stayed
-    /// exactly as long as it was before the write. Same guards as
-    /// `Observation`.
     struct FixedSizeObservation {
         let window: HyprWindow
         let axis: FixedSize.Axis
         let length: CGFloat
         let target: CGSize
-        /// false when the other axis was already on target, so it can't show
-        /// the app took the write. only a repeat counts then
         var proven = true
     }
 
-    /// Why a window's apparent oversize teaches nothing. Each case is a
-    /// reason the readback cannot be read as "this app refused to be that
-    /// small", whatever the numbers say.
     enum LearningRefusal: String {
-        /// a rollback to the original frames is not a tiling target
         case restorationPhase
-        /// accepted geometry, or an attempt that gave up before a verdict
         case notRejected
-        /// a write, cleanup or read error, or any other failure that is not
-        /// a geometric refusal: the frames say nothing about size
         case ioFailure
-        /// not all three setters returned success for this window
         case writesIncomplete
-        /// a target went unread, or nothing settled
         case readbackIncomplete
-        /// the window is not where it was told to go, so its size is stale
         case originMismatch
     }
 
@@ -67,9 +42,6 @@ struct FrameReadbackPoller {
         let accepted: [(HyprWindow, CGSize)]
         var progress = FrameSizingAttempt.Progress()
         var fixedSizes: [FixedSizeObservation] = []
-        /// restored originals that overlap each other. restoration only,
-        /// and a diagnostic rather than a failure — see
-        /// `FrameSizingConfiguration.correspondenceOnly`.
         var overlaps: [FrameSizingOverlap] = []
     }
 
@@ -85,8 +57,6 @@ struct FrameReadbackPoller {
         self.ioFactory = ioFactory
     }
 
-    /// The same poller with the scale-change budget, for a pass that moves a
-    /// window onto a screen with a different backing scale factor.
     func withScaleChangeBudget() -> FrameReadbackPoller {
         FrameReadbackPoller(configuration: configuration.withScaleChangeBudget,
                             generation: generation, ioFactory: ioFactory)
@@ -94,17 +64,10 @@ struct FrameReadbackPoller {
 
     var deadline: TimeInterval { configuration.deadline }
 
-    /// The clock its passes run on, the io's own, so a budget measured
-    /// across passes spends the same time they do.
     var now: TimeInterval { ioFactory([:], generation).now() }
 
-    /// Wait on the io's own clock, so a budget measured across passes
-    /// counts the wait.
     func pause(_ interval: TimeInterval) { ioFactory([:], generation).sleep(interval) }
 
-    /// The same poller with its deadline capped at `remaining`, what is
-    /// left of the attempt's whole budget. Every budget this pass may grow
-    /// by stays under the cap too.
     func withRemainingBudget(_ remaining: TimeInterval) -> FrameReadbackPoller {
         var capped = configuration
         capped.deadlineCap = remaining
@@ -112,9 +75,6 @@ struct FrameReadbackPoller {
         return FrameReadbackPoller(configuration: capped, generation: generation, ioFactory: ioFactory)
     }
 
-    /// A candidate pass. `originalFrames` are the frames the caller captured
-    /// just before; with them a layout every window already stands on is
-    /// accepted from the capture, without a write or a wait.
     func applyLayout(_ layouts: [(HyprWindow, CGRect)], usableFrame: CGRect,
                      gap: CGFloat, generation requestedGeneration: UInt64,
                      originalFrames: [CGWindowID: CGRect]? = nil) -> Result {
@@ -123,9 +83,6 @@ struct FrameReadbackPoller {
                     phase: .candidate, originalFrames: originalFrames)
     }
 
-    /// A candidate pass where `positionFirstWindowIDs` move before they are
-    /// sized: windows revealed from the hide corner, or crossing from a
-    /// screen too small for their target. See `positionSettleWindowIDs`.
     func applyWorkspaceReveal(_ layouts: [(HyprWindow, CGRect)],
                               positionFirstWindowIDs: Set<CGWindowID>,
                               firstReadWindowIDs: Set<CGWindowID> = [],
@@ -146,9 +103,6 @@ struct FrameReadbackPoller {
                            phase: .candidate, originalFrames: originalFrames)
     }
 
-    /// `positionFirstWindowIDs`, `stagingOrigins`, `crossingSizes` and
-    /// `inPlaceStagingOrigins` are windows going back to another screen, written the way a crossing
-    /// candidate is: see `applyWorkspaceReveal`.
     func applyRestoration(_ layouts: [(HyprWindow, CGRect)], usableFrame: CGRect,
                           gap: CGFloat, generation requestedGeneration: UInt64,
                           positionFirstWindowIDs: Set<CGWindowID> = [],
@@ -160,13 +114,6 @@ struct FrameReadbackPoller {
         strictConfiguration.stagingOrigins = stagingOrigins
         strictConfiguration.crossingSizes = crossingSizes
         strictConfiguration.inPlaceStagingOrigins = inPlaceStagingOrigins
-        // the rollback is the safety net: a refused candidate is undone by
-        // it, and a rollback that fails leaves the candidate's frames under
-        // the old tree. it returns as soon as its frames read back stable,
-        // so the larger cap costs the happy path nothing.
-        // its calls get the recovery's timeout too: a rollback runs right
-        // after a write that timed out, while the app is still carrying it
-        // out, and on 100 ms it timed out on the same window (issue #99)
         let recovery = strictConfiguration.withTimeoutRecoveryBudget
         strictConfiguration.deadline = max(strictConfiguration.deadline, recovery.deadline)
         strictConfiguration.perCallTimeout = recovery.perCallTimeout
@@ -178,24 +125,10 @@ struct FrameReadbackPoller {
                            phase: .restoration)
     }
 
-    /// Windows the base deadline is sized for, and what each one past that
-    /// adds. One deadline covered every setter and every readback sample of
-    /// the whole key, so a workspace of eight healthy windows ran out of it
-    /// on ordinary IPC latency and rolled back. Each window past the base
-    /// gets two stable samples of its position and size at a slow app's
-    /// read speed. At 80 ms, eight windows at 25 ms a read needed 0.8 s for
-    /// two samples and had 0.76 s, so a pass timed out after a good capture.
     static let windowsInBaseBudget = 3
     static let slowReadCost: TimeInterval = 0.025
     static let perWindowBudget: TimeInterval = 2 * 2 * slowReadCost
 
-    /// `configuration` with its deadline grown for `count` targets, and by
-    /// the position settle each of the `positionFirst` targets may spend
-    /// before its size goes out, and the sample limit grown with it. A
-    /// reveal of two parked windows used to spend the whole base deadline
-    /// in its write phase with both settles succeeding, time out before a
-    /// single readback, roll the incumbent back over them, and get the same
-    /// layout accepted by the recovery's retry a quarter second later.
     static func scaled(_ configuration: FrameSizingConfiguration, for count: Int,
                        positionFirst: Int = 0) -> FrameSizingConfiguration {
         let extra = Double(max(0, count - windowsInBaseBudget)) * perWindowBudget
@@ -203,10 +136,6 @@ struct FrameReadbackPoller {
         guard extra > 0 else { return configuration }
         var scaled = configuration
         scaled.deadline = configuration.capped(configuration.deadline + extra)
-        // the settle cap is a third of the deadline; grown with it, three
-        // settles that all hit their cap would eat the whole grown deadline
-        // before a size or a readback. each settle keeps the cap it was
-        // budgeted for
         scaled.positionSettleBudgetOverride = configuration.positionSettleBudget
         scaled.maximumAttempts = max(configuration.maximumAttempts,
                                      Int((scaled.deadline / configuration.pollInterval).rounded(.up)))
@@ -219,7 +148,6 @@ struct FrameReadbackPoller {
                              phase: FrameSizingPhase,
                              originalFrames: [CGWindowID: CGRect]? = nil) -> Result {
         let ids = layouts.map { $0.0.windowID }
-        // a staged position-first window settles twice: see the writes
         let positionFirst = ids.filter { baseConfiguration.positionSettleWindowIDs.contains($0) }.count
             + ids.filter {
                 baseConfiguration.positionSettleWindowIDs.contains($0)
@@ -248,10 +176,6 @@ struct FrameReadbackPoller {
             configuration: configuration
         )
         let targets = layouts.map { FrameSizingAttempt.Target(windowID: $0.0.windowID, frame: $0.1) }
-        // a layout every window already stands on, within a point: the
-        // capture that produced the originals is the first readback, a second
-        // read has to agree with it, and then nothing is written and nothing
-        // is waited for. the cached frames stay, since nothing moved
         if let originalFrames,
            let inPlace = attempt.alreadyApplied(targets: targets, originalFrames: originalFrames,
                                                 usableFrame: usableFrame, gap: gap,
@@ -275,23 +199,13 @@ struct FrameReadbackPoller {
                         originalFrames: originalFrames ?? [:])
     }
 
-    /// Whether a second read found every window exactly where the first
-    /// one did. Two stable reads are what the verdict asks of a written
-    /// frame; a layout taken as standing gets the same.
     static func standsStill(_ again: FrameSizingAttempt.Result, as first: [CGWindowID: CGRect]) -> Bool {
         guard case .accepted = again.verdict else { return false }
         return first.allSatisfy { again.actualFrames[$0.key] == $0.value }
     }
 
-    /// The most a capture's deadline grows to, however many windows it
-    /// reads: the whole budget of the forward passes it comes before.
     static let captureDeadlineCap: TimeInterval = PassBudget.total
 
-    /// `configuration` for a capture of `count` windows. A capture reads
-    /// every window's position and size one after another, so its deadline
-    /// grows per window the way a pass's does. On the base 0.36 s, eight
-    /// windows at 25 ms a read ran out before a single write, and every
-    /// retry ran out the same way.
     static func captureConfiguration(_ configuration: FrameSizingConfiguration,
                                      for count: Int) -> FrameSizingConfiguration {
         var bounded = configuration
@@ -333,20 +247,9 @@ struct FrameReadbackPoller {
             guard let actual = raw.actualFrames[window.windowID] else { continue }
             if case .unknown = raw.verdict { continue }
             window.cachedFrame = actual
-            // a rollback writes the frames the windows already had, so
-            // nothing it reads back is evidence about a tiling target
             if phase == .restoration { continue }
-            // cell rounding is not a min-size floor, so it must not teach
-            // one. the boundary is the candidate overshoot tolerance
-            // whatever configuration this pass ran under.
             let learnWidth = actual.width > target.width + self.configuration.sizeOvershootTolerance
             let learnHeight = actual.height > target.height + self.configuration.sizeOvershootTolerance
-            // a window that rounds up by less than that passes its own match
-            // and can still fail the pair or the screen: a terminal a cell
-            // wider than its slot eats the gap. that pass gets the adjusted
-            // layout, with room for the rounding, or the key rolled back and
-            // rolled back again on every retile. the rounding is still not a
-            // floor, so it teaches nothing.
             var aggregateRejection = false
             if case let .rejected(failure) = raw.verdict {
                 switch failure {
@@ -388,8 +291,6 @@ struct FrameReadbackPoller {
             } else if raw.verdict == .accepted {
                 accepted.append((window, actual.size))
             }
-            // a window moved before it was sized stood parked, maybe shrunk to
-            // the corner screen, so its old length is not its own (issue #43)
             if case .rejected = raw.verdict, let original = originalFrames[window.windowID],
                !configuration.positionSettleWindowIDs.contains(window.windowID),
                Self.learningRefusal(windowID: window.windowID, target: target, actual: actual,
@@ -414,17 +315,6 @@ struct FrameReadbackPoller {
                       overlaps: raw.overlaps)
     }
 
-    /// The axis a window kept at its own length while it took the other:
-    /// short of the target on it by more than `tolerance`, within a point of
-    /// where it was before the write, and on target on the other axis after
-    /// really moving there. A window still catching up has not taken the
-    /// other axis yet, and one that stops short wherever it is asked (the
-    /// portrait Terminal) does not stay at its old length, so neither is one.
-    /// A kept length where the other axis was already on target, so it can't
-    /// have moved there: a Screen Sharing window opened 850 wide in an 850 slot,
-    /// locked to its aspect ratio, stays 530 tall in a 1300 tall slot. The move
-    /// to its target origin shows the app is answering. A slow app could still
-    /// catch up, so this only counts when the retry shows it again.
     static func unprovenFixedAxis(original: CGRect, target: CGRect, actual: CGRect,
                                   tolerance: CGFloat) -> FixedSize.Axis? {
         guard hypot(actual.minX - original.minX, actual.minY - original.minY) > tolerance else { return nil }
@@ -438,10 +328,6 @@ struct FrameReadbackPoller {
         return nil
     }
 
-    /// The refused axes whose readback is, within a point, the size the
-    /// window had before the write: the same rule `fixedAxis` uses. A floor
-    /// taught on such an axis may be the old size and not the app's.
-    /// Diagnostic only.
     static func keptPreWriteAxes(before: CGSize?, actual: CGSize, widthConflict: Bool,
                                  heightConflict: Bool) -> (width: Bool, height: Bool) {
         guard let before else { return (false, false) }
@@ -464,16 +350,6 @@ struct FrameReadbackPoller {
         return nil
     }
 
-    /// Whether this window's oversize may teach a minimum, and if not, why
-    /// not. Nil means the evidence is good: this window's setters all
-    /// returned success, every target read back and settled, the window is
-    /// at the origin it was given, and the attempt ended in a geometric
-    /// refusal rather than an I/O error.
-    ///
-    /// The verdict is judged per window. An aggregate rejection names one
-    /// id, but another window in the same pass can still have refused its
-    /// own size, and a window whose own evidence fails a guard is skipped
-    /// without silencing the rest.
     static func learningRefusal(windowID: CGWindowID, target: CGRect, actual: CGRect,
                                 verdict: FrameSizingAttempt.Verdict,
                                 progress: FrameSizingAttempt.Progress,
@@ -507,5 +383,4 @@ struct FrameReadbackPoller {
     private static func size(_ size: CGSize) -> String {
         String(format: "%gx%g", Double(size.width), Double(size.height))
     }
-
 }

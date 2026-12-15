@@ -2,10 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// today's answers at the sites that special-case the scratchpad's
-// pseudo-workspace. written before the move to ScratchpadID and kept
-// unchanged through it, so they prove the move changed nothing.
-
 private final class InvariantScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 2400, height: 1600) }
     override var visibleFrame: NSRect { frame }
@@ -50,12 +46,9 @@ final class ScratchpadInvariantTests: XCTestCase {
             suppressions: SuppressionRegistry())
     }
 
-    /// the layer's visibility flag, the one thing these tests set by hand
     private func setLayerUp(_ up: Bool) {
         workspaces.visibleScratchpad = up ? .main : nil
     }
-
-    // MARK: - WorkspaceManager
 
     func testTheScratchpadIsVisibleOnlyWhileTheLayerIsUp() {
         workspaces.assignWindow(1, toWorkspace: main)
@@ -84,8 +77,6 @@ final class ScratchpadInvariantTests: XCTestCase {
         }
     }
 
-    // MARK: - TilingEngine
-
     func testADisplayChangeLeavesTheScratchpadTreeAlone() {
         engine.seedTree([makeWindow(id: 1), makeWindow(id: 2)], onWorkspace: main, screen: screen)
         engine.seedTree([makeWindow(id: 3)], onWorkspace: 1, screen: screen)
@@ -95,8 +86,6 @@ final class ScratchpadInvariantTests: XCTestCase {
         XCTAssertEqual(Set(engine.windowIDs(inTreeForWorkspace: main, screen: screen)), [1, 2])
         XCTAssertNil(engine.existingTree(forWorkspace: 1, screen: screen), "a regular orphan is still pruned")
     }
-
-    // MARK: - WorkspaceOrchestrator
 
     func testMovingAScratchpadWindowToTheNextEmptyWorkspaceIsRefused() {
         let mover = InvariantWindow(id: 4401)
@@ -113,7 +102,6 @@ final class ScratchpadInvariantTests: XCTestCase {
             dimmingOverlay: DimmingOverlay(), suppressions: SuppressionRegistry(),
             revalidation: MinimaRevalidation())
         orchestrator.actualFocusedWindow = { mover }
-        // the membership closure answers no, so the workspace number alone refuses it
         orchestrator.isScratchpadWindow = { _ in false }
         var transferred = false
         orchestrator.focusTransferredWindow = { _ in transferred = true }
@@ -124,8 +112,6 @@ final class ScratchpadInvariantTests: XCTestCase {
         XCTAssertEqual(workspaces.workspaceForScreen(screen), shownBefore)
         XCTAssertFalse(transferred)
     }
-
-    // MARK: - ScratchpadController
 
     func testAdoptingATiledMemberAgainLeavesItTiled() {
         let window = InvariantWindow(id: 5)
@@ -151,8 +137,6 @@ final class ScratchpadInvariantTests: XCTestCase {
         XCTAssertFalse(scratchpad.contains(3))
         XCTAssertFalse(scratchpad.contains(4), "an untracked window is not a member")
     }
-
-    // MARK: - state.json
 
     func testTheStatusSnapshotOfADeskWithTwoParkedMembers() throws {
         let tile = InvariantWindow(id: 10)
@@ -185,8 +169,6 @@ final class ScratchpadInvariantTests: XCTestCase {
     }
 
     private static let golden = #"{"focusedMonitor":"Golden","focusedWorkspace":1,"monitors":[{"focused":true,"name":"Golden","visibleWorkspace":1}],"scratchpad":[{"app":"Unknown app","id":90},{"app":"Unknown app","id":91}],"scratchpadVisible":false,"version":1,"workspaces":[{"id":1,"monitor":"Golden","visible":true,"windows":[{"app":"Unknown app","floating":false,"focused":false,"id":10}]},{"id":2,"monitor":"Golden","visible":false,"windows":[]},{"id":3,"monitor":"Golden","visible":false,"windows":[]},{"id":4,"monitor":"Golden","visible":false,"windows":[]},{"id":5,"monitor":"Golden","visible":false,"windows":[]},{"id":6,"monitor":"Golden","visible":false,"windows":[]},{"id":7,"monitor":"Golden","visible":false,"windows":[]},{"id":8,"monitor":"Golden","visible":false,"windows":[]},{"id":9,"monitor":"Golden","visible":false,"windows":[]},{"id":10,"monitor":"Golden","visible":false,"windows":[]}]}"#
-
-    // MARK: - twins: a custom scratchpad gets the same answer as main
 
     private let custom = ScratchpadID.firstCustom
 

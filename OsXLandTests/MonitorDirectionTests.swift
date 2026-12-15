@@ -1,19 +1,12 @@
 import XCTest
 @testable import OsXLand
 
-// pins which monitor SUPER+Ctrl+arrow sends a window to. the pick is a pure
-// function over NSScreen.frame rectangles (AppKit coordinates, y grows
-// upward), so no display is needed.
-
 final class MonitorDirectionTests: XCTestCase {
-
     private let main = CGRect(x: 0, y: 0, width: 1920, height: 1080)
 
     private func pick(_ direction: Direction, among frames: [CGRect], from source: CGRect? = nil) -> Int? {
         WorkspaceOrchestrator.nearestScreenIndex(from: source ?? main, direction: direction, among: frames)
     }
-
-    // MARK: - stacked displays
 
     func testUpFindsTheMonitorAboveAndDownTheOneBelow() {
         let above = CGRect(x: 0, y: 1080, width: 1920, height: 1080)
@@ -25,8 +18,6 @@ final class MonitorDirectionTests: XCTestCase {
         XCTAssertNil(pick(.right, among: frames))
     }
 
-    // a laptop under an external display: the small screen is centred, and
-    // macOS may leave a point of rounding between the two edges
     func testUpToleratesOffsetAndRoundingBetweenStackedScreens() {
         let laptop = CGRect(x: 240, y: -900, width: 1440, height: 900)
         let external = CGRect(x: 0, y: 0.5, width: 1920, height: 1080)
@@ -40,8 +31,6 @@ final class MonitorDirectionTests: XCTestCase {
         XCTAssertEqual(pick(.up, among: [far, main, near]), 2)
     }
 
-    // two monitors side by side above a wide one: the one the source
-    // mostly sits under wins, not the leftmost
     func testTieAboveGoesToTheMonitorWithMostHorizontalOverlap() {
         let wide = CGRect(x: 0, y: 0, width: 3840, height: 1080)
         let topLeft = CGRect(x: 0, y: 1080, width: 1920, height: 1080)
@@ -56,8 +45,6 @@ final class MonitorDirectionTests: XCTestCase {
         XCTAssertNil(pick(.up, among: []))
     }
 
-    // MARK: - side-by-side displays, unchanged behaviour
-
     func testLeftAndRightStillPickTheAdjacentMonitor() {
         let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
         let right = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
@@ -68,8 +55,6 @@ final class MonitorDirectionTests: XCTestCase {
         XCTAssertNil(pick(.up, among: frames))
     }
 
-    // a monitor that overlaps the source on the axis is beside it, not
-    // past it: a stacked arrangement must not answer a left/right request
     func testOverlappingMonitorIsNotPastTheEdge() {
         let above = CGRect(x: 200, y: 1080, width: 1920, height: 1080)
         XCTAssertNil(pick(.right, among: [main, above]))

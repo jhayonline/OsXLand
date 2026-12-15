@@ -1,9 +1,5 @@
-// 4-way segmented picker for `Direction`.
-
 import SwiftUI
 
-/// 4-way segmented picker for `Direction`. Used by direction-bearing
-/// keybind actions in the editor sheet.
 struct DirectionPicker: View {
     @Binding var direction: Direction
 

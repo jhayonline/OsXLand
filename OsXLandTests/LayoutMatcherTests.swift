@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// LayoutMatcherTests pin the assignment policy that decides which live
-// window takes which saved leaf: bundle ID is required, an exact
-// non-empty title is worth more than sitting on the right workspace,
-// every window is claimed at most once, and ties are deterministic.
-
 final class LayoutMatcherTests: XCTestCase {
-
     private func ref(_ bundleID: String, _ title: String = "") -> SavedWindowRef {
         SavedWindowRef(bundleID: bundleID, title: title)
     }
@@ -53,8 +47,6 @@ final class LayoutMatcherTests: XCTestCase {
     }
 
     func testEmptyTitleGetsNoTitleBonus() {
-        // an empty saved title must not score against an empty live title —
-        // otherwise every untitled window "matches" every untitled leaf.
         let plan = LayoutMatcher.plan(
             snapshot([leaf(2, ref("com.t", ""))]),
             candidates: [candidate(1, "com.t", "", ws: 1), candidate(2, "com.t", "X", ws: 2)])
@@ -93,8 +85,6 @@ final class LayoutMatcherTests: XCTestCase {
     }
 
     func testEarlierMissingLeafDoesNotStealLaterExactTitle() {
-        // saved: missing.txt on ws1, present.txt on ws2; only present.txt is
-        // alive, sitting on ws1. it must go to its own leaf on ws2.
         let missing = ref("com.ed", "missing.txt")
         let present = ref("com.ed", "present.txt")
         let plan = LayoutMatcher.plan(
@@ -107,9 +97,6 @@ final class LayoutMatcherTests: XCTestCase {
     }
 
     func testExactTitlesReservedBeforeFallbackWithDuplicates() {
-        // two zsh leaves on ws2 plus an earlier untitled-match leaf on ws1.
-        // the zsh windows must stay with the zsh leaves, one each; the
-        // other terminal falls back to the ws1 leaf.
         let notes = ref("com.t", "notes")
         let zsh = ref("com.t", "zsh")
         let tree = LayoutNode.split(override: nil, ratio: 0.5, userSet: false,
@@ -139,7 +126,6 @@ final class LayoutMatcherTests: XCTestCase {
         XCTAssertEqual(plan, LayoutMatcher.Plan())
     }
 
-    // terminal puts the window size in its title; a resize must not break an exact match
     func testTerminalSizeSuffixIsNotPartOfTheTitle() {
         XCTAssertEqual(SavedWindowRef.normalizedTitle("zgray — -zsh — 120×30"), "zgray — -zsh")
         XCTAssertEqual(SavedWindowRef.normalizedTitle("zgray — -zsh — 54×59"), "zgray — -zsh")
@@ -147,8 +133,6 @@ final class LayoutMatcherTests: XCTestCase {
         XCTAssertEqual(SavedWindowRef.normalizedTitle("Notes"), "Notes")
     }
 
-    // the tutorial's restore: a window closed during the tutorial isn't
-    // replaced by a new window of the same app
     func testExactOnlyNeverStandsInAnotherWindow() {
         let leaf = RelaunchHandoff.ref(id: 10, pid: 77)
         let snapshot = LayoutSnapshot(schemaVersion: LayoutSnapshot.currentSchemaVersion, displayKey: "k",

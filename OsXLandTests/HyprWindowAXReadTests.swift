@@ -36,8 +36,6 @@ final class HyprWindowAXReadTests: XCTestCase {
     }
 }
 
-/// Chrome and pointer follow the window list when AX goes stale. CARROT
-/// Weather's window keeps a centered AX frame after every drag.
 final class OnScreenFrameTests: XCTestCase {
     private final class StaleAXWindow: HyprWindow {
         var ax: CGRect?
@@ -61,7 +59,6 @@ final class OnScreenFrameTests: XCTestCase {
     func testPrefersTheWindowListAndFallsBackToAX() {
         XCTAssertEqual(HyprWindow.onScreenFrame(server: drawn, ax: staleAX), drawn)
         XCTAssertEqual(HyprWindow.onScreenFrame(server: nil, ax: staleAX), staleAX)
-        // an empty list entry is no frame
         XCTAssertEqual(HyprWindow.onScreenFrame(server: .zero, ax: staleAX), staleAX)
         XCTAssertNil(HyprWindow.onScreenFrame(server: nil, ax: nil))
     }
@@ -69,13 +66,10 @@ final class OnScreenFrameTests: XCTestCase {
     func testOnScreenFrameReadsTheListBeforeAskingTheServer() {
         let w = window(33621, ax: staleAX, server: nil)
         XCTAssertEqual(w.onScreenFrame(listed: [33621: drawn]), drawn)
-        // a list without the window falls back to AX, not to a server query
         w.server = CGRect(x: 1, y: 2, width: 300, height: 300)
         XCTAssertEqual(w.onScreenFrame(listed: [:]), staleAX)
-        // no list: asks the server about this one window
         w.server = drawn
         XCTAssertEqual(w.onScreenFrame(), drawn)
-        // writes and readback keep reading AX
         XCTAssertEqual(w.frame, staleAX)
     }
 
@@ -100,13 +94,11 @@ final class OnScreenFrameTests: XCTestCase {
             from: [carrot, calculator, tile, hidden], floatingIDs: [33621, 40, 60],
             isVisible: { $0 != 60 }, listed: listed, expandedBy: 2)
         XCTAssertEqual(frames[33621], drawn.insetBy(dx: -2, dy: -2))
-        // a floater the list lacks keeps its AX frame
         XCTAssertEqual(frames[40], CGRect(x: 98, y: 98, width: 234, height: 404))
         XCTAssertNil(frames[50])
         XCTAssertNil(frames[60])
     }
 
-    // calculator on top of carrot, both over a tile
     private func overlappingFloaters() -> [StackedWindow] {
         [
             StackedWindow(windowID: 40, ownerPID: 3, bounds: CGRect(x: 900, y: 200, width: 230, height: 400)),
@@ -122,17 +114,14 @@ final class OnScreenFrameTests: XCTestCase {
             frontmostPID: 1, ownPID: 99)
         XCTAssertEqual(pressed?.id, 40)
         XCTAssertEqual(pressed?.frame, CGRect(x: 900, y: 200, width: 230, height: 400))
-        // carrot alone under the press
         let carrot = WindowStacking.pressedFloater(
             at: CGPoint(x: 800, y: 140), in: windows, floaterIDs: [40, 33621],
             frontmostPID: 1, ownPID: 99)
         XCTAssertEqual(carrot?.id, 33621)
         XCTAssertEqual(carrot?.frame, drawn)
-        // the tile is no floater
         XCTAssertNil(WindowStacking.pressedFloater(
             at: CGPoint(x: 3000, y: 1300), in: windows, floaterIDs: [40, 33621],
             frontmostPID: 1, ownPID: 99))
-        // a floater under a tile is not pressed
         let buried = [windows[2], windows[0], windows[1]]
         XCTAssertNil(WindowStacking.pressedFloater(
             at: CGPoint(x: 1000, y: 210), in: buried, floaterIDs: [40, 33621],
@@ -140,7 +129,6 @@ final class OnScreenFrameTests: XCTestCase {
     }
 
     func testDragOfAStaleAXWindowFollowsTheDrawnFrame() {
-        // the press reads carrot from the window list. its AX frame never enters
         let press = CGPoint(x: 1200, y: 145)
         let pressed = WindowStacking.pressedFloater(
             at: press, in: overlappingFloaters(), floaterIDs: [40, 33621],
@@ -177,13 +165,11 @@ final class OnScreenFrameTests: XCTestCase {
     }
 
     func testAListedFrameAsksAXNothing() {
-        // hover focus and the switch warp call this right after activating the app
         let w = counting(70001, ax: staleAX, server: drawn)
         XCTAssertEqual(w.onScreenFrame(), drawn)
         XCTAssertEqual(w.onScreenCenter, CGPoint(x: drawn.midX, y: drawn.midY))
         XCTAssertEqual(w.onScreenFrame(listed: [70001: drawn]), drawn)
         XCTAssertEqual(w.axReads, 0)
-        // the snapshot answered, so the server was asked only without one
         XCTAssertEqual(w.serverReads, 2)
     }
 
@@ -197,7 +183,6 @@ final class OnScreenFrameTests: XCTestCase {
         XCTAssertEqual(w.axReads, 2)
         w.axReads = 0
         w.server = drawn
-        // a snapshot without the window means AX, not a server query
         XCTAssertEqual(w.onScreenFrame(listed: [:]), staleAX)
         XCTAssertEqual(w.axReads, 2)
         w.axReads = 0
@@ -221,7 +206,6 @@ final class OnScreenFrameTests: XCTestCase {
         let interval = HyprWindow.frameDisagreementLogInterval
         XCTAssertTrue(HyprWindow.frameDisagreementSampleDue(70005, now: 1_000))
         XCTAssertFalse(HyprWindow.frameDisagreementSampleDue(70005, now: 1_000 + interval - 1))
-        // another window has its own clock
         XCTAssertTrue(HyprWindow.frameDisagreementSampleDue(70006, now: 1_001))
         XCTAssertTrue(HyprWindow.frameDisagreementSampleDue(70005, now: 1_000 + interval))
     }

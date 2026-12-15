@@ -1,14 +1,5 @@
-// Reusable building blocks for the settings window. Each tab is a
-// vertical stack of `HyprPanel`s, each panel a stack of `HyprRow`s.
-// Identifier-ish text (keybind chords, bundle ids, monitor names)
-// goes through `HyprChip` so monospace styling lives in one place.
-
 import SwiftUI
 
-// MARK: - HyprPanel
-
-/// Rounded section container. Pass an optional `title` (rendered in
-/// `.hyprSection`) and `footer` (rendered in `.hyprCaption`).
 struct HyprPanel<Content: View>: View {
     let title: String?
     let footer: String?
@@ -56,17 +47,11 @@ struct HyprPanel<Content: View>: View {
     }
 }
 
-// MARK: - HyprRow
-
-/// Single label + control row inside a `HyprPanel`. Pass `divider`
-/// = false on the last row of a panel to suppress the trailing
-/// hairline.
 struct HyprRow<Trailing: View>: View {
     let icon: String?
     let title: String
     let subtitle: String?
     let divider: Bool
-    /// appends the magenta ○ floating-layer marker after the title
     let floatingMarker: Bool
     @ViewBuilder let trailing: () -> Trailing
 
@@ -130,10 +115,6 @@ extension HyprRow where Trailing == EmptyView {
     }
 }
 
-// MARK: - HyprChip
-
-/// Small monospace pill. Used everywhere identifier-like text appears:
-/// keybind glyphs, bundle ids, monitor names, key codes.
 struct HyprChip: View {
     let text: String
     let prominent: Bool
@@ -160,9 +141,6 @@ struct HyprChip: View {
     }
 }
 
-// MARK: - HyprAccentBadge
-
-/// Cyan-accent pill for status badges such as ACTIVE and ENABLED.
 struct HyprAccentBadge: View {
     let text: String
     let icon: String?
@@ -195,10 +173,6 @@ struct HyprAccentBadge: View {
     }
 }
 
-// MARK: - ReadOnlyConfigNotice
-
-/// Shown above every tab while a config file can't be saved, as when Nix
-/// or a dotfiles tool manages it.
 struct ReadOnlyConfigNotice: View {
     var body: some View {
         HyprPanel {
@@ -211,12 +185,6 @@ struct ReadOnlyConfigNotice: View {
     }
 }
 
-// MARK: - HyprToggleStyle
-
-/// Pill switch. Custom because the default macOS `ToggleStyle.switch`
-/// uses the system accent color and a glossy capsule that fights the
-/// flat surfaces of the rest of the settings window. This version is
-/// flat, monochrome off / cyan on, snap-animated.
 struct HyprToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: HyprSpacing.md) {
@@ -240,12 +208,6 @@ struct HyprToggleStyle: ToggleStyle {
     }
 }
 
-// MARK: - redesigned screens
-
-// the navy look for screens already redone. old screens keep HyprPanel and
-// HyprRow until their turn, so both sets live here for now
-
-/// Page title plus one line saying what the page holds.
 struct SettingsPageHeader: View {
     let title: String
     let summary: String
@@ -263,7 +225,6 @@ struct SettingsPageHeader: View {
     }
 }
 
-/// Titled card of rows on the navy chassis.
 struct SettingsCard<Content: View>: View {
     let title: String?
     let footer: String?
@@ -306,7 +267,6 @@ struct SettingsCard<Content: View>: View {
     }
 }
 
-/// One setting: colored icon, title, a one-line subtitle, the control.
 struct SettingsRow<Trailing: View, Detail: View>: View {
     let title: String
     let icon: String
@@ -348,14 +308,10 @@ struct SettingsRow<Trailing: View, Detail: View>: View {
                 detail()
             }
             Spacer(minLength: HyprSpacing.md)
-            // the toggle style carries its own spacer; fixedSize keeps the
-            // control from taking half the row
             trailing().fixedSize()
         }
         .padding(.horizontal, HyprSpacing.md)
         .padding(.vertical, HyprSpacing.sm + 1)
-        // a full point at lower opacity: a half-point line on a fractional
-        // row edge blurs away to nothing
         .overlay(alignment: .bottom) {
             if divider {
                 Rectangle()
@@ -375,8 +331,6 @@ extension SettingsRow where Detail == EmptyView {
     }
 }
 
-/// Segmented choice with descriptive labels. The chosen segment gets a raised
-/// fill, primary text and a short cyan bar, not an accent fill.
 struct SettingsSegmented<Value: Hashable>: View {
     let options: [(value: Value, label: String)]
     @Binding var selection: Value
@@ -421,7 +375,6 @@ struct SettingsSegmented<Value: Hashable>: View {
     }
 }
 
-/// Small status word in a hairline pill: GRANTED, ON, MANAGED.
 struct SettingsStatusPill: View {
     let text: String
     var tint: Color = .hyprCyan
@@ -440,8 +393,6 @@ struct SettingsStatusPill: View {
     }
 }
 
-/// "BETA" beside the version in the Settings sidebar and the menu, on a
-/// beta build only.
 struct BetaBadge: View {
     var body: some View {
         Text("BETA")
@@ -459,8 +410,6 @@ struct BetaBadge: View {
     }
 }
 
-/// "Reset Mouse to defaults…" at the foot of a section. Asks first, says
-/// what it resets, and keeps per-Mac settings out of it.
 struct SectionResetFooter: View {
     let title: String
     let message: String
@@ -482,8 +431,6 @@ struct SectionResetFooter: View {
     }
 }
 
-/// The one button look on navy screens: a raised navy key with a hairline,
-/// cyan for the main action, red text for resets.
 struct SettingsButtonStyle: ButtonStyle {
     enum Kind { case secondary, prominent, destructive }
     var kind: Kind = .secondary
@@ -537,9 +484,6 @@ extension ButtonStyle where Self == SettingsButtonStyle {
     static var settingsDestructive: SettingsButtonStyle { SettingsButtonStyle(kind: .destructive) }
 }
 
-/// "Pause or resume with [super][P]" under a row, from the user's own bind.
-/// With no bind it says so: "Pause or resume: no key set. Add one in Keys."
-/// `lead` is the phrase before "with", like "Pause or resume".
 struct ShortcutHint: View {
     let lead: String
     let action: Action
@@ -564,7 +508,6 @@ struct ShortcutHint: View {
                 Text(Self.boundText(lead))
                     .font(.hyprCaption)
                     .foregroundStyle(Color.settingsTextMuted)
-                // light key caps, so the chord reads as a hint, not a control
                 HStack(spacing: 3) {
                     let labels = bind.badgeLabels()
                     if bind.modifiers.contains(.superKey) { SuperKeyChip(fontSize: 9.5) }
@@ -585,7 +528,6 @@ struct ShortcutHint: View {
     }
 }
 
-/// Slider with its value in a small mono chip, on the navy cards.
 struct SettingsSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -595,7 +537,6 @@ struct SettingsSlider: View {
 
     var body: some View {
         HStack(spacing: HyprSpacing.sm) {
-            // snapped in the binding: a stepped Slider draws a tick per step
             Slider(value: Binding(get: { value },
                                   set: { value = ($0 / step).rounded() * step }),
                    in: range)
@@ -615,8 +556,6 @@ struct SettingsSlider: View {
     }
 }
 
-/// A pop-up choice drawn as a navy button: the chosen label and a chevron.
-/// `nil` in the options draws a divider.
 struct SettingsMenuPicker<Value: Hashable>: View {
     let options: [(value: Value, label: String)?]
     @Binding var selection: Value

@@ -2,7 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class NotchCaptureInteractionTests: XCTestCase {
-
     func testAScreenshotShowsAndPutsItselfAway() {
         var n = NotchInteraction()
         let effects = n.handle(.captureArrived)
@@ -17,7 +16,6 @@ final class NotchCaptureInteractionTests: XCTestCase {
         var n = NotchInteraction()
         n.handle(.captureArrived)
         XCTAssertEqual(n.handle(.pointerEntered), [.cancel(.captureEnd)])
-        // a countdown that fires late anyway is ignored while held
         n.handle(.timerFired(.captureEnd))
         XCTAssertEqual(n.phase, .capturing)
         XCTAssertEqual(n.handle(.pointerExited), [.start(.captureEnd, after: NotchInteraction.captureLinger)])
@@ -80,12 +78,12 @@ final class ScreenshotScanTests: XCTestCase {
 
     func testFilesThatAreNotNewScreenshotsAreSkipped() {
         let entries = [
-            entry("download.png", capture: false),          // no capture mark
-            entry(".Screenshot temp.png"),                  // still being written
-            entry("Screen Recording.mov"),                  // not an image
-            entry("Seen before.png"),                       // already there
-            entry("Renamed old one.png", ago: 120),         // old file under a new name
-            entry("Before start.heic", ago: 61),            // older than the watch
+            entry("download.png", capture: false),
+            entry(".Screenshot temp.png"),
+            entry("Screen Recording.mov"),
+            entry("Seen before.png"),
+            entry("Renamed old one.png", ago: 120),
+            entry("Before start.heic", ago: 61),
         ]
         let found = ScreenshotScan.newCaptures(in: entries, known: ["Seen before.png"], since: since, now: now)
         XCTAssertEqual(found, [])

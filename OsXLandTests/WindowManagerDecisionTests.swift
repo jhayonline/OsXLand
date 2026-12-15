@@ -81,7 +81,6 @@ final class DisplaySettleTests: XCTestCase {
             transitionPending: true, fingerprint: "a", lastSettledFingerprint: "a"))
     }
 
-    // reading it refreshes DisplayManager, so when it runs matters
     func testPendingTransitionDoesNotReadTheFingerprint() {
         var reads = 0
         func fingerprint() -> String { reads += 1; return "a" }
@@ -132,14 +131,11 @@ final class DisplaySettleTests: XCTestCase {
     }
 
     func testTimerChecksRunInOrder() {
-        // superseded beats everything, and an interruption beats a changed desk
         XCTAssertEqual(decision(currentGeneration: 2, interrupted: true, current: "newer"), .superseded)
         XCTAssertEqual(decision(interrupted: true, current: "newer"), .deferredByInterruption)
-        // still changing beats back-as-it-was
         XCTAssertEqual(decision(atSchedule: "x", last: "new"), .stillChanging)
     }
 
-    // reading it can end an interruption past its cap
     func testASupersededTimerDoesNotReadTheInterruption() {
         var reads = 0
         func interrupted() -> Bool { reads += 1; return false }
@@ -246,7 +242,6 @@ final class DockAffordanceTests: XCTestCase {
         XCTAssertEqual(decide([0, 3]), .showScratchpad(.main))
     }
 
-    // a custom scratchpad is shown, never switched to as a workspace
     func testAnAppInAHiddenCustomScratchpadSummonsThatLayer() {
         let custom = ScratchpadID(workspace: 101)!
         XCTAssertEqual(decide([101]), .showScratchpad(custom))
@@ -266,7 +261,6 @@ final class DockAffordanceTests: XCTestCase {
         XCTAssertEqual(decide([]), .none)
     }
 
-    // issue #123: the key window's workspace, not the app's lowest
     func testTheKeyWindowsWorkspaceWinsOverTheLowest() {
         XCTAssertEqual(DockAffordance.decide(appWorkspaces: [3, 5], keyWorkspace: 5,
                                              visibleWorkspaces: [1], visibleScratchpad: nil),
@@ -293,7 +287,6 @@ final class DockAffordanceTests: XCTestCase {
                                              visibleWorkspaces: [1], visibleScratchpad: nil), .none)
     }
 
-    // issue #73: the minimized window's return, not the activation, decides
     private func returnTarget(_ returned: [Int], app: [Int], visible: Set<Int> = [1],
                               scratchpadVisible: Bool = false) -> Int? {
         DockAffordance.returnTarget(returnedWorkspaces: returned, appWorkspaces: app,
@@ -329,8 +322,6 @@ final class DockAffordanceTests: XCTestCase {
     }
 }
 
-// issue #123: Cmd-Tab or a Dock click lands OsXLand's focus on the window
-// macOS made key, never on a tile OsXLand would pick on its own
 final class UserActivationFocusTests: XCTestCase {
     func testASwitchLandsOnTheKeyWindow() {
         let app: [CGWindowID: Int] = [10: 5, 11: 5, 12: 3]
@@ -369,7 +360,6 @@ final class UserActivationFocusTests: XCTestCase {
         XCTAssertNil(adopt(key: nil))
     }
 
-    // issue #126: the app's key window when the activation's switch focuses
     private func switchKey(key: CGWindowID?, pick: CGWindowID = 10, best: CGWindowID = 10,
                            workspaces: [CGWindowID: Int] = [10: 4, 11: 4, 12: 6],
                            visible: Set<Int> = [4],
@@ -409,13 +399,10 @@ final class UserActivationFocusTests: XCTestCase {
         XCTAssertEqual(switchKey(key: 11, onScreen: [10]), .focusPick)
     }
 
-    // the app made a new window key before the window list showed it
-    // (dual126 new window, 11 ms after makeKeyAndOrderFront on the hub)
     func testANewKeyWindowNotListedYetKeepsTheKeyboard() {
         XCTAssertEqual(switchKey(key: 40, onScreen: [10, 11]), .keep(40))
     }
 
-    // issue #126 follow-up: the cursor goes where the switch's focus lands
     private func warp(_ decision: UserActivationFocus.SwitchKey, best: CGWindowID = 10,
                       preferred: CGWindowID? = 10, keptAdmitted: Bool = true,
                       keepsCursor: Bool = false) -> UserActivationFocus.SwitchWarp {
@@ -437,7 +424,6 @@ final class UserActivationFocusTests: XCTestCase {
         XCTAssertEqual(warp(.focusPick), .follow(10))
         XCTAssertEqual(warp(.pickAlreadyKey), .follow(10))
         XCTAssertEqual(warp(.focusPick, preferred: nil), .center(10))
-        // the pick's modal dialog is not the caller's window
         XCTAssertEqual(warp(.focusPick, best: 41), .center(41))
     }
 
@@ -450,8 +436,6 @@ final class UserActivationFocusTests: XCTestCase {
     func testTheKeepCursorSettingStillKeepsTheCursor() {
         XCTAssertEqual(warp(.keep(40), preferred: nil, keepsCursor: true), .screenOnly)
         XCTAssertEqual(warp(.focusPick, preferred: nil, keepsCursor: true), .screenOnly)
-        // a window the caller asked for gets the cursor with the setting on,
-        // and a kept window stands in for it
         XCTAssertEqual(warp(.keep(40), keepsCursor: true), .follow(40))
         XCTAssertEqual(warp(.pickAlreadyKey, keepsCursor: true), .follow(10))
     }
@@ -467,7 +451,6 @@ final class UserActivationFocusTests: XCTestCase {
 
     func testALatePopUpTakesTheCursorTheSwitchLeft() {
         XCTAssertEqual(follow(claim), .warp(CGPoint(x: panel.midX, y: panel.midY)))
-        // a warp point read back off by a fraction still counts
         XCTAssertEqual(follow(claim, cursor: CGPoint(x: 480.5, y: 509.5)), .warp(CGPoint(x: panel.midX, y: panel.midY)))
     }
 
@@ -484,8 +467,6 @@ final class UserActivationFocusTests: XCTestCase {
     func testTheWindowTheSwitchWarpedOntoKeepsTheCursorOnlyWhileUnderIt() {
         XCTAssertEqual(follow(claim, window: 10, frame: CGRect(x: 400, y: 400, width: 300, height: 300)),
                        .leave("cursor already on it"))
-        // a new window the switch warped onto at its first frame, then tiled
-        // elsewhere (dual126 case 6, trial d0-5 on the hub)
         XCTAssertEqual(follow(claim, window: 10, frame: CGRect(x: 960, y: 600, width: 960, height: 300)),
                        .warp(CGPoint(x: 1440, y: 750)))
     }

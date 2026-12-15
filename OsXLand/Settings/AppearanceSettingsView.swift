@@ -1,6 +1,3 @@
-// "Appearance" section of Settings: the focus indicator, corner marks,
-// dimming, colors, window corners and fades, and the overlays.
-
 import SwiftUI
 
 struct AppearanceSettingsView: View {
@@ -46,8 +43,6 @@ struct AppearanceSettingsView: View {
         }
     }
 
-    // MARK: focus indicator
-
     private var indicatorSubtitle: String {
         switch indicator {
         case .corners: return "Corner marks show on the focused window while SUPER is held."
@@ -59,7 +54,6 @@ struct AppearanceSettingsView: View {
 
     private var indicatorCard: some View {
         SettingsCard("Focus indicator") {
-            // the choice sits under the title: four labels need the full width
             SettingsRow("Show focus with", icon: "viewfinder", subtitle: indicatorSubtitle) {
                 EmptyView()
             } detail: {
@@ -87,8 +81,6 @@ struct AppearanceSettingsView: View {
         }
     }
 
-    // MARK: corner marks
-
     private var marksCard: some View {
         SettingsCard("Corner marks") {
             sliderRow("Roundness", icon: "viewfinder.circle",
@@ -108,9 +100,6 @@ struct AppearanceSettingsView: View {
         }
     }
 
-    /// A slider with a Default button that sets the override back to nil.
-    /// The button follows the value, not the override, since a loaded
-    /// config always holds the length.
     private func sliderRow(_ title: String, icon: String, value: CGFloat,
                            range: ClosedRange<Double>, step: Double, defaultValue: CGFloat,
                            label: @escaping (Double) -> String, divider: Bool = true,
@@ -125,8 +114,6 @@ struct AppearanceSettingsView: View {
             }
         }
     }
-
-    // MARK: dimming
 
     private var dimmingCard: some View {
         SettingsCard("Dimming") {
@@ -151,8 +138,6 @@ struct AppearanceSettingsView: View {
             }
         }
     }
-
-    // MARK: colors
 
     private var colorsCard: some View {
         SettingsCard("Colors") {
@@ -188,8 +173,6 @@ struct AppearanceSettingsView: View {
         }
     }
 
-    // MARK: windows
-
     private var windowsCard: some View {
         SettingsCard("Windows") {
             SettingsRow("Window corner rounding", icon: "rectangle.roundedtop",
@@ -210,8 +193,6 @@ struct AppearanceSettingsView: View {
             }
         }
     }
-
-    // MARK: notch
 
     private var notchCard: some View {
         SettingsCard("Notch") {
@@ -239,8 +220,6 @@ struct AppearanceSettingsView: View {
             }
         }
     }
-
-    // MARK: overlays
 
     private var overlaysCard: some View {
         SettingsCard("Overlays") {

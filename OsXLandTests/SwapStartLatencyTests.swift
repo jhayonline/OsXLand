@@ -2,21 +2,13 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// first-swap.log (2026-11-30): the first SUPER+Shift+arrow after Orca went
-// idle started its glide +583 ms after the press. The pick walked every app
-// and waited out Orca's AX timeout, and each pass read its members before the
-// glide went out. The swap now starts from what the trees know.
-
-/// What happened, in order, across the fakes.
 private final class Trace {
     var events: [String] = []
     var glideAt: CFTimeInterval?
     func note(_ event: String) { events.append(event) }
-    /// everything noted before the glide went out
     var beforeGlide: [String] { Array(events.prefix { $0 != "glide" }) }
 }
 
-/// A window whose live frame read is noted. The pick must not make one.
 private final class TracedWindow: HyprWindow {
     private let io: TracedFrameIO
     init(id: CGWindowID, io: TracedFrameIO) {
@@ -29,8 +21,6 @@ private final class TracedWindow: HyprWindow {
     }
 }
 
-/// The walk of every app, cold: it notes itself and takes a quarter second,
-/// as a walk that waits out one app's AX timeout does.
 private final class SlowWalkAccessibility: AccessibilityManager {
     let trace: Trace
     init(trace: Trace) { self.trace = trace }
@@ -41,7 +31,6 @@ private final class SlowWalkAccessibility: AccessibilityManager {
     }
 }
 
-/// Every window lands where it is sent. Reads and writes are noted.
 private final class TracedFrameIO {
     let trace: Trace
     private(set) var positions: [CGWindowID: CGPoint] = [:]
@@ -73,7 +62,6 @@ private final class TracedFrameIO {
 }
 
 final class SwapStartLatencyTests: XCTestCase {
-
     private var screen: NSScreen!
     private var workspace: Int!
     private var trace: Trace!
@@ -82,8 +70,6 @@ final class SwapStartLatencyTests: XCTestCase {
     private var dispatcher: ActionDispatcher!
     private var workspaceManager: WorkspaceManager!
     private var shakes: [CGWindowID] = []
-    /// windows whose app does not answer: their full-screen read takes a
-    /// quarter second and comes back unanswered
     private var silent: Set<CGWindowID> = []
 
     override func setUpWithError() throws {
@@ -137,8 +123,6 @@ final class SwapStartLatencyTests: XCTestCase {
         workspace = workspaceManager.workspaceForScreen(screen)
     }
 
-    /// 1 is a full-height column on the left, 2 over 3 on the right, each
-    /// standing on its tile. 1 is focused; SUPER+Shift+Right picks 2.
     private func seed() -> [CGWindowID: CGRect] {
         let windows: [HyprWindow] = ([1, 2, 3] as [CGWindowID]).map { TracedWindow(id: $0, io: io) }
         var slots: [CGWindowID: CGRect] = [:]
@@ -152,8 +136,6 @@ final class SwapStartLatencyTests: XCTestCase {
         return slots
     }
 
-    /// Orca's case: a bystander in the same tree has gone quiet. The glide
-    /// goes out before anything asks it, and the swap still lands.
     func testASwapStartsBeforeAQuietBystanderIsAsked() {
         let slots = seed()
         silent = [3]
@@ -175,15 +157,12 @@ final class SwapStartLatencyTests: XCTestCase {
         XCTAssertTrue(shakes.isEmpty)
     }
 
-    /// The glide goes out once per press, not again from the pass.
     func testTheGlideGoesOutOnce() {
         _ = seed()
         dispatcher.dispatch(.swapDirection(.right))
         XCTAssertEqual(trace.events.filter { $0 == "glide" }.count, 1, "\(trace.events)")
     }
 
-    /// The target's app not answering means nothing moves: a write to the
-    /// other window would land on a tile the quiet one still covers.
     func testASwapWithAQuietTargetMovesNothingAndDoesNotShake() {
         let slots = seed()
         silent = [2]
@@ -199,8 +178,6 @@ final class SwapStartLatencyTests: XCTestCase {
         XCTAssertTrue(shakes.isEmpty, "a window that did not answer refused nothing")
     }
 
-    /// A window held for not answering is never picked; the next one in
-    /// line is, as when the walk left it out.
     func testAHeldWindowIsNeverPicked() {
         let slots = seed()
         engine.heldWindowIDsSource = { [2] }
@@ -213,11 +190,8 @@ final class SwapStartLatencyTests: XCTestCase {
         XCTAssertFalse(trace.events.contains("fullscreen 2"), "nobody asked the held window")
     }
 
-    /// A known minimum the other slot can't hold still refuses the swap,
-    /// with the shake, before anything moves or glides.
     func testAKnownMinimumStillRefusesTheSwap() {
         _ = seed()
-        // wider than the whole screen: no arrangement holds it in 2's slot
         let focused = engine.windows(inTreeForWorkspace: workspace, screen: screen).first { $0.windowID == 1 }
         focused?.observedMinSize = CGSize(width: 100_000, height: 0)
         focused?.minSizeProvenance = .seeded
@@ -230,10 +204,7 @@ final class SwapStartLatencyTests: XCTestCase {
     }
 }
 
-// across screens the first screen's whole pass used to come before the
-// glide: its full-screen reads, capture, writes and readback.
 final class CrossScreenSwapGlideTests: XCTestCase {
-
     private let left = GlideLeftScreen()
     private let right = GlideRightScreen()
 
@@ -272,16 +243,12 @@ private final class GlideRightScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-// SUPER+Ctrl+arrow and the other moves to a workspace retile with the known
-// windows, not a walk. These are the ones that go.
 final class KnownWindowsForPressTests: XCTestCase {
-
     func testKnownWindowsKeepOnlyWhatIsOnScreenAndAnswering() {
         let cached = ([4, 1, 3, 2] as [CGWindowID]).map { makeWindow(id: $0) }
 
         let known = WindowManager.knownWindows(cached, onScreen: [1, 2, 4, 9], held: [4])
 
-        // 3 closed or minimized since the last walk; 4 held; 9 not known yet
         XCTAssertEqual(known.map(\.windowID), [1, 2])
     }
 }

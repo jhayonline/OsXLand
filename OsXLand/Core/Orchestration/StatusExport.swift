@@ -1,13 +1,5 @@
-// Status bar export (sketchybar and friends, upstream issue #44): a JSON
-// state file written on every change a bar shows, an optional hook command
-// run after each write. All of it is off unless
-// `UserConfig.statusExportEnabled` is on. The osxland:// links a bar's click
-// script calls are in ExternalCommand.swift.
-
 import Cocoa
 
-/// What `state.json` holds. No window titles: they are private and change
-/// all the time, so a bar would redraw on every keystroke in a terminal.
 struct StatusSnapshot: Codable, Equatable {
     struct Monitor: Codable, Equatable {
         let name: String
@@ -19,7 +11,6 @@ struct StatusSnapshot: Codable, Equatable {
         let id: CGWindowID
         let app: String
         let bundleID: String?
-        // absent on scratchpad entries
         var floating: Bool? = nil
         var focused: Bool? = nil
     }
@@ -32,7 +23,6 @@ struct StatusSnapshot: Codable, Equatable {
         let windows: [Window]
     }
 
-    /// A custom scratchpad. `scratchpad` and `scratchpadVisible` mean main.
     struct CustomScratchpad: Codable, Equatable {
         let id: Int
         let name: String
@@ -47,41 +37,29 @@ struct StatusSnapshot: Codable, Equatable {
     let workspaces: [Workspace]
     let scratchpad: [Window]
     let scratchpadVisible: Bool
-    /// absent with no custom scratchpad, so such a file reads as before
     var scratchpads: [CustomScratchpad]? = nil
 
-    /// The model a snapshot is built from, read by `WorkspaceStatusPresenter` on main.
     struct Input {
         struct Screen { let name: String; let visibleWorkspace: Int }
         struct App { let name: String; let bundleID: String? }
 
-        /// enabled screens, left to right
         var screens: [Screen]
-        /// home screen name of each workspace 1–10
         var homeScreens: [Int: String]
-        /// workspace 1–10 → assigned window ids, hidden ones included
         var assigned: [Int: Set<CGWindowID>]
         var scratchpad: Set<CGWindowID>
         var scratchpadVisible: Bool
         struct Custom { let id: Int; let name: String; let members: Set<CGWindowID> }
-        /// custom scratchpads in display order
         var customScratchpads: [Custom] = []
-        /// the custom scratchpad whose layer is up, if any
         var visibleCustomScratchpad: Int? = nil
-        /// closed-but-app-alive, minimized and hidden windows
         var hidden: Set<CGWindowID>
         var floating: Set<CGWindowID>
         var focusedWindowID: CGWindowID
-        /// where focus is when no window holds it (an empty workspace)
         var cursorScreen: String?
         var apps: [CGWindowID: App]
         var names: [String: String]
-        /// the workspace just switched to, held until focus or the pointer moves
         var switchedTo: Int? = nil
     }
 
-    /// Hidden windows are left out everywhere, as in the menu bar: a ghost
-    /// (closed, app still running) keeps its assignment but is not on screen.
     static func build(_ input: Input) -> StatusSnapshot {
         let visible = Set(input.screens.map(\.visibleWorkspace))
         func live(_ ids: Set<CGWindowID>) -> [CGWindowID] { ids.subtracting(input.hidden).sorted() }
@@ -90,11 +68,9 @@ struct StatusSnapshot: Codable, Equatable {
         let focusWorkspace = input.assigned.first {
             visible.contains($0.key) && live($0.value).contains(focusID)
         }?.key
-        // the focused window counts in whichever layer is up
         let upCustom = input.customScratchpads.first { $0.id == input.visibleCustomScratchpad }
         let focusInScratchpad = (input.scratchpadVisible && live(input.scratchpad).contains(focusID))
             || (upCustom.map { live($0.members).contains(focusID) } ?? false)
-        // a hold on a workspace without the focused window leaves no window focused
         let heldElsewhere = input.switchedTo.map { visible.contains($0) && $0 != focusWorkspace } ?? false
         let focusedWindow: CGWindowID? = !heldElsewhere && (focusWorkspace != nil || focusInScratchpad) ? focusID : nil
         let focusScreen = focusedScreenIndex(
@@ -127,7 +103,6 @@ struct StatusSnapshot: Codable, Equatable {
             focusedWorkspace: focusScreen?.visibleWorkspace,
             focusedMonitor: focusScreen?.name,
             monitors: input.screens.map {
-                // each screen shows its own workspace; names can repeat
                 Monitor(name: $0.name, visibleWorkspace: $0.visibleWorkspace,
                         focused: $0.visibleWorkspace == focusScreen?.visibleWorkspace)
             },
@@ -140,13 +115,6 @@ struct StatusSnapshot: Codable, Equatable {
             })
     }
 
-    /// Which screen has focus, as an index into `visibleWorkspaces` (one
-    /// entry per enabled screen, left to right). The screen showing
-    /// `switchedTo`, the workspace just switched to, while it still shows;
-    /// else the screen showing the focused window's workspace, else the one
-    /// under the cursor, else the first. The hold matters for a switch to an
-    /// empty workspace, which records no focus. Hidden windows don't count.
-    /// The menu bar's compact badge uses the same rule. nil only with no screens.
     static func focusedScreenIndex(visibleWorkspaces: [Int],
                                    assigned: [Int: Set<CGWindowID>],
                                    hidden: Set<CGWindowID>,
@@ -167,12 +135,10 @@ struct StatusSnapshot: Codable, Equatable {
         return visibleWorkspaces.isEmpty ? nil : 0
     }
 
-    /// The hook's environment.
     func hookEnvironment(stateFile: URL) -> [String: String] {
         Self.hookEnvironment(self, stateFile: stateFile)
     }
 
-    /// nil is the run after the file was removed: everything but the path is empty.
     static func hookEnvironment(_ snapshot: StatusSnapshot?, stateFile: URL) -> [String: String] {
         let focused = snapshot?.focusedWorkspace
         return [
@@ -184,10 +150,6 @@ struct StatusSnapshot: Codable, Equatable {
     }
 }
 
-/// Coalesces change notes into one snapshot per burst and drops snapshots
-/// equal to the last one published. Main thread only; `publish` must not
-/// block (production hands it to a background queue), and `clear` blocks
-/// only for the file removal at quit.
 final class StatusExporter {
     static let coalesceDelay: TimeInterval = 0.05
 
@@ -199,7 +161,6 @@ final class StatusExporter {
     private let publish: (StatusSnapshot, String?) -> Void
     private let clearFile: (String?, Bool) -> Void
     private var flushPending = false
-    // bumped by clear, so a flush scheduled before it does nothing
     private var generation: UInt64 = 0
     private var lastPublished: StatusSnapshot?
 
@@ -211,10 +172,8 @@ final class StatusExporter {
         self.clearFile = clear
     }
 
-    /// Something a bar shows may have changed.
     func noteChange() {
         guard isEnabled() else {
-            // turning export back on writes the file again
             lastPublished = nil
             return
         }
@@ -227,15 +186,10 @@ final class StatusExporter {
         }
     }
 
-    /// Tiling is stopping or the app is quitting: remove the file and run
-    /// the hook once, so a bar shows nothing. Call it while `isEnabled`
-    /// still holds; once stopped it does nothing, so pause then quit
-    /// clears once.
     func clear(quitting: Bool) {
         guard isEnabled() else { return }
         generation &+= 1
         flushPending = false
-        // the next start writes even an unchanged state
         lastPublished = nil
         clearFile(hookCommand(), quitting)
     }
@@ -252,13 +206,7 @@ final class StatusExporter {
     }
 }
 
-/// Runs the hook with at most one child in flight. A request while one
-/// runs is kept (the latest wins) and runs once the child ends. A child
-/// past `timeout` is killed, so a hung bar can't stall later updates.
-/// Every call, `onExit` included, must come on one serial queue.
 final class StatusHookRunner {
-    /// Starts the hook and returns a closure that kills it, or nil when it
-    /// never started. `onExit` fires once the child ends.
     typealias Launch = (_ command: String, _ environment: [String: String],
                         _ onExit: @escaping () -> Void) -> (() -> Void)?
 
@@ -286,8 +234,6 @@ final class StatusHookRunner {
         start(command, environment)
     }
 
-    /// For quit, where nothing would start a queued run later: kills the
-    /// child in flight and starts this one at once.
     func runNow(command: String, environment: [String: String]) {
         if inFlight { killInFlight?() }
         inFlight = false
@@ -301,7 +247,6 @@ final class StatusHookRunner {
         inFlight = true
         guard let kill = launch(command, environment, { [weak self] in self?.finished(current) }) else {
             inFlight = false
-            // the command text stays out of the log, as with runCommand
             hyprLog(loggedLaunchFailure ? .debug : .notice, .lifecycle, "status hook did not start")
             loggedLaunchFailure = true
             return
@@ -313,8 +258,6 @@ final class StatusHookRunner {
             hyprLog(self.loggedTimeout ? .debug : .notice, .lifecycle,
                     "status hook ran past \(Int(Self.timeout)) s, killed")
             self.loggedTimeout = true
-            // don't wait for the exit: a child that never reports one must
-            // not block every later update
             self.finished(current)
         }
     }
@@ -330,7 +273,6 @@ final class StatusHookRunner {
     }
 }
 
-/// The background half: writes `state.json` atomically and runs the hook.
 final class StatusFilePublisher {
     static let stateFileURL = ConfigStore.configDir.appendingPathComponent("state.json")
 
@@ -351,10 +293,6 @@ final class StatusFilePublisher {
         self.stateFile = stateFile
     }
 
-    /// Removes the file and runs the hook once. Behind any write already
-    /// queued, so none can land after it. At quit it runs before
-    /// returning; the hook is only launched, never waited on, and the
-    /// child outlives OsXLand.
     func clear(hookCommand: String?, quitting: Bool) {
         let work = { [self] in
             do {
@@ -379,7 +317,6 @@ final class StatusFilePublisher {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
             do {
-                // .atomic writes a temp file and renames it over the old one
                 try encoder.encode(snapshot).write(to: stateFile, options: .atomic)
             } catch {
                 hyprLog(.warning, .persistence, "state.json write failed (code \((error as NSError).code))")

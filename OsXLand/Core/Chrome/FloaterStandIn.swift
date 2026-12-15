@@ -1,28 +1,7 @@
-// The floater stand-in: while a tile covers a floating window, a OsXLand
-// panel sits on the floater's frame above the tiles, so the floater looks
-// like it stayed on top. macOS won't let OsXLand set another app's window
-// level, and raising the floater after each click blinked and took the
-// keyboard. Touching the panel brings the real window up and passes the
-// click on. `FloaterStandInPlan` decides which floaters get one.
-//
-// Two looks: `card` (app icon and title, no permission) and `live` (a
-// ScreenCaptureKit picture, needs Screen Recording). A live floater keeps
-// its stream running while any tile overlaps it, so the picture is ready
-// the moment a click buries it, and keeps its last picture after that.
-//
-// No window churn: each floater's panel is made once, stays ordered in at
-// the floating level, and is shown and hidden with its alpha. A panel goes
-// up before a tile can rise (`showPredicted`) and comes down only once the
-// window list says the real floater is on top twice in a row.
-
 import Cocoa
 import ScreenCaptureKit
 
-/// Owns the stand-in panels and their capture streams.
-///
-/// Threading: main-thread only.
 final class FloaterStandIn {
-    /// What the panel needs to know about a floater.
     struct Floater: Equatable {
         let id: CGWindowID
         var frame: CGRect
@@ -34,58 +13,34 @@ final class FloaterStandIn {
         case click, scroll, rightClick = "right click"
     }
 
-    /// Where the real floater is, from a fresh window-list read.
     enum CoverState {
-        /// a tile is stacked above it where they overlap
         case covered
-        /// above every tile it overlaps
         case onTop
-        /// not on screen
         case gone
     }
 
-    // wired by WindowManager
     var primaryScreenHeight: () -> CGFloat = { NSScreen.screens.first?.frame.height ?? 0 }
-    /// the floater outline's panel, so the stand-in goes just below it
     var outlineWindowNumber: (CGWindowID) -> Int? = { _ in nil }
     var outlineColor: () -> CGColor = { NSColor.systemPurple.cgColor }
-    /// the floater's title for the card, read when a panel goes up
     var readTitle: (CGWindowID) -> String? = { _ in nil }
-    /// gives the real floater focus and raises it. false when it is gone
     var focusFloater: (CGWindowID) -> Bool = { _ in false }
     var coverState: (CGWindowID) -> CoverState = { _ in .gone }
     var handOffFinished: () -> Void = {}
-    /// the mouse button is down: a panel shown on a press stays up
     var isPressDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
-    /// a press hold ran out: refresh so a wrong guess comes down
     var holdEnded: () -> Void = {}
-    /// a panel went up or down, or one got a picture
     var panelsChanged: () -> Void = {}
-    /// a confirmed hide or an early show changed what is on top: cut and
-    /// order the floaters' chrome again, in the same pass
     var chromeChanged: () -> Void = {}
-    /// the Settings switch, "Keep floating windows in front"
     var isOn: () -> Bool = { false }
     var forcesCard: () -> Bool = { FloaterStandInMode.debugForcesCard() }
     var preflightCapture: () -> Bool = { CGPreflightScreenCaptureAccess() }
     var requestCapture: () -> Bool = { CGRequestScreenCaptureAccess() }
 
-    /// how long a hand-off waits for the real window to come up
     static let handOffTimeout: CFAbsoluteTime = 0.4
-    /// one display frame
     static let poll: TimeInterval = 1.0 / 60
-    /// the least time a panel shown ahead of a raise stays up, for a click
-    /// shorter than the clicked app's raise
     static let pressHold: CFAbsoluteTime = 0.25
-    /// after the panel goes, before the click is passed on, so the window
-    /// server routes it to the real window and not to the panel
     static let passOnDelay: TimeInterval = 0.02
-    /// window-list reads in a row that must show the real floater on top
-    /// before a panel comes down. one read can be a frame early
     static let confirmReads = 2
-    /// polls before a confirm gives up and leaves the panel to the next refresh
     static let confirmLimit = 30
-    /// how often a refresh asks again whether Screen Recording is granted
     static let captureRecheck: CFAbsoluteTime = 2
 
     private final class Entry {
@@ -93,17 +48,11 @@ final class FloaterStandIn {
         let panel: StandInPanel
         let view: StandInView
         var stream: StandInStream?
-        // a stream that failed is not retried before this
         var streamRetryAfter: CFAbsoluteTime = 0
         var shown = false
-        // shown ahead of a raise. a refresh in between still sees the
-        // floater in front and must not take it down
         var heldUntil: CFAbsoluteTime?
-        // a confirm loop is reading the window list before a hide
         var confirming = false
-        // windows stacked above the floater: the picture leaves them out
         var cuts: [ChromeCut] = []
-        // a touch on a cut part went through to the window in front
         var passingThrough = false
         init(floater: Floater, panel: StandInPanel, view: StandInView) {
             self.floater = floater
@@ -121,9 +70,6 @@ final class FloaterStandIn {
     var shownIDs: Set<CGWindowID> { Set(entries.values.filter(\.shown).map(\.floater.id)) }
     var isEnabled: Bool { currentMode() != .off }
 
-    /// The mode from the switch and the permission, read on each refresh so
-    /// a grant is picked up without a restart when macOS allows it. A change
-    /// tears down every panel and stream.
     @discardableResult
     func currentMode() -> FloaterStandInMode {
         let on = isOn()
@@ -137,8 +83,6 @@ final class FloaterStandIn {
         return now
     }
 
-    /// The switch went on: ask for Screen Recording when it isn't granted.
-    /// macOS shows its prompt once; later asks return at once.
     func askForCaptureIfNeeded() {
         mainThreadOnly()
         captureCheckedAt = -.infinity
@@ -149,8 +93,6 @@ final class FloaterStandIn {
         captureCheckedAt = -.infinity
     }
 
-    /// Panels that are down but could go up with a real picture at once
-    /// (any card in the card look), by floater, with their window numbers.
     func warmPanels() -> [CGWindowID: Int] {
         var result: [CGWindowID: Int] = [:]
         for (id, entry) in entries where !entry.shown && id != handOff?.id && hasLook(entry) {
@@ -159,9 +101,6 @@ final class FloaterStandIn {
         return result
     }
 
-    /// Bring the panels and streams in line with the stack: a panel up on
-    /// each covered floater, a stream on each one a tile overlaps. `known`
-    /// is every managed floater; a panel for anything else goes for good.
     func apply(covered: Set<CGWindowID>, atRisk: Set<CGWindowID>,
                floaters: [CGWindowID: Floater], known: Set<CGWindowID>) {
         mainThreadOnly()
@@ -193,9 +132,6 @@ final class FloaterStandIn {
         }
     }
 
-    /// A tile is about to rise over these: up now, before the raise. With
-    /// `requireWarm` only panels that have a real picture go up; a guess is
-    /// worth making only when it can't show the wrong thing.
     func showPredicted(_ ids: Set<CGWindowID>, floaters: [CGWindowID: Floater], trigger: String,
                        requireWarm: Bool = false) {
         mainThreadOnly()
@@ -213,16 +149,11 @@ final class FloaterStandIn {
         }
         guard held else { return }
         chromeChanged()
-        // the mouse-up's refresh decides; this one catches a guess that was
-        // wrong when that refresh came inside the hold
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.pressHold + 0.02) { [weak self] in
             self?.holdEnded()
         }
     }
 
-    /// Floaters a workspace switch just put back, before its tiles come
-    /// back: each panel that kept a picture goes up at once on its last
-    /// frame. The refresh after the switch takes down the ones on top.
     func showKept(_ ids: Set<CGWindowID>, trigger: String) {
         mainThreadOnly()
         var floaters: [CGWindowID: Floater] = [:]
@@ -231,8 +162,6 @@ final class FloaterStandIn {
         showPredicted(Set(floaters.keys), floaters: floaters, trigger: trigger, requireWarm: true)
     }
 
-    /// The real floater is being brought up (hover onto the panel, a focus
-    /// of the floater). The panel stays until the window list shows it on top.
     func reveal(_ id: CGWindowID, trigger: String) {
         mainThreadOnly()
         guard let entry = entries[id], entry.shown else { return }
@@ -240,37 +169,29 @@ final class FloaterStandIn {
         confirmThenHide(entry, trigger: trigger)
     }
 
-    /// Down now, for a reason that leaves nothing to confirm.
     func hide(_ id: CGWindowID, reason: String) {
         mainThreadOnly()
         guard let entry = entries[id], entry.shown else { return }
         hide(entry, trigger: reason)
     }
 
-    /// Every panel down. Panels and streams stay; the next refresh stops
-    /// the streams no longer needed.
     func hideAll(reason: String) {
         mainThreadOnly()
         for entry in entries.values where entry.shown { hide(entry, trigger: reason) }
     }
 
-    /// The floater is gone for good: its panel and stream go.
     func forget(_ id: CGWindowID, reason: String) {
         mainThreadOnly()
         guard let entry = entries[id] else { return }
         destroy(entry, reason: reason)
         hyprLog(.notice, .floating, "stand-in dropped wid=\(id) reason=\(reason)")
-        // the mouse-down tap must not keep a zone for it
         panelsChanged()
     }
 
-    /// Every floater with a panel, shown or not, and the frame it was last
-    /// seen at (where a switch puts it back).
     var keptFrames: [CGWindowID: CGRect] {
         entries.mapValues(\.floater.frame)
     }
 
-    /// Every panel and stream gone.
     func reset(reason: String) {
         mainThreadOnly()
         for entry in entries.values { destroy(entry, reason: reason) }
@@ -278,7 +199,6 @@ final class FloaterStandIn {
         handOff = nil
     }
 
-    /// The floater moved or resized: the panel and the picture follow.
     func follow(_ id: CGWindowID, to frame: CGRect) {
         mainThreadOnly()
         guard let entry = entries[id], entry.floater.frame != frame else { return }
@@ -288,8 +208,6 @@ final class FloaterStandIn {
         if resized { entry.stream?.resize(to: frame.size, scale: scale(for: frame)) }
     }
 
-    /// The floater whose panel is up under `point` (CG), nil when none. A
-    /// part cut for a window in front is that window's.
     func floater(at point: CGPoint) -> CGWindowID? {
         entries.values.first {
             $0.shown && $0.floater.id != handOff?.id && $0.floater.frame.contains(point)
@@ -297,8 +215,6 @@ final class FloaterStandIn {
         }?.floater.id
     }
 
-    /// The windows stacked above each floater, from
-    /// `FloaterStandInPlan.chromeCuts`: each picture leaves them out.
     func applyCuts(_ cuts: [CGWindowID: [ChromeCut]]) {
         mainThreadOnly()
         for (id, entry) in entries {
@@ -312,8 +228,6 @@ final class FloaterStandIn {
         }
     }
 
-    /// Put `id`'s panel just below `windowNumber` (its outline), or in
-    /// front of the floating level without one. Called back to front.
     func orderPanel(_ id: CGWindowID, below windowNumber: Int?) {
         mainThreadOnly()
         guard let entry = entries[id] else { return }
@@ -324,14 +238,10 @@ final class FloaterStandIn {
         }
     }
 
-    /// The window numbers the mouse tap raised that are not up here. The
-    /// tap set the window server's alpha behind AppKit's back.
     func panelsDown(among windowNumbers: [Int]) -> [Int] {
         let up = Set(entries.values.filter(\.shown).map(\.panel.windowNumber))
         return windowNumbers.filter { !up.contains($0) }
     }
-
-    // MARK: - panels
 
     private func hasLook(_ entry: Entry) -> Bool {
         mode == .card || entry.view.hasPicture
@@ -352,7 +262,6 @@ final class FloaterStandIn {
         let id = floater.id
         view.onTouch = { [weak self] touch, point in self?.touched(id, touch: touch, at: point) }
         entries[id] = entry
-        // ordered in once, invisible; shown and hidden with its alpha
         place(entry)
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
@@ -375,7 +284,6 @@ final class FloaterStandIn {
         }
         entry.panel.ignoresMouseEvents = entry.passingThrough
         entry.panel.alphaValue = 1
-        // on screen before the app that is about to raise gets its turn
         CATransaction.flush()
         hyprLog(.notice, .floating, "stand-in shown wid=\(entry.floater.id) trigger=\(trigger) "
                 + "look=\(entry.view.showsLivePicture ? "live" : "card") frame=\(Self.describe(entry.floater.frame))")
@@ -404,9 +312,6 @@ final class FloaterStandIn {
         if entry.panel.frame != rect { entry.panel.setFrame(rect, display: true) }
     }
 
-    /// Down once the window list shows the real floater on top (or gone)
-    /// `confirmReads` times in a row, one frame apart. A cover seen in
-    /// between keeps it up: show, hide, show within a few frames can't happen.
     private func confirmThenHide(_ entry: Entry, trigger: String) {
         guard !entry.confirming else { return }
         entry.confirming = true
@@ -432,7 +337,6 @@ final class FloaterStandIn {
                 return
             }
             guard polls < Self.confirmLimit else {
-                // stays up; the next refresh asks again
                 entry.confirming = false
                 return
             }
@@ -441,11 +345,6 @@ final class FloaterStandIn {
         step()
     }
 
-    // MARK: - hand-off
-
-    /// A touch on the panel: focus the real floater, wait for the window
-    /// list to show it on top, take the panel down, then pass a click on at
-    /// the same point.
     private func touched(_ id: CGWindowID, touch: Touch, at point: CGPoint) {
         guard handOff == nil, let entry = entries[id], entry.shown else { return }
         if FloaterStandInPlan.isCut(point, by: entry.cuts, cornerRadius: WindowCornerRadius.global) {
@@ -478,7 +377,6 @@ final class FloaterStandIn {
             self.handOff = nil
             let covered = state == .covered
             let ms = Int(elapsed * 1000)
-            // still covered, a click would land on the tile: the panel stays
             guard !covered else {
                 hyprLog(.notice, .floating, "stand-in hand-off wid=\(id) gave up after \(ms) ms, still covered; "
                         + "touch not passed on")
@@ -506,10 +404,6 @@ final class FloaterStandIn {
         }
     }
 
-    /// A touch on a part of the panel cut for a window in front: that
-    /// window is real and on top there, so the touch is its. The panel
-    /// lets the mouse through and the click is posted again at the point;
-    /// it takes the mouse back once the button is up.
     private func passThrough(_ entry: Entry, touch: Touch, at point: CGPoint) {
         guard !entry.passingThrough else { return }
         entry.passingThrough = true
@@ -534,20 +428,14 @@ final class FloaterStandIn {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { restore() }
     }
 
-    /// The window a click at `point` reaches, for the log. Our own panels
-    /// (the dim) take no clicks.
     private static func windowUnder(_ point: CGPoint) -> CGWindowID? {
         let own = getpid()
         return WindowStacking.onScreen()?.first {
-            // the Dock keeps a screen-sized window above layer 0 that takes no clicks
             $0.ownerPID != own && $0.alpha > 0.01 && WindowStacking.isFloaterLayer($0.layer)
                 && ($0.bounds?.contains(point) ?? false)
         }?.windowID
     }
 
-    /// The press goes to whatever is under `point` now, the real floater.
-    /// With the button still down only the down is posted: the user's own
-    /// mouse-up ends it, and a drag that started on the panel drags the window.
     private static func postClick(at point: CGPoint, held: Bool) {
         let types: [CGEventType] = held ? [.leftMouseDown] : [.leftMouseDown, .leftMouseUp]
         for type in types {
@@ -558,9 +446,6 @@ final class FloaterStandIn {
         }
     }
 
-    // MARK: - capture
-
-    /// Screen Recording, asked again at most every `captureRecheck`.
     private func isCaptureGranted() -> Bool {
         let now = CFAbsoluteTimeGetCurrent()
         if let granted = captureGranted, now - captureCheckedAt < Self.captureRecheck { return granted }
@@ -596,7 +481,6 @@ final class FloaterStandIn {
         stream.start(size: entry.floater.frame.size, scale: scale(for: entry.floater.frame))
     }
 
-    /// The stream stops; its last picture stays, copied, for the next show.
     private func stopStream(_ entry: Entry, reason: String, keepPicture: Bool = true) {
         guard let stream = entry.stream else { return }
         entry.stream = nil
@@ -621,24 +505,16 @@ final class FloaterStandIn {
     }
 }
 
-// MARK: - panel and view
-
-/// Borderless, non-activating, never key. Out of the window cycle and
-/// Mission Control like the other chrome panels.
 final class StandInPanel: NSPanel {
     init(view: NSView) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         isFloatingPanel = true
-        // above the tiles and the dim (.floating - 1). the outline is
-        // ordered above it at the same level
         level = .floating
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
         hidesOnDeactivate = false
-        // set outright when shown: a clear window passes clicks through
-        // wherever its backing is clear, and the picture is a layer
         ignoresMouseEvents = false
         becomesKeyOnlyIfNeeded = true
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
@@ -659,7 +535,6 @@ final class StandInView: NSView {
     private let iconView = NSImageView()
     private let titleField = NSTextField(labelWithString: "")
     private var surface: IOSurface?
-    // the last picture, copied: the stream reuses its surfaces
     private var frozen: CGImage?
     private(set) var showsLivePicture = false
     private var liveState: Bool?
@@ -684,7 +559,6 @@ final class StandInView: NSView {
         titleField.lineBreakMode = .byTruncatingTail
         titleField.maximumNumberOfLines = 1
         addSubview(titleField)
-        // a picture of the old size keeps its shape until the new size comes
         liveLayer.contentsGravity = .resizeAspect
         liveLayer.isHidden = true
         layer?.addSublayer(liveLayer)
@@ -697,7 +571,6 @@ final class StandInView: NSView {
     override func mouseDown(with event: NSEvent) { touch(.click, event) }
     override func rightMouseDown(with event: NSEvent) { touch(.rightClick, event) }
     override func scrollWheel(with event: NSEvent) { touch(.scroll, event) }
-    // the drag and the mouse-up belong to the real window once it is up
     override func mouseDragged(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {}
 
@@ -730,7 +603,6 @@ final class StandInView: NSView {
         CATransaction.commit()
     }
 
-    /// The stream is stopping: keep a copy of its last picture.
     func freezePicture() {
         guard let surface else { return }
         self.surface = nil
@@ -742,7 +614,6 @@ final class StandInView: NSView {
         if frozen == nil { setLive(false) }
     }
 
-    /// The picture shows once there is one; until then the card does.
     func setLive(_ live: Bool) {
         let showLive = live && hasPicture
         guard showLive != liveState else { return }
@@ -757,7 +628,6 @@ final class StandInView: NSView {
         needsLayout = true
     }
 
-    /// A copy of a BGRA surface the stream may write into again.
     private static func image(from surface: IOSurface) -> CGImage? {
         surface.lock(options: .readOnly, seed: nil)
         defer { surface.unlock(options: .readOnly, seed: nil) }
@@ -792,10 +662,6 @@ final class StandInView: NSView {
     }
 }
 
-// MARK: - capture stream
-
-/// One ScreenCaptureKit stream of one window. The window's own content,
-/// whatever covers it. Frames arrive on the main queue.
 final class StandInStream: NSObject, SCStreamOutput, SCStreamDelegate {
     let windowID: CGWindowID
     var onFrame: (IOSurface) -> Void = { _ in }

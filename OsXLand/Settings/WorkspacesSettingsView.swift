@@ -1,6 +1,3 @@
-// "Workspaces" section of Settings: names for workspaces 1–10, app pins,
-// and the scratchpads: main, each custom one, and the layout they share.
-
 import SwiftUI
 
 struct WorkspacesSettingsView: View {
@@ -21,17 +18,13 @@ struct WorkspacesSettingsView: View {
                 config.resetToDefaults(.workspaces)
             }
         }
-        // the capture is the value before the change: the field that lost focus
         .onChange(of: focusedName) { [focusedName] _ in commitName(focusedName) }
         .onDisappear { commitName(focusedName) }
     }
 
-    // MARK: names
-
     private var namesCard: some View {
         SettingsCard("Names",
                      footer: "A name replaces the number in the switch HUD, the menu bar and the workspace pickers. Leave it empty to keep the number.") {
-            // 1–5 left, 6–10 right
             HStack(alignment: .top, spacing: HyprSpacing.lg) {
                 nameColumn(Array(Constants.workspaceRange.prefix(5)))
                 nameColumn(Array(Constants.workspaceRange.dropFirst(5)))
@@ -48,7 +41,6 @@ struct WorkspacesSettingsView: View {
                         .font(.hyprMonoSm)
                         .foregroundStyle(Color.hyprCyan)
                         .frame(width: 18, alignment: .trailing)
-                    // a hand-drawn placeholder: the system one is too bright on navy
                     TextField("", text: nameBinding(workspace))
                         .textFieldStyle(.plain)
                         .font(.hyprBody)
@@ -78,13 +70,10 @@ struct WorkspacesSettingsView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // empty removes the key
     private func nameBinding(_ workspace: Int) -> Binding<String> {
         Binding(get: { config.workspaceNames[String(workspace)] ?? "" },
                 set: { config.workspaceNames[String(workspace)] = $0.isEmpty ? nil : $0 })
     }
-
-    // MARK: pins
 
     private var pinsCard: some View {
         SettingsCard("Pin apps",
@@ -159,7 +148,6 @@ struct WorkspacesSettingsView: View {
         config.setHome(home, forBundleID: bundleID)
     }
 
-    // one rule per app: picking an app that already has one leaves it as is
     private func pickPinnedApp() {
         let ids = chooseApps(title: "Select Applications to Pin")
         let added = WindowRule.newRules(forBundleIDs: ids, existing: config.windowRules)
@@ -178,10 +166,6 @@ struct WorkspacesSettingsView: View {
         return panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
     }
 
-    // MARK: scratchpads
-
-    // magenta tray: the scratchpad icon everywhere else. main first, then each
-    // custom one, then "New scratchpad", then the settings they share
     private var scratchpadsGroup: some View {
         VStack(alignment: .leading, spacing: HyprSpacing.sm) {
             mainScratchpadCard
@@ -277,8 +261,6 @@ struct WorkspacesSettingsView: View {
         }
     }
 
-    // the name sits where a card title would, in the workspace name field
-    // style, at primary weight so the card reads as that scratchpad
     private func nameRow(_ scratchpad: ScratchpadDefinition) -> some View {
         HStack(spacing: HyprSpacing.md) {
             Image(systemName: "tray")
@@ -356,8 +338,6 @@ struct WorkspacesSettingsView: View {
         }
     }
 
-    // MARK: scratchpad rows and actions
-
     private func appRow(_ bundleID: String, removeLabel: String) -> some View {
         HStack(spacing: HyprSpacing.md) {
             appIcon(bundleID)
@@ -385,7 +365,6 @@ struct WorkspacesSettingsView: View {
         }
     }
 
-    // 18 wide, the SettingsRow icon column, so names line up with row titles
     private func appIcon(_ bundleID: String) -> some View {
         Group {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
@@ -408,7 +387,6 @@ struct WorkspacesSettingsView: View {
         ScratchpadID(workspace: scratchpad.id) ?? .main
     }
 
-    // apps with no home join at once; apps homed elsewhere wait for a yes
     private func addApps(to scratchpad: ScratchpadID, named name: String) {
         let target = AppHome.scratchpad(scratchpad)
         let plan = ScratchpadSettings.planAdding(chooseApps(title: "Select Applications for \(name)"),
@@ -428,12 +406,9 @@ struct WorkspacesSettingsView: View {
     private func createScratchpad() {
         commitName(focusedName)
         let scratchpad = config.addScratchpad()
-        // after the card exists, so the field can take focus
         DispatchQueue.main.async { focusedName = scratchpad.id }
     }
 
-    // the field edits a draft: saving each keystroke would trim a space the
-    // user is still typing, and fill an emptied field with "Scratchpad"
     private func nameBinding(_ scratchpad: ScratchpadDefinition) -> Binding<String> {
         Binding(get: { nameDrafts[scratchpad.id] ?? scratchpad.name },
                 set: { nameDrafts[scratchpad.id] = $0 })
@@ -453,7 +428,6 @@ struct WorkspacesSettingsView: View {
     }
 }
 
-/// Apps waiting on "Move them to Terminal?".
 private struct PendingMove {
     let bundleIDs: [String]
     let target: AppHome

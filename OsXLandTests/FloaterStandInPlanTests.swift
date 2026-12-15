@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// injected window lists only. whether the panel looks right, and whether
-// the hand-off lands, needs the live check.
-
 private let tilePID: pid_t = 100
 private let floaterPID: pid_t = 200
 private let ownPID: pid_t = 999
@@ -20,8 +17,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     private let tileB = CGRect(x: 408, y: 0, width: 400, height: 400)
     private let straddler = CGRect(x: 300, y: 100, width: 200, height: 200)
     private let insideA = CGRect(x: 100, y: 100, width: 200, height: 200)
-
-    // MARK: mode
 
     func testTheSwitchOffMeansNoStandInWhateverThePermission() {
         XCTAssertEqual(FloaterStandInMode.resolve(on: false, captureGranted: true), .off)
@@ -50,8 +45,6 @@ final class FloaterStandInPlanTests: XCTestCase {
         #endif
     }
 
-    // MARK: covered
-
     func testAFloaterInFrontOfTheTilesGetsNoPanel() {
         let stack = [win(10, pid: floaterPID, straddler), win(1, tileA), win(2, tileB)]
         XCTAssertEqual(FloaterStandInPlan.covered(floaters: [10: straddler], tiles: [1: tileA, 2: tileB],
@@ -65,7 +58,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testATileAboveThatOnlyTouchesTheEdgeIsNoCover() {
-        // the floater's left edge sits 2 pt into the tile: under the overlap floor
         let touching = CGRect(x: 398, y: 100, width: 200, height: 200)
         let stack = [win(1, tileA), win(10, pid: floaterPID, touching)]
         XCTAssertEqual(FloaterStandInPlan.covered(floaters: [10: touching], tiles: [1: tileA], in: stack), [])
@@ -77,7 +69,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testAFloaterTheListDoesNotShowGetsNoPanel() {
-        // minimized, hidden or parked off the list
         XCTAssertEqual(FloaterStandInPlan.covered(floaters: [10: insideA], tiles: [1: tileA],
                                                   in: [win(1, tileA)]), [])
     }
@@ -95,8 +86,6 @@ final class FloaterStandInPlanTests: XCTestCase {
                                                   in: stack), [10])
     }
 
-    // MARK: at risk
-
     func testEveryFloaterATileOverlapsKeepsItsPictureWhateverTheOrder() {
         let clear = CGRect(x: 900, y: 0, width: 100, height: 100)
         let stack = [win(10, pid: floaterPID, straddler), win(12, pid: floaterPID, clear),
@@ -111,8 +100,6 @@ final class FloaterStandInPlanTests: XCTestCase {
         XCTAssertEqual(FloaterStandInPlan.atRisk(floaters: [10: insideA], tiles: [1: tileA],
                                                  in: [win(1, tileA)]), [])
     }
-
-    // MARK: press prediction
 
     func testAPressOnATileOverlappingAFloaterPredictsTheCover() {
         let stack = [win(10, pid: floaterPID, straddler), win(1, tileA), win(2, tileB)]
@@ -146,7 +133,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testAPressThroughOurOwnPanelReachesTheTile() {
-        // a stand-in elsewhere on screen is ours and skipped by the hit test
         let ours = win(70, pid: ownPID, layer: floating, CGRect(x: 0, y: 0, width: 100, height: 100))
         let stack = [ours, win(10, pid: floaterPID, straddler), win(1, tileA)]
         XCTAssertEqual(FloaterStandInPlan.coveredByPress(
@@ -176,8 +162,6 @@ final class FloaterStandInPlanTests: XCTestCase {
             tiles: [1: tileA, 2: tileB], frontmostPID: tilePID, ownPID: ownPID)?.floaters, [10, 11])
     }
 
-    // MARK: two floaters over one tile (a Calendar behind Orca)
-
     private let tile = CGRect(x: 0, y: 0, width: 1600, height: 1000)
     private let back = CGRect(x: 100, y: 100, width: 700, height: 500)
     private let front = CGRect(x: 450, y: 350, width: 700, height: 450)
@@ -191,7 +175,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testCase2ACoveredBackFloaterIsCutByTheRealOneInFront() {
-        // the front floater was raised over the tile; the back one stands in
         let stack = [win(11, pid: floaterPID, front), win(1, tile), win(10, pid: floaterPID, back)]
         let covered = FloaterStandInPlan.covered(floaters: [10: back, 11: front], tiles: [1: tile], in: stack)
         XCTAssertEqual(covered, [10], "no stand-in over the real one on top")
@@ -212,7 +195,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testCase4AFloaterChangingPlaceCutsAndIsCutUntilItLands() {
-        // the back one was pressed; the list still has the old order
         let stack = [win(11, pid: floaterPID, front), win(10, pid: floaterPID, back), win(1, tile)]
         let cuts = FloaterStandInPlan.chromeCuts(floaters: [10: back, 11: front], tiles: [1: tile],
                                                  standIns: [], unsettled: [10], in: stack)
@@ -220,7 +202,6 @@ final class FloaterStandInPlanTests: XCTestCase {
         XCTAssertEqual(cuts[11], [ChromeCut(rect: back, rounded: true)], "neither order draws meanwhile")
         XCTAssertFalse(FloaterStandInPlan.isAboveOverlappingFloaters(10, floaters: [10: back, 11: front], in: stack))
 
-        // the raise landed
         let landed = [win(10, pid: floaterPID, back), win(11, pid: floaterPID, front), win(1, tile)]
         XCTAssertTrue(FloaterStandInPlan.isAboveOverlappingFloaters(10, floaters: [10: back, 11: front], in: landed))
         let after = FloaterStandInPlan.chromeCuts(floaters: [10: back, 11: front], tiles: [1: tile],
@@ -230,7 +211,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testAStandInIsNeverCutForAFloaterChangingPlace() {
-        // both stand in: a mutual cut would leave a hole showing the tile
         let stack = [win(1, tile), win(11, pid: floaterPID, front), win(10, pid: floaterPID, back)]
         let cuts = FloaterStandInPlan.chromeCuts(floaters: [10: back, 11: front], tiles: [1: tile],
                                                  standIns: [10, 11], unsettled: [10], in: stack)
@@ -248,7 +228,6 @@ final class FloaterStandInPlanTests: XCTestCase {
 
     func testARoundedCutLeavesTheFrontWindowsCornersToTheBackFloater() {
         let cut = ChromeCut(rect: front, rounded: true)
-        // just inside the front frame's corner, outside its rounded shape
         let corner = CGPoint(x: front.minX + 1, y: front.minY + 1)
         XCTAssertFalse(FloaterStandInPlan.isCut(corner, by: [cut], cornerRadius: 10))
         XCTAssertTrue(FloaterStandInPlan.isCut(corner, by: [ChromeCut(rect: front, rounded: false)], cornerRadius: 10))
@@ -268,10 +247,6 @@ final class FloaterStandInPlanTests: XCTestCase {
         XCTAssertEqual(alpha(51, 51), 255, "the cut's rounded corner leaves the chrome")
     }
 
-    // MARK: ghosts (a Teams window, 0.29.0)
-
-    // the floater as OsXLand parked it for a hidden workspace: on screen, in
-    // the hide corner, full size
     private let parked = CGRect(x: 1919, y: 1079, width: 744, height: 414)
     private let lastSeen = CGRect(x: 223, y: 238, width: 744, height: 414)
     private let slot = CGRect(x: 8, y: 33, width: 1904, height: 954)
@@ -283,8 +258,6 @@ final class FloaterStandInPlanTests: XCTestCase {
     }
 
     func testATeamsStyleClosedFloaterGetsNoStandInOnAnyPath() {
-        // closed while its workspace was away: the app keeps the window and
-        // its id but orders it out. OsXLand still lists it as a floater
         let stack = [win(1, slot)]
         XCTAssertEqual(FloaterStandInPlan.standInBlock(8905, floating: [8905], hidden: [], excluded: [], in: stack),
                        .offScreen, "pre-raise and refresh take their floaters through this")
@@ -314,16 +287,12 @@ final class FloaterStandInPlanTests: XCTestCase {
 
     func testMinimizedAppHiddenAndDestroyedFloatersGetNoStandIn() {
         let stack = [win(1, slot)]
-        // minimized: ordered out, discovery not caught up yet
         XCTAssertEqual(reveal(stack).drop, [8905: .offScreen])
-        // app hidden (Cmd-H) once discovery knows: OsXLand's hidden set
         XCTAssertEqual(reveal(stack, hidden: [8905]).drop, [8905: .hidden])
         XCTAssertEqual(FloaterStandInPlan.standInBlock(8905, floating: [8905], hidden: [8905], excluded: [],
                                                        in: [win(8905, pid: floaterPID, lastSeen)]), .hidden,
                        "OsXLand's own word wins even while the list still shows it")
-        // destroyed and forgotten: no longer a floater
         XCTAssertEqual(reveal(stack, floating: []).drop, [8905: .notFloating])
-        // a transparent or zero-size leftover is not on screen either
         XCTAssertEqual(FloaterStandInPlan.standInBlock(8905, floating: [8905], hidden: [], excluded: [],
                                                        in: [win(8905, pid: floaterPID, lastSeen, alpha: 0)]),
                        .offScreen)

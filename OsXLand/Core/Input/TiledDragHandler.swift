@@ -1,6 +1,3 @@
-// Coordinates verified tiled-drag capture, deferred release, cache updates,
-// and completion reporting.
-
 import Cocoa
 
 struct MouseDragLifecycleState {
@@ -67,10 +64,6 @@ struct TiledDragPressResolver {
     }
 }
 
-/// Which workspace a tiled drag released on another monitor lands in: the
-/// one visible there. A disabled monitor tiles nothing, and while the
-/// scratchpad layer is up its scrim covers every other monitor's tiles, so
-/// both refuse and the drop restores.
 enum TiledDragReleasePolicy: Equatable {
     case workspace(Int)
     case refused(String)
@@ -83,52 +76,32 @@ enum TiledDragReleasePolicy: Equatable {
     }
 }
 
-/// What a finished drag says about each member's cached geometry.
-///
-/// One decision per window, shared by every cache that holds drag
-/// geometry, so `tiledPositions` and `cachedFrame` cannot disagree.
 enum TiledDragCacheAction: Equatable {
-    /// a verified current readback — take this frame
     case refresh(CGRect)
-    /// possibly written, or the dragged window after a native drag, and
-    /// nothing verified where it ended up
     case invalidate
-    /// provably untouched and still current
     case preserve
 }
 
 struct TiledDragCachePolicy {
-    /// - Parameters:
-    ///   - draggedID: always uncertain after a native drag. macOS moved it,
-    ///     not us, so an unverified outcome says nothing about where it is.
-    ///   - affectedIDs: the drag's members.
     static func actions(for outcome: TiledDragDropOutcome,
                         draggedID: CGWindowID,
                         affectedIDs: Set<CGWindowID>) -> [CGWindowID: TiledDragCacheAction] {
         var actions: [CGWindowID: TiledDragCacheAction] = [:]
         switch outcome {
         case let .committed(_, actualFrames, _), let .rejectedRestored(_, actualFrames):
-            // both verdicts are verified: the candidate landed, or every
-            // original was written back and read back within a point
             for id in affectedIDs {
                 actions[id] = actualFrames[id].map { .refresh($0) } ?? .invalidate
             }
         case let .degraded(_, _, _, progress):
             guard let progress else {
-                // no provenance, so nothing is provably untouched
                 for id in affectedIDs { actions[id] = .invalidate }
                 return actions
             }
-            // a restoration writes every captured original, including
-            // windows the candidate never reached, so clearing only the
-            // dragged id would leave the rest of the members lying
             let written = progress.possiblyWritten
             for id in affectedIDs {
                 actions[id] = (written.contains(id) || id == draggedID) ? .invalidate : .preserve
             }
         case let .acrossTrees(result, cross):
-            // the release screen's tree was captured and possibly written
-            // too, so its members take the same decision
             return self.actions(for: result, draggedID: draggedID,
                                 affectedIDs: affectedIDs.union(cross.target.memberIDs))
         case .superseded, .ignored:
@@ -170,9 +143,6 @@ struct TiledDragFeedbackPolicy {
     static func feedback(for outcome: TiledDragDropOutcome) -> TiledDragFeedback? {
         switch outcome {
         case let .rejectedRestored(reason, _):
-            // a release with nowhere to land, on the window's own slot or in
-            // a gap, is not a rejected arrangement: the window goes back and
-            // nothing was wrong. every other refusal still beeps
             if case .preflight(.noTarget) = reason { return nil }
             return .rejected
         case .degraded:
@@ -192,12 +162,9 @@ final class TiledDragSessionCoordinator {
     typealias Schedule = (TimeInterval, @escaping () -> Void) -> Void
     typealias Report = (TiledDragCompletion) -> Void
     typealias CaptureFailureReport = (TiledDragCaptureResult) -> Void
-    /// whether a release with no same-tree target landed on another monitor
     typealias IsCrossMonitor = (CGPoint, TiledDragSnapshot) -> Bool
 
     private(set) var isFinishingDrag = false
-    /// the tiled press being dragged, for the live drop preview. nil once
-    /// the release is finishing
     var pressSnapshot: TiledDragSnapshot? { isFinishingDrag ? nil : snapshot }
     private let capture: Capture
     private let apply: Apply
@@ -279,7 +246,6 @@ final class TiledDragSessionCoordinator {
             } else {
                 mode = nil
             }
-            // no mode is every plain click, so it stays in the trace tier
             hyprLog(mode == nil ? .debug : .notice, .tiling, "tiled drag mode: dragged=\(snapshot.draggedID) "
                     + "swap=\(release.swapRequested) mode=\(Self.describe(mode))")
             let outcome = self.apply(snapshot, mode)
@@ -341,8 +307,6 @@ final class TiledDragHandler {
                     completion(result)
                     return
                 }
-                // a drop across monitors adds the release screen's members
-                // inside the policy
                 let updated = TiledDragCacheUpdate.applying(
                     result.outcome,
                     draggedID: result.snapshot.draggedID,

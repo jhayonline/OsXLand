@@ -2,8 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class RuntimeVariantTests: XCTestCase {
-    // the harness pins iCloudSyncEnabled in the argument domain, which every
-    // UserDefaults instance reads first. these tests need it unset.
     private var savedArguments: [String: Any] = [:]
 
     override func setUp() {
@@ -31,7 +29,6 @@ final class RuntimeVariantTests: XCTestCase {
             debugApp: false))
     }
 
-    // only a Mac with none of the earlier launch's marks is fresh
     func testAnySignOfAnEarlierLaunchSkipsOnboarding() {
         XCTAssertFalse(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: false, lastVersion: nil, hadConfigFile: false))
         XCTAssertTrue(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: true, lastVersion: nil, hadConfigFile: false))
@@ -39,14 +36,12 @@ final class RuntimeVariantTests: XCTestCase {
         XCTAssertTrue(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: false, lastVersion: nil, hadConfigFile: true))
     }
 
-    // a 0.27.1 user updating gets What's New, never onboarding
     func testUpgradeFrom0271ShowsWhatsNewNotOnboarding() {
         let onboarded = RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: true, lastVersion: "0.27.1", hadConfigFile: true)
         XCTAssertEqual(RuntimeVariant.shouldShowWelcome(
             alreadyOnboarded: onboarded, lastVersion: "0.27.1", currentVersion: "0.28.0", debugApp: false), .whatsNew)
     }
 
-    // 0.30.0's betas and its final share one What's New
     func testWhatsNewShowsOncePerBaseVersion() {
         func welcome(_ last: String, _ current: String) -> WelcomeMode? {
             RuntimeVariant.shouldShowWelcome(alreadyOnboarded: true, lastVersion: last,
@@ -92,8 +87,6 @@ final class RuntimeVariantTests: XCTestCase {
             releaseDomain: ["iCloudSyncEnabled": true], debugApp: true))
     }
 
-    // Show in Dock is off until the user turns it on, and maps to the policy
-    // that keeps the app out of the Dock and command-tab
     func testDockIconDefaultsOffAndMapsToActivationPolicy() throws {
         let suite = "RuntimeVariantTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -105,9 +98,6 @@ final class RuntimeVariantTests: XCTestCase {
         XCTAssertEqual(AppDelegate.activationPolicy(showDockIcon: true), .regular)
     }
 
-    // LSUIElement keeps a second `open` of the running app from making it
-    // a Dock app again, which undid Show in Dock = off
-    // closing the menu bar panel or Settings must not quit the app
     func testClosingTheLastWindowDoesNotQuit() {
         XCTAssertFalse(AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
     }
@@ -139,7 +129,6 @@ final class RuntimeVariantTests: XCTestCase {
         for path in other { XCTAssertFalse(RuntimeVariant.isNixInstall(bundlePath: path), path) }
     }
 
-    // a copy outside the Nix paths opts out of Sparkle through the defaults key
     func testTheDefaultsKeyLeavesUpdatesToAnExternalManager() throws {
         let suite = "RuntimeVariantTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -154,7 +143,6 @@ final class RuntimeVariantTests: XCTestCase {
         XCTAssertTrue(RuntimeVariant.updatesManagedExternally(nixInstall: false, defaults: defaults))
         XCTAssertTrue(RuntimeVariant.updatesManagedExternally(nixInstall: true, defaults: defaults))
 
-        // false never turns Sparkle back on for a Nix install
         defaults.set(false, forKey: key)
         XCTAssertFalse(RuntimeVariant.updatesManagedExternally(nixInstall: false, defaults: defaults))
         XCTAssertTrue(RuntimeVariant.updatesManagedExternally(nixInstall: true, defaults: defaults))

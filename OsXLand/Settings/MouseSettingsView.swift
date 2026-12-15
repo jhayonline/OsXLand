@@ -1,11 +1,7 @@
-// "Mouse" section of Settings: focus follows mouse, hover speed, the cursor
-// on workspace switches, the trackpad swipe and the SUPER+drag gesture.
-
 import SwiftUI
 
 struct MouseSettingsView: View {
     @ObservedObject var config = UserConfig.shared
-    // read on appear and whenever OsXLand comes back from System Settings
     @State private var trackpad = TrackpadGestureSettings.current()
 
     var body: some View {
@@ -20,7 +16,6 @@ struct MouseSettingsView: View {
         }
     }
 
-    // low to high, plus the saved rate when it is none of them
     private var hoverOptions: [(value: Int, label: String)] {
         var options = HoverResponseRate.allCases.reversed().map { ($0.rawValue, $0.title) }
         if HoverResponseRate(rawValue: config.mouseHoverPollHz) == nil {

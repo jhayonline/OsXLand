@@ -5,7 +5,6 @@ import Carbon
 
 final class WelcomeContentTests: XCTestCase {
     func testWhatsNewDescribesOnlyThe0301Changes() {
-        // 0.30.1's fix comes first; 0.30.0's entries stay for anyone skipping it
         let all = WhatsNewFeatures.current
         XCTAssertEqual(all[0].title, "Focus Returns Across Monitors")
         XCTAssertTrue(all[0].description.contains("other monitor"))
@@ -19,10 +18,8 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertEqual(features.compactMap(\.credit), ["gtkatakura", "nasrullo-m and gtkatakura", "nasrullo-m",
                                                        "Amin-El-Sayed"])
         XCTAssertEqual(features[0].tint, .magenta)
-        // Set One Up for custom scratchpads; the switching changes are always on
         XCTAssertEqual(features.compactMap { $0.action?.title }, ["Set One Up"])
         XCTAssertTrue(features[0].description.contains("taken key"), "the shortcut checker rides on the scratchpads row")
-        // swipe is on by default, so its row has no button
         XCTAssertEqual(features[1].tint, .cyan)
         XCTAssertNil(features[1].action)
         XCTAssertEqual(features[1].credit, "gtkatakura")
@@ -41,7 +38,6 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertEqual(WelcomeContent.productURL.absoluteString, "https://github.com/jhayonline/OsXLand")
     }
 
-    // Set One Up opens Settings at the scratchpads, and is done once one exists
     func testSetOneUpOpensSettingsAndIsDoneOnceAScratchpadExists() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -61,7 +57,6 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertEqual(action.doneTitle, "Set Up")
     }
 
-    // Turn On flips Get beta updates, which resets the updater's cycle
     func testTurnOnGetsBetaUpdates() throws {
         let suite = "WelcomeContentTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -80,8 +75,6 @@ final class WelcomeContentTests: XCTestCase {
         XCTAssertNotNil(action.doneDetail)
     }
 
-    // Turn On flips the switch, which asks macOS for Screen Recording, and
-    // the row then shows the grant
     func testTurnOnFlipsKeepFloatingWindowsInFront() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -2,10 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-/// The geometry half of directional focus and swap. `focusInDirection`
-/// itself needs the whole dispatcher graph, so what is pinned here is the
-/// engine's rect source, the one expression the dispatcher builds its
-/// `frameFor` closure from, and the picker both hand it to.
 final class DirectionalFocusGeometryTests: XCTestCase {
     func testUnverifiedKeyOffersNoIntendedRects() throws {
         let f = try fixture()
@@ -26,9 +22,7 @@ final class DirectionalFocusGeometryTests: XCTestCase {
 
         XCTAssertEqual(DirectionalGeometry.frame(for: 7, intended: intended, actual: live),
                        intended[7])
-        // unverified key: its windows are not in the map at all
         XCTAssertEqual(DirectionalGeometry.frame(for: 8, intended: [:], actual: live), live)
-        // stranded newcomer: visible, assigned, in no tree
         XCTAssertEqual(DirectionalGeometry.frame(for: 9, intended: intended, actual: live), live)
         XCTAssertNil(DirectionalGeometry.frame(for: 9, intended: intended, actual: nil))
     }
@@ -36,9 +30,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     func testDirectionalPickUsesActualFramesForAnUnverifiedKey() throws {
         let f = try fixture()
         let accessibility = AccessibilityManager()
-        // the two windows sit on screen in the opposite order to the tree,
-        // so the intended rects and the live frames answer differently and
-        // the test can tell which one the picker used
         let first = StubFrameWindow(id: f.windows[0].windowID,
                                     frame: CGRect(x: 400, y: 0, width: 200, height: 400))
         let second = StubFrameWindow(id: f.windows[1].windowID,
@@ -69,7 +60,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
         let accessibility = AccessibilityManager()
         let tiled = StubFrameWindow(id: 51, frame: CGRect(x: 0, y: 0, width: 200, height: 400))
         let stranded = StubFrameWindow(id: 52, frame: CGRect(x: 300, y: 0, width: 200, height: 400))
-        // only the tiled window is in a tree
         let intended: [CGWindowID: CGRect] = [51: CGRect(x: 0, y: 0, width: 200, height: 400)]
         let frameFor: (HyprWindow) -> CGRect? = {
             DirectionalGeometry.frame(for: $0.windowID, intended: intended, actual: $0.frame)
@@ -81,10 +71,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
                        "a window missing from every tree is still somewhere to focus")
     }
 
-    // MARK: - focus without a walk
-
-    /// One window of a fixture desktop: where AX and the window server put
-    /// it, its tree rect if it has one, and what the state says about it.
     private struct Slot {
         let id: CGWindowID
         let live: CGRect
@@ -95,8 +81,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
         var cached = true
     }
 
-    /// The pick as `focusInDirection` made it with a walk: every on-screen
-    /// window, judged by its intended rect else a live AX frame.
     private func walkPick(_ direction: Direction, from source: CGWindowID, _ slots: [Slot]) -> CGWindowID? {
         let walked = slots.filter(\.onScreen).map { StubFrameWindow(id: $0.id, frame: $0.live) }
         let byID = Dictionary(uniqueKeysWithValues: slots.map { ($0.id, $0) })
@@ -108,7 +92,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
         })?.windowID
     }
 
-    /// The pick from the cache and one window-list read. Counts AX frame reads.
     private func cachePick(_ direction: Direction, from source: CGWindowID, _ slots: [Slot],
                            reads: inout Int) -> CGWindowID? {
         let objects = slots.filter(\.cached).map { CountingFrameWindow(id: $0.id, frame: $0.live) }
@@ -126,7 +109,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
         return pick
     }
 
-    /// Every direction from every on-screen window picks what the walk picked.
     private func assertSamePicks(_ slots: [Slot], file: StaticString = #filePath, line: UInt = #line) -> Int {
         var reads = 0
         for source in slots where source.onScreen && source.cached {
@@ -144,8 +126,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     }
 
     func testCachePickMatchesTheWalkAcrossTwoMonitors() {
-        // left screen: two columns. right screen: two rows. a window parked
-        // in the hide corner belongs to a hidden workspace
         let slots = [
             tile(1, CGRect(x: 0, y: 0, width: 500, height: 1000)),
             tile(2, CGRect(x: 500, y: 0, width: 500, height: 1000)),
@@ -163,7 +143,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
         let slots = [
             tile(1, CGRect(x: 0, y: 0, width: 500, height: 1000)),
             tile(2, CGRect(x: 500, y: 0, width: 500, height: 1000)),
-            // a floater over the right tile: never a target, but a source
             Slot(id: 3, live: CGRect(x: 600, y: 300, width: 200, height: 200), intended: nil, floating: true),
         ]
         XCTAssertEqual(assertSamePicks(slots), 0, "the floater's rect came from the window list")
@@ -173,7 +152,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     }
 
     func testCachePickMatchesTheWalkWithAMaximizedWindow() {
-        // 2 is maximized: it fills the screen, but keeps its tile's place
         let maximized = Slot(id: 2, live: CGRect(x: 0, y: 0, width: 1000, height: 1000),
                              intended: CGRect(x: 500, y: 0, width: 500, height: 500))
         let slots = [
@@ -187,7 +165,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     }
 
     func testCachePickMatchesTheWalkForTreeAbsentWindows() {
-        // a stranded newcomer, and an unverified tree's two windows
         let slots = [
             tile(1, CGRect(x: 0, y: 0, width: 500, height: 1000)),
             Slot(id: 2, live: CGRect(x: 600, y: 0, width: 400, height: 1000), intended: nil),
@@ -198,8 +175,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     }
 
     func testCachedWindowGoneSinceTheLastWalkIsNoTarget() {
-        // 2 closed (or was minimized) after the cache was taken: the walk
-        // would not have seen it, and the window list no longer has it
         var gone = tile(2, CGRect(x: 500, y: 0, width: 500, height: 1000))
         gone.onScreen = false
         let slots = [tile(1, CGRect(x: 0, y: 0, width: 500, height: 1000)), gone,
@@ -244,8 +219,6 @@ final class DirectionalFocusGeometryTests: XCTestCase {
     }
 }
 
-/// A window whose frame is whatever the test says it is. `HyprWindow.frame`
-/// is a live AX read, and the picker has to be handed real geometry.
 private final class StubFrameWindow: HyprWindow {
     private let stub: CGRect
 
@@ -257,7 +230,6 @@ private final class StubFrameWindow: HyprWindow {
     override var frame: CGRect? { stub }
 }
 
-/// A window whose AX frame is a stub that counts its reads.
 private final class CountingFrameWindow: HyprWindow {
     let stubFrame: CGRect
     private(set) var reads = 0

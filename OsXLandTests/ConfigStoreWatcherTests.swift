@@ -1,17 +1,11 @@
 import XCTest
 @testable import OsXLand
 
-// the config file watcher must survive an atomic save. editors and
-// `mv tmp config.json` replace the file's inode, and a watcher left on the
-// old inode goes deaf, so hand-edited window rules stop being picked up.
-
 final class ConfigStoreWatcherTests: XCTestCase {
-
     private var dir: URL!
     private var store: ConfigStore!
     private var changes = 0
     private var lastSeen = ""
-    // how often the watcher looks. production uses 2 s
     private let interval: TimeInterval = 0.15
 
     override func setUpWithError() throws {
@@ -69,8 +63,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("later in-place write reported") { self.lastSeen == #"{"a":3}"# }
     }
 
-    // a save that lands while the watcher is between the old fd and the new
-    // one still gets read: the re-arm reloads once more.
     func testASaveDuringTheReArmGapIsNotLost() throws {
         try atomicSave(#"{"a":1}"#)
         waitUntil("first atomic save reported") { self.changes >= 1 }
@@ -78,8 +70,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("save in the gap read after re-arm") { self.lastSeen == #"{"a":2}"# }
     }
 
-    // some editors rename the old file away and write the new one a bit
-    // later. the watcher must not give up when the path is missing at re-arm.
     func testWatcherKeepsTryingWhenTheFileIsBrieflyMissing() throws {
         let url = store.localConfigURL
         try FileManager.default.moveItem(at: url, to: dir.appendingPathComponent("config.json.bak"))
@@ -97,8 +87,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("later in-place write reported") { self.lastSeen == #"{"a":6}"# }
     }
 
-    // MARK: a link another tool re-points (Nix, dotfiles)
-
     private let fm = FileManager.default
 
     private func file(_ name: String, _ text: String) throws -> URL {
@@ -108,7 +96,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         return target
     }
 
-    // a rename swaps the link in one step. remove-then-make leaves a gap
     private func point(_ link: URL, at target: URL, atomically: Bool) throws {
         if atomically {
             let temp = dir.appendingPathComponent("link-\(UUID().uuidString)")
@@ -120,8 +107,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         }
     }
 
-    // Home Manager swaps config.json for a link to a new store file on every
-    // switch. the old file never changes, so a watcher on it alone goes deaf
     private func pointConfig(at text: String, named name: String, atomically: Bool) throws {
         try point(store.localConfigURL, at: file(name, text), atomically: atomically)
     }
@@ -162,7 +147,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("the new target is watched too") { self.lastSeen == #"{"a":4}"# }
     }
 
-    // config.json -> middle -> file. a dotfiles tool swaps the middle link
     func testAReplacedMiddleLinkIsReloaded() throws {
         let config = dir.appendingPathComponent("chained.json")
         let middle = dir.appendingPathComponent("middle.json")
@@ -179,10 +163,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("middle link made again is read") { seen == #"{"a":3}"# }
     }
 
-    // a link slipped in between two looks: config -> one becomes
-    // config -> middle -> one. the same file is reached, and the entry at the
-    // path is a new link, so it is read once more. the old watcher had to
-    // notice the new link to hear it change later
     func testALinkAddedOnTheWayIsFollowedWhenItChanges() throws {
         let config = dir.appendingPathComponent("grown.json")
         let middle = dir.appendingPathComponent("grown-middle.json")
@@ -203,8 +183,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("a change to the added link is read") { seen == #"{"a":2}"# }
     }
 
-    // the folder that holds config.json is the link, as when a whole
-    // generation folder is linked into place
     func testARepointedFolderLinkIsReloaded() throws {
         let live = dir.appendingPathComponent("live")
         let first = try file("gen1/config.json", #"{"a":1}"#).deletingLastPathComponent()
@@ -226,8 +204,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("the file in the new folder is watched") { seen == #"{"a":4}"# }
     }
 
-    // a plain folder moved away and made again, with a new file in it. the
-    // old file is still open and never changes
     func testAReplacedPlainFolderIsReloaded() throws {
         let folder = dir.appendingPathComponent("OsXLand", isDirectory: true)
         let config = try file("OsXLand/config.json", #"{"a":1}"#)
@@ -263,8 +239,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("its target is watched") { self.lastSeen == #"{"a":3}"# }
     }
 
-    // many swaps with no pause between them. whatever the watcher saw on
-    // the way, it must end on the last file and be listening to it
     func testRapidLinkSwapsEndOnTheLastFile() throws {
         store.stopFileWatcher()
         try pointConfig(at: #"{"n":0}"#, named: "swap-0.json", atomically: false)
@@ -281,7 +255,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("the last file is the one watched") { self.lastSeen == #"{"n":"edited"}"# }
     }
 
-    // out of descriptors, say. the events are gone, the timer is not
     func testEveryChangeIsStillSeenWhenTheFileWontOpen() throws {
         let config = dir.appendingPathComponent("unopened.json")
         try point(config, at: file("unopened-1.json", #"{"a":1}"#), atomically: false)
@@ -303,8 +276,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         waitUntil("a re-pointed link is read") { seen == #"{"a":2}"# }
     }
 
-    // MARK: start and stop
-
     func testNothingIsReportedWhileNothingChanges() throws {
         settle(1.0)
         XCTAssertEqual(changes, 0)
@@ -321,8 +292,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         XCTAssertFalse(store.isWatchingFile)
     }
 
-    // the half second a restart used to wait lost any edit made in it. now
-    // a start compares the disk with what was last read
     func testAChangeMadeWhileStoppedIsReportedAtTheNextStart() throws {
         settle()
         store.stopFileWatcher()
@@ -361,14 +330,11 @@ final class ConfigStoreWatcherTests: XCTestCase {
         settle()
         XCTAssertEqual(changes, 0, "nothing changed on disk")
 
-        // an atomic save is one event. a write in place is several
         try atomicSave(#"{"a":1}"#)
         waitUntil("edit reported") { self.lastSeen == #"{"a":1}"# }
         settle()
         XCTAssertEqual(changes, 1, "one watcher, one report")
     }
-
-    // MARK: monitor-config.json
 
     func testAMonitorFileEditIsReported() throws {
         try Data(#"{"m":1}"#.utf8).write(to: store.monitorConfigURL)
@@ -401,7 +367,6 @@ final class ConfigStoreWatcherTests: XCTestCase {
         settle()
         let before = changes
 
-        // the app loads a file before it ever saves over it
         _ = store.loadSavedMonitorConfig()
         let saved = SavedMonitorConfig(maxSplitsPerMonitor: ["DELL": 2], disabledMonitors: nil)
         store.writeSavedMonitorConfig(saved)

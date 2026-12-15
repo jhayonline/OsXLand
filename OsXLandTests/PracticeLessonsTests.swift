@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// lessons 3 to 7: each task counts only when its key ran and OsXLand's
-// state shows the result
 final class PracticeLessonsTests: XCTestCase {
     private var clock = Date(timeIntervalSince1970: 1000)
     private var dir: URL!
@@ -30,8 +28,6 @@ final class PracticeLessonsTests: XCTestCase {
                                       workspace: workspace)
     }
 
-    // MARK: 3 workspaces
-
     func testWorkspacesAwayBackAndSend() {
         let model = WorkspacesLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
         windows([(1, 4, false), (2, 4, false), (3, 4, false)], on: 5)
@@ -49,7 +45,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertTrue(model.sent)
     }
 
-    // a window parked on another workspace drops out of the list entirely
     func testSendCountsWhenAWindowLeavesThePracticeWorkspace() {
         let model = WorkspacesLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
         windows([(1, 4, false), (2, 4, false), (3, 4, false)], on: 4)
@@ -66,10 +61,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertFalse(model.cameBack)
     }
 
-    // MARK: 4 floating
-
-    // float two, go back to the tile (the floaters tuck behind it), bring
-    // each forward, tile one back: each step only after the one before
     func testFloatTuckBringBackAndTileOneBack() {
         let model = FloatingLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
         windows([(1, 4, true), (2, 4, false), (3, 4, false)])
@@ -79,7 +70,6 @@ final class PracticeLessonsTests: XCTestCase {
         model.recorder.note("toggleFloating")
         XCTAssertTrue(model.floatedTwo)
 
-        // a floater focused isn't the tile
         practice.apply(["focused": 2, "order": [3, 1, 2]])
         model.evaluate()
         XCTAssertFalse(model.clickedTile)
@@ -87,7 +77,6 @@ final class PracticeLessonsTests: XCTestCase {
         model.evaluate()
         XCTAssertTrue(model.clickedTile)
 
-        // both floaters brought forward with the key
         practice.apply(["focused": 1, "order": [3, 1, 2]])
         model.recorder.note("focusFloating")
         XCTAssertFalse(model.broughtBack, "one of two")
@@ -100,8 +89,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertTrue(model.tiledBack)
     }
 
-    // with Keep floating windows in front on, the floaters stay in front of
-    // the tile, so it's float two, click the tile, tile one back
     func testFloatersInFrontSkipsBringingThemBack() {
         config.keepFloatingWindowsInFront = true
         let model = FloatingLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
@@ -109,7 +96,6 @@ final class PracticeLessonsTests: XCTestCase {
         model.recorder.note("toggleFloating")
         XCTAssertTrue(model.floatedTwo)
 
-        // tiling one back before the tile is clicked doesn't count
         windows([(1, 4, false), (2, 4, true), (3, 4, false)])
         model.recorder.note("toggleFloating")
         XCTAssertFalse(model.tiledBack)
@@ -126,7 +112,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertFalse(model.broughtBack, "never asked for")
     }
 
-    // without the helper, the keys alone count, in the same order
     func testFloatersInFrontKeysAloneCount() {
         config.keepFloatingWindowsInFront = true
         let model = FloatingLessonModel(practice: PracticeSession(host: nil), config: config) { [unowned self] in self.clock }
@@ -142,7 +127,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertTrue(model.tiledBack)
     }
 
-    // a click on the tile before two float doesn't count
     func testClickingTheTileCountsOnlyWithTwoFloaters() {
         let model = FloatingLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
         windows([(1, 4, false), (2, 4, false), (3, 4, false)])
@@ -157,8 +141,6 @@ final class PracticeLessonsTests: XCTestCase {
         model.recorder.note("toggleFloating")
         XCTAssertFalse(model.floatedTwo)
     }
-
-    // MARK: 5 fix a window
 
     func testFixNeedsTheTileRuleAndTheWindowTiled() {
         let model = FixWindowLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
@@ -179,12 +161,9 @@ final class PracticeLessonsTests: XCTestCase {
         config.excludedBundleIDs.insert(PracticeSession.helperBundleID)
         PracticeSession.removeRules(bundleID: PracticeSession.helperBundleID, from: config)
         XCTAssertFalse(config.floatingRules.contains { $0.bundleID == PracticeSession.helperBundleID })
-        // an app-wide float rule lives in the Never tile list
         XCTAssertTrue(config.excludedBundleIDs.contains("com.apple.FaceTime"), "others stay")
         XCTAssertFalse(config.excludedBundleIDs.contains(PracticeSession.helperBundleID))
     }
-
-    // MARK: 6 menu bar and keys
 
     func testMenuBarJumpKeepsTheAppAndTheSearchFindsFloat() {
         let model = MenuBarAndKeysLessonModel(practice: practice, config: config) { [unowned self] in self.clock }
@@ -204,8 +183,6 @@ final class PracticeLessonsTests: XCTestCase {
         model.evaluate()
         XCTAssertTrue(model.searched)
     }
-
-    // MARK: 7 pause
 
     private func pauseDefaults() throws -> UserDefaults {
         let suite = "PracticeLessonsTests.\(UUID().uuidString)"
@@ -231,7 +208,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertFalse(owesResume(defaults), "back on, nothing owed")
     }
 
-    // the tutorial ends with tiling still off from the lesson: it goes back on
     func testAPauseTheLessonMadeIsResumedWhenTheTutorialEnds() throws {
         let defaults = try pauseDefaults()
         let model = PauseLessonModel(practice: practice, config: config, defaults: defaults) { [unowned self] in self.clock }
@@ -243,7 +219,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertFalse(owesResume(defaults))
     }
 
-    // paused before the tutorial: the user's choice, never turned on for them
     func testAPauseFromBeforeTheTutorialIsLeftAlone() throws {
         let defaults = try pauseDefaults()
         config.enabled = false
@@ -259,8 +234,6 @@ final class PracticeLessonsTests: XCTestCase {
         XCTAssertFalse(config.enabled)
     }
 
-    // a crash mid-lesson: the flag outlives the process, and the next launch
-    // turns tiling back on once
     func testALaunchAfterACrashResumesTheLessonsPause() throws {
         let defaults = try pauseDefaults()
         defaults.set(true, forKey: PauseLessonModel.ownedPauseKey)
@@ -271,8 +244,6 @@ final class PracticeLessonsTests: XCTestCase {
         PauseLessonModel.resumeOwnedPause(config: config, defaults: defaults)
         XCTAssertFalse(config.enabled, "only once")
     }
-
-    // MARK: stale keys
 
     func testAStaleKeyDoesNotCount() {
         let model = WorkspacesLessonModel(practice: practice, config: config) { [unowned self] in self.clock }

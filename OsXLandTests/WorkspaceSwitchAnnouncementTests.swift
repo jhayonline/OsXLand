@@ -2,19 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins when WorkspaceOrchestrator announces a switch. the switch HUD hangs off
-// onWillSwitch, so the announcement has to leave before the hide/retile/focus
-// pass, not after it — off onDidSwitch the panel cannot paint until the main
-// thread stops writing AX, which is most of a second on Tahoe. the AX sweep
-// is not recorded here, so what these tests can pin is the announcement's
-// position among the seams that surround it: after the cursor screen is read,
-// before the retile, and with the same screen onDidSwitch will report.
-//
-// driving a real switch warps the cursor to the middle of the screen, since
-// no seeded window is ever visible to AX here. harmless on a test host.
-
 final class WorkspaceSwitchAnnouncementTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var workspaceManager: WorkspaceManager!
     private var orchestrator: WorkspaceOrchestrator!
@@ -72,9 +60,6 @@ final class WorkspaceSwitchAnnouncementTests: XCTestCase {
         hidden = others[0]
     }
 
-    /// the switch walked AX for its bookkeeping and the reveal walked again,
-    /// with the switched screen empty in between; the reveal takes the
-    /// switch's walk
     func testTheRevealTakesTheSwitchsWalk() throws {
         let walk = [makeWindow(id: 4201)]
         orchestrator.allWindows = { walk }
@@ -98,9 +83,6 @@ final class WorkspaceSwitchAnnouncementTests: XCTestCase {
     func testSwitchingToTheWorkspaceAlreadyUpStillAnnouncesIt() throws {
         orchestrator.switchWorkspace(visible)
 
-        // pressing the chord for the workspace already showing hides and
-        // retiles nothing, but it still announces — the flash is the answer
-        // to "which workspace am I on", and it has always answered here.
         XCTAssertEqual(events, ["cursor-screen", "will:\(visible!)", "did:\(visible!)"])
         XCTAssertTrue(willScreen === didScreen)
     }
@@ -117,8 +99,6 @@ final class WorkspaceSwitchAnnouncementTests: XCTestCase {
         XCTAssertTrue(willScreen === didScreen)
     }
 
-    /// B10: every display off or unplugged. the switch reads no screen and
-    /// stops there: no announcement, no retile, no hold on the polls
     func testASwitchWithNoScreenDoesNothing() throws {
         orchestrator.screenUnderCursor = { [weak self] in
             self?.events.append("cursor-screen")

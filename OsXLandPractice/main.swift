@@ -1,21 +1,8 @@
-// OsXLand Practice: the tutorial's own windows. OsXLand opens it from
-// Contents/Helpers on an empty workspace so lessons never touch the user's
-// windows. It is a regular app, so OsXLand tiles it like any other. It
-// reports which of its windows has focus and their order on screen, and
-// quits when OsXLand does.
-//
-// Arguments: --windows N (default 3), --parent PID.
-
 import AppKit
 import SwiftUI
 
 enum Practice {
-    /// DistributedNotificationCenter name. userInfo: "focused" (Int, 0 for
-    /// none), "order" ([Int], left to right, then top to bottom), "open"
-    /// ([Int], every window not closed, wherever it is).
     static let stateNotification = Notification.Name("com.jhayonline.OsXLand.practice.state")
-    /// From OsXLand. userInfo: "open" (Int), a window number to open, or
-    /// "close" (Int), one to close.
     static let commandNotification = Notification.Name("com.jhayonline.OsXLand.practice.command")
 
     static func argument(_ name: String) -> Int? {
@@ -74,12 +61,9 @@ final class PracticeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             self?.open(number)
             NSApp.activate(ignoringOtherApps: true)
         }
-        // lessons start on window 1, the left tile, so "the next window" is
-        // to its right
         windows.first?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        // quit with OsXLand, even if it crashed
         if let parent = Practice.argument("--parent") {
             let timer = Timer(timeInterval: 1, repeats: true) { _ in
                 if kill(pid_t(parent), 0) != 0 { NSApp.terminate(nil) }
@@ -99,7 +83,6 @@ final class PracticeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private func open(_ number: Int) {
-        // a closed window leaves the list, so it can open again
         guard !windows.contains(where: { $0.title == "Practice \(number)" }) else { return }
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
         let window = NSWindow(
@@ -116,8 +99,6 @@ final class PracticeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         report()
     }
 
-    // OsXLand closes windows to open them again, so stay up with none; the
-    // parent watch and OsXLand's own quit end it
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func windowWillClose(_ notification: Notification) {
@@ -131,7 +112,6 @@ final class PracticeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     func windowDidMove(_ notification: Notification) { report() }
     func windowDidResize(_ notification: Notification) { report() }
 
-    /// Coalesced: a tile pass moves every window at once.
     private func report() {
         guard !pendingReport else { return }
         pendingReport = true

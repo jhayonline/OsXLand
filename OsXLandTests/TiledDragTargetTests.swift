@@ -57,8 +57,6 @@ final class TiledDragTargetTests: XCTestCase {
         XCTAssertNil(resolve(CGPoint(x: 75, y: 50), intendedSlots: overlapping))
     }
 
-    // MARK: - nearest tile, for a release on another monitor
-
     func testNearestInsideATileUsesTheSameEdgeRule() {
         for point in [CGPoint(x: 111, y: 40), CGPoint(x: 209, y: 40),
                       CGPoint(x: 160, y: 1), CGPoint(x: 160, y: 79), CGPoint(x: 160, y: 40)] {
@@ -67,10 +65,8 @@ final class TiledDragTargetTests: XCTestCase {
     }
 
     func testNearestTakesTheClosestTileAcrossAGap() {
-        // 1 ends at 100 and 2 starts at 110
         XCTAssertEqual(nearest(CGPoint(x: 103, y: 40)), target(1, .right))
         XCTAssertEqual(nearest(CGPoint(x: 108, y: 40)), target(2, .left))
-        // the middle of the gap goes to the lower id
         XCTAssertEqual(nearest(CGPoint(x: 105, y: 40)), target(1, .right))
     }
 
@@ -108,8 +104,6 @@ final class TiledDragTargetTests: XCTestCase {
                        + "2 frame=(110,0,100,80) dist=0 l=0.950 r=0.050 t=0.500 b=0.500")
     }
 
-    // MARK: - the drop planner
-
     func testPlannerPrefersASourceTileThenAnotherMonitorThenNothing() {
         let sourceTiles = CGRect(x: 0, y: 0, width: 440, height: 100)
         let other: [CGWindowID: CGRect] = [10: CGRect(x: 1000, y: 0, width: 200, height: 100)]
@@ -117,17 +111,12 @@ final class TiledDragTargetTests: XCTestCase {
             TiledDropPlanner.plan(pointer: point, draggedID: 1, sourceTiles: sourceTiles,
                                   sourceSlots: slots, release: release)
         }
-        // a source tile wins, whatever display the release is filed under
         XCTAssertEqual(plan(CGPoint(x: 111, y: 40), .otherMonitor(slots: other)),
                        .sameTree(target(2, .left)))
-        // a gap on the source takes nothing
         XCTAssertEqual(plan(CGPoint(x: 105, y: 40), .source), .none)
-        // the dragged window's own slot is not a target
         XCTAssertEqual(plan(CGPoint(x: 50, y: 40), .source), .none)
-        // another monitor: its nearest tile, from its padding too
         XCTAssertEqual(plan(CGPoint(x: 990, y: 50), .otherMonitor(slots: other)),
                        .otherMonitor(target(10, .left)))
-        // an empty workspace takes the root; a declined one takes nothing
         XCTAssertEqual(plan(CGPoint(x: 990, y: 50), .otherMonitor(slots: [:])), .otherMonitor(nil))
         XCTAssertEqual(plan(CGPoint(x: 990, y: 50), .otherMonitor(slots: nil)), .none)
     }

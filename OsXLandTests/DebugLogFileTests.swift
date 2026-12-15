@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// DebugLogFileTests pin the on-disk contract: the line format the docs
-// promise, rotation at the byte ceiling, and the never-crash guarantee
-// when the destination directory is unusable. Every case writes into its
-// own temp directory so the suite never touches ~/Library/Logs.
-
 final class DebugLogFileTests: XCTestCase {
-
     private var dir: URL!
 
     override func setUp() {
@@ -20,8 +14,6 @@ final class DebugLogFileTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
         super.tearDown()
     }
-
-    // MARK: - line format
 
     func testAppendedLinesUseTheDocumentedFormat() throws {
         let log = DebugLogFile(directory: dir, fileName: "format.log")
@@ -37,7 +29,6 @@ final class DebugLogFileTests: XCTestCase {
         XCTAssertTrue(lines[0].hasSuffix(" [notice] [discovery] window gone: 42"), lines[0])
         XCTAssertTrue(lines[1].hasSuffix(" [debug] [lifecycle] started"), lines[1])
 
-        // 2026-09-12T19:41:02.123-0500
         let stamp = String(lines[0].prefix(while: { $0 != " " }))
         let pattern = #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$"#
         XCTAssertNotNil(stamp.range(of: pattern, options: .regularExpression), stamp)
@@ -56,11 +47,7 @@ final class DebugLogFileTests: XCTestCase {
         }
     }
 
-    // MARK: - rotation
-
     func testRotationArchivesAndRestartsTheFile() throws {
-        // one formatted line here is 56 bytes, so the ceiling is crossed
-        // on the second append and again on the fourth.
         let log = DebugLogFile(directory: dir, fileName: "rotate.log", maxBytes: 64)
         let archive = log.fileURL.appendingPathExtension("1")
 
@@ -97,8 +84,6 @@ final class DebugLogFileTests: XCTestCase {
         XCTAssertTrue(archived.contains("charl"))
         XCTAssertTrue(archived.contains("delta"))
     }
-
-    // MARK: - failure is silent
 
     func testUnusableDirectoryDisablesTheLogInsteadOfCrashing() {
         let log = DebugLogFile(directory: URL(fileURLWithPath: "/dev/null/nowhere", isDirectory: true),

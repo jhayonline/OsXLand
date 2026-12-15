@@ -15,7 +15,6 @@ final class ExperimentalFeatureTests: XCTestCase {
         return (ExperimentalSettings(features: features ?? [flag], defaults: defaults, runningVersion: version), defaults)
     }
 
-    // owner call 4: on in betas, off in the first stable, then on
     func testDefaultFollowsTheBuild() {
         let on = { ExperimentalSettings.defaultIsOn(self.flag, runningVersion: $0) }
         XCTAssertTrue(on("0.30.0-beta.1"))
@@ -40,7 +39,6 @@ final class ExperimentalFeatureTests: XCTestCase {
         XCTAssertFalse(store.isOn(flag))
     }
 
-    // a choice outlives the move from beta to stable, and the default doesn't
     func testAChoiceBeatsTheDefault() throws {
         let (beta, defaults) = try settings("0.30.0-beta.3")
         let stable = ExperimentalSettings(features: [flag], defaults: defaults, runningVersion: "0.30.0")
@@ -63,12 +61,10 @@ final class ExperimentalFeatureTests: XCTestCase {
         XCTAssertEqual(flag.tag, "New in 0.30")
     }
 
-    // no flags: the card hides and search doesn't point at it
     func testAnEmptyRegistryHidesTheCard() {
         XCTAssertTrue(SettingsSearchIndex.experimentalEntries([]).isEmpty)
     }
 
-    // no switch is registered in 0.30: the card and its search entries are gone
     func testTheEmptyRegistryLeavesNoCardOrSearchEntry() {
         XCTAssertTrue(ExperimentalFeature.all.isEmpty)
         XCTAssertEqual(ExperimentalSettings.shared.features, ExperimentalFeature.all)
@@ -77,8 +73,6 @@ final class ExperimentalFeatureTests: XCTestCase {
         XCTAssertFalse(SettingsSearchIndex.entries.contains { $0.title == "Swap across monitors" })
     }
 
-    // the 0.30 beta switches are always on now: no row, no search entry,
-    // and a value a beta stored changes nothing
     func testRetiredSwitchesAreGone() throws {
         let retired = ["floatFilePanels", "returnToLeftWindow", "swapAcrossMonitors"]
         XCTAssertFalse(ExperimentalFeature.all.contains { retired.contains($0.id) })

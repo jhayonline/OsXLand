@@ -1,17 +1,6 @@
-// Identifies the physical key acting as the SUPER modifier. Caps Lock
-// is the default; the user can pick another modifier or function key
-// from the settings UI.
-
 import Carbon
 import CoreGraphics
 
-/// Physical key that takes the SUPER modifier role.
-///
-/// `capsLock` is special — it is remapped to `F18` at the IOKit
-/// driver level via `KeyRemapper.usesCapsLockRemap`, so the Carbon
-/// key code observed by `HotkeyManager` is `kVK_F18` regardless of
-/// the user's choice. Every other case is a key the OS already
-/// surfaces to the event tap directly.
 enum SuperKey: String, Codable, CaseIterable, Identifiable {
     case capsLock
     case tab
@@ -120,19 +109,10 @@ enum SuperKey: String, Codable, CaseIterable, Identifiable {
         self == .capsLock
     }
 
-    /// Shown under "Double-tap SUPER to toggle Caps Lock" in Settings → Keys.
     static let doubleTapCapsLockNote =
         "Tap the SUPER key twice quickly, with no other key, to turn Caps Lock on or off. "
         + "It does not work in password fields, where macOS hides keys from OsXLand."
 
-    /// Whether SUPER shortcuts (pause/resume, the keybind list, the
-    /// overview) still work while tiling is paused.
-    ///
-    /// Paused, the SUPER key goes back to macOS. Caps Lock loses its F18
-    /// remap, so it never reaches the event tap. Tab, backtick and
-    /// backslash type again, and reading them as SUPER too would resume
-    /// tiling in the middle of typing `\p`. The F keys and the modifier
-    /// keys do nothing on their own, so they keep working as SUPER.
     var keepsShortcutsWhilePaused: Bool {
         switch self {
         case .capsLock, .tab, .grave, .backslash: return false
@@ -164,10 +144,6 @@ enum SuperKey: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Device-dependent left/right modifier bit (`NX_DEVICEL*KEYMASK` /
-    /// `NX_DEVICER*KEYMASK` from `IOKit/hidsystem/IOLLEvent.h`). Real
-    /// hardware `flagsChanged` events carry this per-side bit alongside
-    /// `nativeModifierFlag(for:)`; synthetic events may omit it.
     static func deviceModifierMask(for keyCode: UInt16) -> UInt64? {
         switch Int(keyCode) {
         case kVK_Control: return UInt64(NX_DEVICELCTLKEYMASK)
@@ -205,16 +181,7 @@ enum SuperKey: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - picker choices
-
 extension SuperKey {
-    /// Keys the Settings → Keys picker offers, in picker order.
-    ///
-    /// Shift and Control are left out because default binds add them on
-    /// top of SUPER. Tab and backtick are left out because each one is the
-    /// key of a default bind (SUPER+Tab, SUPER+Shift+Tab, SUPER+`). Those
-    /// cases stay in the enum so an existing config still decodes and
-    /// keeps its key.
     static let pickerChoices: [SuperKey] = [
         .capsLock, .backslash,
         .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
@@ -223,15 +190,10 @@ extension SuperKey {
 
     var isOffered: Bool { Self.pickerChoices.contains(self) }
 
-    /// Picker rows for a config whose key is `current`. A key that is no
-    /// longer offered is appended so the picker still has a matching tag.
-    /// It drops out once the user picks something else.
     static func pickerRows(for current: SuperKey) -> [SuperKey] {
         current.isOffered ? pickerChoices : pickerChoices + [current]
     }
 
-    /// One sentence shown under the picker when the saved key is no longer
-    /// offered. nil for offered keys.
     var notRecommendedNote: String? {
         var name = displayName
         let reason: String
@@ -251,10 +213,6 @@ extension SuperKey {
         return "\(name) is no longer recommended as the SUPER key because \(reason)."
     }
 
-    /// Heads-up shown under the picker for the left-hand Option and Command
-    /// keys. The left key plus a key OsXLand binds goes to OsXLand, so the
-    /// right-hand key keeps those macOS shortcuts. The examples are keys
-    /// the defaults bind with plain SUPER. nil for other keys.
     var leftModifierNote: String? {
         switch self {
         case .leftOption:

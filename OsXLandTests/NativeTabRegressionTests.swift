@@ -1,30 +1,11 @@
 import XCTest
 @testable import OsXLand
 
-// native tabs (#85): every tab is its own window and only the selected one is
-// on screen, so a tab switch must not move a tile or the focus. these replay a
-// held Cmd+Shift+[ poll by poll through discovery, the dispatcher and the
-// engine, with the app's (AX) and the window server's answers for each poll,
-// and check the other tiles, the ratios and the focus after every poll. under
-// key repeat the hide and the show often land in different polls.
-//
-// the focus check is the refocus counter plus the focus record. the record
-// alone passes on unfixed code: adoptFocusedNewcomer records the shown tab.
-// on main every case stops at the first tile check, so the focus checks only
-// run once the layout holds.
-//
-// live behavior isn't checked here.
-
 final class NativeTabRegressionTests: XCTestCase {
-
     let terminal: pid_t = 5000
 
-    // MARK: - harness
-
-    /// Answers the hidden-window query per id, and the focused window.
     final class SceneAccessibility: AccessibilityManager {
         var states: [CGWindowID: AccessibilityManager.HiddenWindowState] = [:]
-        /// for an id `states` does not name. nil is the app not answering
         var defaultState: AccessibilityManager.HiddenWindowState? = .absent
         var focused: HyprWindow?
 
@@ -36,13 +17,9 @@ final class NativeTabRegressionTests: XCTestCase {
         override func getFocusedWindow() -> HyprWindow? { focused }
     }
 
-    /// What the window server reports at one poll, beside the AX walk.
     struct WindowServer {
-        /// on screen, front to back, as `CGWindowListCopyWindowInfo` lists them
         var onScreen: [StackedWindow] = []
-        /// tabs behind the selected one: they still exist, ordered out
         var backgroundTabs: Set<CGWindowID> = []
-        /// windows the window server no longer has
         var destroyed: Set<CGWindowID> = []
     }
 
@@ -57,7 +34,6 @@ final class NativeTabRegressionTests: XCTestCase {
         let accessibility: SceneAccessibility
         var windowServer = WindowServer()
         var refocuses = 0
-        /// what the last walk read and could not read
         var walkRead: Set<CGWindowID> = []
         var walkUnreadable: Set<CGWindowID> = []
         var clock = Date(timeIntervalSince1970: 1_000_000)
@@ -87,21 +63,16 @@ final class NativeTabRegressionTests: XCTestCase {
             return out
         }
 
-        /// A walk's copy of window `id`, read at `frame`.
         func read(_ id: CGWindowID, pid: pid_t = 5000, at frame: CGRect) -> HyprWindow {
             let w = makeWindow(id: id, pid: pid)
             w.cachedFrame = frame
             return w
         }
 
-        /// What the last walk could not read, and what discovery held and
-        /// the walk did not read, as WindowManager's `heldWindowIDs`.
         var heldWindowIDs: Set<CGWindowID> {
             walkUnreadable.union(discovery.heldWindowIDs.subtracting(walkRead))
         }
 
-        /// The caches as `WindowManager.updatePositionCache` refreshes them
-        /// from a walk: visible windows, and the tiled ones at their frames.
         func refreshCache(_ windows: [HyprWindow]) {
             cache.tiledPositions.removeAll()
             cache.cachedWindows.removeAll()
@@ -122,7 +93,6 @@ final class NativeTabRegressionTests: XCTestCase {
     private var store: ConfigStore?
 
     override func setUp() {
-        // each test reports the first poll that broke the layout or focus
         continueAfterFailure = false
     }
 
@@ -157,7 +127,6 @@ final class NativeTabRegressionTests: XCTestCase {
             displayManager: displayManager, accessibility: accessibility,
             cursorManager: cursorManager, focusController: focusController,
             focusBorder: focusBorder, dimmingOverlay: DimmingOverlay())
-        // the config lives in a temp folder, never the user's
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("NativeTabRegression-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -185,8 +154,6 @@ final class NativeTabRegressionTests: XCTestCase {
                         accessibility: accessibility)
         discovery.now = { [unowned h] in h.clock }
         dispatcher.screenUnderCursor = { screen }
-        // the retile WindowManager wires, cut down to workspace 1, and the
-        // position cache it refreshes
         dispatcher.retile = { [unowned h] windows in
             let members = windows.filter {
                 workspaces.workspaceFor($0.windowID) == 1 && !cache.floatingWindowIDs.contains($0.windowID)
@@ -195,10 +162,7 @@ final class NativeTabRegressionTests: XCTestCase {
             h.refreshCache(windows)
             return [result]
         }
-        // a synthetic click on whatever tile is under the resting pointer
         dispatcher.refocusUnderCursor = { [unowned h] in h.refocuses += 1 }
-        // nothing here may activate a real app, raise a real window or read
-        // the real screen
         dispatcher.focusWindow = { _, _ in }
         dispatcher.heldWindowIDs = { [unowned h] in h.heldWindowIDs }
         orchestrator.screenUnderCursor = { screen }
@@ -209,7 +173,6 @@ final class NativeTabRegressionTests: XCTestCase {
         floating.windowListForZOrder = { [] }
         floating.frontmostPID = { nil }
         engine.splitTargetSource = { focusController.lastFocusedID == 0 ? nil : focusController.lastFocusedID }
-        // the hold as WindowManager wires it
         engine.heldWindowIDsSource = { [unowned h] in
             h.heldWindowIDs.subtracting(cache.floatingWindowIDs).subtracting(cache.hiddenWindowIDs)
         }
@@ -217,10 +180,6 @@ final class NativeTabRegressionTests: XCTestCase {
         return h
     }
 
-    // MARK: - the scene
-
-    /// Three Terminal windows tiled on workspace 1. 102, top right, is the
-    /// focused one; its tabs switch in place.
     private struct Layout {
         let rects: [CGWindowID: CGRect]
         let ratios: [CGFloat]
@@ -234,8 +193,6 @@ final class NativeTabRegressionTests: XCTestCase {
         h.windowServer.onScreen = first.map { StackedWindow(windowID: $0.windowID, ownerPID: terminal, bounds: $0.cachedFrame) }
         runPoll(h, walk: first, unreadable: [])
         let defaults = h.ratios()
-        // a column ratio of the user's own, so a tree rebuilt at the defaults
-        // shows in the ratios
         h.engine.resizeInDirection(first[0], direction: .right, onWorkspace: 1, screen: h.screen)
         let rects = h.rects()
         let settled = ids.map { h.read($0, at: rects[$0]!) }
@@ -251,13 +208,6 @@ final class NativeTabRegressionTests: XCTestCase {
         return (settled[0], settled[2], Layout(rects: rects, ratios: h.ratios()))
     }
 
-    /// One poll while tab group `group` sits in 102's slot.
-    ///
-    /// - Parameter shown: the selected tab. nil is the moment between a hide
-    ///   and a show: the old tab is gone and the new one not published yet.
-    /// - Parameter readable: false is the busy app. The window server shows
-    ///   `shown` in the slot, but AX does not answer for it or for the tab
-    ///   that left.
     private func poll(_ h: Harness, _ s: (left: HyprWindow, bottom: HyprWindow, layout: Layout),
                       group: [CGWindowID], shown: CGWindowID?, readable: Bool = true) {
         let slot = s.layout.slot
@@ -282,8 +232,6 @@ final class NativeTabRegressionTests: XCTestCase {
         runPoll(h, walk: walk, unreadable: unreadable)
     }
 
-    /// The layout and focus are what they were before the first switch, with
-    /// one tab of the group holding the slot.
     private func assertKept(_ h: Harness, _ layout: Layout, group: [CGWindowID], _ step: String,
                             file: StaticString = #filePath, line: UInt = #line) {
         let rects = h.rects()
@@ -301,9 +249,6 @@ final class NativeTabRegressionTests: XCTestCase {
                       "\(step): focus moved off the tab group to \(h.focus.lastFocusedID)", file: file, line: line)
     }
 
-    // MARK: - one switch
-
-    /// The easy case: the hide and the show land in the same poll.
     func testASwitchInOnePollKeepsTheLayoutAndFocus() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -316,8 +261,6 @@ final class NativeTabRegressionTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, 202)
     }
 
-    /// The busy app: the new tab is on screen in the slot but unread for two
-    /// seconds, and AX can't say what happened to the old one.
     func testASwitchSplitAcrossPollsKeepsTheLayoutAndFocus() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -333,8 +276,6 @@ final class NativeTabRegressionTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, 202)
     }
 
-    /// The old tab is gone from the walk before the new one is published at
-    /// all; it shows a poll later.
     func testAShownTabAPollLateKeepsTheLayoutAndFocus() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -350,7 +291,6 @@ final class NativeTabRegressionTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, 202)
     }
 
-    /// Back to the first tab: 102 returns with its own id, a poll late.
     func testReturningToTheFirstTabKeepsItsSlot() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -368,11 +308,6 @@ final class NativeTabRegressionTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, 102)
     }
 
-    // MARK: - a held key
-
-    /// Cmd+Shift+[ held through a group of four tabs, three times round. Every
-    /// third switch the poll catches the app busy, and every fifth the new tab
-    /// is not published yet.
     func testAHeldKeyThroughTheGroupKeepsTheLayoutAndFocus() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -398,12 +333,6 @@ final class NativeTabRegressionTests: XCTestCase {
         }
     }
 
-    // MARK: - what a fix must not break
-
-    /// An app that orders a closed window out instead of destroying it
-    /// (BetterTouchTool), beside another off-screen window of its own: AppKit
-    /// destroyed the window's AX element, so it is no tab and gives its space
-    /// back in the same poll, not after the half-second hold.
     func testAnOrderOutCloseGivesItsSpaceBackInTheSamePoll() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -423,8 +352,6 @@ final class NativeTabRegressionTests: XCTestCase {
                        "the bottom tile takes the freed slot at once")
     }
 
-    /// Closing the last tab is an ordinary close: nothing takes the slot and
-    /// the neighbours get the space back.
     func testClosingTheLastTabStillGivesItsSpaceBack() throws {
         let h = try makeHarness()
         let s = tileThree(h)
@@ -437,7 +364,6 @@ final class NativeTabRegressionTests: XCTestCase {
         h.windowServer.destroyed = [102]
         h.accessibility.defaultState = .absent
         runPoll(h, walk: [s.left, s.bottom], unreadable: [])
-        // whatever short wait a fix allows a tab to show, it is over
         h.clock.addTimeInterval(3)
         runPoll(h, walk: [s.left, s.bottom], unreadable: [])
 
@@ -453,30 +379,17 @@ private final class RegressionTestScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-// MARK: - adapter
-//
-// a cut-down `WindowManager.pollWindowChanges`: discovery, the stop on a
-// session interruption, the tree half of the re-created element adoption, the
-// dispatcher and the held-window release, in that order. it leaves out the
-// drift re-apply, the destroy recheck, admission recovery, the hold and retry
-// re-polls and the cache half of the adoption. `wireFix` gives discovery the
-// scene's window server.
-
 extension NativeTabRegressionTests {
-
-    /// Wire the fix's window-server sources to `h.windowServer`.
     func wireFix(_ h: Harness) {
         h.discovery.onScreenWindows = { [unowned h] in h.windowServer.onScreen }
         h.discovery.isOrderedOutBesideAnother = { [unowned h] id, _ in
             h.windowServer.backgroundTabs.contains(id)
                 && !h.windowServer.backgroundTabs.subtracting([id]).isEmpty
         }
-        // a background tab keeps its AX element
         h.discovery.elementAnswers = { _, _ in true }
         h.dispatcher.refreshPositionCache = { [unowned h] in h.refreshCache($0) }
     }
 
-    /// One discovery poll over the walk `walk`.
     @discardableResult
     func runPoll(_ h: Harness, walk: [HyprWindow], unreadable: Set<CGWindowID>) -> WindowChanges {
         h.walkRead = Set(walk.map(\.windowID))
@@ -484,7 +397,6 @@ extension NativeTabRegressionTests {
         let changes = h.discovery.computeChanges(
             snapshot: walk, runningPIDs: [terminal], excludedBundleIDs: [],
             focusedWindowID: h.focus.lastFocusedID, unreadableWindowIDs: unreadable)
-        // locked or asleep: the poll stops here
         if changes.heldForInterruption { return changes }
         h.engine.adoptRecreatedWindows(from: walk)
         _ = h.dispatcher.applyChanges(changes, allWindows: walk)

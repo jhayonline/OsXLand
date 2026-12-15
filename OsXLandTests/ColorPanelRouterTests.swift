@@ -2,8 +2,6 @@ import AppKit
 import XCTest
 @testable import OsXLand
 
-// the Appearance swatches share one color panel. the swatch that opened it
-// last gets its changes, and a swatch that went away gets nothing.
 @MainActor
 final class ColorPanelRouterTests: XCTestCase {
     private var router: ColorPanelRouter!
@@ -54,8 +52,6 @@ final class ColorPanelRouterTests: XCTestCase {
     }
 }
 
-// while a swatch holds the panel it is a child of Settings, at its level,
-// and stays up when OsXLand leaves the front. letting go puts it back.
 @MainActor
 final class ColorPanelAttachTests: XCTestCase {
     private var panel: NSPanel!
@@ -122,8 +118,6 @@ final class ColorPanelAttachTests: XCTestCase {
     }
 }
 
-// the panel opens touching Settings, level with the swatch, so the pointer
-// never crosses a tile on the way
 final class ColorPanelPlacementTests: XCTestCase {
     private let visible = NSRect(x: 0, y: 0, width: 1920, height: 1055)
     private let size = NSSize(width: 230, height: 400)
@@ -156,11 +150,9 @@ final class ColorPanelPlacementTests: XCTestCase {
         let placed = (frame: NSRect(x: 1340, y: 412, width: 230, height: 400), offset: NSPoint(x: 760, y: 212))
         let window = NSRect(x: 580, y: 200, width: 760, height: 612)
         XCTAssertFalse(ColorPanelRouter.userMoved(panel: placed.frame, window: window, placed: placed))
-        // Settings dragged with the panel attached: the panel came along
         let moved = window.offsetBy(dx: -100, dy: 50)
         XCTAssertFalse(ColorPanelRouter.userMoved(panel: placed.frame.offsetBy(dx: -100, dy: 50),
                                                   window: moved, placed: placed))
-        // Settings dragged while the panel was closed: the panel is where it was put
         XCTAssertFalse(ColorPanelRouter.userMoved(panel: placed.frame, window: moved, placed: placed))
         XCTAssertTrue(ColorPanelRouter.userMoved(panel: placed.frame.offsetBy(dx: 300, dy: 0),
                                                  window: window, placed: placed))

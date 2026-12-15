@@ -37,7 +37,6 @@ final class AXNotificationServiceTests: XCTestCase {
         }
     }
 
-    // the chrome follows a window an app or another tool moved. a move never asks for a poll
     func testAWindowMoveOrResizeGoesToTheFrameSinkNotThePoll() {
         let service = AXNotificationService()
         var polls = 0
@@ -91,8 +90,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertFalse(ledger.needsAdd(17396))
     }
 
-    // teams, 2026-11-03: one close fired the destroy, every later close of the
-    // same id was only found by the reconcile timer
     func testWindowThatLeftAndCameBackUnderTheSameIDIsAddedAgain() {
         var ledger = WindowSubscriptionLedger()
         ledger.noteAdd(17396, tookHold: true)
@@ -125,8 +122,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertTrue(ledger.needsAdd(17396))
     }
 
-    /// codex 8: only the destroy result was read. a window whose minimize
-    /// add failed was recorded done and its minimize never reported
     func testAFailedMinimizeAddIsRetried() {
         XCTAssertTrue(AXNotificationService.windowSubscriptionsRecorded(
             destroyed: .success, miniaturized: .notificationAlreadyRegistered, deminiaturized: .success))
@@ -148,14 +143,11 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertTrue(lastTry.last!)
         XCTAssertFalse(ledger.needsAdd(17396), "no more tries while it stays")
 
-        // away and back: a fresh budget
         ledger.finishPass(present: [])
         XCTAssertTrue(ledger.needsAdd(17396))
         XCTAssertFalse(ledger.noteAdd(17396, tookHold: false))
     }
 
-    /// codex 8 / fable: attach counted as done when either the create or
-    /// the focus add took, and the one that failed was never asked again
     func testEachRefusedAppSubscriptionIsRetriedOnItsOwn() {
         var retry = AppSubscriptionRetry()
         let created = kAXWindowCreatedNotification as String
@@ -181,14 +173,11 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertEqual(retry.gaveUp, [created])
     }
 
-    // MARK: - an app that does not answer
-
     private let names = [kAXFocusedWindowChangedNotification as String,
                          kAXMainWindowChangedNotification as String,
                          kAXWindowCreatedNotification as String]
 
     func testAPassStopsAtTheFirstAddTheAppLeavesUnanswered() {
-        // a launching app: every add waited out its timeout on the main thread
         var retry = AppSubscriptionRetry()
         var asked: [String] = []
         let results = retry.pass(names, now: 10) { asked.append($0); return .cannotComplete }
@@ -196,7 +185,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertEqual(results.map(\.name), [names[0]])
         XCTAssertEqual(retry.due, [names[2], names[0], names[1]])
 
-        // it answers: the pass asks for all three and nothing is owed
         asked = []
         _ = retry.pass(retry.due, now: 12) { asked.append($0); return .success }
         XCTAssertEqual(asked, [names[2], names[0], names[1]])
@@ -217,8 +205,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertEqual(all.dropFirst().map { retry.attempts[$0] }, Array(repeating: 0, count: all.count - 1))
     }
 
-    /// the retry asked in name order, so window-created came third and
-    /// waited on focused-window and main-window to answer or give up
     func testARetryAsksWindowCreatedFirst() {
         let all = AXNotificationService.appNotifications
         let created = kAXWindowCreatedNotification as String
@@ -226,7 +212,6 @@ final class AXNotificationServiceTests: XCTestCase {
         _ = retry.pass(all, now: 0) { _ in .cannotComplete }
         XCTAssertEqual(retry.due, all)
 
-        // focused and main still time out, window-created answers
         var asked: [String] = []
         _ = retry.pass(retry.due, now: 2) { name in
             asked.append(name)
@@ -242,7 +227,6 @@ final class AXNotificationServiceTests: XCTestCase {
         _ = retry.pass(names, now: 10) { _ in .cannotComplete }
         XCTAssertFalse(retry.mayAsk(now: 10.5))
         XCTAssertTrue(retry.mayAsk(now: 10 + AppSubscriptionRetry.silentPause))
-        // an answer, even a refusal, ends the pause
         _ = retry.pass(retry.due, now: 11) { _ in .failure }
         XCTAssertTrue(retry.mayAsk(now: 11))
     }
@@ -276,7 +260,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertEqual(subscribed, [42])
     }
 
-    // a create reaches the walk gate with the window its element named
     func testWindowCreatedHandsItsWindowToTheGate() {
         let service = AXNotificationService()
         var order: [String] = []
@@ -291,7 +274,6 @@ final class AXNotificationServiceTests: XCTestCase {
         XCTAssertEqual(order, ["windowCreated", "gate 77"])
         XCTAssertEqual(handed?.windowID, 4242)
 
-        // no element read: the gate gets an unread id and walks
         service.route(notification: kAXWindowCreatedNotification as String, elementPID: 77, observerPID: nil)
         XCTAssertNil(handed?.windowID)
 

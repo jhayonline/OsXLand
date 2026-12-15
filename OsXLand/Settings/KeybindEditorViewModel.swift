@@ -1,12 +1,6 @@
-// State machine for the keybind editor sheet.
-
 import SwiftUI
 import Combine
 
-/// State machine for the keybind editor sheet. Holds the in-progress
-/// chord, the selected action, and per-action parameter values;
-/// loads from an existing keybind on open and builds a new keybind
-/// on save.
 @MainActor
 final class KeybindEditorViewModel: ObservableObject {
     @Published var selectedAction: ActionChoice = .focusDirection
@@ -56,14 +50,10 @@ final class KeybindEditorViewModel: ObservableObject {
         case showWindowRules        = "Show Window Rules"
     }
 
-    /// The action picker's list. A custom scratchpad toggle is listed only
-    /// while it is the bind being edited, so its chord can change without
-    /// losing the action. Scratchpad keys are made on the scratchpad's card.
     var pickerChoices: [ActionChoice] {
         ActionChoice.allCases.filter { $0 != .toggleCustomScratchpad || $0 == selectedAction }
     }
 
-    /// nil unless the command action is selected and its line is unusable
     var commandValidationError: CommandRunner.ValidationError? {
         selectedAction == .runCommand ? CommandRunner.validate(commandParam) : nil
     }
@@ -72,8 +62,6 @@ final class KeybindEditorViewModel: ObservableObject {
 
     var canSave: Bool { recordedKeyCode != 0 && commandValidationError == nil }
 
-    /// what already holds the recorded chord, a OsXLand bind or a macOS
-    /// shortcut. see KeyConflict.check
     func conflict(in binds: [Keybind], editing original: Keybind?,
                   system: [SystemShortcut]?, superKey: SuperKey) -> KeyConflict? {
         guard recordedKeyCode != 0 else { return nil }

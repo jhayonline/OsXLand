@@ -1,11 +1,5 @@
-// Lesson 1: the SUPER key. The user holds it, then (with Caps Lock as the
-// SUPER key) taps it twice to turn capitals on and twice to turn them off.
-// Each task ticks itself off from the real key; nothing is clicked through.
-
 import SwiftUI
 import CoreGraphics
-
-// MARK: - model
 
 final class SuperKeyLessonModel: ObservableObject {
     @Published var superHeld = false
@@ -13,7 +7,6 @@ final class SuperKeyLessonModel: ObservableObject {
     @Published var capsLockOn = false
     @Published var capsTurnedOn = false
     @Published var capsTurnedOff = false
-    /// the user passed on the double-tap part
     @Published var skippedDoubleTap = false
 
     private let config: UserConfig
@@ -24,13 +17,10 @@ final class SuperKeyLessonModel: ObservableObject {
         self.config = config
     }
 
-    /// The taps are practiced only with Caps Lock as the SUPER key and the
-    /// double tap on; onboarding is where the user chose that.
     var teachesDoubleTap: Bool {
         config.superKey == .capsLock && config.doubleTapSuperTogglesCapsLock && !skippedDoubleTap
     }
 
-    /// what the card lists: the hold, then the two taps
     private var tasks: [Bool] {
         teachesDoubleTap ? [heldOnce, capsTurnedOn, capsTurnedOff] : [heldOnce]
     }
@@ -40,9 +30,6 @@ final class SuperKeyLessonModel: ObservableObject {
 
     func skipDoubleTap() { skippedDoubleTap = true }
 
-    /// Live input: the SUPER key from the hotkey manager, Caps Lock from the
-    /// session's modifier flags. The window controller calls this; previews
-    /// and snapshot tests set the published state by hand instead.
     func start() {
         stop()
         capsLockOn = Self.readCapsLock()
@@ -53,8 +40,6 @@ final class SuperKeyLessonModel: ObservableObject {
             self.superHeld = down
             if down, !self.heldOnce { withAnimation(HyprMotion.snap) { self.heldOnce = true } }
         })
-        // the double tap flips the lock state through IOHID, with no event
-        // the app sees, so poll it
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.noteCapsLock(Self.readCapsLock()) }
         RunLoop.main.add(timer, forMode: .common)
         capsPoll = timer
@@ -79,8 +64,6 @@ final class SuperKeyLessonModel: ObservableObject {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
     }
 }
-
-// MARK: - view
 
 struct SuperKeyLessonView: View {
     @ObservedObject var model: SuperKeyLessonModel
@@ -133,14 +116,12 @@ struct SuperKeyLessonView: View {
 
     private var keyName: String { config.superKey.displayName }
 
-    // the same card as the practice lessons, at the bottom of the stage
     private var card: LessonBar {
         LessonBar(lesson: .superKey, tasks: tasks, superKey: config.superKey,
                   accessory: model.teachesDoubleTap ? AnyView(capitals) : nil,
                   nextIsDefault: true, onExit: onExit, onNext: onNext)
     }
 
-    // live Caps Lock state, so the taps show at once
     private var capitals: some View {
         StageStatusChip(icon: model.capsLockOn ? "capslock.fill" : "capslock",
                         label: model.capsLockOn ? "Capitals on" : "Capitals off",
@@ -163,7 +144,6 @@ struct SuperKeyLessonView: View {
         return badge.lowercased() == keyName.lowercased() ? nil : badge
     }
 
-    // the one thing that stops the key from working, said once, quietly
     private func modifierKeysHelp(_ guidance: SuperKeySystemGuidance) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "questionmark.circle")
@@ -186,9 +166,6 @@ struct SuperKeyLessonView: View {
     }
 }
 
-// MARK: - keycap
-
-/// A large key that presses in and lights up while the SUPER key is down.
 struct LessonKeycap: View {
     let label: String
     let glyph: String?
@@ -223,7 +200,6 @@ struct LessonKeycap: View {
         .frame(width: size.width, height: size.height), held: held)
     }
 
-    /// the lit key's border, bottom edge and glow, around any face
     static func chrome<Face: View>(_ face: Face, held: Bool) -> some View {
         face
             .background(
@@ -235,7 +211,6 @@ struct LessonKeycap: View {
                     .strokeBorder(TutorialStageColor.cyan.opacity(held ? 0.95 : 0.45), lineWidth: held ? 1.5 : 1)
             )
             .overlay(alignment: .bottom) {
-                // a bright bottom edge that flattens when pressed
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(TutorialStageColor.cyan.opacity(0.7))
                     .frame(height: held ? 1.5 : 4)
@@ -247,10 +222,6 @@ struct LessonKeycap: View {
     }
 }
 
-// MARK: - keyboard corner
-
-/// The left edge of a keyboard with Caps Lock lit, so a new user sees where
-/// the key is. The neighbors are faded and the letters fade out to the right.
 private struct CapsLockCorner: View {
     let held: Bool
     private let unit: CGFloat = 66
@@ -261,7 +232,6 @@ private struct CapsLockCorner: View {
             VStack(alignment: .leading, spacing: gap) {
                 row(edge: "tab", width: 1.5, letters: ["Q", "W", "E", "R"])
                 HStack(spacing: gap) {
-                    // labeled like a Mac key: the glyph top left, the name bottom left
                     LessonKeycap.chrome(
                         VStack(alignment: .leading, spacing: 0) {
                             Text("⇪")

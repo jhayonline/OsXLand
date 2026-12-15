@@ -1,13 +1,5 @@
-// Runs a user-supplied command line for the `Action.runCommand` keybind.
-//
-// command execution is a security boundary here: the line is tokenized
-// in-process and handed to `Process` as executable + argv. no shell is
-// ever involved, so pipes, redirects, globs and `$VAR` are inert. none
-// of the command text, its arguments, or its output reaches the logs.
-
 import Foundation
 
-/// tokenizes a command line without a shell
 enum CommandLineParser {
     enum ParseError: Error, Equatable {
         case empty
@@ -15,15 +7,11 @@ enum CommandLineParser {
         case trailingBackslash
     }
 
-    /// quote-aware split. whitespace separates tokens, `"..."` and
-    /// `'...'` group, a backslash escapes the next character outside
-    /// single quotes, and a leading `~` or `~/` expands to `home` —
-    /// only at the start of a token, and only when unquoted.
     static func tokenize(_ line: String, home: String = NSHomeDirectory()) throws -> [String] {
         var tokens: [String] = []
         var current = ""
-        var started = false        // a token is open, even if still empty
-        var quotedStart = false    // the token's first character came from a quote or escape
+        var started = false
+        var quotedStart = false
         var inDouble = false
         var inSingle = false
         var escaped = false
@@ -75,7 +63,6 @@ enum CommandLineParser {
         return tokens
     }
 
-    /// `~` or `~/rest` at the head of an unquoted token becomes `home`.
     private static func expandTilde(_ token: String, home: String) -> String {
         guard token.hasPrefix("~") else { return token }
         if token == "~" { return home }
@@ -84,9 +71,7 @@ enum CommandLineParser {
     }
 }
 
-/// resolves a program token to an executable file URL
 enum ProgramResolver {
-    /// fallback search dirs for a GUI-launched app whose PATH is minimal
     static let fallbackSearchPaths = [
         "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
     ]
@@ -96,17 +81,12 @@ enum ProgramResolver {
         case notExecutable
     }
 
-    /// a token containing "/" is used as-is (the tokenizer already
-    /// expanded any leading `~`); otherwise the search dirs are walked in
-    /// order. inherited PATH entries come first so a user's own tools win
-    /// over the fallbacks.
     static func resolve(_ program: String,
                         searchPaths: [String]? = nil,
                         home: String = NSHomeDirectory(),
                         fileManager: FileManager = .default) throws -> URL {
         guard !program.isEmpty else { throw ResolveError.notFound }
         if program.contains("/") {
-            // a relative path means relative to the child's cwd, the home dir
             let path = program.hasPrefix("/")
                 ? program
                 : (home as NSString).appendingPathComponent(program)
@@ -129,7 +109,6 @@ enum ProgramResolver {
         throw sawNonExecutableMatch ? ResolveError.notExecutable : ResolveError.notFound
     }
 
-    /// inherited PATH entries first, then the fallbacks, deduped.
     static func defaultSearchPaths() -> [String] {
         var seen = Set<String>()
         var result: [String] = []
@@ -142,8 +121,6 @@ enum ProgramResolver {
         return result
     }
 
-    /// a regular file the current user can exec — a directory is not one,
-    /// even though it passes the POSIX x bit.
     private static func isExecutableFile(_ path: String, fileManager: FileManager) -> Bool {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory),
@@ -152,10 +129,7 @@ enum ProgramResolver {
     }
 }
 
-/// validates a command line for the editor and runs it for the dispatcher
 final class CommandRunner {
-    /// the associated `String` is the program token — for the settings UI
-    /// only, never for a log line.
     enum ValidationError: Error, Equatable {
         case empty
         case unterminatedQuote
@@ -163,8 +137,6 @@ final class CommandRunner {
         case programNotFound(String)
         case programNotExecutable(String)
 
-        /// one line for the editor sheet. the program token is the user's
-        /// own text and stays in the UI — it never reaches a log line.
         var message: String {
             switch self {
             case .empty:                      return "Enter a command."
@@ -177,7 +149,6 @@ final class CommandRunner {
         }
     }
 
-    /// nil when `command` would run. the editor sheet shows the message.
     static func validate(_ command: String) -> ValidationError? {
         let tokens: [String]
         do {
@@ -204,13 +175,9 @@ final class CommandRunner {
         return nil
     }
 
-    /// Launch the command. Returns nil on success, or the reason it never
-    /// started. Asynchronous — the caller is the main thread on a hotkey
-    /// press, so this never waits for the child.
     @discardableResult
     func run(command: String) -> ValidationError? {
         let launched = launch(command: command) { finished in
-            // only the exit status number, never the command or its output
             if finished.terminationStatus != 0 {
                 hyprLog(.notice, .lifecycle,
                         "runCommand exited with status \(finished.terminationStatus)")
@@ -221,9 +188,6 @@ final class CommandRunner {
         return nil
     }
 
-    /// The launch behind `run`, for callers that need the child: the status
-    /// hook adds `environment` on top of the app's own, waits for `onExit`
-    /// and kills a child that hangs. Same tokenizing and lookup, no shell.
     func launch(command: String, environment: [String: String] = [:],
                 logName: String = "runCommand",
                 onExit: @escaping (Process) -> Void) -> Result<Process, ValidationError> {
@@ -255,8 +219,6 @@ final class CommandRunner {
         if !environment.isEmpty {
             process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
         }
-        // output is the user's business, not ours — discarding it keeps it
-        // out of the log file entirely.
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
@@ -265,7 +227,6 @@ final class CommandRunner {
         do {
             try process.run()
         } catch {
-            // the NSError code alone — the description carries the path
             hyprLog(.warning, .lifecycle,
                     "\(logName) launch failed (code \((error as NSError).code))")
             return .failure(.programNotFound(program))

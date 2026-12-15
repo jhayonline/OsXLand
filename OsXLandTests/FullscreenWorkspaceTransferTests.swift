@@ -8,7 +8,6 @@ final class NextEmptyWorkspaceTests: XCTestCase {
         let right = TransferScreen(x: 2000)
         let manager = WorkspaceManager(displayManager: DisplayManager(screenSource: { [left, right] }))
         manager.initializeMonitors()
-        // left owns 1,3,5,7,9; reserve 3 and 5, so 7 is next after 1.
         manager.assignWindow(31, toWorkspace: 3)
         manager.assignWindow(51, toWorkspace: 5)
         XCTAssertEqual(manager.nextEmptyWorkspace(after: 1, on: left), 7)
@@ -31,9 +30,6 @@ final class NextEmptyWorkspaceTests: XCTestCase {
         XCTAssertNil(manager.nextEmptyWorkspace(after: 1, on: screen))
     }
 
-    // #54: the built-in sits under the ultrawide and shares its right edge.
-    // parked in the ultrawide's corner, a window hangs over the built-in and
-    // macOS pulls it onto it below the menu bar, shrunk to its height.
     func testHideCornerIsTheLowestOfTheRightmostScreens() {
         let ultrawide = TransferScreen(x: 0, width: 3440, height: 1440)
         let builtIn = TransferScreen(x: 1928, y: -982, width: 1512, height: 982)
@@ -52,8 +48,6 @@ final class NextEmptyWorkspaceTests: XCTestCase {
         XCTAssertEqual(manager.nextEmptyWorkspace(after: 1, on: screen), 2)
     }
 
-    // disconnecting a display in the same process must re-anchor every
-    // workspace to the survivor, not keep the old two-display stride.
     func testDisconnectToSingleDisplayReanchorsWithoutRestart() {
         let left = TransferScreen(x: -1600)
         let primary = TransferScreen(x: 0)
@@ -280,9 +274,6 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
             CGRect(x: 1500, y: 930, width: 600, height: 500), on: [display]))
     }
 
-    // #54: a tile taller than the corner screen's usable height comes back
-    // from the park moved under that screen's menu bar and cut to its height.
-    // only the sliver shows, and the next show retiles it to full size.
     func testParkedSiblingShrunkByTheCornerScreenStillHides() throws {
         let screen = TransferScreen(x: 0)
         let display = DisplayManager(screenSource: { [screen] })
@@ -324,8 +315,6 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
         XCTAssertEqual(sibling.testFrame, CGRect(x: 1599, y: 0, width: 600, height: 400))
     }
 
-    // a hidden sample alone isn't settled: macOS can still be moving the window.
-    // two samples in a row must also agree
     func testParkedSiblingStillMovingWhileHiddenIsRejected() throws {
         let sibling = TransferWindow(id: 4362, frame: CGRect(x: 700, y: 90, width: 600, height: 500))
         sibling.hiddenReadDrift = 2
@@ -344,8 +333,6 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
         XCTAssertNotEqual(result.manager.workspaceFor(result.moverID), result.source)
     }
 
-    // the park check has a 0.36 s deadline, and a 30 ms sleep can take 230 ms
-    // on the hub, so real time made the settle test fail on some runs
     private static func virtualClockIO(windows: [CGWindowID: HyprWindow],
                                        currentGeneration: @escaping () -> UInt64) -> FrameSizingIO {
         let real = FrameSizingIO.accessibility(windows: windows, currentGeneration: currentGeneration)
@@ -526,9 +513,6 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
         XCTAssertNil(engine.existingTree(forWorkspace: 2, screen: screen))
     }
 
-    // live repro 2026-09-18: two displays → built-in only, same process.
-    // ws2 kept the external display's closed-but-app-alive windows, so the
-    // menu bar showed it empty while SUPER+F skipped it and landed on ws3.
     func testAfterDisconnectClosedGhostsOnWorkspaceTwoDoNotBlockIt() throws {
         let left = TransferScreen(x: -1600)
         let primary = TransferScreen(x: 0)
@@ -539,7 +523,6 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
         manager.initializeMonitors()
         XCTAssertEqual(manager.workspaceForScreen(primary), 2)
         let state = WindowStateCache()
-        // closed on the external display while their apps kept running
         for ghost: CGWindowID in [4701, 4702, 4703] {
             manager.assignWindow(ghost, toWorkspace: 2)
             state.hiddenWindowIDs.insert(ghost)
@@ -573,22 +556,17 @@ final class FullscreenWorkspaceOrchestratorTests: XCTestCase {
                        [mover.windowID])
     }
 
-    // nothing on screen means empty, the menu bar's rule. a live floater
-    // still owns its workspace
     func testMinimizedAndClosedWindowsDoNotBlockButLiveFloaterDoes() throws {
         let screen = TransferScreen(x: 0)
         let display = DisplayManager(screenSource: { [screen] })
         let manager = WorkspaceManager(displayManager: display)
         manager.initializeMonitors()
         let state = WindowStateCache()
-        // a live floater owns ws2
         manager.assignWindow(4802, toWorkspace: 2)
         state.floatingWindowIDs.insert(4802)
-        // minimized (hidden + reserved) on ws3 does not own it
         manager.assignWindow(4801, toWorkspace: 3)
         state.hiddenWindowIDs.insert(4801)
         state.reservedHiddenWindowIDs.insert(4801)
-        // a closed ghost on ws3 does not own it either
         manager.assignWindow(4803, toWorkspace: 3)
         state.hiddenWindowIDs.insert(4803)
 
@@ -635,8 +613,6 @@ final class KeepCursorOnSwitchTests: XCTestCase {
     private let left = TransferScreen(x: 0)
     private let right = TransferScreen(x: 1600)
 
-    /// switch to an empty workspace with the cursor on `cursorScreen`. the
-    /// empty workspace is where a switch has no window to warp to.
     private func warps(keeping: Bool, cursorScreen: NSScreen, workspace: Int) -> [CGPoint] {
         let screens = [left, right]
         let display = DisplayManager(screenSource: { screens })
@@ -659,7 +635,6 @@ final class KeepCursorOnSwitchTests: XCTestCase {
         return warped
     }
 
-    // left owns the odd workspaces, right the even ones
     func testKeptCursorStaysOnTheSameDisplay() {
         XCTAssertTrue(warps(keeping: true, cursorScreen: left, workspace: 3).isEmpty)
     }
@@ -736,7 +711,6 @@ private final class TransferWindow: HyprWindow {
     override var isSizeSettable: Bool? { true }
     override func readPosition() -> (AXError, CGPoint?) { (.success, storedFrame.origin) }
     override func readSize() -> (AXError, CGSize?) {
-        // parked and still shrinking, like a window macOS resizes in steps
         if storedFrame.origin.x > 1500, hiddenDriftReads > 0, hiddenReadDrift != 0 {
             storedFrame.size.height -= hiddenReadDrift
             hiddenDriftReads -= 1

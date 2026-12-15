@@ -1,7 +1,3 @@
-// Which of OsXLand's own panels are open right now, for hover focus. Holds
-// the windows weakly and reads their live visibility, so a panel that
-// closed without telling anyone can't leave hover focus switched off.
-
 import AppKit
 import SwiftUI
 
@@ -14,14 +10,11 @@ final class OwnPanelTracker {
     }
     private var windows: [WeakWindow] = []
 
-    /// Track `window` from now on. Adding one twice is harmless.
     func track(_ window: NSWindow) {
         windows.removeAll { $0.window == nil || $0.window === window }
         windows.append(WeakWindow(window))
     }
 
-    /// Stop tracking `window`, e.g. the tutorial stage while it sits behind
-    /// the practice windows.
     func untrack(_ window: NSWindow) {
         windows.removeAll { $0.window == nil || $0.window === window }
     }
@@ -31,7 +24,6 @@ final class OwnPanelTracker {
     }
 }
 
-/// Hands the hosting window of a SwiftUI view to `found`, once it has one.
 struct HostingWindowReader: NSViewRepresentable {
     let found: (NSWindow) -> Void
 

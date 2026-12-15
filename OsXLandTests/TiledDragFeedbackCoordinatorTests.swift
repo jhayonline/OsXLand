@@ -48,8 +48,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
     private let verified = TiledDragDropOutcome.rejectedRestored(
         reason: .sizing(.geometryMismatch(2)), actualFrames: [:])
 
-    /// A second failure from another source reports the first with the first's
-    /// completion, and only then takes its place.
     func testReplacedFailureReportsWithItsOwnCompletion() {
         let c = coordinator()
         c.deferDegraded(completion(1, workspace: 1), crossTree: nil, affected: [1])
@@ -60,7 +58,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertEqual(beeps, 1)
     }
 
-    /// A verified drop on the same key settles the pending error with no show.
     func testVerifiedDropOnTheSameKeyCancels() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])
@@ -71,8 +68,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertEqual(beeps, 0)
     }
 
-    /// A verified drop elsewhere says nothing of the pending key, so the error
-    /// shows then, with the completion that failed.
     func testVerifiedDropElsewhereShowsThePendingError() {
         let c = coordinator()
         c.deferDegraded(completion(1, workspace: 1), crossTree: nil, affected: [1])
@@ -88,7 +83,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertTrue(shown.isEmpty)
     }
 
-    /// A poll with no pass for the pending key shows the error once.
     func testPollWithoutEvidenceShowsOnce() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])
@@ -97,7 +91,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertEqual(shown, [1])
     }
 
-    /// Reset drops the completion, so a later poll has nothing to show.
     func testResetForgetsThePendingError() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])
@@ -106,7 +99,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertTrue(shown.isEmpty)
     }
 
-    /// A verified layout after the error showed takes the error back down.
     func testVerifiedDropCancelsAShownError() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])
@@ -117,7 +109,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertEqual(cancelled, [500])
     }
 
-    /// Another error's end leaves this one pending.
     func testErrorFinishedIgnoresAnotherToken() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])
@@ -128,7 +119,6 @@ final class TiledDragFeedbackCoordinatorTests: XCTestCase {
         XCTAssertEqual(cancelled, [500])
     }
 
-    /// Its own end settles it, so a later verified drop has nothing to cancel.
     func testErrorFinishedSettlesItsOwnToken() {
         let c = coordinator()
         c.deferDegraded(completion(1), crossTree: nil, affected: [1])

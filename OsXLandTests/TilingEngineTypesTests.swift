@@ -147,7 +147,6 @@ final class CrossScreenWriteOrderDecisionTests: XCTestCase {
         XCTAssertNil(inPlace(onScreen, CGSize(width: 1000, height: 800), source: source))
     }
 
-    // Telegram live: a 595 pt column at x=1955 on a 2560 pt screen, sent 1265 wide, took 605
     func testATargetThatHangsOffTheRightEdgeFromTheWindowsOriginIsStaged() {
         let column = CGRect(x: 1000, y: 100, width: 400, height: 800)
         XCTAssertEqual(inPlace(column, CGSize(width: 900, height: 400), source: source), staged)
@@ -158,8 +157,6 @@ final class CrossScreenWriteOrderDecisionTests: XCTestCase {
         XCTAssertEqual(inPlace(low, CGSize(width: 400, height: 900), source: source), staged)
     }
 
-    // the hub, Dock at the bottom: a size written at y=500 stopped at 994,
-    // the usable frame's bottom, 86 pt short of the full frame's
     func testATargetThatHangsIntoTheDockFromTheWindowsOriginIsStaged() {
         let docked = CrossScreenWriteOrder.Source(
             name: "panel", fullFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
@@ -191,7 +188,6 @@ final class NewcomerRefusalTests: XCTestCase {
     }
 
     func testDropsTheNewcomerWhoseRemovalMakesTheRestFit() {
-        // leaving out the small one is what fits, though the big one has the bigger floor
         let fits: ([HyprWindow]) -> Bool = { !$0.contains { $0.windowID == 2 } }
         XCTAssertEqual(choose([incumbent, small, big], newcomers: [2, 3], fits: fits), [2])
     }

@@ -2,14 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins TilingEngine.tileScratchpad. covers: rects confined to the
-// caller-supplied rect, membership add/remove diff, reject-on-full returns the
-// window and keeps it out of the tree (a reject must never route into the
-// overflow-adopt path), and cleanup of stale (0, *) trees when the layer
-// migrates monitors.
-
 final class TileScratchpadTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var engine: TilingEngine!
     private var screen: NSScreen!
@@ -28,8 +21,6 @@ final class TileScratchpadTests: XCTestCase {
         engine.existingTree(forWorkspace: ScratchpadID.main.workspace, screen: screen)
     }
 
-    // MARK: - rects confined to the custom rect
-
     func testTiledRectsStayWithinCustomRect() {
         let region = CGRect(x: 300, y: 200, width: 1200, height: 700)
         let rejects = engine.tileScratchpad([makeWindow(id: 1), makeWindow(id: 2), makeWindow(id: 3)],
@@ -44,14 +35,11 @@ final class TileScratchpadTests: XCTestCase {
         }
     }
 
-    // MARK: - membership diff
-
     func testMembershipDiffAddsAndRemoves() {
         let region = CGRect(x: 0, y: 0, width: 1600, height: 1000)
         engine.tileScratchpad([makeWindow(id: 1), makeWindow(id: 2)], id: .main, screen: screen, in: region)
         XCTAssertEqual(Set(ws0Tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
 
-        // add a 3rd, drop id 1
         engine.tileScratchpad([makeWindow(id: 2), makeWindow(id: 3)], id: .main, screen: screen, in: region)
         XCTAssertEqual(Set(ws0Tree()?.allWindows.map(\.windowID) ?? []), [2, 3])
     }
@@ -65,10 +53,7 @@ final class TileScratchpadTests: XCTestCase {
         XCTAssertTrue(ws0Tree()?.allWindows.isEmpty ?? true)
     }
 
-    // MARK: - reject on full returns the window
-
     func testRejectOnFullReturnsWindowAndDoesNotAutoFloat() {
-        // maxDepth 1 fills the tree at 2 leaves; a 3rd can't smart-insert.
         engine.maxSplitsPerMonitor[screen.localizedName] = 1
 
         let region = CGRect(x: 0, y: 0, width: 1600, height: 1000)
@@ -76,24 +61,14 @@ final class TileScratchpadTests: XCTestCase {
                                             id: .main, screen: screen, in: region)
 
         XCTAssertEqual(rejects.map(\.windowID), [3])
-        // rejected window never entered the tree
         XCTAssertEqual(Set(ws0Tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
     }
 
-    // MARK: - stale (0, *) tree cleanup on migration
-
     func testOtherScratchpadTreesDroppedOnRetile() throws {
-        // seed a ws-0 tree keyed to a DIFFERENT synthetic screen origin by
-        // faking a second screen. we can't easily construct a second NSScreen,
-        // so instead seed via the current screen, then verify a fresh tile keeps
-        // exactly one (0, *) tree. the multi-screen migration path is covered by
-        // the manual monitor smoke test; here we pin the single-screen invariant
-        // that tileScratchpad never leaves more than one ws-0 tree.
         let region = CGRect(x: 0, y: 0, width: 1600, height: 1000)
         engine.tileScratchpad([makeWindow(id: 1), makeWindow(id: 2)], id: .main, screen: screen, in: region)
         engine.tileScratchpad([makeWindow(id: 1), makeWindow(id: 2)], id: .main, screen: screen, in: region)
 
-        // exactly one ws-0 tree, holding the current members
         XCTAssertNotNil(ws0Tree())
         XCTAssertEqual(Set(ws0Tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
     }

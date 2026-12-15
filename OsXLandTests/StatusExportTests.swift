@@ -2,10 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class StatusExportTests: XCTestCase {
-
-    // MARK: - settings
-
-    // per machine in monitor-config.json, never in the synced config.json
     private func decode(_ json: String) throws -> SavedMonitorConfig {
         try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(json.utf8))
     }
@@ -47,7 +43,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(saved.maxSplitsPerMonitor, ["DELL": 2])
         XCTAssertEqual(saved.disabledMonitors, ["LG"])
 
-        // and the other way round: a bad monitor field keeps the export on
         let other = try decode("""
         {"maxSplitsPerMonitor":{"DELL":"two"},"disabledMonitors":"LG",
          "statusExportEnabled":true,"statusHookCommand":"sketchybar --trigger osxland_change"}
@@ -58,7 +53,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(other.statusHookCommand, "sketchybar --trigger osxland_change")
     }
 
-    // config.json can sync over iCloud, so the keys must not ride along
     func testSyncedConfigCarriesNoStatusKeys() throws {
         XCTAssertNil(SavedConfig.CodingKeys(stringValue: "statusExportEnabled"))
         XCTAssertNil(SavedConfig.CodingKeys(stringValue: "statusHookCommand"))
@@ -71,12 +65,8 @@ final class StatusExportTests: XCTestCase {
         XCTAssertNil(object["statusHookCommand"])
     }
 
-    // MARK: - snapshot builder
-
     private typealias Input = StatusSnapshot.Input
 
-    /// Two screens: DELL shows 4, LG shows 2. Workspace 4 holds Ghostty
-    /// (focused) and a floating Finder, workspace 7 a ghost, workspace 2 Safari.
     private func input(focused: CGWindowID = 11, names: [String: String] = ["4": "term"]) -> Input {
         Input(
             screens: [.init(name: "DELL", visibleWorkspace: 4), .init(name: "LG", visibleWorkspace: 2)],
@@ -140,8 +130,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertFalse(json.contains("title"))
     }
 
-    // two monitors of the same model can share a name. only the one showing
-    // the focused workspace is focused.
     func testSameNamedMonitorsAreNotBothFocused() throws {
         var twins = input()
         twins.screens = [.init(name: "DELL", visibleWorkspace: 4), .init(name: "DELL", visibleWorkspace: 2)]
@@ -151,8 +139,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(snapshot.monitors.map(\.focused), [false, true])
     }
 
-    // a focused window on a hidden workspace (a switch to an empty one) or a
-    // ghost is not focus: the cursor's screen is
     func testFocusFallsBackToCursorScreen() throws {
         for focused: CGWindowID in [70, 0, 999] {
             let snapshot = StatusSnapshot.build(input(focused: focused))
@@ -162,7 +148,6 @@ final class StatusExportTests: XCTestCase {
         }
     }
 
-    // LG switched to empty 6 while Ghostty on 4 keeps focus
     func testHoldOnEmptyWorkspaceWinsAndLeavesNoWindowFocused() {
         var held = input()
         held.screens = [.init(name: "DELL", visibleWorkspace: 4), .init(name: "LG", visibleWorkspace: 6)]
@@ -197,8 +182,6 @@ final class StatusExportTests: XCTestCase {
         let unnamed = StatusSnapshot.build(input(focused: 20)).hookEnvironment(stateFile: url)
         XCTAssertEqual(unnamed["OSXLAND_FOCUSED_WORKSPACE_NAME"], "")
     }
-
-    // MARK: - coalescing
 
     private final class FakeClock {
         var pending: [(TimeInterval, () -> Void)] = []
@@ -239,7 +222,6 @@ final class StatusExportTests: XCTestCase {
         clock.fire()
         XCTAssertEqual(published, [current])
 
-        // nothing changed: no write, no hook
         exporter.noteChange()
         clock.fire()
         XCTAssertEqual(published.count, 1)
@@ -265,7 +247,6 @@ final class StatusExportTests: XCTestCase {
         clock.fire()
         XCTAssertEqual(published, 1)
 
-        // turned off while a flush was pending: it publishes nothing
         exporter.noteChange()
         enabled = false
         clock.fire()
@@ -276,8 +257,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(published, 2, "the same state is written again after a toggle")
     }
 
-    // pause or quit: the file goes, the hook runs once, and a write still
-    // pending can't bring the file back
     func testStopClearsOnceAndDropsThePendingWrite() {
         let clock = FakeClock()
         var current = StatusSnapshot.build(input())
@@ -297,7 +276,6 @@ final class StatusExportTests: XCTestCase {
         clock.fire()
         XCTAssertEqual(published, 1, "the pending write was dropped")
 
-        // a later start writes the same state again
         exporter.noteChange()
         XCTAssertEqual(clock.pending.count, 1)
         clock.fire()
@@ -327,7 +305,6 @@ final class StatusExportTests: XCTestCase {
         ])
     }
 
-    // at quit the clear runs before returning, so nothing is left to land later
     func testQuitRemovesTheStateFileBeforeReturning() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -341,12 +318,9 @@ final class StatusExportTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
         publisher.clear(hookCommand: nil, quitting: true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
-        // no file to remove is fine too
         publisher.clear(hookCommand: nil, quitting: true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
-
-    // MARK: - hook runner
 
     private final class FakeLauncher {
         var launches: [[String: String]] = []
@@ -379,10 +353,9 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(fake.launches, [["N": "1"], ["N": "3"]])
 
         fake.exits[1]()
-        fake.exits[1]() // a second exit report changes nothing
+        fake.exits[1]()
         XCTAssertEqual(fake.launches.count, 2)
 
-        // the timeout of a run that already ended kills nothing
         fake.timers.forEach { $0() }
         XCTAssertEqual(fake.kills, 0)
     }
@@ -395,7 +368,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(fake.kills, 1)
         XCTAssertEqual(fake.launches, [["N": "1"], ["N": "2"]], "the queued run starts without waiting for the exit")
 
-        // the killed child's late exit doesn't end the run that replaced it
         fake.exits[0]()
         fake.runner.request(command: "hook", environment: ["N": "3"])
         XCTAssertEqual(fake.launches.count, 2)
@@ -412,7 +384,6 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(fake.launches, [["N": "1"]])
     }
 
-    // at quit nothing would start a queued run, so the last one starts now
     func testRunNowKillsTheHookInFlightAndStartsAtOnce() {
         let fake = FakeLauncher()
         fake.runner.request(command: "hook", environment: ["N": "1"])
@@ -421,29 +392,23 @@ final class StatusExportTests: XCTestCase {
         XCTAssertEqual(fake.kills, 1)
         XCTAssertEqual(fake.launches, [["N": "1"], ["N": "cleared"]])
 
-        // the killed child's exit and timer don't start the dropped request
         fake.exits[0]()
         fake.timers[0]()
         XCTAssertEqual(fake.launches.count, 2)
         XCTAssertEqual(fake.kills, 1)
 
-        // nothing in flight: it just starts
         let idle = FakeLauncher()
         idle.runner.runNow(command: "hook", environment: ["N": "1"])
         XCTAssertEqual(idle.launches, [["N": "1"]])
         XCTAssertEqual(idle.kills, 0)
     }
 
-    // MARK: - URLs
-
     func testRepeatFocusCyclesTheWorkspaceWindows() {
         let onFour = StatusSnapshot.build(input(focused: 11))
         XCTAssertEqual(ExternalCommand.nextFocusTarget(on: 4, in: onFour), 12)
         XCTAssertEqual(ExternalCommand.nextFocusTarget(on: 4, in: StatusSnapshot.build(input(focused: 12))), 11)
-        // not on that workspace yet: an ordinary switch
         XCTAssertNil(ExternalCommand.nextFocusTarget(on: 2, in: onFour))
         XCTAssertNil(ExternalCommand.nextFocusTarget(on: 7, in: onFour))
-        // on it, but no window holds focus
         XCTAssertNil(ExternalCommand.nextFocusTarget(on: 2, in: StatusSnapshot.build(input(focused: 0))))
     }
 }

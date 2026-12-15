@@ -2,7 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class NotchInteractionTests: XCTestCase {
-
     func testHoveringOpensTheSwitcherAfterTheDwell() {
         var n = NotchInteraction()
         XCTAssertEqual(n.handle(.pointerEntered), [.start(.hoverDwell, after: NotchInteraction.hoverDwell)])
@@ -15,7 +14,6 @@ final class NotchInteractionTests: XCTestCase {
         var n = NotchInteraction()
         n.handle(.pointerEntered)
         XCTAssertEqual(n.handle(.pointerExited), [.cancel(.hoverDwell)])
-        // a dwell that fires late anyway is ignored
         n.handle(.timerFired(.hoverDwell))
         XCTAssertEqual(n.phase, .resting)
     }
@@ -55,7 +53,6 @@ final class NotchInteractionTests: XCTestCase {
         var n = NotchInteraction()
         XCTAssertEqual(n.handle(.workspaceChanged), [.start(.peekEnd, after: NotchInteraction.peekDuration)])
         XCTAssertEqual(n.phase, .peeking)
-        // a second switch restarts the peek
         XCTAssertEqual(n.handle(.workspaceChanged), [.start(.peekEnd, after: NotchInteraction.peekDuration)])
         n.handle(.timerFired(.peekEnd))
         XCTAssertEqual(n.phase, .resting)

@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// BSPNodeTests pin current behavior of BSPNode primitives.
-// every assertion below reflects what BSPNode does today.
-
 final class BSPNodeTests: XCTestCase {
-
-    // MARK: - leaf semantics
-
     func testEmptyNodeIsLeaf() {
         let node = BSPNode()
         XCTAssertTrue(node.isLeaf)
@@ -29,14 +23,9 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertNotNil(node.right)
     }
 
-    // MARK: - insert
-
     func testInsertOnEmptyLeafIsNoop() {
-        // current behavior: insert requires an existing window in the leaf;
-        // calling insert on a node that has no window splits nothing
         let node = BSPNode()
         node.insert(makeWindow(id: 1))
-        // existing was nil, so left.window is nil and right.window is the new one
         XCTAssertNil(node.window)
         XCTAssertNotNil(node.left)
         XCTAssertNotNil(node.right)
@@ -85,8 +74,6 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertTrue(node.right === oldRight)
     }
 
-    // MARK: - depth
-
     func testDepthOfRootIsZero() {
         let node = BSPNode()
         XCTAssertEqual(node.depth, 0)
@@ -103,8 +90,6 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertEqual(root.right?.left?.depth, 2)
         XCTAssertEqual(root.right?.right?.depth, 2)
     }
-
-    // MARK: - ratio bounds (clamped on assignment)
 
     func testSplitRatioClampsAboveMax() {
         let node = BSPNode()
@@ -132,8 +117,6 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertEqual(node.splitRatio, TilingConfig.maxRatio)
     }
 
-    // MARK: - direction
-
     func testDirectionFromAspectRatio() {
         let node = BSPNode()
         let wide = CGRect(x: 0, y: 0, width: 1000, height: 500)
@@ -142,7 +125,6 @@ final class BSPNodeTests: XCTestCase {
 
         XCTAssertEqual(node.direction(for: wide), .horizontal)
         XCTAssertEqual(node.direction(for: tall), .vertical)
-        // square: width >= height, so horizontal
         XCTAssertEqual(node.direction(for: square), .horizontal)
     }
 
@@ -156,8 +138,6 @@ final class BSPNodeTests: XCTestCase {
         let tall = CGRect(x: 0, y: 0, width: 500, height: 1000)
         XCTAssertEqual(node.direction(for: tall), .horizontal)
     }
-
-    // MARK: - find
 
     func testFindReturnsSelfForLeaf() {
         let w = makeWindow(id: 7)
@@ -180,8 +160,6 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertTrue(node.find(b) === node.right)
     }
 
-    // MARK: - remove
-
     func testRemovePromotesSibling() {
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
@@ -195,8 +173,6 @@ final class BSPNodeTests: XCTestCase {
     }
 
     func testRemoveOnRootIsNoop() {
-        // BSPNode.remove uses parent — root has no parent, so it's a no-op.
-        // BSPTree.remove handles root replacement separately.
         let a = makeWindow(id: 1)
         let root = BSPNode(window: a)
         root.remove()
@@ -204,22 +180,19 @@ final class BSPNodeTests: XCTestCase {
     }
 
     func testRemoveCarriesSiblingSubtree() {
-        // grandchild promotion: A | (B | C) → after removing A, root holds (B | C)
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
         let c = makeWindow(id: 3)
         let root = BSPNode(window: a)
-        root.insert(b)              // root: nil; left: A; right: B
-        root.right?.insert(c)       // root: nil; left: A; right: (left=B, right=C)
+        root.insert(b)
+        root.right?.insert(c)
 
-        root.left?.remove()         // remove A → root takes right's structure
+        root.left?.remove()
 
         XCTAssertNil(root.window)
         XCTAssertEqual(root.left?.window, b)
         XCTAssertEqual(root.right?.window, c)
     }
-
-    // MARK: - allWindows + allLeavesRightToLeft
 
     func testAllWindowsReturnsLeftToRight() {
         let a = makeWindow(id: 1)
@@ -240,12 +213,9 @@ final class BSPNodeTests: XCTestCase {
         root.insert(b)
         root.right?.insert(c)
 
-        // deepest-right first: C, B, A
         let leaves = root.allLeavesRightToLeft()
         XCTAssertEqual(leaves.map { $0.window?.windowID }, [3, 2, 1])
     }
-
-    // MARK: - resetSplitRatios
 
     func testResetSplitRatiosPreservesUserSet() {
         let root = BSPNode(window: makeWindow(id: 1))
@@ -278,8 +248,6 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertFalse(root.right?.userSetRatio ?? true)
     }
 
-    // MARK: - layout
-
     func testLayoutOfSingleLeafFillsRect() {
         let w = makeWindow(id: 1)
         let node = BSPNode(window: w)
@@ -297,8 +265,6 @@ final class BSPNodeTests: XCTestCase {
         let root = BSPNode(window: a)
         root.insert(b)
 
-        // 1000x500 wide → horizontal split, ratio 0.5, gap 10 → halfGap 5
-        // left: x=0, w=500-5=495 ; right: x=505, w=1000-505=495
         let rect = CGRect(x: 0, y: 0, width: 1000, height: 500)
         let result = root.layout(in: rect, gap: 10)
 
@@ -315,7 +281,6 @@ final class BSPNodeTests: XCTestCase {
         let root = BSPNode(window: a)
         root.insert(b)
 
-        // 500x1000 tall → vertical split
         let rect = CGRect(x: 0, y: 0, width: 500, height: 1000)
         let result = root.layout(in: rect, gap: 10)
 
@@ -326,17 +291,14 @@ final class BSPNodeTests: XCTestCase {
         XCTAssertEqual(bottomRect, CGRect(x: 0, y: 505, width: 500, height: 495))
     }
 
-    // MARK: - pruneEmptyNodes
-
     func testPruneEmptyNodesRemovesEmptyLeaf() {
         let root = BSPNode()
         XCTAssertTrue(root.pruneEmptyNodes())
     }
 
     func testPruneEmptyNodesPromotesLoneChild() {
-        // construct: root has one empty child and one populated child
         let root = BSPNode()
-        root.left = BSPNode()                       // empty
+        root.left = BSPNode()
         root.right = BSPNode(window: makeWindow(id: 1))
         root.left?.parent = root
         root.right?.parent = root

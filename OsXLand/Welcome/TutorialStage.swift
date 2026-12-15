@@ -1,17 +1,9 @@
-// Full-screen tutorial shell: a navy stage with the step rail on top and
-// exit / next at the bottom. One step at a time sits in the middle, with
-// its tasks on a navy glass card.
-
 import SwiftUI
 
-// MARK: - steps
-
-/// A step on a stage rail. Onboarding and the tutorial each have their own.
 protocol StageStep: Hashable, CaseIterable where AllCases == [Self] {
     var railLabel: String { get }
 }
 
-/// Onboarding: required, runs once, no skip.
 enum OnboardingStep: Int, StageStep {
     case access, superKey, makeItYours
 
@@ -26,7 +18,6 @@ enum OnboardingStep: Int, StageStep {
     var counterLabel: String { "Setup · \(rawValue + 1) of \(Self.allCases.count)" }
 }
 
-/// The tutorial: optional, replayable, done on real keys.
 enum TutorialLesson: Int, StageStep {
     case superKey, moveAround, workspaces, floating, fixWindow, menuBarAndKeys, pause, finish
 
@@ -52,17 +43,12 @@ enum TutorialLesson: Int, StageStep {
     var nextTitle: String { next.map { "Next: \($0.railLabel)" } ?? "Finish Tutorial" }
 }
 
-/// A labeled bottom-bar action.
 struct StageAction {
     let title: String
     var shortcut: KeyboardShortcut? = nil
     let action: () -> Void
 }
 
-// MARK: - stage colors
-
-/// The stage is navy in both appearances, like the showreel's desktop.
-/// Everything on it, cards included, uses the dark-mode brand values.
 enum TutorialStageColor {
     static let navyTop = Color(red: 0x0A/255, green: 0x10/255, blue: 0x24/255)
     static let navyBottom = Color(red: 0x13/255, green: 0x1B/255, blue: 0x3A/255)
@@ -77,10 +63,6 @@ enum TutorialStageColor {
     static let surface = Color.white.opacity(0.06)
 }
 
-// MARK: - backdrop
-
-/// Navy with a faint cyan and magenta glow in opposite corners. Alone, it is
-/// the desktop behind the practice windows.
 struct StageBackdrop: View {
     var body: some View {
         ZStack {
@@ -95,27 +77,18 @@ struct StageBackdrop: View {
     }
 }
 
-// MARK: - shell
-
 struct TutorialStage<Step: StageStep, Content: View>: View {
     let step: Step
     let completed: Set<Step>
-    /// top right, e.g. "Lesson 2 of 7"
     let counter: String
-    /// e.g. "1 of 3 done", in mono beside the buttons
     var progress: String? = nil
-    /// a quiet sentence beside the buttons
     var note: String? = nil
     let canContinue: Bool
-    /// bottom left: Quit, Back or Skip Tutorial
     var exit: StageAction? = nil
-    /// shown while the step isn't done
     var skip: StageAction? = nil
-    /// a quiet button before the primary one
     var secondary: StageAction? = nil
     let next: StageAction
     var showsRail = true
-    /// a lesson card in place of the bottom bar, at the bottom center
     var bottomCard: AnyView? = nil
     @ViewBuilder let content: Content
     @Environment(\.stageInsets) private var insets
@@ -131,16 +104,12 @@ struct TutorialStage<Step: StageStep, Content: View>: View {
                 bottomBar
             }
         }
-        // the navy runs under the Dock; the bars and the step stay clear of it
         .padding(.leading, insets.leading)
         .padding(.trailing, insets.trailing)
         .padding(.bottom, insets.bottom)
         .background(StageBackdrop())
-        // one look in light and dark: system controls on the stage draw dark
         .environment(\.colorScheme, .dark)
     }
-
-    // MARK: top: lockup · step rail · counter
 
     private var topBar: some View {
         HStack(spacing: 24) {
@@ -160,8 +129,6 @@ struct TutorialStage<Step: StageStep, Content: View>: View {
         }
     }
 
-    // the current step gets an inset accent bar, a colored icon and
-    // heavier text, never a filled chip
     private var rail: some View {
         HStack(spacing: 18) {
             ForEach(Step.allCases, id: \.self) { item in
@@ -184,15 +151,12 @@ struct TutorialStage<Step: StageStep, Content: View>: View {
                         .fill(current ? TutorialStageColor.cyan : .clear)
                         .frame(height: 3)
                 }
-                // the bar matches the label; without this each step stretches
                 .fixedSize()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(item.railLabel), \(done ? "done" : current ? "current step" : "not started")")
             }
         }
     }
-
-    // MARK: bottom: exit · note · progress · skip · secondary · next
 
     private var bottomBar: some View {
         HStack(spacing: 16) {
@@ -244,9 +208,6 @@ struct TutorialStage<Step: StageStep, Content: View>: View {
     }
 }
 
-// MARK: - task card
-
-/// One thing to do in a step. It ticks itself off from what OsXLand sees.
 struct TutorialTask {
     let title: String
     let detail: String
@@ -254,8 +215,6 @@ struct TutorialTask {
     var trailing: AnyView? = nil
 }
 
-/// The step's to-do list on navy glass, the SUPER+I look on the stage. The
-/// next task gets the inset accent bar and heavier text; done tasks a check.
 struct TutorialTaskCard<Accessory: View>: View {
     var heading = "Do these to continue"
     let tasks: [TutorialTask]
@@ -328,13 +287,7 @@ extension TutorialTaskCard where Accessory == EmptyView {
     }
 }
 
-// MARK: - navy glass
-
 extension View {
-    /// Translucent navy with a light top edge: the overlay glass, tinted to
-    /// the stage. Drawn, not blurred, so it looks the same in a snapshot.
-    /// `opaque` for the lesson bar, which sits over windows: nothing behind
-    /// it, like a tile's focus marks, may show through.
     func tutorialGlass(cornerRadius: CGFloat, opaque: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let alpha = opaque ? 1 : 0.86
@@ -352,15 +305,10 @@ extension View {
     }
 }
 
-// MARK: - stage controls
-
-/// Cyan filled button with dark text. Not yet allowed, it is an outline
-/// with quiet text, so it can't read as pressable.
 struct StagePrimaryButton: View {
     let title: String
     let enabled: Bool
     var showsArrow = true
-    /// Return presses it; only the bottom bar's Next should claim that
     var isDefault = true
     let action: () -> Void
 
@@ -401,7 +349,6 @@ struct StagePrimaryButton: View {
     }
 }
 
-/// Outlined cyan button for actions inside a card.
 struct StageSecondaryButton: View {
     let title: String
     let action: () -> Void
@@ -428,7 +375,6 @@ struct StageSecondaryButton: View {
     }
 }
 
-/// A plain quiet text button, for "Not Now" and the like.
 struct StageQuietButton: View {
     let title: String
     let action: () -> Void
@@ -447,7 +393,6 @@ struct StageQuietButton: View {
     }
 }
 
-/// A small key label on the stage, like the overlay footers' hints.
 struct StageKeyHint: View {
     let label: String
     init(_ label: String) { self.label = label }
@@ -465,8 +410,6 @@ struct StageKeyHint: View {
     }
 }
 
-/// A chord as key chips, with the user's own SUPER key in the cyan chip
-/// (e.g. "Right Option" "T"), so every lesson shows the key they picked.
 struct StageChord: View {
     let bind: Keybind
     let superKey: SuperKey
@@ -509,7 +452,6 @@ struct StageChord: View {
     }
 }
 
-/// A rounded chip with a live state, e.g. "Capitals on".
 struct StageStatusChip: View {
     let icon: String
     let label: String
@@ -530,10 +472,6 @@ struct StageStatusChip: View {
     }
 }
 
-// MARK: - screen insets
-
-/// How far the menu bar and the Dock reach into the stage's screen, from
-/// its visible frame: the Dock on any side, shown or auto-hidden.
 private struct StageInsetsKey: EnvironmentKey {
     static let defaultValue = EdgeInsets()
 }
@@ -555,8 +493,6 @@ final class StageInsets: ObservableObject {
     }
 }
 
-/// The lesson card in its panel: reports its size as it changes, with
-/// clear room around it for the shadow.
 struct CardHost<Content: View>: View {
     static var shadowRoom: CGFloat { 28 }
     let content: Content
@@ -583,10 +519,6 @@ private struct StageRoot<Content: View>: View {
     }
 }
 
-// MARK: - window
-
-/// One borderless window over the whole screen under the pointer.
-/// OsXLand never tiles its own windows.
 final class TutorialWindowController {
     private(set) var window: NSWindow?
     private let insets = StageInsets()
@@ -597,8 +529,6 @@ final class TutorialWindowController {
         override var canBecomeMain: Bool { true }
     }
 
-    /// Access sits at the normal level, so System Settings can come in
-    /// front of it. Everything else sits above passive chrome, like the old tour.
     static func level(forAccess access: Bool) -> NSWindow.Level {
         access ? .normal : Constants.interfaceWindowLevel
     }
@@ -618,9 +548,7 @@ final class TutorialWindowController {
         win.title = "OsXLand Tutorial"
         window = win
         bringToFront()
-        // hover focus must not reach through the stage
         OwnPanelTracker.shared.track(win)
-        // the Dock moved, resized, or auto-hide changed
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -630,7 +558,6 @@ final class TutorialWindowController {
         }
     }
 
-    /// In front of every window, not dropped behind the practice windows
     var coversScreen: Bool {
         guard let window, window.isVisible else { return false }
         return !window.ignoresMouseEvents
@@ -649,16 +576,10 @@ final class TutorialWindowController {
         window = nil
     }
 
-    // MARK: practice lessons
-
     private var bar: NSPanel?
 
-    /// just above the desktop icons: behind every app window
     static let backdropLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
-    /// The stage drops behind the practice windows and lets the mouse
-    /// through, so they can be focused, hovered and dragged. It stops
-    /// counting as an open OsXLand panel, which would turn hover focus off.
     func setPracticeMode(_ on: Bool, level: NSWindow.Level) {
         guard let window else { return }
         window.level = on ? Self.backdropLevel : level
@@ -672,10 +593,6 @@ final class TutorialWindowController {
         }
     }
 
-    /// The lesson card at the bottom center of the visible frame, above the
-    /// practice windows. A non-activating panel, so keys keep going to the
-    /// focused window. `onHeight` hears the card's height as it changes, so
-    /// the practice tiles can make room for it.
     func showBar<V: View>(_ view: V, onHeight: @escaping (CGFloat) -> Void = { _ in },
                           confirmation: LeaveConfirmation = LeaveConfirmation(),
                           actions: LessonCardActions = LessonCardActions()) {
@@ -708,11 +625,8 @@ final class TutorialWindowController {
         onHeight(barSize.height)
     }
 
-    /// the card's size, with room around it for its shadow
     private var barSize: CGSize = .zero
 
-    /// Bottom center of the visible frame, 8 pt up, so the Dock on any side, or its
-    /// auto-hide strip, never covers it.
     private func place(_ panel: NSPanel, on screen: NSScreen) {
         let visible = screen.visibleFrame
         let room = CardHost<EmptyView>.shadowRoom

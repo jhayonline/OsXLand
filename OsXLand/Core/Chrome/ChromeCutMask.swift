@@ -1,13 +1,6 @@
-// A mask that leaves out the windows stacked above a floater from its
-// chrome (outline, stand-in). Drawn as an image: cut shapes can overlap
-// (a tile and a floater both above), and a floater's cut is rounded.
-
 import Cocoa
 
 enum ChromeCutMask {
-    /// The mask for a view of `size` whose top-left corner sits at
-    /// `topLeftCG` on screen, nil when nothing is cut. A mask already on
-    /// `layer` for the same cuts is kept as it is.
     static func apply(to layer: CALayer, size: CGSize, topLeftCG: CGPoint, cuts: [ChromeCut],
                       cornerRadius: CGFloat, scale: CGFloat) {
         let key = cuts.isEmpty ? "" : "\(size)|\(topLeftCG)|\(cornerRadius)|\(scale)|"
@@ -31,7 +24,6 @@ enum ChromeCutMask {
 
     private static let keyName = "hyprChromeCutKey"
 
-    /// White where the chrome draws, clear where a window above cuts it.
     static func image(size: CGSize, topLeftCG: CGPoint, cuts: [ChromeCut],
                       cornerRadius: CGFloat, scale: CGFloat) -> CGImage? {
         let w = max(1, Int((size.width * scale).rounded(.up)))
@@ -44,7 +36,6 @@ enum ChromeCutMask {
         ctx.fill(CGRect(origin: .zero, size: size))
         ctx.setBlendMode(.clear)
         for cut in cuts {
-            // CG screen (y down) to the view's own space (y up)
             let local = CGRect(x: cut.rect.minX - topLeftCG.x,
                                y: size.height - (cut.rect.maxY - topLeftCG.y),
                                width: cut.rect.width, height: cut.rect.height)

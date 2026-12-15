@@ -1,26 +1,14 @@
-// Runs one layout restore end to end: match saved leaves to live windows,
-// move windows to their saved workspaces, rebuild each saved tree shape,
-// and say what actually happened. The pill and the log read the outcome;
-// nothing here talks to AX directly.
-
 import Cocoa
 
-/// What one restore did, and how complete it was.
 struct LayoutRestoreOutcome {
     enum Verdict: Equatable {
-        /// no snapshot for the current display setup
         case noSnapshot
-        /// nothing had to change
         case alreadyInPlace
-        /// every matched window placed, every shape rebuilt
         case complete
-        /// some of it applied, some was refused
         case partial
-        /// something was asked and none of it applied
         case failed
     }
 
-    /// Why a saved shape was not applied; the live tree was kept.
     enum ShapeFailure: Equatable {
         case exceedsMaxDepth(Int)
         case refusedIncumbents([CGWindowID])
@@ -28,23 +16,17 @@ struct LayoutRestoreOutcome {
     }
 
     var hasSnapshot = true
-    /// windows the matcher paired with a saved leaf
     var matched = 0
-    /// saved leaves no open window matched. informational only.
     var absent = 0
     var moved: [CGWindowID: Int] = [:]
     var refusedMoves: [CGWindowID: WorkspaceOrchestrator.BatchMoveResult.Refusal] = [:]
-    /// workspaces whose saved shape was published
     var rebuilt: [Int] = []
-    /// rebuilt workspaces whose shape actually differs from before
     var reshaped: [Int] = []
     var shapeFailures: [Int: ShapeFailure] = [:]
-    /// windows a rebuilt tree had no slot for, by workspace. handed to admission recovery.
     var refusedNewcomers: [Int: [CGWindowID]] = [:]
 
     static let noSnapshot = LayoutRestoreOutcome(hasSnapshot: false)
 
-    /// windows that should have ended up tiled on their saved workspace and did not
     var unplacedWindowCount: Int {
         refusedMoves.count + refusedNewcomers.values.reduce(0) { $0 + $1.count }
     }
@@ -55,11 +37,9 @@ struct LayoutRestoreOutcome {
         if !refused {
             return moved.isEmpty && reshaped.isEmpty ? .alreadyInPlace : .complete
         }
-        // a workspace already in its saved shape still counts as done
         return moved.isEmpty && rebuilt.isEmpty ? .failed : .partial
     }
 
-    /// Pill text for a manual restore.
     var message: String {
         switch verdict {
         case .noSnapshot:
@@ -80,7 +60,6 @@ struct LayoutRestoreOutcome {
         }
     }
 
-    /// Title and detail for the manual-restore HUD.
     var hud: (title: String, detail: String?, failed: Bool) {
         let absentLine = absent > 0 ? "\(absent) saved window\(absent == 1 ? "" : "s") not open" : nil
         let refusedLine: String? = {
@@ -98,12 +77,10 @@ struct LayoutRestoreOutcome {
         }
     }
 
-    // short enough for a pill; the log always carries the count
     private var absentNote: String {
         absent > 0 && absent < 100 ? " — \(absent) saved window\(absent == 1 ? "" : "s") not open" : ""
     }
 
-    /// One-line summary for the log.
     var logSummary: String {
         guard hasSnapshot else { return "no snapshot" }
         var parts = ["\(verdict)", "\(matched) matched", "\(moved.count) moved",
@@ -125,14 +102,6 @@ struct LayoutRestoreOutcome {
     }
 }
 
-/// Restore orchestration, kept out of `WindowManager` so it runs headless.
-///
-/// Moves go through `WorkspaceOrchestrator.moveWindows` (the same
-/// suppression, tree removal and park/place sequence as `SUPER+Shift+N`),
-/// shapes through `TilingEngine.rebuildTree`. Floaters and scratchpad
-/// members are never matched. Workspaces whose home monitor is disabled
-/// keep their shape. Hidden workspaces publish the shape unverified and
-/// verify on their next show.
 struct LayoutRestorer {
     let engine: TilingEngine
     let orchestrator: WorkspaceOrchestrator
@@ -142,10 +111,6 @@ struct LayoutRestorer {
     let isScratchpad: (CGWindowID) -> Bool
     let ref: (HyprWindow) -> SavedWindowRef?
 
-    /// Every regular workspace's saved form: its tree shape, plus the
-    /// windows assigned to it that have not joined the tree yet (sent to a
-    /// hidden workspace that hasn't been shown since). Floaters, scratchpad
-    /// members and closed-but-alive windows are left out.
     func capture() -> [WorkspaceLayout] {
         let ghosts = stateCache.hiddenWindowIDs
         return workspaceManager.regularWorkspaceWindowIDs().keys.sorted().compactMap { ws -> WorkspaceLayout? in
@@ -192,9 +157,6 @@ struct LayoutRestorer {
         outcome.moved = batch.moved
         outcome.refusedMoves = batch.refused
 
-        // shape pass: rebuild each saved workspace's tree around the
-        // windows now on it. visible workspaces verify frames, hidden ones
-        // publish the shape and verify on their next show.
         for layout in snapshot.workspaces {
             let ws = layout.workspace
             guard let screen = workspaceManager.homeScreenForWorkspace(ws),
@@ -202,7 +164,6 @@ struct LayoutRestorer {
             let onWorkspace = allWindows.filter {
                 workspaceManager.workspaceFor($0.windowID) == ws && !excluded($0.windowID)
             }
-            // no saved tree: the moved windows join one when the workspace is shown
             guard let root = layout.root, !onWorkspace.isEmpty else { continue }
             let before = engine.layoutTree(forWorkspace: ws, ref: ref)
             var queues = plan.windowsByRef[ws] ?? [:]
@@ -215,7 +176,6 @@ struct LayoutRestorer {
                 queues[ref] = queue
                 return byID[id]
             }
-            // arrivals the fit check left out, not smart insert
             let fitDropped = Set(engine.rebuildFitDroppedNewcomers)
             switch result {
             case let .rebuilt(_, refused):
@@ -231,22 +191,15 @@ struct LayoutRestorer {
                 outcome.shapeFailures[ws] = .refusedIncumbents(ids)
             case .rejected(let reason):
                 outcome.shapeFailures[ws] = .rejected(reason)
-                // the live tree stays. arrivals the fit check left out are
-                // in no tree of it; one smart insert turned away is left
-                // as next leaves it
                 if !fitDropped.isEmpty {
                     handOff(fitDropped.sorted(), workspace: ws, screen: screen, fitRefused: fitDropped)
                 }
             }
-            // incumbents no layout could hold float in place at the next turn
             recovery.noteDropped(engine.takeFitDrops())
         }
         return outcome
     }
 
-    /// Refused newcomers go to the bounded admission recovery exactly as a
-    /// tile pass's refusals do: stranded, already judged, float in place on
-    /// the next turn unless something tiles them first.
     private func handOff(_ ids: [CGWindowID], workspace: Int, screen: NSScreen,
                          fitRefused: Set<CGWindowID> = []) {
         let published = Set(engine.windowIDs(inTreeForWorkspace: workspace, screen: screen))

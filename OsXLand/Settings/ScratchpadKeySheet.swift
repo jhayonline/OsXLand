@@ -1,7 +1,3 @@
-// Sheet for a custom scratchpad's key, opened from its card in the
-// Workspaces tab. Save is off while the chord is taken, by OsXLand or by a
-// macOS shortcut, and the caption says what holds it.
-
 import SwiftUI
 
 struct ScratchpadKeySheet: View {
@@ -15,7 +11,6 @@ struct ScratchpadKeySheet: View {
     @State private var useControl = false
     @State private var useOption = false
     @State private var useCommand = false
-    /// macOS shortcuts that are on. nil when they couldn't be read
     @State private var system: [SystemShortcut]? = []
 
     var body: some View {

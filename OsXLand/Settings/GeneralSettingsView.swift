@@ -1,18 +1,11 @@
-// "General" section of Settings: tiling status, startup, the menu bar and
-// Dock, updates and the tutorial.
-
 import SwiftUI
 
-/// "General": is tiling on, what starts at login, where OsXLand shows,
-/// updates and the tutorial. Everything else moved to its own section.
 struct GeneralSettingsView: View {
     let showTutorial: () -> Void
     @ObservedObject var config = UserConfig.shared
     @AppStorage(UserConfig.menuBarStyleKey) private var menuBarStyle: MenuBarStyle = .full
     @State private var accessibilityGranted = AccessibilityManager.isAccessibilityEnabled()
-    /// Grant pressed and the drag panel up
     @State private var waitingForGrant = false
-    /// The window this view sits in, for Grant to move and lower
     @State private var hostWindow = HostWindow()
     @StateObject private var loginItem = LoginItemController()
     #if !OSXLAND_DEBUG_VARIANT
@@ -42,11 +35,6 @@ struct GeneralSettingsView: View {
         }
     }
 
-    // MARK: status
-
-    /// This window floats above System Settings, so while the drag panel is
-    /// up it drops to the normal level and waits beside System Settings. It
-    /// comes back to the front showing the result.
     private func grantAccessibility() {
         let window = hostWindow.window
         window?.level = .normal
@@ -90,8 +78,6 @@ struct GeneralSettingsView: View {
         }
     }
 
-    // MARK: startup
-
     private var startupCard: some View {
         SettingsCard("Startup") {
             SettingsRow("Launch at login", icon: "power", subtitle: loginItemSubtitle) {
@@ -132,8 +118,6 @@ struct GeneralSettingsView: View {
         return "Start \(loginItem.appName) when you sign in."
     }
 
-    // MARK: menu bar and dock
-
     private var menuBarSubtitle: String {
         switch menuBarStyle {
         case .full: return "Shows every workspace in use by number. The shown one is filled."
@@ -157,10 +141,6 @@ struct GeneralSettingsView: View {
         }
     }
 
-    // MARK: updates
-
-    /// Nix or another manager replaces the app itself, so the switches give
-    /// way to one read-only line. The debug variant has no updater.
     @ViewBuilder private var updatesCard: some View {
         #if !OSXLAND_DEBUG_VARIANT
         if RuntimeVariant.updatesManagedExternally {
@@ -170,8 +150,6 @@ struct GeneralSettingsView: View {
         }
         #endif
     }
-
-    // MARK: help
 
     private var helpCard: some View {
         SettingsCard("Help") {
@@ -190,8 +168,6 @@ struct GeneralSettingsView: View {
     }
 }
 
-/// Updates when something outside OsXLand updates it: the menu row's
-/// wording, read-only, and for the defaults key the command that undoes it.
 struct ManagedUpdatesPanel: View {
     let nixInstall: Bool
 
@@ -223,9 +199,6 @@ struct ManagedUpdatesPanel: View {
 }
 
 #if !OSXLAND_DEBUG_VARIANT
-/// The updater switches. The first two write Sparkle's own settings, so a
-/// choice made in an update window shows here too. The version, the
-/// manual check and a pending update are in the sidebar (`SidebarUpdateRow`).
 private struct UpdateSettingsPanel: View {
     @ObservedObject var updates: UpdateController
     @ObservedObject private var channel = UpdateChannel.shared
@@ -273,7 +246,6 @@ private struct UpdateSettingsPanel: View {
 }
 #endif
 
-/// The Updates card's words, kept out of the view so a test can read them.
 enum UpdateSettingsText {
     static let betaSubtitle = "Try new features before they reach stable."
 
@@ -284,12 +256,10 @@ enum UpdateSettingsText {
     }
 }
 
-/// Holds this view's window without making SwiftUI redraw when it is set.
 private final class HostWindow {
     weak var window: NSWindow?
 }
 
-/// Reports the window the settings view lands in.
 private struct HostWindowReader: NSViewRepresentable {
     let host: HostWindow
 

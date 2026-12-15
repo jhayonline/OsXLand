@@ -1,21 +1,3 @@
-// Standalone CLI for iterating on Space-move private API approaches
-// without launching OsXLand. Build:
-//   swiftc -F/System/Library/PrivateFrameworks -framework SkyLight \
-//     tools/space-test.swift -o tools/space-test
-//
-// Use:
-//   ./tools/space-test list          — print every window + every space
-//   ./tools/space-test where <wid>   — show which spaces a window is on
-//   ./tools/space-test move <wid> <sid> <method>
-//
-//   methods:
-//     cgs-move    CGSMoveWindowsToManagedSpace
-//     sls-move    SLSMoveWindowsToManagedSpace
-//     cgs-addrm   CGSAddWindowsToSpaces + CGSRemoveWindowsFromSpaces
-//     compat      yabai SLSSpaceSetCompatID + SLSSetWindowListWorkspace
-//     compat-flip cookie-on-old-space then -on-new (alternate ordering)
-//     all         try every method with read-back between each
-
 import Foundation
 import CoreGraphics
 import AppKit
@@ -51,8 +33,6 @@ func SLSSetWindowListWorkspace(_ cid: Int32, _ wids: UnsafePointer<UInt32>, _ co
 func _AXUIElementGetWindow(_ element: AXUIElement, _ wid: UnsafeMutablePointer<CGWindowID>) -> AXError
 
 let kCGSAllSpacesMask: Int32 = 7
-
-// MARK: - helpers
 
 func widArray(_ wid: UInt32) -> CFArray {
     var w = Int32(bitPattern: wid)
@@ -108,8 +88,6 @@ func listWindows() -> [(wid: UInt32, owner: String, name: String)] {
     }
 }
 
-// MARK: - move methods
-
 enum Method: String { case cgsMove = "cgs-move", slsMove = "sls-move",
     cgsAddRm = "cgs-addrm", compat = "compat", compatFlip = "compat-flip", all = "all" }
 
@@ -133,7 +111,7 @@ func tryMove(_ wid: UInt32, to sid: UInt64, method: Method) {
             CGSRemoveWindowsFromSpaces(conn, widArray(wid), nums)
         }
     case .compat:
-        let cookie: Int32 = 0x68797072  // "SUPER"
+        let cookie: Int32 = 0x68797072
         let wids: [UInt32] = [wid]
         wids.withUnsafeBufferPointer { buf in
             let r1 = SLSSpaceSetCompatID(slsConn, sid, cookie)
@@ -142,7 +120,6 @@ func tryMove(_ wid: UInt32, to sid: UInt64, method: Method) {
             print("[compat] SLSSpaceSetCompatID=\(r1) SLSSetWindowListWorkspace=\(r2) clear=\(r3)")
         }
     case .compatFlip:
-        // tag the OLD space first so windows lose it, then tag the new one
         let cookie: Int32 = 0x68797072
         var wids: [UInt32] = [wid]
         wids.withUnsafeBufferPointer { buf in
@@ -163,15 +140,12 @@ func tryMove(_ wid: UInt32, to sid: UInt64, method: Method) {
         return
     }
 
-    // give SkyLight a moment to settle
     usleep(50_000)
     let after = spacesForWindow(wid)
     let success = after.contains(sid) && !after.contains(where: { before.contains($0) && $0 != sid })
     let partial = after.contains(sid)
     print("[\(method.rawValue)] after=\(after)  \(success ? "✅ MOVED" : (partial ? "🟡 ASSOCIATED-BUT-NOT-REMOVED" : "❌ NO CHANGE"))")
 }
-
-// MARK: - main
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
@@ -210,19 +184,12 @@ case "move":
     }
     tryMove(wid, to: sid, method: method)
 case "park":
-    // Park a cross-process window via AX at extreme coordinates and
-    // read back the actual position macOS accepted. Tests whether
-    // far-off-screen positions are clamped back into a monitor's
-    // bounding rect (which is what causes the middle-monitor leak).
-    //
-    // Usage: park <wid> <x> <y>
     guard args.count >= 5,
           let wid = UInt32(args[2]),
           let x = Double(args[3]),
           let y = Double(args[4]) else {
         print("usage: park <wid> <x> <y>"); exit(1)
     }
-    // Look up AX element from CGWindowID
     let opts: CGWindowListOption = [.optionIncludingWindow]
     guard let arr = CGWindowListCopyWindowInfo(opts, wid) as? [[String: Any]],
           let info = arr.first,
@@ -235,7 +202,6 @@ case "park":
     guard let axWindows = windowsRef as? [AXUIElement] else {
         print("no AX windows for pid \(pid)"); exit(1)
     }
-    // Find the AXUIElement whose CGWindowID matches `wid`.
     var matched: AXUIElement?
     for el in axWindows {
         var w: CGWindowID = 0
@@ -243,7 +209,6 @@ case "park":
     }
     guard let target = matched else { print("no AXUIElement matched wid \(wid)"); exit(1) }
 
-    // Read pre-position
     var posRef: AnyObject?
     AXUIElementCopyAttributeValue(target, kAXPositionAttribute as CFString, &posRef)
     var prePos = CGPoint.zero
@@ -252,14 +217,12 @@ case "park":
     }
     print("before pos=\(prePos)")
 
-    // Write target position
     var newPos = CGPoint(x: x, y: y)
     if let val = AXValueCreate(.cgPoint, &newPos) {
         AXUIElementSetAttributeValue(target, kAXPositionAttribute as CFString, val)
     }
     Thread.sleep(forTimeInterval: 0.2)
 
-    // Read back actual position
     var afterRef: AnyObject?
     AXUIElementCopyAttributeValue(target, kAXPositionAttribute as CFString, &afterRef)
     var afterPos = CGPoint.zero
@@ -270,9 +233,6 @@ case "park":
              : "🟡 position clamped — macOS moved it to \(afterPos)"))
 
 case "self":
-    // Self-owned NSWindow. Wait long enough for it to actually land
-    // on a Space, then attempt a real cross-Space move (not just an
-    // add to an empty space-list).
     guard args.count >= 3, let sid = UInt64(args[2]) else {
         print("usage: self <target-sid>"); exit(1)
     }
@@ -284,7 +244,6 @@ case "self":
     win.title = "space-test target"
     win.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
-    // wait long enough for the window to actually attach to a Space
     Thread.sleep(forTimeInterval: 1.5)
 
     let wid = UInt32(win.windowNumber)

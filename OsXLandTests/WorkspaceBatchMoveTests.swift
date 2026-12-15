@@ -19,8 +19,6 @@ private final class BatchMoveScreen: SyntheticScreen {
     override var localizedName: String { name }
 }
 
-/// synthetic desktop for batch moves: fake windows, frame i/o that
-/// accepts every write unless the window is told to ignore them.
 private final class BatchMoveRig {
     let screens: [BatchMoveScreen]
     let displayManager: DisplayManager
@@ -29,9 +27,7 @@ private final class BatchMoveRig {
     let cache = WindowStateCache()
     let orchestrator: WorkspaceOrchestrator
     var frames: [CGWindowID: CGRect] = [:]
-    // windows that take every write and never move, like an app refusing its slot
     var ignoresWrites: Set<CGWindowID> = []
-    // windows that will not be moved onto the second screen
     var refusesSecondScreen: Set<CGWindowID> = []
     var windows: [CGWindowID: HyprWindow] = [:]
     private var clock: TimeInterval = 0
@@ -89,8 +85,6 @@ private final class BatchMoveRig {
             currentGeneration: generation)
     }
 
-    /// assign `ids` to `workspace` and tile them on its home screen, the
-    /// way a workspace looks after it has been shown once.
     @discardableResult
     func fill(_ workspace: Int, _ ids: [Int]) -> [HyprWindow] {
         let made: [HyprWindow] = ids.map { raw in
@@ -129,7 +123,6 @@ private final class BatchMoveRig {
         }
     }
 
-    /// what the app's retile does for every enabled screen
     func retileVisible() {
         for screen in screens where !workspaceManager.isMonitorDisabled(screen) {
             let ws = workspaceManager.workspaceForScreen(screen)
@@ -139,7 +132,6 @@ private final class BatchMoveRig {
         }
     }
 
-    /// no window in two trees, and no tree holding a window assigned elsewhere
     func assertNoHalfMoves(file: StaticString = #filePath, line: UInt = #line) {
         var seen: [CGWindowID: Int] = [:]
         for ws in Constants.workspaceRange {
@@ -154,8 +146,6 @@ private final class BatchMoveRig {
 }
 
 final class WorkspaceBatchMoveTests: XCTestCase {
-
-    // the owner's probe: two full four-window workspaces at depth 2
     func testSwapBetweenFullVisibleAndHiddenWorkspacesMoves() {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -171,16 +161,11 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         XCTAssertEqual(rig.workspace(of: 2001), visible)
         XCTAssertEqual(rig.assigned(visible), [1002, 1003, 1004, 2001])
         XCTAssertEqual(rig.assigned(hidden), [1001, 2002, 2003, 2004])
-        // visible tree holds the arrival; the hidden one admits 1001 on reveal
         XCTAssertEqual(rig.treeIDs(visible), [1002, 1003, 1004, 2001])
         XCTAssertEqual(rig.treeIDs(hidden), [2002, 2003, 2004])
         rig.assertNoHalfMoves()
     }
 
-    /// a layout restore moves windows through this batch path. it is
-    /// automatic, so its outlook stays leaf-only, never the user policy:
-    /// tenants with a user pin and stale learned floors still take the
-    /// arrival, as before
     func testARestoreMoveOntoTenantsWithLearnedFloorsStillLands() throws {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -203,10 +188,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    /// the same restore onto a hidden workspace. the tenants' learned
-    /// floors are set aside for the outlook and the retest waits for the
-    /// reveal, which writes those tenants anyway. the window moves, and no
-    /// tenant is written now (reviewer probe)
     func testARestoreMoveOntoHiddenTenantsWithLearnedFloorsMoves() throws {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -230,9 +211,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    /// one hidden tenant whose stale learned floor is larger than any half.
-    /// d224eb5's case on one display, where every move targets a hidden
-    /// workspace: the move still goes through (reviewer probe)
     func testARestoreMoveOntoAHiddenTenantWithAStaleFloorMoves() {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -249,9 +227,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    /// the destination holds a member whose app did not answer the walk
-    /// the move runs over. the engine owns the hold, so the move's pass
-    /// keeps that member's leaf and writes it nothing, as the retile does
     func testAMoveOntoAWorkspaceWithAHeldMemberKeepsItsLeaf() {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -259,7 +234,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.fill(visible, [1001, 1002])
         rig.fill(hidden, [2001])
         let heldFrame = rig.frames[1002]
-        // the walk no longer carries 1002; the window server still shows it
         rig.windows.removeValue(forKey: 1002)
         rig.engine.heldWindowIDsSource = { [1002] }
 
@@ -289,7 +263,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    // two visible destinations on two screens plus a hidden one
     func testThreeCycleAcrossFullWorkspacesOnTwoScreensMoves() {
         let rig = BatchMoveRig(screenCount: 2)
         let left = rig.visible(on: 0)
@@ -323,8 +296,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         let visibleTree = rig.treeIDs(visible)
         let hiddenTree = rig.treeIDs(hidden)
 
-        // hidden would end on five, and once those three stay put the
-        // visible one would too
         let result = rig.orchestrator.moveWindows([
             (rig.window(1001), hidden), (rig.window(1002), hidden), (rig.window(1003), hidden),
             (rig.window(2001), visible),
@@ -355,7 +326,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
 
         XCTAssertTrue(result.moved.isEmpty)
         XCTAssertEqual(result.refused[2001], .sizingRefused)
-        // 1001 staying home leaves the hidden workspace one over
         XCTAssertEqual(result.refused[1001], .full(tiled: 5, capacity: 4))
         XCTAssertEqual(rig.assigned(visible), [1001, 1002, 1003, 1004])
         XCTAssertEqual(rig.assigned(hidden), [2001, 2002, 2003, 2004])
@@ -367,9 +337,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    // an arrival parked on a hidden workspace sits outside the screen, so the
-    // engine can't roll back to its frame; the destination still has to
-    // come back to its old tiles
     func testParkedArrivalRefusingItsSlotPutsTheDestinationBack() {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -394,7 +361,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    // an unrelated destination still lands when another group overflows
     func testOverflowingGroupDoesNotHoldBackAnotherDestination() {
         let rig = BatchMoveRig()
         let visible = rig.visible(on: 0)
@@ -417,8 +383,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    // the second visible destination refuses after the first already took
-    // its arrival; the first is laid out again without it
     func testLaterVisibleRefusalPutsEarlierVisibleDestinationBack() {
         let rig = BatchMoveRig(screenCount: 2)
         let left = rig.visible(on: 0)
@@ -438,8 +402,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         for id: CGWindowID in [2001, 2002, 2003, 2004] {
             XCTAssertEqual(rig.frames[id], before[id], "\(id) kept a failed layout")
         }
-        // left is laid out again from a tree 1001 had left, so it can land
-        // in another leaf; the same four tiles are covered either way
         let leftIDs: [CGWindowID] = [1001, 1002, 1003, 1004]
         XCTAssertEqual(Set(leftIDs.compactMap { rig.frames[$0].map(NSStringFromRect) }),
                        Set(leftIDs.compactMap { before[$0].map(NSStringFromRect) }))
@@ -452,7 +414,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         let hidden = rig.hidden(on: 0)
         rig.fill(visible, [1001, 1002, 1003, 1004])
         rig.fill(hidden, [2001, 2002])
-        // floaters live outside every tree
         rig.engine.removeWindowMembershipOnly(rig.window(2001), fromWorkspace: hidden)
         rig.cache.floatingWindowIDs.insert(2001)
         rig.window(2001).isFloating = true
@@ -464,7 +425,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         rig.assertNoHalfMoves()
     }
 
-    // twin: a custom scratchpad's number is refused the same way
     func testACustomScratchpadIsNeverInvolved() {
         let custom = ScratchpadID.firstCustom
         let rig = BatchMoveRig()
@@ -496,9 +456,6 @@ final class WorkspaceBatchMoveTests: XCTestCase {
         XCTAssertEqual(rig.workspace(of: 2001), ScratchpadID.main.workspace)
     }
 
-    // homes are drawn from enabled screens only, so a workspace that lived
-    // on a disabled monitor re-homes onto an enabled one and is judged
-    // there. not a live gap; the explicit refusal covers no enabled screen.
     func testDestinationOfDisabledMonitorIsJudgedOnItsEnabledHome() {
         let rig = BatchMoveRig(screenCount: 2, disabled: ["Batch 1"])
         let enabled = rig.screens[0]

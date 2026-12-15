@@ -58,8 +58,6 @@ final class ProbeFrameArgumentsTests: XCTestCase {
                        .missingValue("--out"))
     }
 
-    // MARK: - new options
-
     func testWrapperAndRestoreAreOffByDefaultAndOptIn() throws {
         let plain = try parse(["--probe-frame", "7", "0", "0", "800", "600"])
         XCTAssertFalse(plain.wrapper)
@@ -79,8 +77,6 @@ final class ProbeFrameArgumentsTests: XCTestCase {
         XCTAssertEqual(failure(["--probe-frame", "7", "0", "0", "800", "600", "--restor"]),
                        .unknownFlag("--restor"))
     }
-
-    // MARK: - probe execution
 
     private final class FakeProbe {
         var trusted = true
@@ -215,7 +211,6 @@ final class ProbeFrameArgumentsTests: XCTestCase {
 
     func testFailedRestorationFailsTheProbeOnItsOwn() {
         let fake = FakeProbe()
-        // three clean probe writes, then the first restoration write refuses
         fake.writeErrors = [.success, .success, .success, .cannotComplete]
 
         let report = ProbeFrame.execute(probeArguments(restore: true), operations: fake.make())

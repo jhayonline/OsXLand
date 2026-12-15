@@ -1,10 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// the desk an update relaunch puts back: written once, read once, and only
-// while it can still be trusted
 final class RelaunchHandoffTests: XCTestCase {
-
     private var fileURL: URL!
     private var store: RelaunchHandoffStore!
     private let saved = Date(timeIntervalSince1970: 1_800_000_000)
@@ -52,7 +49,6 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertNil(store.take(now: saved.addingTimeInterval(9), displayKey: "Built-in:1512x982"))
     }
 
-    // window ids are reused. an old file may name someone else's windows
     func testAStaleHandoffIsDroppedAndDeleted() throws {
         try store.write(handoff())
         let late = saved.addingTimeInterval(RelaunchHandoff.maxAge + 1)
@@ -65,8 +61,6 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertNil(store.take(now: saved.addingTimeInterval(-30), displayKey: "Built-in:1512x982"))
     }
 
-    // the tutorial's desk is put back even while a display has no name;
-    // only the launch refuses a relaunch handoff under such a key
     func testATutorialDeskUnderAnUnnamedDisplayIsStillTaken() throws {
         try store.write(handoff(displayKey: ":1920x1080"))
         XCTAssertNotNil(store.take(now: saved.addingTimeInterval(8), displayKey: ":1920x1080", maxAge: nil))
@@ -84,7 +78,6 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
     }
 
-    // the install failed after the desk was written down
     func testADiscardedHandoffIsGone() throws {
         try store.write(handoff())
         store.discard()
@@ -92,14 +85,12 @@ final class RelaunchHandoffTests: XCTestCase {
         store.discard()
     }
 
-    // the tutorial's desk has no age limit: a tutorial takes minutes
     func testTheTutorialDeskIsKeptAtAnyAge() throws {
         let old = RelaunchHandoff(savedAt: Date(timeIntervalSince1970: 1000), displayKey: "k", visibleWorkspaces: [1],
                                   focused: nil, workspaces: [], floaters: [], scratchpad: [])
         XCTAssertFalse(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "k"))
         XCTAssertTrue(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "k", maxAge: nil))
         XCTAssertFalse(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "other", maxAge: nil))
-        // only when it was written differs: the same desk, nothing to put back
         let later = RelaunchHandoff(savedAt: Date(timeIntervalSince1970: 5000), displayKey: "k", visibleWorkspaces: [1],
                                     focused: nil, workspaces: [], floaters: [], scratchpad: [])
         XCTAssertTrue(WindowManager.sameDesk(old, later))
@@ -108,14 +99,11 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertFalse(WindowManager.sameDesk(old, moved))
     }
 
-    // the restore reads back the window id each tiled leaf names
     func testALeafGivesBackItsWindowID() {
         XCTAssertEqual(RelaunchHandoff.windowID(RelaunchHandoff.ref(id: 8670, pid: 77)), 8670)
         XCTAssertNil(RelaunchHandoff.windowID(SavedWindowRef(bundleID: "com.apple.Safari", title: "Start Page")))
     }
 
-    // the desk restore never undoes the user: a key that acts on the
-    // focused window marks it; OsXLand's bulk moves and views don't
     func testOnlyActionsOnTheWindowMarkItAsTheUsers() {
         for action in [Action.moveToWorkspace(3), .toggleFloating, .swapDirection(.left), .resizeDirection(.right),
                        .moveWindowToMonitor(.right), .toggleMaximize, .moveToScratchpad] {
@@ -127,8 +115,6 @@ final class RelaunchHandoffTests: XCTestCase {
         }
     }
 
-    // a drag marks the window it took hold of, not the focused one: a resize
-    // grabbed in the gap captures a tile focus never reached
     func testADragMarksTheWindowItTookHoldOf() {
         XCTAssertEqual(WindowManager.tutorialTouchTarget(draggedFloatingID: 0, pressedTileID: 7, focusedID: 8), 7,
                        "the captured tile, not the focused one")
@@ -137,9 +123,6 @@ final class RelaunchHandoffTests: XCTestCase {
                        "no tile captured, as in a maximized layout")
     }
 
-    // an app that could not say whether its window is in full screen holds
-    // the restore for a poll, a few times; then that window is left alone
-    // like a full-screen one. a window the user moved holds nothing up
     func testAnUnknownFullScreenReadHoldsTheDeskRestoreForTheNextPoll() {
         let states: [(CGWindowID, Bool?)] = [(1, false), (2, nil), (3, true), (4, nil)]
         XCTAssertEqual(WindowManager.deskRestoreGate(fullScreen: states, touched: [4], attempts: 0, retries: 3),
@@ -151,13 +134,10 @@ final class RelaunchHandoffTests: XCTestCase {
                        .proceed(fullScreen: [3]))
     }
 
-    // full-screen windows and the user's own get no restore write
     func testTheRestoreSkipsFullScreenAndTheUsersWindows() {
         XCTAssertEqual(WindowManager.restorableIDs([1, 2, 3, 4], touched: [2], fullScreen: [3]), [1, 4])
     }
 
-    // custom scratchpads ride in one optional field. a desk with none
-    // writes the file as before, and a file without the field still reads
     func testCustomScratchpadsSurviveTheFile() throws {
         var desk = handoff()
         desk.customScratchpads = [.init(id: 101, windows: [.init(id: 401, pid: 800)]),
@@ -209,7 +189,6 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertNil(store.take(now: saved.addingTimeInterval(8), displayKey: "Built-in:1512x982"))
     }
 
-    // exact: the same id under another process is another window
     func testALeafNamesOneWindowOfOneProcess() {
         XCTAssertEqual(RelaunchHandoff.ref(id: 101, pid: 500), SavedWindowRef(bundleID: "pid:500", title: "wid:101"))
         XCTAssertNotEqual(RelaunchHandoff.ref(id: 101, pid: 500), RelaunchHandoff.ref(id: 101, pid: 501))
@@ -224,13 +203,11 @@ final class RelaunchHandoffTests: XCTestCase {
         XCTAssertFalse(snapshot.isManual)
     }
 
-    // the matcher pairs each saved leaf with the one window that has its id
     func testTheMatcherSendsEachWindowBackToItsWorkspace() {
         let candidates = [
             LayoutMatcher.Candidate(windowID: 102, bundleID: "pid:501", title: "wid:102", workspace: 1),
             LayoutMatcher.Candidate(windowID: 101, bundleID: "pid:500", title: "wid:101", workspace: 1),
             LayoutMatcher.Candidate(windowID: 103, bundleID: "pid:502", title: "wid:103", workspace: 2),
-            // opened while OsXLand was away: no saved leaf, stays where the launch put it
             LayoutMatcher.Candidate(windowID: 999, bundleID: "pid:900", title: "wid:999", workspace: 1),
         ]
         let plan = LayoutMatcher.plan(handoff().layoutSnapshot, candidates: candidates)

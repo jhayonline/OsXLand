@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// a custom scratchpad's key, SUPER+Shift+S sending a window home, and the
-// activation rule: the pure tables first, then the controller with AX faked.
-
 final class ScratchpadKeyPlanTests: XCTestCase {
     private typealias State = ScratchpadAppState
 
@@ -42,7 +39,6 @@ final class ScratchpadKeyPlanTests: XCTestCase {
     func testClassifyOrder() {
         XCTAssertEqual(State.classify(isRunning: false, isHidden: false, hasTrackedWindow: true,
                                       minimizedWindowCount: 0), .notRunning)
-        // a hidden app's windows are not usable, whatever the cache says
         XCTAssertEqual(State.classify(isRunning: true, isHidden: true, hasTrackedWindow: true,
                                       minimizedWindowCount: 0), .appHidden)
         XCTAssertEqual(State.classify(isRunning: true, isHidden: false, hasTrackedWindow: true,
@@ -63,12 +59,10 @@ final class ScratchpadSendPlanTests: XCTestCase {
         ScratchpadSend.plan(location: location, isSummoned: summoned, home: home)
     }
 
-    // the table in plan §3.5, row by row
     func testOnAWorkspace() {
         XCTAssertEqual(send(.workspace, .scratchpad(custom)), .enter(custom))
         XCTAssertEqual(send(.workspace, .scratchpad(.main)), .enter(.main))
         XCTAssertEqual(send(.workspace, nil), .enter(.main))
-        // owner call: a workspace pin keeps today's Shift+S
         XCTAssertEqual(send(.workspace, .workspace(3)), .enter(.main))
     }
 
@@ -101,7 +95,6 @@ final class ScratchpadActivationTests: XCTestCase {
         XCTAssertTrue(ScratchpadActivation.keepsLayer(ownsMember: true, bundleID: nil, active: custom, activeApps: []))
     }
 
-    // a launching app of the scratchpad owns no window in it yet
     func testAnAppOfTheActiveCustomScratchpadKeepsIt() {
         XCTAssertTrue(ScratchpadActivation.keepsLayer(ownsMember: false, bundleID: "notes", active: custom,
                                                       activeApps: ["term", "notes"]))
@@ -112,22 +105,18 @@ final class ScratchpadActivationTests: XCTestCase {
                                                        activeApps: ["term"]))
         XCTAssertFalse(ScratchpadActivation.keepsLayer(ownsMember: false, bundleID: nil, active: custom,
                                                        activeApps: ["term"]))
-        // main has no app list: pins to main don't keep it
         XCTAssertFalse(ScratchpadActivation.keepsLayer(ownsMember: false, bundleID: "term", active: .main,
                                                        activeApps: ["term"]))
     }
 }
 
 final class ScratchpadPressTests: XCTestCase {
-
-    // a stalled main thread hears the dock click after the show it caused
     func testAPressFromBeforeTheShowIsNotAClickOutside() {
         XCTAssertTrue(ScratchpadPress.predatesShow(pressedAt: 1000.2, shownAt: 1000.9))
     }
 
     func testAPressAfterTheShowCanDismiss() {
         XCTAssertFalse(ScratchpadPress.predatesShow(pressedAt: 1001.0, shownAt: 1000.9))
-        // no grace: a press right after the show still counts
         XCTAssertFalse(ScratchpadPress.predatesShow(pressedAt: 1000.9, shownAt: 1000.9))
     }
 
@@ -141,7 +130,6 @@ final class ScratchpadPressTests: XCTestCase {
 }
 
 final class ScratchpadKeyActionTests: XCTestCase {
-
     func testTheKeyFiresOncePerPressAndWaitsOutADisplayTransition() {
         let key = Action.toggleCustomScratchpad(101)
         XCTAssertTrue(HotkeyManager.ignoresAutorepeat(key), "a held key must not launch twice")
@@ -158,8 +146,6 @@ final class ScratchpadKeyActionTests: XCTestCase {
         XCTAssertFalse(WindowManager.actionTouchesWindow(.toggleCustomScratchpad(101)))
     }
 }
-
-// MARK: - the controller
 
 private final class KeyScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 2400, height: 1600) }
@@ -264,8 +250,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         return w
     }
 
-    // MARK: key
-
     func testTheKeyPutsAnUpLayerAway() {
         window(1, on: custom.workspace, home: custom)
         states["term"] = .onScreen
@@ -324,7 +308,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
 
         let unknown = window(7, on: 3, home: custom)
         cache.knownWindowIDs.remove(unknown.windowID)
-        // the position cache keeps only visible windows: strays come from the walk
         cache.cachedWindows = [:]
 
         XCTAssertEqual(scratchpad.strays(of: custom, in: ax.windows).map(\.windowID), [1])
@@ -381,8 +364,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         XCTAssertEqual(revived.count, 1, "no second launch")
         XCTAssertEqual(huds.count, 2)
     }
-
-    // MARK: pending summon
 
     func testAReturningMemberBringsTheWaitingLayerUp() {
         let w = window(1, on: custom.workspace, home: custom, inAX: false)
@@ -447,8 +428,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         XCTAssertTrue(events.contains("park 1"))
     }
 
-    // MARK: empty layer
-
     func testMainWithOnlyMinimizedMembersShowsNoScrim() {
         window(1, on: ScratchpadID.main.workspace, inAX: false)
         scratchpad.show(.main)
@@ -469,13 +448,10 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         XCTAssertFalse(events.contains("park 1"))
     }
 
-    // MARK: activation
-
     func testALaunchingAppOfTheLayerDoesNotDismissIt() {
         window(1, on: custom.workspace, home: custom)
         scratchpad.scratchpadApps = { _ in ["term", "notes"] }
         scratchpad.show(custom)
-        // past the show grace
         Thread.sleep(forTimeInterval: 0.8)
 
         scratchpad.noteAppActivation(pid: 4242, bundleID: "notes")
@@ -485,10 +461,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         XCTAssertNil(scratchpad.activeID, "any other app still dismisses it")
     }
 
-    // MARK: homes
-
-    // the position cache keeps only visible windows. a parked floater of a
-    // deleted scratchpad still comes back on screen
     func testAParkedFloaterOutsideThePositionCacheIsPlacedOnRelease() {
         window(1, on: custom.workspace, home: custom)
         window(2, on: custom.workspace, home: custom)
@@ -517,8 +489,6 @@ final class ScratchpadKeyControllerTests: XCTestCase {
         XCTAssertEqual(scratchpad.scratchpad(of: 1), other)
         XCTAssertTrue(scratchpad.isSummoned(1), "it joins the layer it now lives in")
     }
-
-    // MARK: send
 
     func testShiftSOnAWorkspaceWindowGoesToItsCustomScratchpad() {
         let w = window(1, on: workspace, home: custom, floating: false)

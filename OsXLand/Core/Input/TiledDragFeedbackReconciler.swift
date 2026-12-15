@@ -1,5 +1,3 @@
-// Matches a tiled drag's deferred feedback to the layout that ends it.
-
 import Cocoa
 
 struct TiledDragFeedbackKey: Hashable {
@@ -23,18 +21,13 @@ enum TiledDragDeferredFeedbackAction: Equatable {
 
 struct TiledDragFeedbackReconciler {
     private struct Waiting {
-        /// ids a verified layout under this key must publish
         var ids: Set<CGWindowID>
-        /// the newest generation heard from this key
         var generation: UInt64
     }
 
     private struct Pending {
-        /// the key the feedback is shown and cancelled under: the drop's source
         let key: TiledDragFeedbackKey
         var generation: UInt64
-        /// every key the drop touched that has not been cleared yet. a drop
-        /// across monitors waits on the release screen's key as well
         var awaiting: [TiledDragFeedbackKey: Waiting]
         var shownGeneration: UInt64?
     }
@@ -42,17 +35,9 @@ struct TiledDragFeedbackReconciler {
     private var pending: Pending?
     var hasPendingFeedback: Bool { pending != nil }
     func isPending(for key: TiledDragFeedbackKey) -> Bool { pending?.awaiting[key] != nil }
-    /// every key the pending feedback still waits on
     var pendingKeys: [TiledDragFeedbackKey] { pending.map { Array($0.awaiting.keys) } ?? [] }
     var shownGeneration: UInt64? { pending?.shownGeneration }
 
-    /// `alsoAwaiting` names other keys the drop touched, each with the ids a
-    /// verified layout there must publish before the feedback is cancelled.
-    ///
-    /// A second failure from the same source adds to what the first is still
-    /// waiting for rather than replacing it, so a cross drop's release screen
-    /// is not forgotten. A failure from another source reports the pending
-    /// one first, since its feedback cannot cancel under this key.
     mutating func beginDegraded(key: TiledDragFeedbackKey, generation: UInt64,
                                 affectedIDs: Set<CGWindowID>,
                                 alsoAwaiting: [TiledDragFeedbackKey: Set<CGWindowID>] = [:])
@@ -73,7 +58,6 @@ struct TiledDragFeedbackReconciler {
                 touched[earlier, default: []].formUnion(waiting.ids)
             }
         }
-        // every key waits for a verified layout newer than this failure
         let awaiting = touched.mapValues { Waiting(ids: $0, generation: generation) }
         pending = Pending(key: key, generation: generation, awaiting: awaiting, shownGeneration: nil)
         return actions
@@ -101,7 +85,6 @@ struct TiledDragFeedbackReconciler {
         case let .accepted(_, _, publishedIDs, expectedIDs):
             if publishedIDs == expectedIDs, publishedIDs.isSuperset(of: waiting.ids) {
                 self.pending?.awaiting[key] = nil
-                // every key the drop touched has to come back verified
                 guard self.pending?.awaiting.isEmpty == true else { return [] }
                 self.pending = nil
                 return [.cancelDegraded(key: pending.key)]
@@ -135,7 +118,6 @@ struct TiledDragFeedbackReconciler {
         for (_, entry) in newest.sorted(by: { $0.value.generation < $1.value.generation }) {
             actions += reconcile(entry.event)
         }
-        // a key the pass never reached cannot be verified by it
         guard let still = self.pending,
               still.awaiting.keys.contains(where: { newest[$0] == nil }) else { return actions }
         return activeRetry ? actions : actions + reconcile(.noResult)

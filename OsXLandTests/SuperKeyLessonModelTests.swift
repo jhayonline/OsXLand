@@ -1,7 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// the super key lesson's checklist: what counts, in which order
 final class SuperKeyLessonModelTests: XCTestCase {
     private var dir: URL!
     private var config: UserConfig!
@@ -26,7 +25,7 @@ final class SuperKeyLessonModelTests: XCTestCase {
         XCTAssertEqual(model.taskCount, 3)
 
         model.heldOnce = true
-        model.noteCapsLock(false)   // no change, nothing counts
+        model.noteCapsLock(false)
         XCTAssertEqual(model.tasksDone, 1)
 
         model.noteCapsLock(true)

@@ -15,7 +15,6 @@ final class SuperMissWatchTests: XCTestCase {
     }
 
     func testSuperDownJustBeforeThePressIsNoMiss() {
-        // the F18 can reach the tap before the keyboard reader's callback
         _ = watch.superDown(at: 9.97)
         XCTAssertNil(watch.check(pressAt: 10, now: 10.15))
     }
@@ -40,7 +39,6 @@ final class SuperMissWatchTests: XCTestCase {
         XCTAssertEqual(second?.unlogged, 1)
         XCTAssertEqual(third?.unlogged, 2)
         XCTAssertEqual(third?.episodeMisses, 3)
-        // past the interval the next line carries the two skipped
         let later = watch.check(pressAt: 20.5, now: 20.65)
         XCTAssertEqual(later?.log, true)
         XCTAssertEqual(later?.unlogged, 2)
@@ -90,7 +88,6 @@ final class SuperRemapStateTests: XCTestCase {
             HIDKeyboardMapping(id: 1, name: "Built-in", hasList: true, list: [KeyMappingMerge.ours]),
             HIDKeyboardMapping(id: 2, name: "BT", hasList: false),
             HIDKeyboardMapping(id: 3, name: "Other", hasList: true, list: []),
-            // a list OsXLand can't read says nothing either way
             HIDKeyboardMapping(id: 4, name: "Odd", hasList: true, list: nil),
         ]
         XCTAssertEqual(SuperRemapState.keyboardsWithout(boards), ["BT", "Other"])

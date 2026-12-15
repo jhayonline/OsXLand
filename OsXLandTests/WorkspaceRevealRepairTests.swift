@@ -2,34 +2,14 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// a switch reveals a parked floater from the handle its walk returned, or
-// the visible-only window cache. when the floater's app fails the walk (a
-// busy browser answering "back to tab" from picture in picture, err -25204)
-// neither has it, and the floater used to stay in the hide corner on a
-// visible workspace with nothing left to move it. the switch now asks that
-// app again every 100 ms for a bounded number of tries and reveals the
-// floater when it answers, and asks for a repair poll as the safety net, whose
-// reveal repair restores the saved frame.
-//
-// the fake window's frame writes go to a placeholder AX element, so what a
-// test can see of a reveal is the saved frame being consumed.
-//
-// a tile its app did not answer for is held by the switch's tile pass: it
-// keeps its leaf and gets no frame, so it stays parked on the workspace now
-// showing. the same retry asks its app and, once the app answers, retiles
-// from a walk that reads it. those tests see the engine's frame writes.
-
 final class WorkspaceRevealRepairTests: XCTestCase {
     private var screen: RevealScreen!
     private var workspaceManager: WorkspaceManager!
     private var stateCache: WindowStateCache!
     private var orchestrator: WorkspaceOrchestrator!
     private var revealMissed = 0
-    /// what the reveal told the chrome to mark, per call
     private var marked: [[CGWindowID]] = []
-    /// the next scheduled reveal retry, stepped by hand
     private var retries: [() -> Void] = []
-    /// whether the floaters' app answers its window list, and how often it was asked
     private var appAnswers = false
     private var appAsks = 0
     private var parked: [CGWindowID: RevealWindow] = [:]
@@ -79,7 +59,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         hidden = others[0]
     }
 
-    /// a floater parked on `workspace` with the frame its reveal restores
     private func parkedFloater(id: CGWindowID, on workspace: Int) -> RevealWindow {
         let window = RevealWindow(id: id, frame: CGRect(origin: workspaceManager.hidePosition(),
                                                        size: saved.size))
@@ -92,7 +71,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         return window
     }
 
-    /// run the one pending retry; it schedules the next itself
     private func stepRetry(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(retries.count, 1, "one retry pending", file: file, line: line)
         retries.removeFirst()()
@@ -118,9 +96,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(marked, [[floater.windowID]], "outlined the moment it came back")
     }
 
-    // the app answered its window list a moment ago and may be busy again:
-    // every further read of the window costs up to the process-wide 1 s
-    // timeout on the main thread, so the retry reads nothing it doesn't need
     func testTheRetryDoesNotReadTheTitleOfTheWindowItReveals() {
         let floater = parkedFloater(id: 7314, on: hidden)
         orchestrator.allWindows = { [] }
@@ -147,9 +122,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(workspaceManager.savedFloatingFrame(for: floater.windowID), saved)
     }
 
-    // the floater outline goes with its window when a switch parks it, like
-    // its dim, instead of fading on the workspace that replaced it. a switch
-    // to an empty workspace refreshes no outlines, so the park drops it
     func testASwitchDropsTheOutlineOfAFloaterItParksAtOnce() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1",
                       "hostless run excludes tests that create AppKit panels")
@@ -171,10 +143,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertNil(glow.animation(forKey: "fade"), "gone at once, no fade on the new workspace")
     }
 
-    // the outgoing chrome goes before the windows park, not after: a switch
-    // to a workspace with windows parks after its retile, and the main
-    // thread stays busy past that, so an outline dropped then stayed on
-    // the new workspace until the switch ended (2026-11-24)
     func testASwitchToAWorkspaceWithWindowsTakesTheOutgoingChromeBeforeThePark() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1",
                       "hostless run excludes tests that create AppKit panels")
@@ -199,10 +167,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(floater.storedFrame.origin, workspaceManager.hidePosition(), "parked")
     }
 
-    // SUPER held through SUPER+N: the brackets on the outgoing tile go before
-    // the retile, at once. the retile and park hold the main thread, so
-    // they sat on the old corners over the incoming windows (~240 ms on the
-    // hub, 2026-11-29) until the switch's focus drew them on the new pick
     func testASwitchTakesTheBracketsOffTheOutgoingTileBeforeTheRetile() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1",
                       "hostless run excludes tests that create AppKit panels")
@@ -225,8 +189,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(atFocus?.pick, incoming.windowID, "the focus step draws them on the new pick")
     }
 
-    // brackets on a window that is not leaving (another monitor's
-    // workspace) stay where they are
     func testASwitchLeavesBracketsOnAWindowThatIsNotLeaving() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1",
                       "hostless run excludes tests that create AppKit panels")
@@ -246,7 +208,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(atRetile, elsewhere)
     }
 
-    /// a window on `workspace`, on screen, floating or tiled
     private func shownWindow(id: CGWindowID, on workspace: Int, floating: Bool) -> RevealWindow {
         let window = RevealWindow(id: id, frame: saved)
         workspaceManager.assignWindow(id, toWorkspace: workspace)
@@ -258,9 +219,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         return window
     }
 
-    // the user left this workspace with a floater focused. coming back
-    // focuses that floater again, which raises it, instead of the first
-    // tile, which would tuck the floater behind it
     func testComingBackFocusesTheFloaterThatHadFocusWhenTheWorkspaceWasLeft() {
         let tile = shownWindow(id: 7330, on: visible, floating: false)
         let floater = shownWindow(id: 7331, on: visible, floating: true)
@@ -274,8 +232,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(orchestrator.departedFocusedFloater.isEmpty, "used once")
     }
 
-    // the user left this workspace with the second tile focused. coming
-    // back focuses that tile again, not the first one in the walk
     func testComingBackFocusesTheTileThatHadFocusWhenTheWorkspaceWasLeft() {
         let first = shownWindow(id: 7340, on: visible, floating: false)
         let second = shownWindow(id: 7341, on: visible, floating: false)
@@ -289,8 +245,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(orchestrator.departedFocusedTile.isEmpty, "used once")
     }
 
-    // pressing the key for the workspace already showing keeps focus on
-    // the window that has it, not the first tile
     func testSwitchingToTheWorkspaceAlreadyShowingKeepsTheFocusedTile() {
         let first = shownWindow(id: 7342, on: visible, floating: false)
         let second = shownWindow(id: 7343, on: visible, floating: false)
@@ -302,10 +256,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(focus.lastFocusedID, second.windowID)
     }
 
-
-    // the floater's reveal kept its saved frame (its app could not say
-    // whether it is in full screen), so it is still parked: the return must
-    // not focus a window off screen, and takes the usual pick
     func testComingBackDoesNotFocusADepartedFloaterThatIsStillParked() {
         let tile = shownWindow(id: 7334, on: visible, floating: false)
         let floater = shownWindow(id: 7335, on: visible, floating: true)
@@ -323,8 +273,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
                        [floater.windowID], "a quit now puts it back")
     }
 
-    // a tile had focus when the user left: the floater tucking behind the
-    // focused tile is how floaters work, so the usual pick stands
     func testComingBackWithATileFocusedKeepsTheUsualPick() {
         let tile = shownWindow(id: 7332, on: visible, floating: false)
         let floater = shownWindow(id: 7333, on: visible, floating: true)
@@ -332,7 +280,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         focus.recordFocus(floater.windowID, reason: "test")
         orchestrator.switchWorkspace(hidden)
         orchestrator.switchWorkspace(visible)
-        // now the tile has focus, and the next time the user leaves
         focus.recordFocus(tile.windowID, reason: "test")
 
         orchestrator.switchWorkspace(hidden)
@@ -346,8 +293,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         orchestrator.allWindows = { [] }
         orchestrator.switchWorkspace(hidden)
 
-        // switched back before the app answered: the floater is parked
-        // where it belongs again, nothing to reveal
         orchestrator.switchWorkspace(visible)
         appAnswers = true
         stepRetry()
@@ -357,8 +302,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(workspaceManager.savedFloatingFrame(for: floater.windowID), saved)
     }
 
-    // closed while parked, app still running: it keeps its workspace and
-    // saved frame, but its app will never list it again
     func testAGhostFloaterStartsNoRetry() {
         let floater = parkedFloater(id: 7315, on: hidden)
         stateCache.hiddenWindowIDs.insert(floater.windowID)
@@ -370,7 +313,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(retries.isEmpty)
     }
 
-    // minimized or Cmd-H'd while parked can come back, so it still retries
     func testAReservedHiddenFloaterStillRetries() {
         let floater = parkedFloater(id: 7316, on: hidden)
         stateCache.hiddenWindowIDs.insert(floater.windowID)
@@ -386,8 +328,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
     func testAFloaterTheSwitchCannotReadIsRevealedByTheNextPoll() {
         appAnswers = false
         let floater = parkedFloater(id: 7301, on: hidden)
-        // the app failed the switch's walk, and the cache holds only
-        // windows that were visible, so the switch has no handle for it
         orchestrator.allWindows = { [] }
 
         orchestrator.switchWorkspace(hidden)
@@ -396,7 +336,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(workspaceManager.savedFloatingFrame(for: floater.windowID), saved,
                        "nothing revealed it: still parked, saved frame kept")
 
-        // the poll after the app answers again sees it
         orchestrator.repairUnrevealedFloaters([floater])
 
         XCTAssertNil(workspaceManager.savedFloatingFrame(for: floater.windowID),
@@ -417,7 +356,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
 
     func testTheRepairLeavesAFloaterThatReadsOnScreenAlone() {
         let floater = parkedFloater(id: 7303, on: visible)
-        // the user has since moved it: the saved frame is stale
         floater.storedFrame = CGRect(x: 400, y: 300, width: 600, height: 400)
 
         orchestrator.repairUnrevealedFloaters([floater])
@@ -425,8 +363,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(workspaceManager.savedFloatingFrame(for: floater.windowID), saved)
         XCTAssertTrue(marked.isEmpty)
     }
-
-    // MARK: - when the switch is done, for the admit-only pass
 
     func testTheSwitchIsNotSettledWhileItsRetileRuns() {
         var settledDuringRetile: Bool?
@@ -455,9 +391,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(orchestrator.isSwitchSettled)
     }
 
-    // SUPER+2, then Cmd-N: the create lands under the switch's 1.5 s hold.
-    // the newcomer is tiled once the switch is done, before the hold ends,
-    // and the window the switch revealed is left exactly as it was
     func testACreateDuringTheSwitchHoldIsAdmittedAfterTheSwitchAndBeforeTheHoldEnds() {
         let floater = parkedFloater(id: 7321, on: hidden)
         stateCache.knownWindowIDs.insert(floater.windowID)
@@ -477,7 +410,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
                 switchSettled: self.orchestrator.isSwitchSettled, mouseButtonDown: false,
                 finishingDrag: false, displayTransitionPending: false, sessionInterrupted: false)
         }
-        // the walk still reads the floater in the hide corner
         let newcomer = makeWindow(id: 8101, pid: 9877)
         scheduler.onAdmitDuringHold = {
             let changes = discovery.computeAdmissions(snapshot: [floater, newcomer], excludedBundleIDs: [])
@@ -508,11 +440,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(admitted, [8101])
     }
 
-    // MARK: - held tiles
-
-    /// two tiles on the hidden workspace, tiled while both answered. the
-    /// second one's app (Messages, busy with its own Dock activation) does
-    /// not answer the switch's walk while `appAnswers` is false
     private func heldTileSetup(walkReadsHeld: @escaping () -> Bool = { true })
         -> (answering: RevealWindow, busy: RevealWindow) {
         let answering = RevealWindow(id: 7401, frame: CGRect(origin: workspaceManager.hidePosition(),
@@ -526,14 +453,12 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         }
         parked[busy.windowID] = busy
         XCTAssertTrue(engine.tileWindows([answering, busy], onWorkspace: hidden, screen: screen).published)
-        // then parked by the switch away, off their slots
         for w in [answering, busy] { tileWrites.frames[w.windowID] = w.storedFrame }
         tileWrites.written = []
 
         let readsBusy = { [unowned self] in self.appAnswers && walkReadsHeld() }
         orchestrator.allWindows = { readsBusy() ? [answering, busy] : [answering] }
         orchestrator.unreadableWindowIDs = { readsBusy() ? [] : [busy.windowID] }
-        // wired as WindowManager wires it: hidden windows are never held
         engine.heldWindowIDsSource = { [unowned self] in
             self.orchestrator.unreadableWindowIDs().subtracting(self.stateCache.hiddenWindowIDs)
         }
@@ -589,7 +514,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(revealMissed, 1, "no second poll request when the retry succeeds")
     }
 
-    // the app listed it, then did not answer the walk: still held, asked again
     func testAHeldTileTheWalkStillCannotReadStaysPending() {
         var walkReads = false
         let (_, busy) = heldTileSetup(walkReadsHeld: { walkReads })
@@ -630,7 +554,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         let (_, busy) = heldTileSetup()
         orchestrator.switchWorkspace(hidden)
 
-        // switched back before Messages answered: its tile belongs parked
         orchestrator.switchWorkspace(visible)
         tileWrites.written = []
         appAnswers = true
@@ -641,7 +564,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertFalse(tileWrites.written.contains(busy.windowID), "not revealed onto a hidden workspace")
     }
 
-    // closed while its app runs: the app will never list it again
     func testAGhostTileStartsNoRetry() {
         let (_, busy) = heldTileSetup()
         stateCache.hiddenWindowIDs.insert(busy.windowID)
@@ -652,8 +574,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(retries.isEmpty)
     }
 
-    // a tile held as off on another Space: its app answers, so the retry
-    // would only walk for nothing
     func testAHeldTileWhoseAppAnsweredTheWalkStartsNoRetry() {
         let (_, busy) = heldTileSetup()
         engine.heldWindowIDsSource = { [busy.windowID] }
@@ -681,14 +601,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertTrue(retries.isEmpty)
     }
 
-    // MARK: - reveal before park (#101)
-
-    // parking is one position write per window and lands at once, while the
-    // reveal moves, resizes and verifies each window in turn. parked first,
-    // the screen showed only the wallpaper for the whole reveal. the outgoing
-    // windows now stay up as the backdrop until the incoming ones are placed
-
-    /// a window on screen, on `workspace`, that records when it is parked
     private func onScreenWindow(id: CGWindowID, on workspace: Int, floating: Bool = false) -> RevealWindow {
         let window = RevealWindow(id: id, frame: CGRect(x: 0, y: 0, width: 800, height: 1000))
         workspaceManager.assignWindow(id, toWorkspace: workspace)
@@ -739,8 +651,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
                        "the outgoing floater's frame was saved before it was parked")
     }
 
-    // nothing to put on screen, so nothing to wait for: the outgoing windows
-    // go at once, as they always did
     func testSwitchingToAnEmptyWorkspaceParksBeforeTheRetile() {
         let outgoing = onScreenWindow(id: 7405, on: visible)
         orchestrator.allWindows = { [outgoing] }
@@ -752,11 +662,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(order, ["park:7405", "list dropped", "retile"])
     }
 
-    // the outgoing floater's app missed the switch's walk, so only the
-    // window cache has its handle. the retile rebuilds that cache from the
-    // walk with the now-visible windows only, so the park after it found no
-    // handle: the floater stayed on screen, the park repair later parked it
-    // without saving its frame, and it never came back from the corner
     func testAnOutgoingFloaterTheWalkMissedIsStillParkedAndComesBack() {
         let original = CGRect(x: 0, y: 0, width: 800, height: 1000)
         let floater = onScreenWindow(id: 7408, on: visible, floating: true)
@@ -765,7 +670,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
                                                             size: CGSize(width: 800, height: 1000)))
         workspaceManager.assignWindow(incoming.windowID, toWorkspace: hidden)
         orchestrator.allWindows = { [incoming] }
-        // what updatePositionCache does to the cache
         orchestrator.tileAllVisibleSpaces = { [unowned self] walk in
             self.order.append("retile")
             self.stateCache.cachedWindows.removeAll()
@@ -780,14 +684,12 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(floater.storedFrame.origin, workspaceManager.hidePosition())
         XCTAssertEqual(workspaceManager.savedFloatingFrame(for: floater.windowID), original)
 
-        // back again: the app answers this walk
         orchestrator.allWindows = { [floater, incoming] }
         orchestrator.switchWorkspace(visible)
 
         XCTAssertNil(workspaceManager.savedFloatingFrame(for: floater.windowID), "restored")
     }
 
-    // a workspace holding only a closed-but-alive window shows nothing
     func testAWorkspaceWithOnlyHiddenWindowsCountsAsEmpty() {
         let outgoing = onScreenWindow(id: 7406, on: visible)
         workspaceManager.assignWindow(7407, toWorkspace: hidden)
@@ -800,7 +702,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
         XCTAssertEqual(order, ["park:7406", "retile"])
     }
 
-    // the layer places its own floaters; the repair is for workspaces
     func testTheRepairLeavesAScratchpadFloaterAloneWhileTheLayerIsUp() {
         repairLeavesItParked(on: ScratchpadID.main.workspace, id: 7305)
     }
@@ -831,7 +732,6 @@ final class WorkspaceRevealRepairTests: XCTestCase {
     }
 }
 
-/// the scheduler's clock and main-queue delay, stepped by hand
 private final class StepClock {
     private var nowNS: UInt64 = 1_000_000_000
     private var queue: [(at: UInt64, seq: Int, block: () -> Void)] = []
@@ -858,7 +758,6 @@ private final class StepClock {
     }
 }
 
-/// the engine's frame writes, and the frames it reads back
 private final class TileWrites {
     var frames: [CGWindowID: CGRect] = [:]
     var written: Set<CGWindowID> = []

@@ -1,23 +1,13 @@
-// Step 0: Accessibility. Grant opens the list in System Settings and
-// dex157's drag panel (AccessibilityDragHelper) under it; the user drags
-// OsXLand in. The stage sits at the normal level for this step, so System
-// Settings comes in front of it, and it comes back with the check.
-
 import SwiftUI
-
-// MARK: - model
 
 final class AccessStepModel: ObservableObject {
     @Published var granted: Bool
-    /// Grant pressed: System Settings and the drag panel are up
     @Published var waiting = false
 
     init(granted: Bool = AccessibilityManager.isAccessibilityEnabled()) {
         self.granted = granted
     }
 
-    /// `bringBack` runs when the drag flow ends, granted or not, so the
-    /// stage comes to the front again.
     func grant(beside window: NSWindow?, bringBack: @escaping () -> Void) {
         waiting = true
         AccessibilityDragHelper.shared.start(beside: window) { [weak self] granted in
@@ -30,14 +20,10 @@ final class AccessStepModel: ObservableObject {
 
     func refresh() {
         let now = AccessibilityManager.isAccessibilityEnabled()
-        // while the panel's flow runs, its end reports the grant, after the
-        // user has seen OsXLand land in the list
         guard now != granted, !waiting else { return }
         withAnimation(HyprMotion.snap) { granted = now }
     }
 }
-
-// MARK: - view
 
 struct AccessStepView: View {
     @ObservedObject var model: AccessStepModel
@@ -45,7 +31,6 @@ struct AccessStepView: View {
     let onQuit: () -> Void
     let onNext: () -> Void
     var nextTitle = "Next: \(OnboardingStep.superKey.railLabel)"
-    /// access alone, for a Mac that's already set up: no rail, no counter
     var standalone = false
 
     private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -57,7 +42,6 @@ struct AccessStepView: View {
             counter: standalone ? "" : OnboardingStep.access.counterLabel,
             progress: model.granted ? "Access granted" : nil,
             canContinue: model.granted,
-            // no esc: quitting by accident would lose the user
             exit: StageAction(title: "Quit OsXLand", action: onQuit),
             next: StageAction(title: nextTitle, action: onNext),
             showsRail: !standalone
@@ -105,7 +89,6 @@ struct AccessStepView: View {
         ]
     }
 
-    // an update can leave a stale entry that looks on but isn't
     private var staleEntryHelp: some View {
         HStack(spacing: 8) {
             Image(systemName: "questionmark.circle")
@@ -122,11 +105,6 @@ struct AccessStepView: View {
     }
 }
 
-// MARK: - picture
-
-/// What the drag does: the OsXLand icon going into a list of apps. The
-/// empty slot lights up while System Settings is open and fills on the
-/// grant.
 private struct DragToListPicture: View {
     let waiting: Bool
     let granted: Bool
@@ -178,7 +156,6 @@ private struct DragToListPicture: View {
         .tutorialGlass(cornerRadius: 12)
     }
 
-    // someone else's app: an icon square and a name bar, no real names
     private func placeholderRow(width: CGFloat, on: Bool) -> some View {
         HStack(spacing: 9) {
             RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.12)).frame(width: 20, height: 20)

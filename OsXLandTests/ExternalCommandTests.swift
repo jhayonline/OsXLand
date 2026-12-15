@@ -2,12 +2,9 @@ import XCTest
 @testable import OsXLand
 
 final class ExternalCommandTests: XCTestCase {
-
     private func parse(_ s: String) -> ExternalCommand? {
         URL(string: s).flatMap(ExternalCommand.parse)
     }
-
-    // MARK: - status bar links
 
     func testStatusLinksParse() {
         XCTAssertEqual(parse("osxland://workspace?n=4"), .workspace(4))
@@ -23,8 +20,6 @@ final class ExternalCommandTests: XCTestCase {
             XCTAssertNil(parse(bad), bad)
         }
     }
-
-    // MARK: - action links
 
     func testEveryActionLinkParses() {
         let cases: [(String, Action)] = [
@@ -57,13 +52,11 @@ final class ExternalCommandTests: XCTestCase {
         for (link, action) in cases {
             XCTAssertEqual(parse("osxland://action/\(link)"), .action(action), link)
         }
-        // names and direction values ignore case; unknown query keys are ignored
         XCTAssertEqual(parse("osxland://ACTION/CycleWorkspace?delta=1"), .action(.cycleWorkspace(1)))
         XCTAssertEqual(parse("osxland://action/focusDirection?dir=LEFT"), .action(.focusDirection(.left)))
         XCTAssertEqual(parse("osxland://action/toggleSplit?from=btt"), .action(.toggleSplit))
     }
 
-    // the link names are a public API: adding or renaming one fails here first
     func testLinkNamesArePinned() {
         XCTAssertEqual(ExternalCommand.actionNames, [
             "focusDirection", "swapDirection", "resizeDirection", "moveWindowToMonitor",
@@ -85,7 +78,6 @@ final class ExternalCommandTests: XCTestCase {
 
     func testMalformedActionLinksAreNil() {
         for bad in ["osxland://action", "osxland://action/", "osxland://action/unknownThing",
-                    // wire keys are not link names
                     "osxland://action/switchDesktop?n=3", "osxland://action/moveToDesktop?n=3",
                     "osxland://action/toggleSplit/extra", "osxland://action//toggleSplit",
                     "osxland://action/focusDirection", "osxland://action/focusDirection?dir=sideways",
@@ -101,8 +93,6 @@ final class ExternalCommandTests: XCTestCase {
         }
     }
 
-    // MARK: - gates
-
     func testActionLinksNeedExternalControlAndStatusLinksTakeEither() {
         let action = ExternalCommand.action(.toggleSplit)
         XCTAssertFalse(ExternalCommand.isAllowed(action, externalControl: false, statusExport: false))
@@ -115,7 +105,6 @@ final class ExternalCommandTests: XCTestCase {
         }
     }
 
-    // keybinds and links share this rule, so they can't drift apart
     func testOnlyPauseAndTheOverlaysRunWhilePaused() {
         XCTAssertTrue(WindowManager.runsWhilePaused(.toggleTiling))
         XCTAssertTrue(WindowManager.runsWhilePaused(.showKeybinds))
@@ -124,8 +113,6 @@ final class ExternalCommandTests: XCTestCase {
             XCTAssertFalse(WindowManager.runsWhilePaused(action), "\(action)")
         }
     }
-
-    // MARK: - setting
 
     func testSettingRoundTripsThroughMonitorConfigAndOffWritesNoKey() throws {
         let saved = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(#"""
@@ -139,7 +126,6 @@ final class ExternalCommandTests: XCTestCase {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(off)) as? [String: Any])
         XCTAssertNil(object["externalControlEnabled"])
 
-        // a bad hand edit costs only this field
         let bad = try JSONDecoder().decode(SavedMonitorConfig.self, from: Data(#"""
         {"maxSplitsPerMonitor":{"DELL":2},"externalControlEnabled":"yes"}
         """#.utf8))

@@ -2,12 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// maximize draws one window over its tree. the tree, and the other tiles'
-// frames, must come through untouched. live behavior isn't checked here.
-
 final class MaximizeEngineTests: XCTestCase {
-
-    /// frames by id. a window with a cap won't grow past it.
     private final class FakeWindows {
         var frames: [CGWindowID: CGRect] = [:]
         var caps: [CGWindowID: CGSize] = [:]
@@ -101,7 +96,6 @@ final class MaximizeEngineTests: XCTestCase {
         XCTAssertTrue(engine.isMaximized(1))
     }
 
-    // back from a hidden workspace, every window comes out of the parking corner
     func testComingBackFromParkedRestoresBoth() {
         let slots = tiledThenMaximizedA()
         fake.frames[1] = CGRect(x: 3000, y: 2000, width: 400, height: 300)

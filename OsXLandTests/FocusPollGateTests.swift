@@ -1,11 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// FocusPollGateTests pin which focus changes still pay for a full
-// discovery poll.
-
 final class FocusPollGateTests: XCTestCase {
-
     private func needsPoll(_ id: CGWindowID?, known: Set<CGWindowID> = [1, 2, 3],
                            hidden: Set<CGWindowID> = [2], visible: Set<CGWindowID> = [1, 2],
                            scratchpadUp: Bool = false) -> Bool {

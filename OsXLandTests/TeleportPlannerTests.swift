@@ -16,8 +16,6 @@ final class TeleportPlannerTests: XCTestCase {
         XCTAssertTrue(TeleportPlanner.moves(originals: [1: left], targets: [(1, nudged)]).isEmpty)
     }
 
-    // a window that rounds its width sits past its tile on every pass. the
-    // engine calls that on target, so it is not a teleport either
     func testWindowSittingPastItsTileIsNoMove() {
         let rounded = CGRect(x: 8, y: 41, width: 751, height: 839)
         XCTAssertTrue(TeleportPlanner.moves(originals: [1: rounded], targets: [(1, left)]).isEmpty)
@@ -47,7 +45,6 @@ final class TeleportPlannerTests: XCTestCase {
         XCTAssertTrue(TeleportPlanner.moves(originals: originals, targets: ids.map { ($0, right) }).isEmpty)
     }
 
-    // two 1512x982 screens side by side, NS frames; primary on the left
     private let screens = [CGRect(x: 0, y: 0, width: 1512, height: 982),
                            CGRect(x: 1512, y: 0, width: 1512, height: 982)]
     private var otherScreenLeft: CGRect { left.offsetBy(dx: 1512, dy: 0) }
@@ -56,8 +53,6 @@ final class TeleportPlannerTests: XCTestCase {
         XCTAssertTrue(TeleportPlanner.sameScreen(left, right, screens: screens, primaryHeight: 982))
     }
 
-    // a swap past the monitor edge must not glide: one panel can't draw on
-    // both displays, so the marks fade in on the new screen instead
     func testSwapAcrossTheMonitorEdgeIsNotSameScreen() {
         XCTAssertFalse(TeleportPlanner.sameScreen(right, otherScreenLeft, screens: screens, primaryHeight: 982))
     }
@@ -67,7 +62,6 @@ final class TeleportPlannerTests: XCTestCase {
         XCTAssertFalse(TeleportPlanner.sameScreen(off, off, screens: screens, primaryHeight: 982))
     }
 
-    // each tree's pass reports the window arriving from the other screen
     func testCrossScreenPassReportsTheArrivingWindow() {
         let moves = TeleportPlanner.moves(originals: [1: right, 3: left.offsetBy(dx: 1512 + 760, dy: 0)],
                                           targets: [(1, otherScreenLeft), (3, left.offsetBy(dx: 1512 + 760, dy: 0))])
@@ -87,8 +81,6 @@ final class TeleportPlannerTests: XCTestCase {
         XCTAssertFalse(TeleportPlanner.animates(.focusFloating))
     }
 
-    // the glide is on unless config.json says otherwise, and a bad value
-    // reads as unset instead of costing the rest of the config
     func testAnimateFocusIndicatorDecodesTolerantly() throws {
         func decode(_ value: String?) throws -> SavedConfig {
             let extra = value.map { #","animateFocusIndicator":\#($0)"# } ?? ""

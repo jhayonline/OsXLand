@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// BSPTreeTests pin current behavior of BSPTree operations against the existing
-// dwindle algorithm.
-
 final class BSPTreeTests: XCTestCase {
-
-    // MARK: - insert
-
     func testInsertIntoEmptyTree() {
         let tree = BSPTree()
         let w = makeWindow(id: 1)
@@ -22,8 +16,6 @@ final class BSPTreeTests: XCTestCase {
         tree.insert(makeWindow(id: 2))
         tree.insert(makeWindow(id: 3))
 
-        // dwindle: spiral splits into right
-        // root: nil; left: 1; right: (left: 2, right: 3)
         XCTAssertEqual(tree.allWindows.map(\.windowID), [1, 2, 3])
         XCTAssertEqual(tree.root.left?.window?.windowID, 1)
         XCTAssertEqual(tree.root.right?.left?.window?.windowID, 2)
@@ -32,18 +24,12 @@ final class BSPTreeTests: XCTestCase {
 
     func testInsertRespectsMaxDepth() {
         let tree = BSPTree()
-        // depth limits children — at depth d, children would be at d+1
-        // insert(maxDepth: 2): allows splits up to depth-2 children, so root (0) → 1 → 2
-        tree.insert(makeWindow(id: 1), maxDepth: 2)        // root
-        XCTAssertTrue(tree.insert(makeWindow(id: 2), maxDepth: 2))   // depth-1 children
-        XCTAssertTrue(tree.insert(makeWindow(id: 3), maxDepth: 2))   // depth-2 children
-        // next insert would target the deepest-right leaf (depth 2),
-        // splitting it would create depth-3 children → refused
+        tree.insert(makeWindow(id: 1), maxDepth: 2)
+        XCTAssertTrue(tree.insert(makeWindow(id: 2), maxDepth: 2))
+        XCTAssertTrue(tree.insert(makeWindow(id: 3), maxDepth: 2))
         XCTAssertFalse(tree.insert(makeWindow(id: 4), maxDepth: 2))
         XCTAssertEqual(tree.allWindows.count, 3)
     }
-
-    // MARK: - remove
 
     func testRemoveOnlyWindowResetsRoot() {
         let tree = BSPTree()
@@ -74,8 +60,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertEqual(tree.allWindows.map(\.windowID), [1])
     }
 
-    // MARK: - swap
-
     func testSwapExchangesPositions() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -101,8 +85,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertEqual(tree.root.right?.window?.windowID, 2)
     }
 
-    // MARK: - contains / find
-
     func testContainsAndFind() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -119,11 +101,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertNil(tree.root.find(makeWindow(id: 99)))
     }
 
-    // MARK: - pinned split axes
-
-    /// the axis smart insert chose stays with the split. read off the rect
-    /// at every layout, narrowing the left column past the point where the
-    /// right one is taller than wide turned a stack into columns
     func testSmartInsertPinsTheAxisItChose() {
         let engine = LayoutEngine(gapSize: defaultGap, outerPadding: defaultPadding,
                                   minSlotDimension: defaultMinSlot)
@@ -132,7 +109,6 @@ final class BSPTreeTests: XCTestCase {
             engine.smartInsertFitting(makeWindow(id: CGWindowID(id)), into: tree, maxDepth: 3,
                                       rect: defaultRect, minimumSize: { _ in .zero })
         }
-        // root: 1 | (2 over 3)
         XCTAssertEqual(tree.root.splitOverride, .horizontal)
         XCTAssertTrue(tree.root.splitOverrideIsAutomatic)
         XCTAssertEqual(tree.root.right?.splitOverride, .vertical)
@@ -155,7 +131,6 @@ final class BSPTreeTests: XCTestCase {
             engine.smartInsertFitting(makeWindow(id: CGWindowID(id)), into: tree, maxDepth: 3,
                                       rect: defaultRect, minimumSize: { _ in .zero })
         }
-        // the user flipped the inner split by hand
         tree.root.right?.splitOverride = .horizontal
         tree.root.right?.splitOverrideIsAutomatic = false
 
@@ -166,8 +141,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertNil(tree.root.splitOverride)
         XCTAssertEqual(tree.root.right?.splitOverride, .horizontal, "togglesplit stays")
     }
-
-    // MARK: - smartInsert
 
     func testSmartInsertOnEmptyTreeFillsRoot() {
         let tree = BSPTree()
@@ -180,12 +153,10 @@ final class BSPTreeTests: XCTestCase {
 
     func testSmartInsertUsesDeepestRightWhenSpaceAllows() {
         let tree = BSPTree()
-        // wide screen (1920x1080) → multiple windows fit at depth-2 dwindle
         for i in 1...3 {
             tree.smartInsert(makeWindow(id: CGWindowID(i)), maxDepth: 3, in: defaultRect,
                              gap: defaultGap, padding: defaultPadding, minSlotDimension: defaultMinSlot)
         }
-        // confirms standard dwindle layout when slots are large enough
         XCTAssertEqual(tree.allWindows.map(\.windowID), [1, 2, 3])
         XCTAssertEqual(tree.root.left?.window?.windowID, 1)
         XCTAssertEqual(tree.root.right?.left?.window?.windowID, 2)
@@ -193,11 +164,6 @@ final class BSPTreeTests: XCTestCase {
     }
 
     func testSmartInsertHonorsMinSlotOnUnconstrainedMonitor() {
-        // wide screen (1920x1080) with minSlot=500 — first split makes 2x ~952w,
-        // second creates ~952x528 vertical slots, third again ~952x528 horizontal
-        // would yield childMin=472<500 so smartInsert backtracks to leaf #1.
-        // pin: 3 windows still fit, but the layout should distribute via backtrack —
-        // tree shape is left=w1, right=(w2|w3) (standard dwindle when slots fit).
         let tree = BSPTree()
         for i in 1...3 {
             tree.smartInsert(makeWindow(id: CGWindowID(i)), maxDepth: 3, in: defaultRect,
@@ -208,9 +174,6 @@ final class BSPTreeTests: XCTestCase {
     }
 
     func testSmartInsertFallsBackOnConstrainedMonitor() {
-        // narrow vertical (800x1600) — by the 3rd insert, no leaf meets minSlot=500.
-        // pin current behavior: smartInsert still inserts via the fallback path
-        // (at the deepest-right leaf, ignoring the minimum).
         let tree = BSPTree()
         for i in 1...3 {
             XCTAssertTrue(
@@ -220,8 +183,6 @@ final class BSPTreeTests: XCTestCase {
         }
         XCTAssertEqual(tree.allWindows.count, 3)
     }
-
-    // MARK: - compact
 
     func testCompactRebuildsAfterRemoval() {
         let tree = BSPTree()
@@ -234,7 +195,6 @@ final class BSPTreeTests: XCTestCase {
         tree.compact(maxDepth: 3, in: defaultRect, gap: defaultGap,
                      padding: defaultPadding, minSlotDimension: defaultMinSlot)
 
-        // after compact, the surviving windows should still be in tree
         let ids = tree.allWindows.map(\.windowID).sorted()
         XCTAssertEqual(ids, [1, 3, 4])
     }
@@ -249,8 +209,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertTrue(tree.root === oldRoot)
         XCTAssertEqual(tree.root.window, w)
     }
-
-    // MARK: - rectForNode
 
     func testRectForNodeMatchesLayout() {
         let tree = BSPTree()
@@ -275,7 +233,6 @@ final class BSPTreeTests: XCTestCase {
     func testRectForNodeMatchesLayoutForEveryNodeOfADeepTree() {
         let tree = BSPTree()
         for id in 1...12 { tree.insert(makeWindow(id: CGWindowID(id))) }
-        // pins and odd ratios, so each step down the path matters
         tree.root.splitRatio = 0.3
         tree.root.right?.splitOverride = .horizontal
         tree.root.right?.right?.splitRatio = 0.7
@@ -293,18 +250,14 @@ final class BSPTreeTests: XCTestCase {
         tree.insert(makeWindow(id: 2))
         XCTAssertNil(tree.rectForNode(BSPNode(window: makeWindow(id: 3)), in: defaultRect,
                                       gap: defaultGap, padding: defaultPadding))
-        // a node of another tree
         let other = tree.deepClone()
         XCTAssertNil(tree.rectForNode(other.root.left!, in: defaultRect, gap: defaultGap, padding: defaultPadding))
-        // a node whose parent no longer holds it
         let attached = tree.root.left!
         let stranger = BSPNode(window: makeWindow(id: 4))
         stranger.parent = tree.root
         XCTAssertNil(tree.rectForNode(stranger, in: defaultRect, gap: defaultGap, padding: defaultPadding))
         XCTAssertNotNil(tree.rectForNode(attached, in: defaultRect, gap: defaultGap, padding: defaultPadding))
     }
-
-    // MARK: - layout
 
     func testLayoutOnEmptyTreeIsEmpty() {
         let tree = BSPTree()
@@ -321,8 +274,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertEqual(result[0].1, expected)
     }
 
-    // MARK: - deepestRightLeafWindow
-
     func testDeepestRightLeafWindowEmpty() {
         let tree = BSPTree()
         XCTAssertNil(tree.deepestRightLeafWindow())
@@ -336,8 +287,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertEqual(tree.deepestRightLeafWindow()?.windowID, 3)
     }
 
-    // MARK: - toggleSplit
-
     func testToggleSplitFlipsParentDirection() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -345,7 +294,6 @@ final class BSPTreeTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
 
-        // wide rect → default direction is horizontal
         tree.toggleSplit(for: b, in: defaultRect, gap: defaultGap, padding: defaultPadding)
         XCTAssertEqual(tree.root.splitOverride, .vertical)
 
@@ -361,8 +309,6 @@ final class BSPTreeTests: XCTestCase {
         XCTAssertNil(tree.root.splitOverride)
     }
 
-    // MARK: - adjustForMinSizes
-
     func testAdjustForMinSizesEnlargesConstrainedWindow() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -370,14 +316,11 @@ final class BSPTreeTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
 
-        // wide split, gap 8, padding 8. allocated width per side ≈ (1920-16)/2 - 4 ≈ 948.
-        // pretend window B insists on 1400 wide
         let conflicts: [(window: HyprWindow, actual: CGSize)] = [
             (b, CGSize(width: 1400, height: 1080))
         ]
         tree.adjustForMinSizes(conflicts, in: defaultRect, gap: defaultGap, padding: defaultPadding)
 
-        // B is the right child → adjustment should reduce splitRatio (give B more space)
         XCTAssertLessThan(tree.root.splitRatio, 0.5)
         XCTAssertGreaterThanOrEqual(tree.root.splitRatio, 0.15)
     }
@@ -389,13 +332,11 @@ final class BSPTreeTests: XCTestCase {
         tree.insert(a)
         tree.insert(b)
 
-        // A is left child — pretend it insists on most of the screen
         let conflicts: [(window: HyprWindow, actual: CGSize)] = [
             (a, CGSize(width: 5000, height: 1080))
         ]
         tree.adjustForMinSizes(conflicts, in: defaultRect, gap: defaultGap, padding: defaultPadding)
 
-        // ratio raised toward 0.85 ceiling
         XCTAssertGreaterThan(tree.root.splitRatio, 0.5)
         XCTAssertLessThanOrEqual(tree.root.splitRatio, 0.85)
     }
@@ -414,13 +355,9 @@ final class BSPTreeTests: XCTestCase {
         ]
         tree.adjustForMinSizes(conflicts, in: defaultRect, gap: defaultGap, padding: defaultPadding)
 
-        // userSetRatio parents are skipped — ratio stays at 0.7
         XCTAssertEqual(tree.root.splitRatio, 0.7)
     }
 
-    /// the verified pass, after a real refusal, may ask a hand-set split to
-    /// give way when no other ancestor on the axis can make room. it stays
-    /// the user's ratio, moved by the minimum
     func testAdjustForMinSizesLetsAUserSetParentGiveWayOnlyWhenAsked() {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -450,22 +387,10 @@ final class BSPTreeTests: XCTestCase {
         let conflicts: [(window: HyprWindow, actual: CGSize)] = [
             (makeWindow(id: 99), CGSize(width: 5000, height: 5000))
         ]
-        // should not crash or mutate
         tree.adjustForMinSizes(conflicts, in: defaultRect, gap: defaultGap, padding: defaultPadding)
         XCTAssertEqual(tree.root.splitRatio, 0.5)
     }
 
-    /// Fable's triage case from the sizing plan: one window with a minimum
-    /// on both axes, where each axis has to come from a different ancestor.
-    /// Width can only come from the root's horizontal split, height only
-    /// from the inner vertical one.
-    ///
-    /// It does not work today, so the test records what happens and skips.
-    /// The width pass widens the right column, which makes the inner node's
-    /// rect wider than tall; `BSPNode.direction(for:)` then reports
-    /// horizontal, so the height pass finds no vertical ancestor and does
-    /// nothing — and the flipped inner split halves the width the first
-    /// pass had just won. Fixing it is a separate bounded change.
     func testAdjustForMinSizesSatisfiesBothAxesThroughDifferentAncestors() throws {
         let tree = BSPTree()
         let a = makeWindow(id: 1)
@@ -488,8 +413,6 @@ final class BSPTreeTests: XCTestCase {
         let context = "needed=\(needed) before=\(before[3]!) after=\(actual) "
             + "root=\(tree.root.splitRatio) inner=\(tree.root.right!.splitRatio)"
 
-        // flip to true once the ordering is fixed and this becomes a
-        // plain regression test again
         let bothAxesAreSatisfiable = false
         try XCTSkipUnless(bothAxesAreSatisfiable,
             "two-axis adjustForMinSizes ordering, known follow-up. "

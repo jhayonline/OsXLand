@@ -7,8 +7,6 @@ final class SuperKeyPickerTests: XCTestCase {
         .tab, .grave, .leftShift, .rightShift, .leftControl, .rightControl
     ]
 
-    // MARK: offered choices
-
     func testPickerOffersTheAgreedKeysInOrder() {
         XCTAssertEqual(SuperKey.pickerChoices, [
             .capsLock, .backslash,
@@ -35,8 +33,6 @@ final class SuperKeyPickerTests: XCTestCase {
         XCTAssertEqual(offered.union(dropped), Set(SuperKey.allCases))
     }
 
-    // MARK: picker rows
-
     func testOfferedKeyShowsOnlyTheChoices() {
         for key in SuperKey.pickerChoices {
             XCTAssertEqual(SuperKey.pickerRows(for: key), SuperKey.pickerChoices, "\(key)")
@@ -56,8 +52,6 @@ final class SuperKeyPickerTests: XCTestCase {
         XCTAssertFalse(SuperKey.pickerRows(for: .capsLock).contains(.tab))
         XCTAssertFalse(SuperKey.pickerRows(for: .leftOption).contains(.rightShift))
     }
-
-    // MARK: not-recommended note
 
     func testOfferedKeysHaveNoNotRecommendedNote() {
         for key in SuperKey.pickerChoices {
@@ -91,7 +85,6 @@ final class SuperKeyPickerTests: XCTestCase {
                        "Backtick (`) is no longer recommended as the SUPER key because it blocks the default SUPER+` shortcut that focuses the menu bar.")
     }
 
-    // the tab and backtick notes name these binds, so they must stay defaults
     func testBindsNamedByTheTabAndBacktickNotesAreDefaults() {
         let defaults = Keybind.defaults
         XCTAssertTrue(defaults.contains(Keybind(keyCode: UInt16(kVK_Tab), modifiers: .superKey,
@@ -101,8 +94,6 @@ final class SuperKeyPickerTests: XCTestCase {
         XCTAssertTrue(defaults.contains(Keybind(keyCode: UInt16(kVK_ANSI_Grave), modifiers: .superKey,
                                                 action: .focusMenuBar)))
     }
-
-    // MARK: left-hand modifier note
 
     func testOnlyLeftOptionAndLeftCommandGetTheLeftModifierNote() {
         for key in SuperKey.allCases {
@@ -124,8 +115,6 @@ final class SuperKeyPickerTests: XCTestCase {
         }
     }
 
-    // the named examples must be keys the defaults bind with plain SUPER,
-    // or the note would promise a clash that isn't there
     func testLeftModifierExamplesAreBoundByTheDefaults() {
         let superOnly = Set(Keybind.defaults.filter { $0.modifiers == .superKey }.map(\.keyCode))
         let optionExamples: [(String, Int)] = [("⌥←", kVK_LeftArrow), ("⌥→", kVK_RightArrow)]
@@ -141,8 +130,6 @@ final class SuperKeyPickerTests: XCTestCase {
             }
         }
     }
-
-    // MARK: config decoding
 
     func testDroppedKeysKeepTheirRawValues() {
         XCTAssertEqual(dropped.map(\.rawValue), [
@@ -165,8 +152,6 @@ final class SuperKeyPickerTests: XCTestCase {
         }
     }
 
-    // paused, a key that types or toggles goes back to macOS (#94); the
-    // rest have no other job and keep SUPER+P working
     func testOnlyKeysWithNoOtherJobKeepShortcutsWhilePaused() {
         let givenBack: Set<SuperKey> = [.capsLock, .tab, .grave, .backslash]
         for key in SuperKey.allCases {
@@ -174,8 +159,6 @@ final class SuperKeyPickerTests: XCTestCase {
         }
     }
 
-    // why the cases stay: an unknown value falls back to the default SUPER
-    // key, so removing a case would quietly move its users to Caps Lock
     func testUnknownSuperKeyFallsBackToTheDefaultKey() throws {
         let json = """
         {"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true,"hyprKey":"leftHyper"}

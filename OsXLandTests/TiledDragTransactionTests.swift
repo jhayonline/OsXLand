@@ -18,14 +18,9 @@ final class TiledDragTransactionTests: XCTestCase {
         var sizeUndershoot: CGFloat = 0
         var readDrift: CGFloat = 0
         var readNumber: CGFloat = 0
-        /// seconds a window takes to answer a position write, a position
-        /// read, or the enhanced-UI read before its writes. a call whose
-        /// timeout is shorter uses the whole timeout and gets
-        /// `cannotComplete`, the way AX gives up on a busy app
         var positionWriteAnswer: [CGWindowID: TimeInterval] = [:]
         var positionReadAnswer: [CGWindowID: TimeInterval] = [:]
         var beginAnswer: [CGWindowID: TimeInterval] = [:]
-        /// the call timeout each slow call was given, in order
         var slowCallTimeouts: [TimeInterval] = []
 
         init(frames: [CGWindowID: CGRect]) { self.frames = frames }
@@ -176,7 +171,6 @@ final class TiledDragTransactionTests: XCTestCase {
     }
 
     func testCaptureInTheScratchpadWorksLikeAnyWorkspaceAndNeverWrites() {
-        // the layer's tiles drag and swap like a workspace's
         let (tree, _, context) = fixture()
         let fake = FakeAX(frames: layoutFrames(tree, context))
         let changed = replacing(context, workspace: ScratchpadID.main.workspace)
@@ -235,7 +229,6 @@ final class TiledDragTransactionTests: XCTestCase {
     }
 
     func testPointerCaptureInTheGapTakesTheNearerTileAndItsEdge() {
-        // macOS starts a resize a few points outside the window
         let (tree, _, context) = fixture()
         let frames = layoutFrames(tree, context)
         let gapStart = frames[1]!.maxX
@@ -758,8 +751,6 @@ final class TiledDragTransactionTests: XCTestCase {
     }
 
     func testSameTreeInsertThatCannotFitKnownMinimumsIsRefusedBeforeAnyWrite() {
-        // two dia windows side by side; stacking them in one 835 pt column
-        // needs 446 + 446 + gap, which no ratio can give
         let tree = BSPTree()
         let windows = [makeWindow(id: 1), makeWindow(id: 2)]
         windows.forEach { _ = tree.insert($0, maxDepth: 3) }
@@ -797,7 +788,6 @@ final class TiledDragTransactionTests: XCTestCase {
                        "only the resize-move-resize restoration is written, no candidate")
         XCTAssertEqual(tree.structuralFingerprint(), context.fingerprint)
 
-        // minimums that fit the column still preview and drop
         let roomy = TiledDragTransaction(
             ioFactory: FakeAX(frames: originals).factory,
             minimumSize: { _ in CGSize(width: 500, height: 400) }
@@ -886,8 +876,6 @@ final class TiledDragTransactionTests: XCTestCase {
         let fake = FakeAX(frames: [:])
         let attempt = FrameSizingAttempt(io: fake.factory(windows: [:], current: { 1 }))
         var frames = Dictionary(uniqueKeysWithValues: targets.map { ($0.windowID, $0.frame) })
-        // a 28 pt gap less the 20 pt cell allowance puts the floor at the
-        // windows' own 8 pt separation, so only the epsilon is under test
         frames[2]!.origin.x -= 0.00005
         XCTAssertEqual(attempt.validateFrames(targets: targets, actualFrames: frames,
                                                usableFrame: CGRect(x: 0, y: 0, width: 300, height: 100),
@@ -928,7 +916,6 @@ final class TiledDragTransactionTests: XCTestCase {
                                           usableFrame: CGRect(x: 0, y: 0, width: 300, height: 100),
                                           gap: 0).verdict
         }
-        // one point of overlap on both axes is comparison slack, no more
         XCTAssertEqual(verdict(secondX: 99), .accepted)
         XCTAssertEqual(verdict(secondX: 98.99999), .rejected(.overlap(1, 2)))
     }
@@ -1034,8 +1021,6 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertFalse(fake.writes.isEmpty)
     }
 
-    // MARK: - across trees
-
     func testAcrossTreesInsertCommitsBothCandidatesWithoutTouchingEitherTree() {
         let (tree, context, target, frames) = crossFixture()
         let fake = FakeAX(frames: frames)
@@ -1065,7 +1050,6 @@ final class TiledDragTransactionTests: XCTestCase {
     func testAcrossTreesSwapThatCannotFitAKnownMinimumRestoresOnlyTheSource() {
         let (tree, context, target, frames) = crossFixture()
         let fake = FakeAX(frames: frames)
-        // 10 cannot shrink into the dragged window's slot, even at 0.85
         let transaction = TiledDragTransaction(
             ioFactory: fake.factory,
             minimumSize: { $0?.windowID == 10 ? CGSize(width: 1100, height: 0) : .zero })
@@ -1079,7 +1063,6 @@ final class TiledDragTransactionTests: XCTestCase {
             snapshot, into: target, pointer: center(frames[10]!), swapRequested: true,
             releaseFrame: release, currentContext: { context })
 
-        // refused before the first write: the release screen was only read
         guard case let .rejectedRestored(reason, restored) = outcome else {
             return XCTFail("expected an ordinary restore of the source, got \(outcome)")
         }
@@ -1099,8 +1082,6 @@ final class TiledDragTransactionTests: XCTestCase {
             currentContext: { context }) else { return XCTFail("capture failed") }
         let release = CGRect(origin: CGPoint(x: 1300, y: 100), size: frames[1]!.size)
         fake.frames[1] = release
-        // the release screen's three windows take all nine setters, then the
-        // source's first one fails
         fake.writeErrors = Array(repeating: .success, count: 9) + [.cannotComplete]
         let slot = frames[11]!
 
@@ -1150,20 +1131,17 @@ final class TiledDragTransactionTests: XCTestCase {
             return .superseded
         }
 
-        // unmoved: nothing to do
         guard case .ignored = transaction.dropRelease(snapshot, mode: nil,
                                                       currentContext: { context },
                                                       moved: handoff) else {
             return XCTFail("an unmoved window must be ignored")
         }
-        // resized off the source: the ordinary restore
         fake.frames[1] = CGRect(x: 1500, y: 100, width: 300, height: 300)
         guard case .rejectedRestored(reason: .preflight(.noTarget), _) = transaction.dropRelease(
             snapshot, mode: nil, currentContext: { context }, moved: handoff) else {
             return XCTFail("a resize candidate must keep the same-tree rule")
         }
         XCTAssertTrue(moved.isEmpty)
-        // a plain move goes across, with the frame it was read at
         let release = CGRect(origin: CGPoint(x: 1500, y: 100), size: frames[1]!.size)
         fake.frames[1] = release
         XCTAssertSuperseded(transaction.dropRelease(snapshot, mode: nil,
@@ -1182,8 +1160,6 @@ final class TiledDragTransactionTests: XCTestCase {
                        .refused("scratchpad visible"))
     }
 
-    // MARK: - AX timeout recovery
-
     func testAcrossTreesSlowPositionWriteGetsOneLongerTryAndCommits() {
         let (tree, context, target, frames) = crossFixture()
         let fake = FakeAX(frames: frames)
@@ -1193,7 +1169,6 @@ final class TiledDragTransactionTests: XCTestCase {
             currentContext: { context }) else { return XCTFail("capture failed") }
         let release = CGRect(origin: CGPoint(x: 1300, y: 100), size: frames[1]!.size)
         fake.frames[1] = release
-        // Messages, live: a position write refused at the 100 ms call timeout
         fake.positionWriteAnswer[1] = 0.15
         let slot = frames[11]!
 
@@ -1218,8 +1193,6 @@ final class TiledDragTransactionTests: XCTestCase {
             currentContext: { context }) else { return XCTFail("capture failed") }
         let release = CGRect(origin: CGPoint(x: 1300, y: 100), size: frames[1]!.size)
         fake.frames[1] = release
-        // the release screen refuses outright, then the dragged window's
-        // rollback times out on the read that opens its writes, as Messages did
         fake.writeErrors = [.failure]
         fake.beginAnswer[1] = 0.15
         let slot = frames[11]!
@@ -1263,7 +1236,6 @@ final class TiledDragTransactionTests: XCTestCase {
             currentContext: { context }) else { return XCTFail("capture failed") }
         fake.positionReadAnswer[1] = 0.15
 
-        // unmoved, once the longer read answers
         guard case .ignored = transaction.dropRelease(snapshot, mode: nil,
                                                       currentContext: { context }) else {
             return XCTFail("the longer read must classify the release")
@@ -1275,7 +1247,6 @@ final class TiledDragTransactionTests: XCTestCase {
     func testSpentDropBudgetCutsTheLongerTries() {
         let (tree, context, target, frames) = crossFixture()
         let fake = FakeAX(frames: frames)
-        // the first timeout alone spends this budget
         let transaction = TiledDragTransaction(ioFactory: fake.factory,
                                                budget: TiledDragBudget(limit: 0.05))
         guard case let .captured(snapshot) = transaction.capture(
@@ -1335,7 +1306,6 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertEqual(plain.verdict, .rejected(.writeFailed(1, .cannotComplete)))
         XCTAssertEqual(slow.slowCallTimeouts, [0.1], "off unless the caller asks")
 
-        // a cannotComplete that comes straight back is AX refusing, not a timeout
         let quick = FakeAX(frames: frames)
         quick.writeErrors = [.success, .cannotComplete]
         let refused = FrameSizingTransaction(
@@ -1363,8 +1333,6 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertEqual(TiledDragFailure.preflight(.noTarget).trace, "preflight(noTarget)")
     }
 
-    // MARK: - live drop preview
-
     func testPreviewOfASwapIsTheWholeTargetTileAndNoRoomShowsNothing() {
         let (tree, context, target, frames) = crossFixture()
         let transaction = TiledDragTransaction(ioFactory: FakeAX(frames: frames).factory)
@@ -1379,16 +1347,12 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertNil(transaction.previewFrame(snapshot, plan: .otherMonitor(hit), swap: false,
                                               target: nil))
 
-        // 11 cannot shrink into the dragged window's slot, so the drop would
-        // restore with noRoom, and the preview shows nothing
         let crowded = TiledDragTransaction(
             ioFactory: FakeAX(frames: frames).factory,
             minimumSize: { $0?.windowID == 11 ? CGSize(width: 1100, height: 0) : .zero })
         XCTAssertNil(crowded.previewFrame(snapshot, plan: .otherMonitor(hit), swap: true,
                                           target: target))
     }
-
-    // MARK: - resize or move, by where the press landed
 
     func testResizeBorderIsAnInnerBandNarrowAtTheTop() {
         let (tree, _, context) = fixture()
@@ -1406,7 +1370,6 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertEqual(edges(CGPoint(x: frame.maxX - 3, y: frame.midY)), [.right])
         XCTAssertEqual(edges(CGPoint(x: frame.midX, y: frame.maxY - 1)), [.bottom])
         XCTAssertEqual(edges(CGPoint(x: frame.maxX - 2, y: frame.maxY - 2)), [.right, .bottom])
-        // the fixture's 8 pt gap gives a 4 pt band outside the frame
         XCTAssertEqual(edges(CGPoint(x: frame.midX, y: frame.minY - 3)), [.top], "outside, in the band")
         XCTAssertEqual(edges(CGPoint(x: frame.maxX + 4, y: frame.midY)), [.right], "the band's far side")
         XCTAssertEqual(edges(CGPoint(x: frame.midX, y: frame.minY - 5)), [], "beyond the band")
@@ -1415,7 +1378,6 @@ final class TiledDragTransactionTests: XCTestCase {
 
     func testGestureIsAResizeOnlyWhenEveryGrabbedEdgesOppositeHeld() {
         let (tree, _, context) = fixture()
-        // an 800x600 window: minX 100, maxX 900, minY 100, maxY 700
         let frame = CGRect(x: 100, y: 100, width: 800, height: 600)
         func gesture(press: CGPoint, to now: CGRect) -> TiledDragGesture {
             snapshot(tree, context, [1: frame], press: press).gesture(to: now)
@@ -1459,7 +1421,6 @@ final class TiledDragTransactionTests: XCTestCase {
             XCTAssertEqual(gesture(press: press, to: now), expected, name)
         }
 
-        // no press point: size alone decides, over 20 points as before
         let byID = snapshot(tree, context, [1: frame], press: nil)
         XCTAssertEqual(byID.gesture(to: CGRect(x: 1000, y: 100, width: 830, height: 600)), .resize)
         XCTAssertEqual(byID.gesture(to: CGRect(x: 1000, y: 100, width: 810, height: 600)), .move)
@@ -1484,7 +1445,6 @@ final class TiledDragTransactionTests: XCTestCase {
                                             gap: 8, padding: 8)))
         var moved: [CGRect] = []
         for shrink: CGFloat in [0, 279] {
-            // mid-drag the preview sees a move, and so does the drop
             let released = CGRect(x: 1300, y: 100, width: frames[1]!.width,
                                   height: frames[1]!.height - shrink)
             XCTAssertEqual(snapshot.gesture(to: released), .move, "shrink \(shrink)")
@@ -1515,8 +1475,6 @@ final class TiledDragTransactionTests: XCTestCase {
         guard case let .captured(snapshot) = transaction.capture(
             pointer: titleBar, tree: tree, context: context, occludingWindows: [],
             generation: 1, currentContext: { context }) else { return XCTFail("capture failed") }
-        // dragged by the title bar onto the next display, where the app
-        // takes 279 points off its own height, as Messages did at 14:47:51
         let released = CGRect(x: 1350, y: 30, width: frames[1]!.width,
                               height: frames[1]!.height - 279)
         fake.frames[1] = released
@@ -1540,8 +1498,6 @@ final class TiledDragTransactionTests: XCTestCase {
         guard case let .captured(snapshot) = transaction.capture(
             pointer: titleBar, tree: tree, context: context, occludingWindows: [],
             generation: 1, currentContext: { context }) else { return XCTFail("capture failed") }
-        // the 14:50:09 shape: moved a little, centre still on the source,
-        // 178 points shorter by the app's own doing
         var released = frames[1]!.offsetBy(dx: 60, dy: 40)
         released.size.height -= 178
         fake.frames[1] = released
@@ -1573,8 +1529,6 @@ final class TiledDragTransactionTests: XCTestCase {
         XCTAssertTrue(candidate.root.userSetRatio, "the manual resize moved the root split")
     }
 
-    /// The same three-window source as `fixture`, next to a two-window
-    /// tree on a display to its right, workspace 2.
     private func crossFixture() -> (BSPTree, TiledDragContext, TiledDragCrossTarget,
                                     [CGWindowID: CGRect]) {
         let (tree, _, context) = fixture()

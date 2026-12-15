@@ -1,8 +1,3 @@
-// "Keyboard shortcuts are paused while <App> has secure input on." Shown
-// when a SUPER press is lost because another app holds Secure Event Input,
-// once per run of missed presses. OsXLand's own HUD: it takes no clicks,
-// never takes focus, and fades on its own.
-
 import AppKit
 import SwiftUI
 
@@ -18,7 +13,6 @@ final class SecureInputNoticeController {
         "Keyboard shortcuts are paused while \(holder) has secure input on"
     }
 
-    /// Top center of the screen under the pointer.
     func show(holder: String) {
         mainThreadOnly()
         close()

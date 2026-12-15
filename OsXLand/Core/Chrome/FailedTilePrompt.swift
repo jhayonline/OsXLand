@@ -1,20 +1,10 @@
-// A one-time offer after OsXLand tried to tile a new window, kept failing,
-// and left it floating: "<App> window couldn't tile. Always float windows
-// like this?" Once per app, per Mac. OsXLand's own HUD, not a system
-// notification, so it needs no permission and never takes focus.
-
 import AppKit
 import SwiftUI
 
-/// Whether to offer the prompt, and the per-Mac record of apps asked.
-/// Internal state in UserDefaults, not a setting.
 struct FailedTilePromptPolicy {
     static let defaultsKey = "FailedTilePromptedApps"
     let defaults: UserDefaults
 
-    /// Only for a window still floating after the failed tile, that no rule
-    /// covers and the user hasn't floated or tiled by hand, of an app not
-    /// asked before.
     func shouldPrompt(bundleID: String?, isFloating: Bool, coveredByRule: Bool,
                       hasManualChoice: Bool) -> Bool {
         guard let bundleID, !bundleID.isEmpty, isFloating, !coveredByRule, !hasManualChoice else { return false }
@@ -30,10 +20,7 @@ struct FailedTilePromptPolicy {
     }
 }
 
-/// The prompt's panel. Clicks work without activating OsXLand; it hides on
-/// its own after `lifetime`.
 final class FailedTilePromptController {
-    /// "Choose…": the window rules overlay on that window
     var chooseRules: (CGWindowID) -> Void = { _ in }
     var lifetime: TimeInterval = 10
 
@@ -42,7 +29,6 @@ final class FailedTilePromptController {
 
     var isShowing: Bool { panel != nil }
 
-    /// Show it near `frame` (CG coordinates), over the top of the window.
     func show(windowID: CGWindowID, appName: String, frame: CGRect?) {
         mainThreadOnly()
         close()
@@ -81,7 +67,6 @@ final class FailedTilePromptController {
         panel = nil
     }
 
-    /// Centered on the window's top edge, a little inside, kept on its screen.
     static func placement(size: CGSize, over frame: CGRect?) -> NSRect {
         let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
         guard let frame else {

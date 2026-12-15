@@ -1,14 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// WindowStateCacheTests pin the atomic-forget contract and per-dict lifecycle
-// invariants. the cache is pure state — no AX, no AppKit — so all tests run
-// synchronously without any test fixtures beyond a synthetic HyprWindow.
-
 final class WindowStateCacheTests: XCTestCase {
-
-    // MARK: - empty-cache invariants
-
     func testEmptyCacheReturnsNoState() {
         let c = WindowStateCache()
         XCTAssertNil(c.cachedWindows[1])
@@ -19,8 +12,6 @@ final class WindowStateCacheTests: XCTestCase {
         XCTAssertFalse(c.floatingWindowIDs.contains(1))
         XCTAssertFalse(c.knownWindowIDs.contains(1))
     }
-
-    // MARK: - atomic forget
 
     func testForgetClearsAllSevenDicts() {
         let c = WindowStateCache()
@@ -80,8 +71,6 @@ final class WindowStateCacheTests: XCTestCase {
         XCTAssertEqual(c.windowOwners[2], 200)
     }
 
-    // MARK: - per-dict mutation
-
     func testEachDictReadsBackWhatWasWritten() {
         let c = WindowStateCache()
         let w = makeWindow(id: 7, pid: 33)
@@ -104,12 +93,6 @@ final class WindowStateCacheTests: XCTestCase {
         XCTAssertTrue(c.knownWindowIDs.contains(7))
     }
 
-    // MARK: - hidden vs known invariant
-
-    // documents (does not enforce) the discovery-layer invariant that a hidden
-    // window stays known so it isn't rediscovered as new on return. the cache
-    // doesn't police this — pollWindowChanges does — but the test makes the
-    // expectation visible.
     func testHiddenAndKnownCanCoexist() {
         let c = WindowStateCache()
         c.knownWindowIDs.insert(5)
@@ -118,7 +101,6 @@ final class WindowStateCacheTests: XCTestCase {
         XCTAssertTrue(c.hiddenWindowIDs.contains(5))
     }
 
-    // forget is what discovery calls when an app terminates; it must clear both.
     func testForgetClearsHiddenAndKnownTogether() {
         let c = WindowStateCache()
         c.knownWindowIDs.insert(5)

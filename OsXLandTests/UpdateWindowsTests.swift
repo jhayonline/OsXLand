@@ -1,13 +1,10 @@
 import XCTest
 @testable import OsXLand
 
-// the updater's windows float above the tiles and are never tiled
 final class UpdateWindowsTests: XCTestCase {
-
     private final class UpdaterAlertController: NSWindowController {}
     private final class OtherController: NSWindowController {}
 
-    // stands in for Bundle(for:): only the updater's controller is Sparkle's
     private let bundleID: (AnyClass) -> String? = { cls in
         cls == UpdaterAlertController.self ? UpdateWindows.sparkleBundleID : "com.jhayonline.OsXLand"
     }
@@ -34,8 +31,6 @@ final class UpdateWindowsTests: XCTestCase {
         _ = controller
     }
 
-    // the level Settings and the overlays use: above every tile and floater,
-    // and outside the two layers discovery reads
     func testAnUpdateWindowIsLiftedToTheInterfaceLevel() {
         let alert = window()
         XCTAssertEqual(alert.level, .normal)
@@ -63,8 +58,6 @@ final class UpdateWindowsTests: XCTestCase {
         _ = controllers
     }
 
-    // with Show in Dock on OsXLand is a regular app. discovery must still
-    // skip it, or a normal-level updater window is tiled like any other
     func testDiscoveryNeverWalksOsXLandItself() {
         XCTAssertFalse(AccessibilityManager.isWalked(policy: .regular, pid: 42, bundleID: "com.jhayonline.OsXLand",
                                                      excludedBundleIDs: [], ownPID: 42))

@@ -1,7 +1,3 @@
-// Everything between a tiled press and its settled result that is not the
-// drag's own state machine: capture and drop wiring, the live drop preview, and
-// the bookkeeping a finished drop owes. `TiledDragHandler` runs the state machine.
-
 import Cocoa
 
 final class TiledDragController {
@@ -17,26 +13,18 @@ final class TiledDragController {
     private let focusBrackets: FocusBrackets
     private let tiledDragFeedback: TiledDragFeedbackCoordinator
 
-    // verified tiled drag capture and completion.
     private var tiledDragHandler: TiledDragHandler!
 
-    // live highlight of where a tiled drag will land. the frames come from
-    // the press capture and the trees, never from AX while the pointer moves
     private let dropPreviewPanel = TiledDropPreviewPanel()
     private lazy var dropPreview = TiledDragPreviewSession(presenter: .init(
         show: { [weak self] rect in self?.dropPreviewPanel.show(rect) },
         hide: { [weak self] in self?.dropPreviewPanel.hide() }))
-    // per drag: each other display's tree as a drop there would find it,
-    // kept while its workspace and tree stay what they were
     private var dropPreviewTargets: [CGDirectDisplayID: (workspace: Int, target: TiledDragCrossTarget)] = [:]
 
-    // WindowManager-side helpers
     var isManagerRunning: () -> Bool = { false }
-    /// the current press, global CG. written before the handler hears of it
     var pressPoint: () -> CGPoint? = { nil }
     var releaseRequestsSwap: () -> Bool = { false }
     var visibleFloatingWindows: () -> [HyprWindow] = { [] }
-    /// the window-list hit at a press point. nil when the list is unavailable
     var pressHit: (CGPoint) -> WindowStacking.Hit? = { _ in nil }
     var acceptTiledDragCapture: ([CGWindowID: CGRect]) -> Void = { _ in }
     var isFullscreenSuppressed: (HyprWindow) -> Bool = { _ in false }
@@ -71,31 +59,19 @@ final class TiledDragController {
     }
 
     var isFinishingDrag: Bool { tiledDragHandler.isFinishingDrag }
-    /// The tile the current press captured, nil when it captured none.
     var pressedTileID: CGWindowID? { tiledDragHandler.pressSnapshot?.draggedID }
 
     func handleMouseDown(at point: CGPoint) { tiledDragHandler.handleMouseDown(at: point) }
     func handleMouseUp(_ release: TiledDragRelease) { tiledDragHandler.handleMouseUp(release) }
     func cancel() { tiledDragHandler.cancel() }
 
-    /// A drop changes with the workspace under it and the SUPER key, even
-    /// with the pointer standing still.
     func refreshPreview() { dropPreview.refresh() }
 
-    /// Hide the drop preview and forget the drag's release trees.
     func endTiledDropPreview() {
         dropPreview.end()
         dropPreviewTargets = [:]
     }
 
-    /// The floaters the capture checks for covering the press, or nil when
-    /// a floater is in front at the press and the press is not a tiled drag.
-    ///
-    /// The window list says which window is in front. The capture's own
-    /// check asks whether a floater's AX frame holds the press, and a stale
-    /// AX frame (CARROT Weather's) refused presses on the tiles under its
-    /// old spot, so those tiles moved freely and stayed where they were
-    /// dropped. With no list hit, every floater is checked as before.
     static func pressOccluders(at point: CGPoint, hit: WindowStacking.Hit?,
                                floaters: [HyprWindow]) -> [HyprWindow]? {
         guard case .window(let front)? = hit else { return floaters }
@@ -147,8 +123,6 @@ final class TiledDragController {
                     mode: mode,
                     currentLocation: { [weak self] in self?.tiledDragLocation(for: snapshot) },
                     releaseLocation: releaseLocation)
-                // membership moves in the same step the engine published both
-                // trees, so nothing between here and the report can split them
                 if case let .acrossTrees(.committed, cross) = outcome {
                     for (id, workspace) in cross.moves.sorted(by: { $0.key < $1.key }) {
                         self.workspaceManager.moveWindow(id, toWorkspace: workspace)
@@ -159,7 +133,6 @@ final class TiledDragController {
             },
             resolveTarget: { [weak self] pointer, snapshot in
                 let onSourceTiles = snapshot.context.usableFrame.contains(pointer)
-                // the planner the live preview uses, on the same press capture
                 let target = TiledDropPlanner.sameTreeTarget(
                     pointer: pointer, draggedID: snapshot.draggedID,
                     sourceTiles: snapshot.context.usableFrame, sourceSlots: snapshot.originalFrames)
@@ -183,9 +156,6 @@ final class TiledDragController {
             })
     }
 
-    /// Start or move the live drop preview. Only a press the tiled capture
-    /// took gets one, once it is past the drag threshold. Whether it shows
-    /// is the drop's own call: see `tiledDropPreviewFrame`.
     func updateTiledDropPreview(_ event: NSEvent) {
         let point = TiledDragEvent.point(event: event, primaryHeight: displayManager.primaryScreenHeight)
         if !dropPreview.isActive {
@@ -204,14 +174,7 @@ final class TiledDragController {
         dropPreview.move(to: point)
     }
 
-    /// Where the dragged window would land if released at `point`, nil where
-    /// the drop would restore. The drop's own planner and candidates, fed
-    /// the press capture and the trees; no AX.
     private func tiledDropPreviewFrame(at point: CGPoint, snapshot: TiledDragSnapshot) -> CGRect? {
-        // a drop only acts on a move: an unmoved window is ignored and a
-        // resize resizes. judged by the drop's own rule, on the window list
-        // any layout since the press supersedes the drop, and there is then
-        // nothing to show
         guard isRunning, tiledDragHandler.pressSnapshot?.generation == snapshot.generation,
               tilingEngine.currentLayoutGeneration == snapshot.generation,
               tiledDragGesture(snapshot) == .move else { return nil }
@@ -230,10 +193,6 @@ final class TiledDragController {
         return tilingEngine.tiledDragPreviewFrame(snapshot, plan: plan, swap: swap, target: target)
     }
 
-    /// Another display's tree as a drop there would find it. The policy is
-    /// asked every time, so a disabled monitor or the scratchpad refuses as
-    /// it would at release, and a cached tree is kept only while its
-    /// workspace is still the visible one and the tree itself is unchanged.
     private func dropPreviewTarget(on screen: NSScreen, snapshot: TiledDragSnapshot)
         -> (target: TiledDragCrossTarget, slots: [CGWindowID: CGRect])? {
         let displayID = Self.tiledDragDisplayID(screen)
@@ -259,9 +218,6 @@ final class TiledDragController {
                                gap: target.context.gap, padding: target.context.padding)
     }
 
-    /// What the drag is doing to the dragged window right now, by the drop's
-    /// own rule, from the window list rather than AX. A press that selects
-    /// text is `.unmoved`, an edge drag `.resize`.
     private func tiledDragGesture(_ snapshot: TiledDragSnapshot) -> TiledDragGesture? {
         WindowStacking.bounds(of: snapshot.draggedID).map(snapshot.gesture(to:))
     }
@@ -271,9 +227,6 @@ final class TiledDragController {
         return matches.count == 1 ? matches[0] : nil
     }
 
-    /// One notice line per tiled release: the point in global CG coordinates,
-    /// the source and release screens, and the same-tree target with every
-    /// source tile it weighed. The drop decision reads from here.
     private func noteTiledDragRelease(_ pointer: CGPoint, snapshot: TiledDragSnapshot,
                                       onSourceTiles: Bool, target: TiledDragTarget?) {
         func describe(_ screen: NSScreen?) -> String {
@@ -288,8 +241,6 @@ final class TiledDragController {
         slots.removeValue(forKey: snapshot.draggedID)
         let tiles = onSourceTiles
             ? " tiles=[\(TiledDragTargetResolver.trace(pointer: pointer, slots: slots))]" : ""
-        // runs on every click of a tiled window. the mode and settle lines
-        // carry the decision; this geometry is for the trace tier
         hyprLog(.debug, .tiling, "tiled drag release: dragged=\(snapshot.draggedID) "
                 + String(format: "point=cg(%g,%g) ", Double(pointer.x), Double(pointer.y))
                 + "source=ws\(snapshot.context.workspace) on \(describe(source)) "
@@ -298,17 +249,11 @@ final class TiledDragController {
                 + "sameTree=\(target.map { "\($0.windowID) \($0.edge)" } ?? "none")" + tiles)
     }
 
-    /// The one screen whose whole display holds `point`, menu bar and Dock
-    /// included, so a release there still counts for that monitor.
     private func exactFullScreen(containing point: CGPoint) -> NSScreen? {
         let matches = displayManager.screens.filter { displayManager.cgFullRect(for: $0).contains(point) }
         return matches.count == 1 ? matches[0] : nil
     }
 
-    /// Where a tiled drag released over another monitor lands: that screen's
-    /// visible workspace, re-read on every call so the engine can tell when
-    /// it goes stale. A screen that cannot take the window logs why once
-    /// and yields nothing, and the drop restores.
     private func tiledDragReleaseLocation(_ pointer: CGPoint, leaving snapshot: TiledDragSnapshot)
         -> () -> (workspace: Int, screen: NSScreen, floatingIDs: Set<CGWindowID>)? {
         guard let screen = exactFullScreen(containing: pointer) else {
@@ -355,9 +300,6 @@ final class TiledDragController {
         return (snapshot.context.workspace, screen, stateCache.floatingWindowIDs)
     }
 
-    /// The workspace a tiled drag on `screen` works in: the scratchpad's
-    /// tree while it's up on that monitor, nil on the other monitors then
-    /// (their tiles are under the scrim), else the screen's workspace.
     private func tiledDragWorkspace(on screen: NSScreen) -> Int? {
         if let layer = scratchpad.visibleLayer {
             guard Self.tiledDragDisplayID(layer.screen) == Self.tiledDragDisplayID(screen) else { return nil }
@@ -373,8 +315,6 @@ final class TiledDragController {
 
     private func completeTiledDrag(_ completion: TiledDragCompletion) {
         let affected = completion.snapshot.context.memberIDs
-        // a drop onto another monitor wraps the ordinary outcome together
-        // with the release screen's tree
         var outcome = completion.outcome
         var crossTree: TiledDragCrossTree?
         if case let .acrossTrees(result, cross) = completion.outcome {
@@ -402,7 +342,6 @@ final class TiledDragController {
         case .superseded, .ignored: return
         case .committed, .rejectedRestored, .degraded, .acrossTrees: break
         }
-        // the drop already moved membership with the trees
         var committedAcross: [CGWindowID: CGRect]?
         if crossTree != nil, case let .committed(_, frames, _) = outcome {
             focusController.recordFocus(completion.snapshot.draggedID,
@@ -412,9 +351,6 @@ final class TiledDragController {
         if ScratchpadID.isScratchpad(completion.snapshot.context.workspace) {
             scratchpad.syncTiledFrames()
         }
-        // the same per-window decisions the tiled-position cache just
-        // applied, so the two cannot drift apart. a drop across monitors
-        // brings the release screen's members in through the policy
         let actions = TiledDragCachePolicy.actions(for: completion.outcome,
                                                    draggedID: completion.snapshot.draggedID,
                                                    affectedIDs: affected)
@@ -439,8 +375,6 @@ final class TiledDragController {
             case .preserve: break
             }
         }
-        // the dragged window keeps focus on its new monitor. the border goes
-        // on the verified frame: a live AX read lags the write
         let draggedID = completion.snapshot.draggedID
         if let frame = committedAcross?[draggedID], config.showFocusBorder,
            let window = stateCache.cachedWindows[draggedID],

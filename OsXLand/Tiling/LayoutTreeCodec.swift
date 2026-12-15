@@ -1,6 +1,3 @@
-// A tree's shape to and from its saved form. Reads nodes and builds fresh ones;
-// a live tree is only ever changed by `TilingEngine`.
-
 import CoreGraphics
 
 enum LayoutTreeCodec {
@@ -16,9 +13,6 @@ enum LayoutTreeCodec {
         case (let only?, nil), (nil, let only?):
             return only
         case (let l?, let r?):
-            // an axis smart insert pinned is this screen's, and the rect
-            // gives it back; only togglesplit goes into the snapshot, and a
-            // fallback axis the rect would not give back
             let leftOut = node.splitOverrideIsAutomatic && !fallbacks.contains(ObjectIdentifier(node))
             return .split(override: leftOut ? nil : node.splitOverride,
                           ratio: node.splitRatio,

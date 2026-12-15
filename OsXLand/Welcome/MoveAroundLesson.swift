@@ -1,12 +1,5 @@
-// Lesson 2: move around. On the practice windows, the user moves focus to
-// another window and back, then swaps two. A task counts when its action
-// ran and the practice windows show it: focus landed elsewhere, or their
-// order changed. Without the helper, the action alone counts.
-
 import Combine
 import SwiftUI
-
-// MARK: - model
 
 final class MoveAroundLessonModel: ObservableObject {
     @Published var focusedAway = false
@@ -14,7 +7,6 @@ final class MoveAroundLessonModel: ObservableObject {
     @Published var swapped = false
 
     let practice: PracticeSession
-    /// how long after a key a practice change still counts as its result
     private let window: TimeInterval
     private let now: () -> Date
     private var lastFocusKey: Date?
@@ -60,7 +52,6 @@ final class MoveAroundLessonModel: ObservableObject {
 
     func noteFocusKey() {
         lastFocusKey = now()
-        // no helper: the key alone counts
         guard !practice.isRunning else { return }
         if !focusedAway { mark(\.focusedAway) } else if !focusedBack { mark(\.focusedBack) }
     }
@@ -98,40 +89,25 @@ final class MoveAroundLessonModel: ObservableObject {
     }
 }
 
-// MARK: - lesson card
-
-/// One task on a lesson card: what to do, the user's chord for it, done,
-/// and one short line on why, shown while it's the step to do.
 struct BarTask {
     let title: String
     let bind: Keybind?
     let done: Bool
-    /// a button beside the task, e.g. Resume Tiling while paused
     var button: (title: String, action: () -> Void)? = nil
     var why: String? = nil
 }
 
-/// The lesson as a small glass card at the bottom center, about 380 pt
-/// wide and under 100 tall. Row 1: the lesson, progress dots, Skip and
-/// Next. Row 2: only the step to do now, with its keys. Row 3: one short
-/// line on why. Done and later steps fold into the dots. The practice
-/// workspace keeps room under its tiles for it, so it covers no window.
 struct LessonBar: View {
     let lesson: TutorialLesson
-    /// the line when no step has its own: a blocked lesson, all done
     var why: String = ""
     let tasks: [BarTask]
     let superKey: SuperKey
-    /// why the lesson can't run; replaces the step, Skip still works
     var blocked: String? = nil
-    /// a live state beside the dots, e.g. lesson 1's Capitals chip
     var accessory: AnyView? = nil
-    /// Return presses Next: only where the card's window takes keys (lesson 1)
     var nextIsDefault = false
     let onExit: () -> Void
     let onNext: () -> Void
 
-    /// at least this wide; wider, up to `maxWidth`, when row 1 needs it
     static let width: CGFloat = 380
     static let maxWidth: CGFloat = 460
     static let cornerRadius: CGFloat = 14
@@ -141,7 +117,6 @@ struct LessonBar: View {
     private var allDone: Bool { !tasks.isEmpty && done == tasks.count }
     private var current: BarTask? { tasks.first { !$0.done } }
 
-    /// the line under the step: its own, else the lesson's
     var whyLine: String? {
         let line = blocked == nil ? (current?.why ?? why) : why
         return line.isEmpty ? nil : line
@@ -170,7 +145,6 @@ struct LessonBar: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    // after a resume: back to lesson 1
                     if let startOver = actions.startOver {
                         Button("Start over", action: startOver)
                             .buttonStyle(.plain)
@@ -179,7 +153,6 @@ struct LessonBar: View {
                             .fixedSize()
                     }
                 }
-                // the line wraps in the card's width; it never widens it
                 .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -190,8 +163,6 @@ struct LessonBar: View {
         .environment(\.colorScheme, .dark)
     }
 
-    // the lesson · dots · Skip Tutorial · Skip Lesson · Next. Past the
-    // widest card, Skip Tutorial goes into a ⋯ menu so the row still fits
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             headerRow(menu: false)
@@ -199,8 +170,6 @@ struct LessonBar: View {
         }
     }
 
-    /// Row 1 fits inside the widest card: as it is, or with Skip Tutorial
-    /// in the ⋯ menu. Tests check it for every lesson.
     static func rowOneFits(lesson: TutorialLesson, taskCount: Int) -> Bool {
         let bar = LessonBar(lesson: lesson,
                             tasks: Array(repeating: BarTask(title: "", bind: nil, done: false), count: taskCount),
@@ -251,7 +220,6 @@ struct LessonBar: View {
         }
     }
 
-    // done: cyan; to do now: the brand gradient ring; later: faint
     private var dots: some View {
         HStack(spacing: 4) {
             ForEach(Array(tasks.enumerated()), id: \.offset) { index, task in
@@ -267,7 +235,6 @@ struct LessonBar: View {
         .accessibilityLabel("\(done) of \(tasks.count) done")
     }
 
-    // the step to do now: an inset accent bar, heavier text, its keys
     private func step(_ task: BarTask) -> some View {
         HStack(alignment: .center, spacing: 8) {
             RoundedRectangle(cornerRadius: 1.5)
@@ -282,7 +249,6 @@ struct LessonBar: View {
             if let bind = task.bind {
                 StageChord(bind: bind, superKey: superKey)
             }
-            // outside the label, so VoiceOver and AX can press it
             if let button = task.button {
                 StageSecondaryButton(button.title, action: button.action)
             }
@@ -302,7 +268,6 @@ struct LessonBar: View {
         }
     }
 
-    // a small Next: filled cyan once the steps are done, an outline before
     private static func nextButton(_ title: String, enabled: Bool, isDefault: Bool,
                                    action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -325,8 +290,6 @@ struct LessonBar: View {
         .fixedSize()
     }
 
-    // see-through navy glass: the desktop blurred behind it, a light navy
-    // tint, a hairline edge and a pink-to-blue line along the top
     static var glass: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .circular)
         return BehindWindowBlur(cornerRadius: cornerRadius)
@@ -361,7 +324,6 @@ struct MoveAroundLessonBar: View {
                 BarTask(title: "Focus back", bind: bind { $0 == .focusDirection(.left) },
                         done: model.focusedBack,
                         why: "Your hands stay on the keyboard, no trip to the mouse."),
-                // from window 1 on the left, the swap goes right
                 BarTask(title: "Swap two windows", bind: bind { $0 == .swapDirection(.right) },
                         done: model.swapped,
                         why: "Swap moves the window itself, not just the focus."),

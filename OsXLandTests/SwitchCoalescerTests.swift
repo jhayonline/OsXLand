@@ -1,14 +1,9 @@
 import XCTest
 @testable import OsXLand
 
-// SwitchCoalescerTests pin which queued hotkey actions still run once main
-// gets to them. monitors: 1-5 on one screen, 6-9 on another.
-
 final class SwitchCoalescerTests: XCTestCase {
-
     private func sameMonitor(_ a: Int, _ b: Int) -> Bool { (a <= 5) == (b <= 5) }
 
-    /// Queues every action first (main busy), then runs them in order.
     private func ran(_ actions: [Action]) -> [Action] {
         let c = SwitchCoalescer()
         let tokens = actions.map { c.enqueue($0) }
@@ -42,8 +37,6 @@ final class SwitchCoalescerTests: XCTestCase {
         let second = c.enqueue(.switchWorkspace(4))
         XCTAssertNotNil(c.admit(.switchWorkspace(4), token: second, sameMonitor: sameMonitor))
     }
-
-    // MARK: - cycleWorkspace
 
     func testQueuedCyclesRunOnceWithSummedDelta() {
         let c = SwitchCoalescer()
@@ -86,8 +79,6 @@ final class SwitchCoalescerTests: XCTestCase {
         XCTAssertEqual(c.admit(.cycleWorkspace(1), token: second, sameMonitor: sameMonitor)?.action,
                        .cycleWorkspace(1))
     }
-
-    // MARK: - cycleTarget: a summed delta lands where single steps would
 
     private func stepped(from start: Int, _ deltas: [Int], occupied: Set<Int>) -> Int? {
         var current = start

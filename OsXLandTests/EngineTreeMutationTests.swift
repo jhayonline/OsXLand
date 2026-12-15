@@ -2,10 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins the tree shape after membership, swap and toggle changes on TilingEngine.
-
 final class EngineTreeMutationTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var engine: TilingEngine!
     private var screen: NSScreen!
@@ -24,8 +21,6 @@ final class EngineTreeMutationTests: XCTestCase {
         engine.existingTree(forWorkspace: 1, screen: screen)
     }
 
-    // MARK: - seedTree
-
     func testSeedTreeAddsMissingWindows() {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
@@ -41,7 +36,6 @@ final class EngineTreeMutationTests: XCTestCase {
         engine.seedTree([w1, w2], onWorkspace: 1, screen: screen)
         XCTAssertEqual(tree()?.allWindows.count, 2)
 
-        // call again with only w1 — w2 should be evicted
         engine.seedTree([w1], onWorkspace: 1, screen: screen)
         XCTAssertEqual(tree()?.allWindows.map(\.windowID), [1])
     }
@@ -50,24 +44,18 @@ final class EngineTreeMutationTests: XCTestCase {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
         engine.seedTree([w1, w2], onWorkspace: 1, screen: screen)
-        // mutate the parent ratio
         tree()?.root.splitRatio = 0.3
         XCTAssertEqual(tree()?.root.splitRatio, 0.3)
 
-        // a fresh prepare over the same members keeps the ratio: the last
-        // accepted pass found it, and resetting it here probed every known
-        // minimum again on every retile
         tree()?.root.userSetRatio = false
         engine.seedTree([w1, w2], onWorkspace: 1, screen: screen)
         XCTAssertEqual(tree()?.root.splitRatio, 0.3)
 
-        // a membership change resets what the user did not set
         engine.seedTree([w1, w2, makeWindow(id: 3)], onWorkspace: 1, screen: screen)
         XCTAssertEqual(tree()?.root.splitRatio, TilingConfig.defaultRatio)
     }
 
     func testSeedTreeLeavesRefusedWindowUntouched() {
-        // shrink the depth ceiling so a 3rd window fails smartInsertFitting
         engine.maxSplitsPerMonitor[screen.localizedName] = 1
 
         let w1 = makeWindow(id: 1)
@@ -76,7 +64,6 @@ final class EngineTreeMutationTests: XCTestCase {
 
         engine.seedTree([w1, w2, w3], onWorkspace: 1, screen: screen)
 
-        // preparation has no recovery side effects.
         XCTAssertEqual(Set(tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
         XCTAssertFalse(w3.isFloating)
     }
@@ -90,8 +77,6 @@ final class EngineTreeMutationTests: XCTestCase {
         XCTAssertEqual(layout.count, 1)
         XCTAssertEqual(tree()?.allWindows.map(\.windowID), [1])
     }
-
-    // MARK: - swapWindows
 
     func testSwapWindowsSwapsLeafWindows() {
         let w1 = makeWindow(id: 1)
@@ -116,13 +101,10 @@ final class EngineTreeMutationTests: XCTestCase {
         XCTAssertEqual(tree()?.allWindows.map(\.windowID) ?? [], before)
     }
 
-    // MARK: - toggleSplit
-
     func testToggleSplitFlipsParentDirection() {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
         engine.seedTree([w1, w2], onWorkspace: 1, screen: screen)
-        // the split is pinned to the axis smart insert chose
         let pinned = tree()?.root.splitOverride
         XCTAssertNotNil(pinned)
         XCTAssertEqual(tree()?.root.splitOverrideIsAutomatic, true)
@@ -158,10 +140,7 @@ final class EngineTreeMutationTests: XCTestCase {
     }
 }
 
-// a keyboard swap past a monitor edge: each window takes the other's leaf in
-// the other screen's tree.
 final class EngineCrossScreenSwapTests: XCTestCase {
-
     private let left = CrossSwapLeftScreen()
     private let right = CrossSwapRightScreen()
 
@@ -183,7 +162,6 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         engine.seedTree([w1, w2], onWorkspace: 1, screen: left)
         engine.seedTree([w3, w4], onWorkspace: 2, screen: right)
 
-        // w3 is the right screen's leftmost tile, w2 the left screen's rightmost
         XCTAssertTrue(engine.canSwapWindows(w3, onWorkspace: 2, screen: right,
                                             with: w2, onWorkspace: 1, screen: left))
         XCTAssertTrue(engine.swapWindows(w3, onWorkspace: 2, screen: right,
@@ -224,7 +202,6 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         let (w1, w2, w3) = (makeWindow(id: 1), makeWindow(id: 2), makeWindow(id: 3))
         engine.seedTree([w1], onWorkspace: 1, screen: left)
         engine.seedTree([w2, w3], onWorkspace: 2, screen: right)
-        // wider than the whole right screen
         w1.observedMinSize = CGSize(width: 1000, height: 0)
         w1.minSizeProvenance = .seeded
 
@@ -236,19 +213,14 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         XCTAssertEqual(ids(engine, 2, right), [2, 3])
     }
 
-    /// the right screen's pass, laid out first, cannot read w1 back.
     func testSwapAcrossScreensRestoresBothTreesWhenTheFirstScreenRefuses() {
         assertRefusedSwapRestoresBothTrees(unreadable: 1)
     }
 
-    /// the right screen's pass takes w1 and is accepted; the left screen's
-    /// then cannot read w2 back. both trees go back as they were.
     func testSwapAcrossScreensRestoresBothTreesWhenTheSecondScreenRefuses() {
         assertRefusedSwapRestoresBothTrees(unreadable: 2)
     }
 
-    // a window arriving on a screen with a SUPER+F maximized tile ends that
-    // maximize, as a newcomer moved there with SUPER+Ctrl+arrow does
     func testSwapAcrossScreensEndsTheDestinationsMaximize() {
         var sizes: [CGWindowID: CGSize] = [:]
         var positions: [CGWindowID: CGPoint] = [:]
@@ -274,13 +246,11 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         XCTAssertNil(engine.maximizedWindowID(onWorkspace: 2, screen: right))
         XCTAssertFalse(engine.isMaximized(4))
         XCTAssertEqual(ids(engine, 2, right), [2, 4])
-        // both back at tile size, side by side
         let w4Width = sizes[4]?.width ?? 0
         XCTAssertLessThan(w4Width, full.width)
         XCTAssertEqual(sizes[2]?.width ?? 0, w4Width, accuracy: 1)
     }
 
-    // a swap the destination refuses puts its maximize back with its tree
     func testARefusedSwapAcrossScreensKeepsTheDestinationsMaximize() {
         var positions: [CGWindowID: CGPoint] = [:]
         var sizes: [CGWindowID: CGSize] = [:]
@@ -290,8 +260,6 @@ final class EngineCrossScreenSwapTests: XCTestCase {
                 setMessagingTimeout: { _, _ in .success },
                 writeSize: { id, size, _ in sizes[id] = size; return .success },
                 writePosition: { id, position, _ in positions[id] = position; return .success },
-                // w1 can't be read back once it's written: the right screen,
-                // laid out second, refuses it
                 readPosition: { id, _ in
                     id == 1 && positions[id] != nil ? (.cannotComplete, nil) : (.success, positions[id] ?? .zero)
                 },
@@ -312,7 +280,6 @@ final class EngineCrossScreenSwapTests: XCTestCase {
         XCTAssertEqual(sizes[3], engine.fullFrame(onWorkspace: 2, screen: right).size)
     }
 
-    // the same-screen swap leaves another screen's maximize alone
     func testSwapOnOneScreenKeepsAnotherScreensMaximize() {
         let engine = makeEngine()
         let (w1, w2, w3, w4) = (makeWindow(id: 1), makeWindow(id: 2), makeWindow(id: 3), makeWindow(id: 4))
@@ -362,14 +329,7 @@ private final class CrossSwapRightScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-// the owner's desk, 2026-11-29: an ultrawide main display and a portrait one
-// to its left. macOS keeps a window on its screen, so a move that would hang
-// it below the bottom pushes it up, no higher than the menu bar, and a size
-// is held to the bottom of the screen the app thinks the window is on. The
-// app catches up with a move only once it is asked something, the way the
-// settle's reads give it time.
 final class EngineCrossScreenSwapClampTests: XCTestCase {
-
     private let ultrawide = ClampUltrawideScreen()
     private let portrait = ClampPortraitScreen()
 
@@ -450,8 +410,6 @@ final class EngineCrossScreenSwapClampTests: XCTestCase {
                     visible: CGRect(x: -1080, y: -96, width: 1080, height: 1890))])
     }
 
-    /// a window taller than the ultrawide swaps into its left tile, and the
-    /// wide one goes to the portrait. both ways round
     func testATallWindowSwapsOntoAShorterScreenFromEitherSide() {
         for focusedOnPortrait in [false, true] {
             let desk = makeDesk()
@@ -473,8 +431,6 @@ final class EngineCrossScreenSwapClampTests: XCTestCase {
         }
     }
 
-    /// the tall window refuses its ultrawide tile. the rollback takes it
-    /// home at its whole height, and nothing else moves
     func testARefusedSwapPutsTheTallWindowBackWhole() {
         let desk = makeDesk()
         let (engine, tall, left, _) = setUp(desk)
@@ -501,24 +457,14 @@ final class EngineCrossScreenSwapClampTests: XCTestCase {
 
 private final class ClampUltrawideScreen: SyntheticScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 3440, height: 1440) }
-    // menu bar 30 at the top, Dock 98 at the bottom
     override var visibleFrame: NSRect { NSRect(x: 0, y: 98, width: 3440, height: 1312) }
 }
 
 private final class ClampPortraitScreen: SyntheticScreen {
-    // cg (-1080, -96, 1080, 1920), usable (-1080, -96, 1080, 1890)
     override var frame: NSRect { NSRect(x: -1080, y: -384, width: 1080, height: 1920) }
     override var visibleFrame: NSRect { NSRect(x: -1080, y: -354, width: 1080, height: 1890) }
 }
 
-// macOS 27 on the owner's desk, 2026-11-29: a size is judged by the screen
-// holding most of the window, and that screen changes only after a move has
-// had time to land, the way a settle's reads give it. Judged there, the far
-// edges stay on that screen and some of the window stays on it too: a
-// 3424-wide window staged at the portrait's left edge came back 1096x1429
-// against a 1064x1874 target. A move keeps the window below the menu bar and
-// above the bottom of the screen it lands on. A write that changes nothing
-// is not judged.
 private final class JudgedDesk {
     struct Screen { let full: CGRect; let visible: CGRect }
     static let kept: CGFloat = 16
@@ -593,7 +539,6 @@ private final class JudgedDesk {
     }
 }
 
-/// A screen given in CG coordinates against a primary `primaryHeight` tall.
 private final class JudgedScreen: SyntheticScreen {
     private let ns: NSRect
     private let nsVisible: NSRect
@@ -612,12 +557,7 @@ private final class JudgedScreen: SyntheticScreen {
     override var visibleFrame: NSRect { nsVisible }
 }
 
-/// Every cross-screen placement converges on a desk that judges sizes as
-/// macOS 27 does: swaps both ways, a move to the other screen, and the
-/// rollback of each when a window refuses its new tile. One window tiles
-/// each screen. The primary is the bigger screen on the axes that differ.
 final class EngineCrossScreenConvergenceTests: XCTestCase {
-
     private struct Layout {
         let name: String
         let primary: JudgedDesk.Screen
@@ -625,7 +565,6 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
     }
 
     private static let layouts: [Layout] = [
-        // tall and narrow against wide and short: the harness run
         Layout(name: "ultrawide and portrait",
                primary: .init(full: CGRect(x: 0, y: 0, width: 3440, height: 1440),
                               visible: CGRect(x: 0, y: 30, width: 3440, height: 1312)),
@@ -690,7 +629,6 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
                                      with: rig.big, onWorkspace: 1, screen: rig.primary)
     }
 
-    /// the big window can't shrink on an axis its new tile is shorter on
     private func pinBigWindow(_ rig: Rig) {
         let big = rig.before[1]!, slot = rig.before[2]!
         rig.desk.minimum[1] = big.width > slot.width
@@ -729,8 +667,6 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
         }
     }
 
-    /// SUPER+Ctrl+arrow: each window moves to an empty workspace on the
-    /// other screen and takes its whole tile
     func testAMoveToTheOtherScreenLandsItsTileExactly() {
         for layout in Self.layouts {
             let rig = rig(layout)
@@ -757,9 +693,6 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
         }
     }
 
-    /// the right tile of an ultrawide sent to a 1920 screen: its target fits
-    /// the ultrawide, but not from where it stands, so it is sized at a spot
-    /// on the ultrawide where it fits before it moves
     func testASizeFirstMoveThatWouldHangOffItsOwnScreenIsStagedThere() {
         let ultrawide = JudgedDesk.Screen(full: CGRect(x: 0, y: 0, width: 3440, height: 1440),
                                           visible: CGRect(x: 0, y: 30, width: 3440, height: 1410))
@@ -783,10 +716,6 @@ final class EngineCrossScreenConvergenceTests: XCTestCase {
         XCTAssertEqual(desk.frames[2], CGRect(x: -1912, y: 8, width: 1904, height: 1184))
     }
 
-    /// a parked window can't shrink before it moves (issue #43), so one
-    /// last sized on the ultrawide is staged at the portrait's left edge
-    /// with its old width, still mostly on the ultrawide. it crosses on its
-    /// second move and settles again before its last size
     func testAParkedWideWindowRevealedOntoThePortraitSettlesAgainOnceItCrosses() {
         let layout = Self.layouts[0]
         let rig = rig(layout)

@@ -2,17 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// a resume from Pause keeps the desk: workspace assignments, floats and hand
-// choices stay, a window opened while paused goes to the active workspace,
-// windows of hidden workspaces go back to the park corner, and nothing is
-// reassigned while a full-screen Space hides the desktop. the launch and
-// Retile All keep the full redistribute.
-//
-// the resume here runs the same steps WindowManager runs after start():
-// prepareResume, then the ordinary poll (computeChanges, applyChanges), then
-// the retile of the visible workspace.
 final class ResumeFromPauseTests: XCTestCase {
-
     func testResumeKeepsEveryWorkspaceAssignment() {
         let h = ResumeHarness()
         let before = h.workspaces.allWindowWorkspaces()
@@ -31,7 +21,6 @@ final class ResumeFromPauseTests: XCTestCase {
     func testResumeKeepsAManualFloatAndItsFrame() {
         let h = ResumeHarness()
         h.pause()
-        // moved while paused, where stop() put it
         let moved = CGRect(x: 300, y: 200, width: 500, height: 400)
         h.window(21).storedFrame = moved
 
@@ -85,9 +74,6 @@ final class ResumeFromPauseTests: XCTestCase {
         }
     }
 
-    // the MacBook log: a video in native full screen during the pause and the
-    // resume. the walk listed only the video, and the redistribute moved the
-    // ws1/ws2 windows onto the visible workspace
     func testResumeBehindAFullScreenSpaceReassignsNothing() {
         let h = ResumeHarness()
         let before = h.workspaces.allWindowWorkspaces()
@@ -113,8 +99,6 @@ final class ResumeFromPauseTests: XCTestCase {
         }
     }
 
-    // what the launch and Retile All still do with the same walk: the full
-    // redistribute claims the off-Space members and un-floats the manual float
     func testTheFullRedistributeStillRewritesTheDesk() {
         let h = ResumeHarness()
         let before = h.workspaces.allWindowWorkspaces()
@@ -127,8 +111,6 @@ final class ResumeFromPauseTests: XCTestCase {
     }
 }
 
-/// one screen showing ws3. ws1 holds 10 and 11, ws2 holds 20 and the manual
-/// float 21, ws3 holds 30 and 31. all parked but ws3's, as before a pause
 private final class ResumeHarness {
     let screen = ResumeTestScreen()
     let workspaces: WorkspaceManager
@@ -202,7 +184,6 @@ private final class ResumeHarness {
         discovery.windowSpaces = { ids in SpaceAnswers(answered: ids) }
         dispatcher.screenUnderCursor = { screen }
         dispatcher.isMenuTracking = { true }
-        // as WindowManager wires it: a held member keeps its leaf
         engine.heldWindowIDsSource = { [unowned self] in
             discovery.heldWindowIDs.subtracting(cache.floatingWindowIDs).subtracting(cache.hiddenWindowIDs)
         }
@@ -216,7 +197,6 @@ private final class ResumeHarness {
             cache.cachedWindows[id] = w
             workspaces.assignWindow(id, toWorkspace: ws)
         }
-        // super+t floated 21 before its workspace was hidden
         cache.setFloating(true, window: window(21))
         floating.noteManualChoice(21, floating: true)
         workspaces.setSavedFloatingFrame(CGRect(x: 250, y: 150, width: 500, height: 400), for: 21)
@@ -239,8 +219,6 @@ private final class ResumeHarness {
         engine.windowIDs(inTreeForWorkspace: workspace, screen: screen).sorted()
     }
 
-    /// what stop() leaves: every hidden-workspace window back on screen, the
-    /// float at its saved frame
     func pause() {
         for w in allWindows where workspaces.workspaceFor(w.windowID) != 3 {
             w.storedFrame = workspaces.savedFloatingFrame(for: w.windowID)
@@ -248,7 +226,6 @@ private final class ResumeHarness {
         }
     }
 
-    /// WindowManager's resume: prepare, one ordinary poll, the retile
     @discardableResult
     func resume(walk: [ResumeWindow]) -> WindowChanges {
         placement.prepareResume(walk)
@@ -261,7 +238,6 @@ private final class ResumeHarness {
     }
 }
 
-/// reads the frame it was given and records every park write
 private final class ResumeWindow: HyprWindow {
     var storedFrame: CGRect
     var positionWrites: [CGPoint] = []

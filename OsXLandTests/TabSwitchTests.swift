@@ -1,16 +1,9 @@
 import XCTest
 @testable import OsXLand
 
-// native tabs: the pairing rules, discovery's holds and the engine's leaf
-// handover, each on its own. NativeTabRegressionTests runs them together
-// through a held key.
-
 final class TabSwitchTests: XCTestCase {
-
     private let app: pid_t = 7000
     private let slot = CGRect(x: 800, y: 8, width: 792, height: 488)
-
-    // MARK: - pairing rules
 
     private func leaver(_ id: CGWindowID, pid: pid_t? = nil, at frame: CGRect) -> TabSwitchPairing.Leaver {
         TabSwitchPairing.Leaver(windowID: id, pid: pid ?? app, frames: [frame])
@@ -64,8 +57,6 @@ final class TabSwitchTests: XCTestCase {
         XCTAssertEqual(pairs, [1: 2, 3: 4])
     }
 
-    // MARK: - the window server's hint
-
     private func info(_ id: Int, pid: pid_t, onScreen: Bool, size: CGSize = CGSize(width: 800, height: 600),
                       layer: Int = 0) -> [String: Any] {
         var out: [String: Any] = [
@@ -84,22 +75,17 @@ final class TabSwitchTests: XCTestCase {
     }
 
     func testAClosedWindowIsNotOrderedOut() {
-        // destroyed: the window server no longer lists it
         let list = [info(2, pid: app, onScreen: false), info(3, pid: app, onScreen: true)]
         XCTAssertFalse(WindowStacking.isOrderedOut(1, besideAnotherOf: app, in: list))
     }
 
     func testAnAppsOnlyOffScreenWindowIsNoTab() {
-        // a window its app keeps after a close, with nothing else off screen:
-        // on-screen windows, another app's, tiny helpers and panels don't count
         let list = [info(1, pid: app, onScreen: false), info(3, pid: app, onScreen: true),
                     info(4, pid: 7001, onScreen: false),
                     info(5, pid: app, onScreen: false, size: CGSize(width: 1, height: 1)),
                     info(6, pid: app, onScreen: false, layer: 25)]
         XCTAssertFalse(WindowStacking.isOrderedOut(1, besideAnotherOf: app, in: list))
     }
-
-    // MARK: - discovery
 
     private final class Scene {
         let cache = WindowStateCache()
@@ -108,7 +94,6 @@ final class TabSwitchTests: XCTestCase {
         var clock = Date(timeIntervalSince1970: 2_000_000)
         var onScreen: [StackedWindow] = []
         var orderedOut: Set<CGWindowID> = []
-        /// windows whose AX element AppKit destroyed: ordered out, not a tab
         var destroyedElements: Set<CGWindowID> = []
 
         init() {
@@ -230,7 +215,6 @@ final class TabSwitchTests: XCTestCase {
     }
 
     func testAnotherWindowInTheFrameStartsTheHoldAgain() {
-        // a held key on a busy app: a different tab every poll, none read
         let scene = Scene()
         _ = scene.poll([window(1, at: slot)])
         for next in CGWindowID(2)...5 {
@@ -261,8 +245,6 @@ final class TabSwitchTests: XCTestCase {
         XCTAssertEqual(scene.poll([]).goneIDs, [1])
     }
 
-    // BetterTouchTool orders its settings window out on close, beside other
-    // off-screen windows of its own. that waited out the half-second hold
     func testAWindowOrderedOutWithItsElementGoneIsGoneInTheSamePoll() {
         let scene = Scene()
         _ = scene.poll([window(1, at: slot)])
@@ -274,7 +256,6 @@ final class TabSwitchTests: XCTestCase {
     }
 
     func testABackgroundTabsElementStillAnswersSoItIsHeld() {
-        // AX could not say: held, as before
         let scene = Scene()
         _ = scene.poll([window(1, at: slot)])
         scene.orderedOut = [1]
@@ -293,7 +274,6 @@ final class TabSwitchTests: XCTestCase {
     }
 
     func testAnUnsizedNewTabWaitsForItsSize() {
-        // Cmd-T: the new tab is listed at 0×0 first
         let scene = Scene()
         _ = scene.poll([window(1, at: slot)])
 
@@ -329,8 +309,6 @@ final class TabSwitchTests: XCTestCase {
 
         XCTAssertEqual(admitted.newWindows.map(\.windowID), [3])
     }
-
-    // MARK: - the engine
 
     func testHandingOverALeafKeepsTheTreeAndTheMaximize() throws {
         let screen = TabSwitchTestScreen()

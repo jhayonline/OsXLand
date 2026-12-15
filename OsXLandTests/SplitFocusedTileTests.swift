@@ -2,14 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// a new window splits the focused tile (issue #79). the engine reads the
-// focused tile through splitTargetSource; a tiled newcomer that macOS gave
-// the keyboard takes the focus record, so the next one splits it.
-
 final class SplitFocusedTileTests: XCTestCase {
-
-    // MARK: - engine
-
     private func makeEngine(screens: [NSScreen]) -> TilingEngine {
         TilingEngine(displayManager: DisplayManager(screenSource: { screens }),
                      frameSizingIOFactory: acceptingFrameSizingIOFactory())
@@ -23,7 +16,6 @@ final class SplitFocusedTileTests: XCTestCase {
         return (parent.left === node ? parent.right : parent.left)?.window?.windowID
     }
 
-    /// the issue's shape: the left tile focused, three tiles, a newcomer
     func testANewWindowSplitsTheFocusedTile() {
         let screen = SplitTestScreen()
         let engine = makeEngine(screens: [screen])
@@ -61,7 +53,6 @@ final class SplitFocusedTileTests: XCTestCase {
         let first = makeWindow(id: 7923), second = makeWindow(id: 7924)
         XCTAssertTrue(engine.tileWindows([a, b, first, second], onWorkspace: 1, screen: screen).published)
 
-        // a's half holds a, then first split again for second; b's half is untouched
         XCTAssertEqual(sibling(of: second.windowID, in: engine, screen: screen), first.windowID)
         let tree = engine.existingTree(forWorkspace: 1, screen: screen)
         XCTAssertEqual(tree?.root.left?.left?.window?.windowID, a.windowID)
@@ -114,8 +105,6 @@ final class SplitFocusedTileTests: XCTestCase {
         XCTAssertEqual(engine.intendedTileRects(), before)
     }
 
-    /// a window back after a verified close (Teams keeps its id) has no
-    /// remembered slot, so it splits the focused tile like a new window
     func testAReturnWithItsSlotForgottenSplitsTheFocusedTile() {
         let screen = SplitTestScreen()
         let engine = makeEngine(screens: [screen])
@@ -131,11 +120,6 @@ final class SplitFocusedTileTests: XCTestCase {
         XCTAssertEqual(sibling(of: b.windowID, in: engine, screen: screen), a.windowID)
     }
 
-    /// a and b side by side, two levels deep at most. b cannot share its
-    /// slot with the second newcomer. the walk puts the first newcomer
-    /// beside b and the second beside a. splitting the focused a first
-    /// leaves the second only b, so the pass refuses it, and the fit check
-    /// has to say the same
     func testTheFitCheckAgreesWithThePassWhenATargetIsSet() {
         let screen = SplitTestScreen()
         func run(target: CGWindowID?) -> (fits: Bool, refused: Set<CGWindowID>) {
@@ -161,8 +145,6 @@ final class SplitFocusedTileTests: XCTestCase {
         XCTAssertFalse(focused.fits)
         XCTAssertEqual(focused.refused, [7964])
     }
-
-    // MARK: - the focus record follows a tiled newcomer
 
     private final class FocusStubAccessibility: AccessibilityManager {
         var focused: HyprWindow?
@@ -213,7 +195,6 @@ final class SplitFocusedTileTests: XCTestCase {
             displayManager: displayManager, accessibility: accessibility,
             cursorManager: cursorManager, focusController: focusController,
             focusBorder: focusBorder, dimmingOverlay: dimmingOverlay)
-        // a private config file: the border toggle below saves
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("SplitFocusedTile-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -223,8 +204,6 @@ final class SplitFocusedTileTests: XCTestCase {
                                 iCloudRootURL: dir.appendingPathComponent("cloud", isDirectory: true))
         self.store = store
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        // the invariant would adopt AX's window on its own with no border
-        // drawn; off, the new step is the only thing that can
         config.showFocusBorder = false
         let dispatcher = ActionDispatcher(
             stateCache: stateCache, accessibility: accessibility,
@@ -235,7 +214,6 @@ final class SplitFocusedTileTests: XCTestCase {
             workspaceOrchestrator: orchestrator, floatingController: floating,
             config: config)
         dispatcher.screenUnderCursor = { screen }
-        // the retile WindowManager wires, cut down to one key
         dispatcher.retile = { windows in
             let result = engine.tileWindows(windows, onWorkspace: 1, screen: screen)
             stateCache.cachedWindows = Dictionary(uniqueKeysWithValues: windows.map { ($0.windowID, $0) })
@@ -255,8 +233,6 @@ final class SplitFocusedTileTests: XCTestCase {
                       focusedWindowGone: false, requestsRecheck: false)
     }
 
-    /// the reporter's setup: focus follows mouse off, two windows opened
-    /// from the keyboard one after the other
     func testATiledNewcomerWithTheKeyboardTakesTheRecordSoTheNextOneSplitsIt() throws {
         let h = try makeHarness()
         let left = makeWindow(id: 7971), top = makeWindow(id: 7972), bottom = makeWindow(id: 7973)
@@ -290,8 +266,6 @@ final class SplitFocusedTileTests: XCTestCase {
                       focusedWindowGone: false, requestsRecheck: false)
     }
 
-    /// Teams: closed and reopened with the same id, the reopen opened
-    /// from the keyboard while the left tile has the record
     func testAWindowReopenedAfterACloseSplitsTheFocusedTileAndTakesTheRecord() throws {
         let h = try makeHarness()
         let a = makeWindow(id: 7976), b = makeWindow(id: 7977), c = makeWindow(id: 7978), d = makeWindow(id: 7979)
@@ -308,7 +282,6 @@ final class SplitFocusedTileTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, d.windowID)
     }
 
-    /// a minimize or Cmd-H return keeps its slot and leaves the record
     func testAWindowBackFromAHideGoesBackToItsSlotAndLeavesTheRecord() throws {
         let h = try makeHarness()
         let a = makeWindow(id: 7986), b = makeWindow(id: 7987), c = makeWindow(id: 7988), d = makeWindow(id: 7989)
@@ -326,8 +299,6 @@ final class SplitFocusedTileTests: XCTestCase {
         XCTAssertEqual(h.focus.lastFocusedID, a.windowID)
     }
 
-    // a hand choice lasts until the window closes: a minimize keeps it,
-    // a verified close and reopen drops it
     func testOnlyAReopenAfterACloseDropsTheHandChoice() throws {
         let h = try makeHarness()
         let a = makeWindow(id: 7990), d = makeWindow(id: 7991)

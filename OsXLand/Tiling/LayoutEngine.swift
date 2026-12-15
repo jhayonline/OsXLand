@@ -1,22 +1,10 @@
-// Pure-ish geometric helpers for the tiling subsystem. No AX and no
-// persistent engine state — every input arrives as a
-// parameter and every result is returned, so the math is unit-testable.
-
 import Cocoa
 
-/// Geometric helpers for the tiling subsystem.
-///
-/// Pure with respect to AX. The only impure surface is
-/// `fittingLeaf` / `smartInsertFitting`, which need to look up
-/// min-sizes for windows already in the tree; callers pass that lookup
-/// in as a closure so this type does not depend on `MinSizeMemory`.
 struct LayoutEngine {
     let gapSize: CGFloat
     let outerPadding: CGFloat
     let minSlotDimension: CGFloat
 
-    /// Split `rect` along `dir` at the midpoint, leaving `gap` of empty space
-    /// in the middle.
     func splitRects(_ rect: CGRect, dir: SplitDirection) -> (CGRect, CGRect) {
         let halfGap = gapSize / 2
         switch dir {
@@ -39,23 +27,16 @@ struct LayoutEngine {
         }
     }
 
-    /// The individual checks behind `pairFits`, so a refusal can name the one
-    /// that said no without keeping a second copy of the arithmetic.
     struct PairFit: Equatable {
-        /// both minima plus the gap fit along the split axis.
         let sumOk: Bool
-        /// each minimum fits across the split axis.
         let aCross: Bool
         let bCross: Bool
-        /// neither minimum needs more than `maxRatio` of the split axis.
         let aInd: Bool
         let bInd: Bool
         let direction: SplitDirection
 
         var fits: Bool { sumOk && aCross && bCross && aInd && bInd }
 
-        /// The axis the pair failed on, in `FrameReadbackPoller.axis`
-        /// spelling. `none` when it fits.
         var refusedAxis: String {
             let split = !sumOk || !aInd || !bInd
             let cross = !aCross || !bCross
@@ -66,16 +47,11 @@ struct LayoutEngine {
         }
     }
 
-    /// Can two leaves with these min-sizes fit as siblings under `parentRect`
-    /// when split along `dir`? Caller is responsible for picking direction.
-    /// Uses `TilingConfig.maxRatio` as the per-child upper bound on the split
-    /// axis, plus 1px slack to absorb sub-pixel rounding.
     func pairFits(_ aMin: CGSize, _ bMin: CGSize,
                   in parentRect: CGRect, dir: SplitDirection) -> Bool {
         pairFit(aMin, bMin, in: parentRect, dir: dir).fits
     }
 
-    /// `pairFits` with its working shown.
     func pairFit(_ aMin: CGSize, _ bMin: CGSize,
                  in parentRect: CGRect, dir: SplitDirection) -> PairFit {
         let slack = TilingConfig.rectComparisonSlackPx
@@ -100,34 +76,16 @@ struct LayoutEngine {
         }
     }
 
-    /// One leaf's reason for not taking the incoming window, as the search
-    /// tried it. Geometry only — where a minimum came from is the tiling
-    /// engine's to say, because only it holds the provenance.
     struct SlotRefusal: Equatable {
-        /// the leaf's current occupant. nil for an empty leaf.
         let tenantID: CGWindowID?
-        /// the leaf rect the pair would have shared.
         let slot: CGSize
         let direction: SplitDirection
-        /// the leaf is already as deep as the screen allows, so this is not a
-        /// size question at all.
         let depthExhausted: Bool
         let axis: String
         let incomingMinimum: CGSize
         let tenantMinimum: CGSize
     }
 
-    /// Find a leaf in `tree` where splitting will accommodate `window` plus
-    /// the existing tenant. Two-pass search: pass 0 enforces
-    /// `minSlotDimension` on child slots (preferred); pass 1 ignores the
-    /// minimum (so we don't drop a window just because slots are tight).
-    /// `minimumSize` returns the recorded min-size for any window — pass
-    /// `.zero` when unknown.
-    ///
-    /// `noting` is called once per leaf that refused, on the second pass
-    /// only: pass 0's `minSlotDimension` skip is a preference, not a refusal,
-    /// and pass 1 revisits every leaf it skipped. Reporting changes nothing
-    /// about which leaf is chosen.
     func fittingLeaf(for window: HyprWindow?,
                      in tree: BSPTree,
                      maxDepth: Int,
@@ -138,12 +96,6 @@ struct LayoutEngine {
                          minimumSize: minimumSize, noting: noting)?.leaf
     }
 
-    /// Find both the leaf and the split direction that makes the pair fit.
-    /// A leaf with an explicit override keeps that direction. Otherwise the
-    /// aspect-ratio direction is preferred, with the other axis as a bounded
-    /// fallback when window constraints reject the preferred split.
-    /// `preferringTenant` moves the leaf holding that window to the front of
-    /// both passes. An unknown id changes nothing.
     private func fittingPlacement(for window: HyprWindow?,
                                   in tree: BSPTree,
                                   maxDepth: Int,
@@ -154,8 +106,6 @@ struct LayoutEngine {
                                   noting: ((SlotRefusal) -> Void)? = nil)
         -> (leaf: BSPNode, direction: SplitDirection)? {
         var leaves = tree.root.allLeavesRightToLeft()
-        // the focused tile goes first in each pass. it still has to pass
-        // every check below; when it does not, the walk carries on as before
         if let preferred, let index = leaves.firstIndex(where: { $0.window?.windowID == preferred }) {
             leaves.insert(leaves.remove(at: index), at: 0)
         }
@@ -214,10 +164,6 @@ struct LayoutEngine {
         return nil
     }
 
-    /// Smart-insert via `fittingPlacement`. Returns false if no leaf accepts
-    /// the pair; the pass then reports a refusal (see `AdmissionRecovery`).
-    /// `preferringTenant` is the focused tile, tried first in each pass.
-    /// `logging: false` keeps it silent for `LayoutFit`, which must not log.
     @discardableResult
     func smartInsertFitting(_ window: HyprWindow,
                             into tree: BSPTree,
@@ -241,10 +187,6 @@ struct LayoutEngine {
 
         let leaf = placement.leaf
         leaf.insert(window)
-        // the axis chosen now is the axis this split keeps. read off the
-        // rect at every layout, a later ratio change or a constrained
-        // neighbour flipped it and turned a stack into columns. a remembered
-        // boundary brings its own axis back through applySavedRatios
         if leaf.splitOverride == nil {
             leaf.splitOverride = placement.direction
             leaf.splitOverrideIsAutomatic = true

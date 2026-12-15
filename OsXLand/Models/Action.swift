@@ -1,35 +1,15 @@
-// User-triggerable actions. The `Action` enum is the protocol between
-// `HotkeyManager` (which produces values) and `ActionDispatcher` (which
-// applies them).
-
 import Foundation
 
-/// Cardinal direction parameter used by focus / swap / move-workspace
-/// actions.
 enum Direction: String, Codable {
     case left, right, up, down
 }
 
-/// Every keybind-triggerable action.
-///
-/// Cases with associated values carry the action's parameter
-/// (`Direction`, workspace number, bundle id). Round-trip stable in
-/// JSON via the custom `Codable` implementation below — wire-format
-/// case keys are frozen at the v0.4.2 names indefinitely.
 enum Action: Equatable {
     case focusDirection(Direction)
     case swapDirection(Direction)
     case switchWorkspace(Int)
     case moveToWorkspace(Int)
-    /// Move the focused window to workspace N, then switch to N with that
-    /// window focused. A refused move does not switch.
     case moveToWorkspaceAndFollow(Int)
-    /// Move the focused window to the nearest monitor in that direction,
-    /// onto its visible workspace. Left and right serve side-by-side
-    /// arrangements, up and down stacked ones. Encodes
-    /// under the legacy `"moveWorkspaceToMonitor"` wire key — the
-    /// action was repurposed when static workspace anchoring made
-    /// workspace-to-monitor moves a permanent no-op.
     case moveWindowToMonitor(Direction)
     case toggleFloating
     case toggleSplit
@@ -38,73 +18,24 @@ enum Action: Equatable {
     case launchApp(bundleID: String)
     case focusMenuBar
     case focusFloating
-    /// Move the focused window to the next empty workspace anchored to
-    /// its current display, switch there, and tile it as the sole window.
     case moveToNextEmptyWorkspace
-    /// Fill the display with the focused window, over the others on its
-    /// workspace, or put it back. The layout underneath does not change.
     case toggleMaximize
     case closeWindow
-    /// Cycle through occupied workspaces on the current monitor.
-    /// `+1` advances to the next occupied workspace; `-1` rewinds.
     case cycleWorkspace(Int)
-    /// Focus the next (`+1`, clockwise) or previous (`-1`, counterclockwise)
-    /// tile on the focused workspace, going around the tiling area from the
-    /// top-left tile and wrapping at the ends. Floating windows are not in
-    /// the cycle.
     case cycleWindowFocus(Int)
-    /// Toggle the scratchpad layer — summon all scratchpad windows over a
-    /// scrim, or park them back.
     case toggleScratchpad
-    /// Send the focused window to the scratchpad (or put a summoned
-    /// scratchpad window away — the key is symmetric).
     case moveToScratchpad
-    /// Show or put away the custom scratchpad with this ID
-    /// (`ScratchpadID.workspace`, 101 and up). Its name lives in
-    /// `config.scratchpads`. Main keeps `toggleScratchpad`.
     case toggleCustomScratchpad(Int)
-    /// Resize the focused window by moving the nearest matching-axis split
-    /// boundary in the BSP tree one step in that direction.
     case resizeDirection(Direction)
-    /// Pause or resume tiling while keeping this recovery shortcut active.
     case toggleTiling
-    /// Run a user-supplied command line directly (never through a shell).
-    /// `label` is the display name shown in the keybind list and overlay;
-    /// an empty label falls back to the program's basename.
     case runCommand(label: String, command: String)
-    /// Save each workspace's windows and tree shape for the active
-    /// display configuration.
     case saveLayout
-    /// Restore the saved layout for the active display configuration.
     case restoreLayout
-    /// Redistribute every window across its workspaces and retile, the
-    /// menu bar's "Retile all spaces". Also moves pinned apps' windows
-    /// back onto their pinned workspaces.
     case retileAll
-    /// The window rules overlay for the focused window: float or tile it
-    /// once, always for its app or for windows with a title like its own,
-    /// or forget the rule that covers it.
     case showWindowRules
 }
 
-// MARK: - Codable
-
-// Custom `Codable` preserving the v0.4.2 wire format byte-for-byte. The
-// synthesized format (which user configs were written with) places the
-// case name at the outer key and the associated value under "_0" (or
-// the parameter label for named associated values).
-//
-// JSON case keys are an API guarantee — the decoder accepts both old
-// and new spellings as aliases, but the encoder always writes the
-// canonical (legacy) names so existing user configs do not see churn
-// after an in-code rename.
-
 extension Action: Codable {
-
-    /// JSON wire-format case keys. Frozen at the v0.4.2 names forever:
-    /// `switchWorkspace` / `moveToWorkspace` encode under their legacy
-    /// `"switchDesktop"` / `"moveToDesktop"` keys so existing configs
-    /// load cleanly across in-code renames.
     private enum CaseKey: String, CodingKey {
         case focusDirection
         case swapDirection
@@ -136,9 +67,6 @@ extension Action: Codable {
         case showWindowRules
     }
 
-    /// Accepted-but-not-emitted aliases. Lets a hand-edited config
-    /// using the new in-code spellings decode; the encoder always
-    /// writes the canonical (legacy) key from `CaseKey.rawValue`.
     private static let aliases: [String: CaseKey] = [
         "switchWorkspace": .switchWorkspace,
         "moveToWorkspace": .moveToWorkspace,
@@ -187,8 +115,6 @@ extension Action: Codable {
         case .cycleWorkspace:
             self = .cycleWorkspace(try inner.decode(Int.self, forKey: ._0))
         case .cycleWindowFocus:
-            // a hand-edited step keeps its sign. 0 or a bigger number still
-            // means one window
             let step = try inner.decode(Int.self, forKey: ._0)
             self = .cycleWindowFocus(step < 0 ? -1 : 1)
         case .launchApp:
@@ -205,8 +131,6 @@ extension Action: Codable {
         case .toggleScratchpad: self = .toggleScratchpad
         case .moveToScratchpad: self = .moveToScratchpad
         case .toggleCustomScratchpad:
-            // only a custom ID. 0 would be a second main toggle, and an older
-            // build reads none of it anyway
             let id = try inner.decode(Int.self, forKey: ._0)
             guard id >= ScratchpadID.firstCustom else {
                 throw DecodingError.dataCorruptedError(
@@ -216,8 +140,6 @@ extension Action: Codable {
             self = .toggleCustomScratchpad(id)
         case .toggleTiling: self = .toggleTiling
         case .runCommand:
-            // command is required (same as launchApp's bundleID); a missing
-            // label is tolerated and decodes empty.
             self = .runCommand(
                 label: try inner.decodeIfPresent(String.self, forKey: .label) ?? "",
                 command: try inner.decode(String.self, forKey: .command))
@@ -230,9 +152,6 @@ extension Action: Codable {
         }
     }
 
-    /// Decode a `Direction`, logging a warning and falling back to
-    /// `.right` on a malformed string, so the bind is kept rather than
-    /// dropped. Pinned by `KeybindDecoderToleranceTests`.
     private static func decodeDirection(_ c: KeyedDecodingContainer<PayloadKey>,
                                         field: String) throws -> Direction {
         let raw = try c.decode(String.self, forKey: ._0)
@@ -318,8 +237,6 @@ extension Action: Codable {
     }
 }
 
-/// Dynamic `CodingKey` used to read the action's outer case-name key
-/// without pre-declaring every accepted alias as a `CodingKey` case.
 private struct AnyKey: CodingKey {
     var stringValue: String
     var intValue: Int? { nil }

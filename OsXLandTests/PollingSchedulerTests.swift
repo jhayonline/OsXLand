@@ -1,14 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// PollingSchedulerTests pin the coalescing-token + debounce semantics.
-// the scheduler runs on the main run loop, so each timing test waits on
-// XCTestExpectation rather than busy-waiting.
-
 final class PollingSchedulerTests: XCTestCase {
-
-    // MARK: - schedule(after:) coalescing
-
     func testSingleScheduleFiresOnce() {
         var fireCount = 0
         let scheduler = PollingScheduler { fireCount += 1 }
@@ -26,8 +19,6 @@ final class PollingSchedulerTests: XCTestCase {
         let scheduler = PollingScheduler { fireCount += 1 }
         let exp = expectation(description: "poll fired")
 
-        // a burst of schedule() calls during the in-flight window must collapse —
-        // notification storms (rapid app launches, etc.) shouldn't pile polls.
         scheduler.start()
         scheduler.schedule(after: 0.05)
         scheduler.schedule(after: 0.05)
@@ -45,8 +36,6 @@ final class PollingSchedulerTests: XCTestCase {
         let scheduler = PollingScheduler { fireCount += 1 }
         let exp = expectation(description: "sooner request fired")
 
-        // a hold running out asks for a poll seconds away. an event poll
-        // asked for after it must not wait behind it
         scheduler.start()
         scheduler.schedule(after: 5.0)
         scheduler.schedule(after: 0.2)
@@ -66,8 +55,6 @@ final class PollingSchedulerTests: XCTestCase {
         let secondFired = expectation(description: "second poll fired")
 
         scheduler.start()
-        // waits for the real fire, not a fixed delay: timers can run late.
-        // the in-flight token must clear on fire so a new schedule takes effect.
         onFire = {
             onFire = { secondFired.fulfill() }
             DispatchQueue.main.async { scheduler.schedule(after: 0.05) }
@@ -90,12 +77,9 @@ final class PollingSchedulerTests: XCTestCase {
         wait(for: [exp], timeout: 1.0)
         guard let fired = fireDate else { return XCTFail("poll did not fire") }
         let elapsed = fired.timeIntervalSince(scheduledAt)
-        // tolerance: main-queue scheduling drift on CI is ~30ms in our experience
         XCTAssertGreaterThanOrEqual(elapsed, 0.08)
         XCTAssertLessThanOrEqual(elapsed, 0.30)
     }
-
-    // MARK: - reconcile timer
 
     func testScheduleBeforeStartWaitsForStartupAndThenFires() {
         var fireCount = 0
@@ -119,13 +103,7 @@ final class PollingSchedulerTests: XCTestCase {
         XCTAssertEqual(fireCount, 1)
     }
 
-    // the production reconcile interval is a slow 10s safety net now that
-    // AXObserver notifications drive discovery. these timer tests inject a
-    // short interval so they exercise the timer without a 10s wait; the
-    // production value is pinned separately in testDefaultReconcileIntervalIsSlow.
-
     func testDefaultReconcileIntervalIsSlow() {
-        // contract: the timer is a slow reconcile net, not a 1 Hz poller.
         XCTAssertEqual(PollingScheduler.defaultReconcileInterval, 10.0)
     }
 
@@ -167,9 +145,6 @@ final class PollingSchedulerTests: XCTestCase {
             }
         }
 
-        // schedule a poll, immediately stop — clearing pendingPoll cancels
-        // the in-flight fire (the closure bails on a cleared token), and the
-        // token must clear so a fresh schedule after start() goes through.
         scheduler.schedule(after: 0.05)
         scheduler.stop()
 
@@ -206,8 +181,6 @@ final class PollingSchedulerTests: XCTestCase {
         scheduler.stop()
     }
 
-    // MARK: - suppression
-
     func testSuppressedScheduleDefersUntilSuppressionLifts() {
         var fireCount = 0
         var suppressed = true
@@ -215,11 +188,6 @@ final class PollingSchedulerTests: XCTestCase {
         scheduler.isSuppressed = { suppressed }
 
         scheduler.start()
-        // while suppressed the poll must not fire — but it must not be lost
-        // either. with event-driven triggers there's no 1 Hz timer to catch a
-        // dropped event (a windowCreated during a workspace transition would
-        // go unmanaged until the 10s reconcile), so the fire defers and lands
-        // once the suppression lifts.
         let stillSuppressed = expectation(description: "no fire while suppressed")
         scheduler.schedule(after: 0.05)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
@@ -240,9 +208,6 @@ final class PollingSchedulerTests: XCTestCase {
         scheduler.isSuppressed = { suppressed }
 
         scheduler.start()
-        // schedule with no suppression, then suppress before the asyncAfter
-        // resolves — the cross-swap path: a poll landing mid-critical-section
-        // must hold off, then fire once the suppression clears.
         scheduler.schedule(after: 0.10)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { suppressed = true }
         let stillSuppressed = expectation(description: "no fire while suppressed")
@@ -264,13 +229,11 @@ final class PollingSchedulerTests: XCTestCase {
         scheduler.isSuppressed = { suppressed }
 
         scheduler.start()
-        // wait long enough for ~one tick. while suppressed, ticks must wait.
         let exp1 = expectation(description: "first window")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exp1.fulfill() }
         wait(for: [exp1], timeout: 2.0)
         XCTAssertEqual(fireCount, 0, "suppressed timer must not fire onPoll")
 
-        // lift suppression and confirm subsequent ticks fire.
         suppressed = false
         let exp2 = expectation(description: "second window")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exp2.fulfill() }
@@ -291,7 +254,6 @@ final class PollingSchedulerTests: XCTestCase {
         wait(for: [held], timeout: 2.0)
         XCTAssertEqual(fireCount, 0)
 
-        // stop the timer so a later tick can't pass for the deferred poll
         let timer = Mirror(reflecting: scheduler).children.first { $0.label == "timer" }?.value as? Timer
         XCTAssertNotNil(timer)
         timer?.invalidate()
@@ -315,7 +277,7 @@ final class PollingSchedulerTests: XCTestCase {
 
         scheduler.start()
         let first = installedTimer()
-        scheduler.start() // second start must not install a second timer
+        scheduler.start()
         let second = installedTimer()
 
         XCTAssertNotNil(first)
@@ -324,8 +286,6 @@ final class PollingSchedulerTests: XCTestCase {
         scheduler.stop()
         XCTAssertFalse(first?.isValid == true)
     }
-
-    // MARK: - window list check
 
     func testTheListCheckRunsOnItsOwnShortIntervalUntilStop() {
         var polls = 0
@@ -346,14 +306,9 @@ final class PollingSchedulerTests: XCTestCase {
         XCTAssertEqual(checks, stopped, "stop ends the check")
         XCTAssertEqual(polls, 0, "the check never polls by itself")
     }
-
 }
 
-// trailing create polls, fire triggers and suppression wake-ups, on an
-// injected clock and queue so nothing here waits on the wall clock
-
 final class PollingSchedulerClockTests: XCTestCase {
-
     private final class FakeQueue {
         var nowNS: UInt64 = 1_000_000_000
         private var queue: [(at: UInt64, seq: Int, block: () -> Void)] = []
@@ -404,8 +359,6 @@ final class PollingSchedulerClockTests: XCTestCase {
     }
 
     func testCreateAfterAPendingPollStillGetsAPollAtItsOwnDeadline() {
-        // an activation poll is due in 50 ms when the create lands. the
-        // activation poll alone ran before AX listed the window
         scheduler.schedule(after: 0.05, trigger: .activation)
         queue.advance(by: 0.04)
         let outcome = scheduler.schedule(after: 0.2, trigger: .create, trailing: true)
@@ -459,8 +412,6 @@ final class PollingSchedulerClockTests: XCTestCase {
     }
 
     func testTrailingPollCoalescesWithOneThePollAskedFor() {
-        // the poll that runs first asks for a follow-up before the trailing
-        // deadline; the trailing one then rides behind it, not beside it
         var askedOnce = false
         scheduler = PollingScheduler(periodicInterval: 1000) { [unowned self] in
             self.fires.append((self.queue.elapsed, self.scheduler.currentFire!))
@@ -489,8 +440,6 @@ final class PollingSchedulerClockTests: XCTestCase {
     }
 
     func testDeferredFireWakesWhenTheTimedSuppressionEnds() {
-        // a transition with 0.45 s left: the poll runs at its end, not on
-        // the next 0.3 s step after it
         let liftsAt: TimeInterval = 0.5
         scheduler.isSuppressed = { [unowned self] in self.queue.elapsed < liftsAt }
         scheduler.suppressionEndsIn = { [unowned self] in
@@ -539,11 +488,8 @@ final class PollingSchedulerClockTests: XCTestCase {
         XCTAssertEqual(idle.schedule(after: 0.2, trigger: .create, trailing: true), .beforeStart)
     }
 
-    // MARK: - admit-only pass under a switch's hold
-
     private var admits: [(at: TimeInterval, fire: PollingScheduler.Fire)] = []
 
-    /// a hold that lifts at `liftsAt`, and a gate that opens at `settlesAt`
     private func holdAdmits(liftsAt: TimeInterval, settlesAt: TimeInterval) {
         admits = []
         scheduler.isSuppressed = { [unowned self] in self.queue.elapsed < liftsAt }
@@ -558,7 +504,6 @@ final class PollingSchedulerClockTests: XCTestCase {
     }
 
     func testACreateUnderASwitchHoldGetsAnAdmitPassOnceTheSwitchIsDone() {
-        // the switch writes frames until 0.4 s; its hold lasts to 1.5 s
         holdAdmits(liftsAt: 1.5, settlesAt: 0.4)
         scheduler.schedule(after: 0.2, trigger: .create, trailing: true)
         queue.advance(by: 0.3)
@@ -582,7 +527,6 @@ final class PollingSchedulerClockTests: XCTestCase {
         holdAdmits(liftsAt: 1.5, settlesAt: 0)
         scheduler.onAdmitDuringHold = { [unowned self] in
             self.admits.append((self.queue.elapsed, self.scheduler.currentFire!))
-            // AX did not list the window yet: the watch asks again in 0.3 s
             if self.admits.count == 1 { self.scheduler.schedule(after: 0.3, trigger: .followUp) }
         }
         scheduler.schedule(after: 0.2, trigger: .create, trailing: true)
@@ -611,7 +555,6 @@ final class PollingSchedulerClockTests: XCTestCase {
         XCTAssertEqual(fires[0].at, 0.2, accuracy: 0.002)
     }
 
-    /// the production gate over a real registry, with the switch done
     private func registryHold(_ registry: SuppressionRegistry) {
         admits = []
         scheduler.isSuppressed = { registry.isSuppressed(.workspaceTransition) }
@@ -644,7 +587,6 @@ final class PollingSchedulerClockTests: XCTestCase {
         let registry = SuppressionRegistry()
         registryHold(registry)
         registry.suppress(.workspaceTransition, for: SuppressionDelay.displaySettle)
-        // a switch inside the display settle is still held by the settle
         registry.suppress(.workspaceTransition, for: SuppressionDelay.transition, source: .workspaceSwitch)
         scheduler.schedule(after: 0.2, trigger: .create, trailing: true)
         queue.advance(by: 3)
@@ -686,8 +628,6 @@ final class PollingSchedulerClockTests: XCTestCase {
                        "a held member keeps its leaf, so the pass may run")
     }
 
-    /// BetterTouchTool's window sat under the pointer for 8 s while hover
-    /// bailed 315 times: one prompt poll now, and no more for that window
     func testHoverOverAnUnknownWindowAsksOnePromptPoll() {
         var watch = UnseenWindowWatch()
         var follow = DiscoveryFollowUp()
@@ -708,8 +648,6 @@ final class PollingSchedulerClockTests: XCTestCase {
         XCTAssertEqual(outcomes, [.armed(dueMS: 50)])
         XCTAssertEqual(fires.map(\.fire.triggers), [[.newWindow]])
         XCTAssertEqual(fires[0].at, 0.05, accuracy: 0.001)
-        // the poll walked past it without admitting it: the watch retries,
-        // hover asks nothing more
         _ = follow.afterPoll(admitted: [:], unknown: [44495: [64801]], now: queue.elapsed)
         for _ in 0..<200 {
             hover()
@@ -717,5 +655,4 @@ final class PollingSchedulerClockTests: XCTestCase {
         }
         XCTAssertEqual(outcomes.count, 1)
     }
-
 }

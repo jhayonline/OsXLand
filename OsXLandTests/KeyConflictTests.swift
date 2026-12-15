@@ -2,8 +2,6 @@ import Carbon
 import XCTest
 @testable import OsXLand
 
-// owner call 4: no recorder may save a chord OsXLand or a readable macOS
-// shortcut already holds, and the caption says exactly what holds it.
 final class KeyConflictTests: XCTestCase {
     private let workspace3 = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .superKey, action: .switchWorkspace(3))
     private let spotlight = SystemShortcut(keyCode: UInt16(kVK_Space), modifiers: .command, name: "Show Spotlight search")
@@ -17,14 +15,11 @@ final class KeyConflictTests: XCTestCase {
                           binds: binds ?? [workspace3], system: system, superKey: superKey)
     }
 
-    /// one CopySymbolicHotKeys entry
     private func apiEntry(_ keyCode: Int, _ carbon: Int, enabled: Bool = true) -> [String: Any] {
         [kHISymbolicHotKeyCode as String: keyCode,
          kHISymbolicHotKeyModifiers as String: carbon,
          kHISymbolicHotKeyEnabled as String: enabled]
     }
-
-    // MARK: - OsXLand
 
     func testAOsXLandClashNamesTheChordAndTheAction() {
         let conflict = check(kVK_ANSI_3, .superKey)
@@ -43,8 +38,6 @@ final class KeyConflictTests: XCTestCase {
         let cmdSpace = Keybind(keyCode: UInt16(kVK_Space), modifiers: .command, action: .toggleFloating)
         XCTAssertEqual(check(kVK_Space, .command, binds: [cmdSpace], system: [spotlight]), .osXLand(cmdSpace))
     }
-
-    // MARK: - macOS
 
     func testAMacOSClashNamesTheShortcut() {
         let conflict = check(kVK_Space, .command, system: [spotlight])
@@ -65,7 +58,6 @@ final class KeyConflictTests: XCTestCase {
     }
 
     func testTheReaderNamesAShortcutTheUserMoved() {
-        // spotlight moved to ctrl+opt+s (NSEvent flags in the plist)
         let user: [String: Any] = ["64": ["enabled": true,
                                           "value": ["parameters": [115, kVK_ANSI_S, (1 << 18) | (1 << 19)],
                                                     "type": "standard"]]]
@@ -78,15 +70,14 @@ final class KeyConflictTests: XCTestCase {
     func testArrowsIgnoreTheFnBitAndOtherKeysNeedFn() {
         let fn = Int(kEventKeyModifierFnMask)
         let system = SystemShortcuts.parse(apiEntries: [
-            apiEntry(kVK_UpArrow, controlKey | fn),   // mission control
-            apiEntry(kVK_ANSI_F, controlKey | fn),    // fill: fn+ctrl+f, which no recorder makes
+            apiEntry(kVK_UpArrow, controlKey | fn),
+            apiEntry(kVK_ANSI_F, controlKey | fn),
         ], userEntries: nil)
         XCTAssertEqual(check(kVK_UpArrow, .control, system: system), .macOS(name: "Mission Control"))
         XCTAssertNil(check(kVK_ANSI_F, .control, system: system))
     }
 
     func testAGlobeTileDoesNotNamePlainControlArrow() {
-        // space moves off, tile left half still on its Globe+Ctrl+Left default
         let fn = Int(kEventKeyModifierFnMask)
         let ctrlFnLeft = ["enabled": true,
                           "value": ["parameters": [65535, kVK_LeftArrow, (1 << 23) | (1 << 18)],
@@ -101,8 +92,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertEqual(SystemShortcuts.parse(apiEntries: [apiEntry(0xFFFF, 0)], userEntries: nil), [])
     }
 
-    // MARK: - disabled
-
     func testADisabledMacOSShortcutIsFree() {
         let system = SystemShortcuts.parse(apiEntries: [apiEntry(kVK_Space, cmdKey, enabled: false)],
                                            userEntries: nil)
@@ -111,13 +100,10 @@ final class KeyConflictTests: XCTestCase {
     }
 
     func testADisabledShortcutDoesNotLendItsName() {
-        // spotlight off, and something unnamed on cmd+space
         let user: [String: Any] = ["64": ["enabled": false]]
         let system = SystemShortcuts.parse(apiEntries: [apiEntry(kVK_Space, cmdKey)], userEntries: user)
         XCTAssertEqual(check(kVK_Space, .command, system: system), .macOS(name: nil))
     }
-
-    // MARK: - the bind being edited
 
     func testKeepingTheEditedBindsChordIsNotAConflict() {
         XCTAssertNil(check(kVK_ANSI_3, .superKey, editing: workspace3))
@@ -129,7 +115,6 @@ final class KeyConflictTests: XCTestCase {
     }
 
     func testASavedDuplicateChordIsLeftAlone() {
-        // a config already saved with two binds on super+3
         let other = Keybind(keyCode: UInt16(kVK_ANSI_3), modifiers: .superKey, action: .toggleSplit)
         XCTAssertNil(check(kVK_ANSI_3, .superKey, editing: other, binds: [workspace3, other]))
     }
@@ -138,8 +123,6 @@ final class KeyConflictTests: XCTestCase {
         let other = Keybind(keyCode: UInt16(kVK_ANSI_4), modifiers: .superKey, action: .switchWorkspace(4))
         XCTAssertEqual(check(kVK_ANSI_3, .superKey, editing: other, binds: [workspace3, other]), .osXLand(workspace3))
     }
-
-    // MARK: - unreadable
 
     func testAnUnreadableReadReturnsNil() {
         XCTAssertNil(SystemShortcuts.read(apiEntries: { nil }, userEntries: { nil }))
@@ -157,8 +140,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertEqual(check(kVK_Escape, [.command, .option], system: system), .macOS(name: "Force Quit"))
     }
 
-    // MARK: - the SUPER key
-
     func testASuperChordCantClashWithMacOSWhenSuperIsNotAModifier() {
         let cmdSpace = SystemShortcut(keyCode: UInt16(kVK_Space), modifiers: [.command, .shift], name: "x")
         XCTAssertNil(check(kVK_Space, [.superKey, .shift], system: [cmdSpace]))
@@ -168,8 +149,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertEqual(check(kVK_Space, .superKey, system: [spotlight], superKey: .leftCommand),
                        .macOS(name: "Show Spotlight search"))
     }
-
-    // MARK: - modifier rule
 
     func testABareLetterNeedsAModifier() {
         XCTAssertEqual(check(kVK_ANSI_G, []), .needsModifier)
@@ -181,8 +160,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertNil(check(kVK_F13, []))
     }
 
-    // MARK: - the sheets' view model
-
     @MainActor
     func testTheKeybindEditorRefusesAMacOSChord() {
         let vm = KeybindEditorViewModel()
@@ -192,8 +169,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertEqual(vm.conflict(in: [], editing: nil, system: [spotlight], superKey: .capsLock),
                        .macOS(name: "Show Spotlight search"))
     }
-
-    // MARK: - the name table
 
     func testEveryNamedIdIsListedOnce() {
         let ids = SystemShortcuts.named.map(\.id)

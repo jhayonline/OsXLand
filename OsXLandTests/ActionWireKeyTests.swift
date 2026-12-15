@@ -1,8 +1,6 @@
 import XCTest
 @testable import OsXLand
 
-// config.json and every synced config hold these keys, so they never change.
-// a new Action case will not compile here until it gets a frozen key.
 final class ActionWireKeyTests: XCTestCase {
     private static func wireKey(_ action: Action) -> String {
         switch action {

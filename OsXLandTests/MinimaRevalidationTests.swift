@@ -1,13 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// pins MinimaRevalidation: what an explicit request does about a refusal that
-// only learned bounds produced, and the markers that carry that request to a
-// hidden workspace's reveal. One attempt per request, and a marker that dies
-// on every path the user can take instead.
-
 final class MinimaRevalidationTests: XCTestCase {
-
     private var revalidation: MinimaRevalidation!
     private var screen: NSScreen!
     private var sourceScreen: NSScreen!
@@ -33,8 +27,6 @@ final class MinimaRevalidationTests: XCTestCase {
                           sourceWorkspace: source, sourceScreen: sourceScreen)
     }
 
-    // MARK: - the decision
-
     func testAFittingDestinationIsAdmittedWithoutRevalidation() {
         XCTAssertEqual(MinimaRevalidation.decide(.fits, destinationVisible: true), .admit)
         XCTAssertEqual(MinimaRevalidation.decide(.fits, destinationVisible: false), .admit)
@@ -54,8 +46,6 @@ final class MinimaRevalidationTests: XCTestCase {
         XCTAssertEqual(MinimaRevalidation.decide(.revalidatable([]), destinationVisible: false),
                        .parkForReveal)
     }
-
-    // MARK: - markers
 
     func testAParkedMoveIsDueOnTheRevealOfItsOwnWorkspace() {
         park(26, to: 2)
@@ -111,8 +101,6 @@ final class MinimaRevalidationTests: XCTestCase {
 
         XCTAssertEqual(revalidation.pendingWindowIDs, [26])
     }
-
-    // MARK: - cancellation
 
     func testAWindowMovedAgainDropsItsMarkerAtTheReveal() {
         park(26, to: 2)

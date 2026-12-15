@@ -2,15 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins TilingEngine.forceInsertWindow, the float→tile entry point. It works on
-// a private candidate and reports a typed result, so a caller can tell a window
-// that tiled from one that was already there from an outright refusal — the old
-// optional return said "refused" and "nothing happened" with the same nil.
-// Nothing is ever evicted to make room: an incoming window that does not fit is
-// refused and the live tree is left exactly as it was.
-
 final class ForceInsertWindowFallbackTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var engine: TilingEngine!
     private var screen: NSScreen!
@@ -19,7 +11,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         displayManager = DisplayManager()
         engine = TilingEngine(displayManager: displayManager,
                               frameSizingIOFactory: acceptingFrameSizingIOFactory())
-        // fixed shape. on an ultrawide main screen the third window splits side by side and the refusals never happen
         screen = ForceInsertTestScreen()
     }
 
@@ -27,16 +18,12 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         engine.existingTree(forWorkspace: 1, screen: screen)
     }
 
-    // MARK: - empty tree
-
     func testForceInsertOnEmptyTreeFillsRoot() {
         let w = makeWindow(id: 1)
         XCTAssertEqual(engine.forceInsertWindow(w, toWorkspace: 1, on: screen), .inserted)
         XCTAssertEqual(tree()?.allWindows.map(\.windowID), [1])
         XCTAssertTrue(tree()?.root.isLeaf ?? false)
     }
-
-    // MARK: - already in tree
 
     func testForceInsertAlreadyContainedReportsAlreadyPresentAndDoesNothing() {
         let w = makeWindow(id: 1)
@@ -47,8 +34,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertEqual(tree()?.allWindows.map(\.windowID), [1])
     }
 
-    // MARK: - primary path: smartInsertFitting succeeds
-
     func testForceInsertTakesAFreeSlotWhenSpaceAllows() {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
@@ -58,12 +43,7 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertEqual(Set(tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
     }
 
-    // MARK: - path A: the tree is full at max depth
-
     func testForceInsertKeepsEveryIncumbentWhenAtMaxDepth() {
-        // shrink maxDepth to force the smartInsertFitting precondition (depth < maxDepth) to fail.
-        // with maxDepth=1, tree fills at 2 leaves (depth 1 each); a 3rd insert via
-        // smartInsertFitting fails the depth check.
         engine.maxSplitsPerMonitor[screen.localizedName] = 1
 
         let w1 = makeWindow(id: 1)
@@ -73,17 +53,11 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         engine.forceInsertWindow(w2, toWorkspace: 1, on: screen)
         XCTAssertEqual(tree()?.allWindows.count, 2)
 
-        // w3 is refused and both incumbents keep their slots.
         XCTAssertEqual(engine.forceInsertWindow(w3, toWorkspace: 1, on: screen), .failed(.noFittingSlot))
         XCTAssertEqual(Set(tree()?.allWindows.map(\.windowID) ?? []), [1, 2])
     }
 
-    // MARK: - path B: the incoming window's own minimum refuses it
-
     func testForceInsertReportsFailureAndLeavesTheTreeAloneWhenIncomingDoesNotFit() {
-        // smartInsertFitting also fails when the incoming window's min-size
-        // exceeds every available rect. The candidate is discarded whole, so
-        // the live tree never changed and needs no repair.
         engine.maxSplitsPerMonitor[screen.localizedName] = 1
 
         let w1 = makeWindow(id: 1)
@@ -102,10 +76,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertFalse(tree()?.contains(w3) ?? true)
     }
 
-    // MARK: - another slot after the screen refuses one
-
-    /// An engine whose windows hold `floors`: a write smaller than a floor
-    /// reads back at the floor, as a real app refuses a size.
     private func engineWithFloors(_ floors: @escaping () -> [CGWindowID: CGFloat],
                                   failingFirstWriteOf failing: CGWindowID? = nil) -> TilingEngine {
         var positions: [CGWindowID: CGPoint] = [:]
@@ -129,9 +99,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         })
     }
 
-    // the live report: tiled apps side by side, the one on the right holds a
-    // known floor, and the floater refuses 15 pt more than the fit check knows
-    // about. 15 pt reads as rounding, so memory never learns it.
     private func sideBySide(_ engine: TilingEngine, rightTenantFloor: CGFloat)
         -> (left: HyprWindow, right: HyprWindow, height: CGFloat) {
         let left = makeWindow(id: 1)
@@ -189,8 +156,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertEqual(engine.existingTree(forWorkspace: 1, screen: screen)?.structuralFingerprint(), before)
     }
 
-    // a write error says nothing about the slot. another try here would hide
-    // the failure and resize the other tiles for nothing
     func testAWriteFailureDoesNotTryAnotherSlot() {
         let engine = engineWithFloors({ [:] }, failingFirstWriteOf: 3)
         _ = sideBySide(engine, rightTenantFloor: 0)
@@ -202,20 +167,11 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertFalse(engine.existingTree(forWorkspace: 1, screen: screen)?.contains(incoming) ?? true)
     }
 
-    // MARK: - explicit revalidation of learned minima
-
-    /// Two tenants, so the deepest slot the incoming window can be offered is
-    /// narrow enough for its minimum to argue with. With one tenant, the free
-    /// half is wide enough that every minimum fits.
     private func seedTwoTenants() {
         engine.forceInsertWindow(makeWindow(id: 1), toWorkspace: 1, on: screen)
         engine.forceInsertWindow(makeWindow(id: 2), toWorkspace: 1, on: screen)
     }
 
-    /// A window whose recorded minimum is wider than any slot the screen can
-    /// offer. Screen-relative and under `usableMinSizeMaxPx`, so it is a real
-    /// `MinSizeMemory` entry with a provenance rather than a sentinel the
-    /// memory refuses to hold.
     private func windowRefusedByItsOwnBound(id: CGWindowID,
                                             provenance: MinSizeProvenance) -> HyprWindow {
         let w = makeWindow(id: id)
@@ -262,8 +218,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
 
         let w3 = windowRefusedByItsOwnBound(id: 3, provenance: .observed)
 
-        // the ceiling is structural: the bypass does not buy a deeper tree, so
-        // the window can only get in by taking someone's place
         let result = engine.forceInsertWindow(w3, toWorkspace: 1, on: screen,
                                               bypassingLearnedMinima: true)
         XCTAssertEqual(result, .failed(.noFittingSlot))
@@ -284,8 +238,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
                        "the next insert is a new request and gets no bypass of its own")
     }
 
-    // MARK: - a refusal applies nothing
-
     func testARefusedForceInsertDoesNotCancelAnInFlightLayout() throws {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
@@ -302,8 +254,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         XCTAssertEqual(engine.beginLayoutGeneration(), generation &+ 1,
                        "nothing was applied, so nothing in flight was cancelled")
     }
-
-    // MARK: - the screen refuses the layout
 
     func testRefusedLayoutKeepsTheOldTree() throws {
         let trace = ForceInsertTrace()
@@ -322,7 +272,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
         let live = try XCTUnwrap(engine.existingTree(forWorkspace: 1, screen: screen))
         let before = live.structuralFingerprint()
 
-        // the layout that would seat the incoming window is refused
         let w3 = makeWindow(id: 403)
         trace.frames[w3.windowID] = CGRect(x: usable.minX + 20, y: usable.minY + 20,
                                            width: 120, height: 120)
@@ -339,8 +288,6 @@ final class ForceInsertWindowFallbackTests: XCTestCase {
     }
 }
 
-/// Minimal AX stand-in: setters land, reads answer with what landed, and
-/// named windows can be made unreadable once a write has gone out.
 private final class ForceInsertTrace {
     var frames: [CGWindowID: CGRect] = [:]
     var rejectReadsFor: Set<CGWindowID> = []

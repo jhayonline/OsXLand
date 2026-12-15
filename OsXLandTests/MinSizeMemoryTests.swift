@@ -2,12 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// What MinSizeMemory is allowed to believe, and on what evidence. A seed
-// is a hint; only a readback the app refused to shrink below is a
-// constraint. Zero on an axis means "nothing has refused anything here".
-
 final class MinSizeMemoryTests: XCTestCase {
-
     func testObservedEvidenceReplacesASeededHintInsteadOfMergingWithIt() {
         let window = makeWindow(id: 70)
         window.observedMinSize = CGSize(width: 520, height: 360)
@@ -19,8 +14,6 @@ final class MinSizeMemoryTests: XCTestCase {
                               widthConflict: true, heightConflict: false,
                               phase: .candidate)
 
-        // the seeded 360 was never refused by anything, so it does not get
-        // to ride along as if it had been
         XCTAssertEqual(memory.minimumSize(for: window), CGSize(width: 1200, height: 0))
     }
 
@@ -53,9 +46,6 @@ final class MinSizeMemoryTests: XCTestCase {
     }
 
     func testConstraintWiderThanMostOfTheScreenIsKept() {
-        // 1700 is 88% of a 1920-wide screen. it still fits beside nothing,
-        // but it fits above and below something, so capping it would throw
-        // away a real constraint.
         let window = makeWindow(id: 73)
         let memory = MinSizeMemory()
 
@@ -68,8 +58,6 @@ final class MinSizeMemoryTests: XCTestCase {
     }
 
     func testWholeSlotAcceptKeepsAFullSlotOnlyWindowsBound() {
-        // a window that only ever fits the whole slot accepts the whole
-        // slot. that is not evidence it can be smaller.
         let window = makeWindow(id: 74)
         let memory = MinSizeMemory()
         memory.recordObserved(window, target: CGSize(width: 940, height: 500),
@@ -172,8 +160,6 @@ final class MinSizeMemoryTests: XCTestCase {
 
         memory.lowerIfAccepted(window, actual: CGSize(width: 400, height: 340))
 
-        // an accepted frame relaxes the guess, it does not turn it into a
-        // constraint the app imposed
         XCTAssertEqual(memory.entry(for: 82),
                        MinSizeMemory.Entry(size: CGSize(width: 400, height: 340),
                                            provenance: .seeded))
@@ -188,8 +174,6 @@ final class MinSizeMemoryTests: XCTestCase {
         XCTAssertEqual(memory.minimumSize(for: window), .zero)
         XCTAssertNil(window.observedMinSize)
     }
-
-    // MARK: - per-app hints
 
     private func outlookWindow(_ id: CGWindowID) -> HyprWindow {
         let window = makeWindow(id: id)
@@ -213,8 +197,6 @@ final class MinSizeMemoryTests: XCTestCase {
         XCTAssertEqual(second.minSizeProvenance, .appHint)
     }
 
-    // issue #43: a parked Ghostty window refused 1708x905 on its way across
-    // screens, and every Ghostty window opened after it started from that
     func testARefusalNotSharedWithTheAppStaysWithItsWindow() {
         let memory = MinSizeMemory()
         let crossing = outlookWindow(130)
@@ -308,8 +290,6 @@ final class MinSizeMemoryTests: XCTestCase {
         let second = outlookWindow(104)
         memory.prime([second])
 
-        // this window took 744 without complaint, so 938 is one window's
-        // floor and not the app's
         memory.lowerIfAccepted(second, actual: CGSize(width: 744, height: 841))
 
         let third = outlookWindow(105)
@@ -375,12 +355,8 @@ final class MinSizeMemoryTests: XCTestCase {
 
         memory.lowerIfAccepted(second, actual: CGSize(width: 800, height: 0))
 
-        // lowering relaxes the estimate; it does not promote a guess into a
-        // bound the app imposed
         XCTAssertEqual(memory.entry(for: 102)?.provenance, .appHint)
     }
-
-    // MARK: - a hint's other axis
 
     private func diaWindow(_ id: CGWindowID) -> HyprWindow {
         let window = makeWindow(id: id)
@@ -396,8 +372,6 @@ final class MinSizeMemoryTests: XCTestCase {
     }
 
     func testARefusalKeepsTheHintedAxisItSaidNothingAbout() {
-        // Dia's hint said 500x446. its next window refused the height in a
-        // full-width slot, which says nothing about the width
         let memory = MinSizeMemory()
         diaHint(memory, from: 140)
         let second = diaWindow(141)
@@ -431,7 +405,6 @@ final class MinSizeMemoryTests: XCTestCase {
         diaHint(memory, from: 144)
         let carrier = diaWindow(145)
         memory.prime([carrier])
-        // another window of the app takes 300 wide, so the app's hint comes down
         let narrow = diaWindow(146)
         memory.prime([narrow])
         memory.lowerIfAccepted(narrow, actual: CGSize(width: 300, height: 446))
@@ -465,8 +438,6 @@ final class MinSizeMemoryTests: XCTestCase {
         XCTAssertEqual(memory.minimumSize(for: second), CGSize(width: 480, height: 446))
     }
 
-    // MARK: - hint scope (Zed's Open panel)
-
     private func zedWindow(_ id: CGWindowID) -> HyprWindow {
         let window = makeWindow(id: id)
         window.bundleID = "dev.zed.Zed"
@@ -474,8 +445,6 @@ final class MinSizeMemoryTests: XCTestCase {
         return window
     }
 
-    /// what the 2026-11-30 log shows: the Open panel refused 744 and stood
-    /// at 829, and the main window started from that
     private func zedRefusal(_ memory: MinSizeMemory, from window: HyprWindow) {
         memory.recordObserved(window, target: CGSize(width: 744, height: 413.5),
                               actual: CGSize(width: 829, height: 414),
@@ -499,7 +468,6 @@ final class MinSizeMemoryTests: XCTestCase {
 
     func testAFilePanelIsKnownByAppKitsIdentifiersOnly() {
         XCTAssertEqual(HyprWindow.filePanelIdentifiers, ["open-panel", "save-panel"])
-        // a fake element answers nothing, which reads as no
         XCTAssertFalse(makeWindow(id: 162).isFilePanel)
     }
 
@@ -526,7 +494,6 @@ final class MinSizeMemoryTests: XCTestCase {
         memory.prime([main])
         XCTAssertEqual(memory.minimumSize(for: main), CGSize(width: 829, height: 0))
 
-        // zed declared 360x240 400 ms after the window appeared
         declared = CGSize(width: 360, height: 240)
         memory.prime([main])
 
@@ -567,12 +534,9 @@ final class MinSizeMemoryTests: XCTestCase {
                        "a refusal the window made itself is proof; the declared value is not")
     }
 
-    // MARK: - accepted sizes lower the hint (Zed's main window, 659 pt)
-
     func testAWindowWithNoEntryLowersTheAppsHintToWhatItTook() {
         let memory = MinSizeMemory()
         zedRefusal(memory, from: zedWindow(180))
-        // never primed: the 2026-11-30 main window had no entry of its own
         let main = zedWindow(181)
 
         memory.lowerIfAccepted(main, actual: CGSize(width: 659, height: 900))
@@ -585,7 +549,6 @@ final class MinSizeMemoryTests: XCTestCase {
 
     func testASeededWindowsAcceptAlsoLowersTheAppsHint() {
         let memory = MinSizeMemory()
-        // primed before the hint existed, so its entry is only a guess
         let seeded = zedWindow(184)
         seeded.observedMinSize = CGSize(width: 500, height: 300)
         memory.prime([seeded])
@@ -607,7 +570,6 @@ final class MinSizeMemoryTests: XCTestCase {
         let wide = zedWindow(188)
 
         memory.lowerIfAccepted(wide, actual: CGSize(width: 1200, height: 900))
-        // inside the delta is not a smaller size either
         memory.lowerIfAccepted(wide, actual: CGSize(width: 829 - TilingConfig.lowerMinSizeAcceptedDeltaPx,
                                                     height: 900))
 
@@ -644,7 +606,6 @@ final class MinSizeMemoryTests: XCTestCase {
         memory.prime([next])
         XCTAssertEqual(memory.minimumSize(for: next), CGSize(width: 829, height: 0))
     }
-    // MARK: - one fixed size (BetterTouchTool's About window)
 
     private func bttWindow(_ id: CGWindowID) -> HyprWindow {
         let window = makeWindow(id: id)
@@ -653,8 +614,6 @@ final class MinSizeMemoryTests: XCTestCase {
         return window
     }
 
-    /// the 2026-11-30 log: About refused 850 and stood at 1015, and that
-    /// width became every BTT window's floor
     func testAFixedSizeWindowsRefusalDoesNotBecomeTheAppsHint() {
         let memory = MinSizeMemory()
         memory.declaresFixedSize = { $0 == 64832 }

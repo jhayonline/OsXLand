@@ -40,9 +40,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(writes, ["position", "size", "size"])
     }
 
-    // MacBook 15:28:06: Todoist revealed from the corner onto the portrait
-    // took the move, kept its 1064 width and taught a 1064 floor. this pins
-    // today's behavior so a later fix changes it on purpose
     func testParkedRevealThatKeepsItsOldWidthStillRecordsAnObservedFloor() {
         let todoist = makeWindow(id: 35441)
         let messages = makeWindow(id: 58541)
@@ -61,13 +58,11 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         var frames = originals
         var moved = Set<CGWindowID>()
         var now: TimeInterval = 0
-        // every original is on no screen, so both windows move first
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { [] }),
                                   frameSizingIOFactory: { _, generation in
             FrameSizingIO(
                 setMessagingTimeout: { _, _ in .success },
                 writeSize: { id, size, _ in
-                    // todoist ignores a size once it has moved
                     if !(id == 35441 && moved.contains(id)) { frames[id]?.size = size }
                     return .success
                 },
@@ -88,10 +83,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(entry?.size.width, 1064)
     }
 
-    // MARK: - the fit gate, user policy
-
-    /// two windows side by side in 1000x600 whose floors hold in no shape:
-    /// side by side too wide, stacked too tall
     private func gateFixture(floors: [CGWindowID: CGSize], standing: Bool = false)
         -> (engine: TilingEngine, tree: BSPTree, rect: CGRect, frames: () -> [CGWindowID: CGRect],
             writes: () -> Int) {
@@ -126,8 +117,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         return (engine, tree, rect, { frames }, { writes })
     }
 
-    /// neither stacked nor side by side holds both floors, so the judge
-    /// would drop an incumbent. the pass still writes
     func testAnAutomaticPassThatWouldDropAnIncumbentStillWrites() {
         let f = gateFixture(floors: [71: CGSize(width: 600, height: 400), 72: CGSize(width: 600, height: 400)])
 
@@ -175,9 +164,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(fixture.trace.frames, fixture.targets)
     }
 
-    /// the retry the timeout recovery runs is a pass like any other: what
-    /// it reads back about a window's floor is kept, or the admission retry
-    /// 250 ms later writes the same refused frames again
     func testTheTimeoutRecoveryRetryKeepsTheMinimaItObserves() {
         let fixture = timeoutRecoveryFixture(mode: .positionTimeout)
         let floor = fixture.targets[901]!.width + 200
@@ -214,10 +200,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertNil(fixture.window.observedMinSize)
     }
 
-    /// a known minimum moves the first layouts off the tree's 50/50. the
-    /// timeout recovery's retry writes and verifies those layouts, so the
-    /// tree has to publish their ratios too, or intended rects, drag
-    /// targeting and the next layout go on with the old split
     func testTimeoutRecoveryPublishesTheRatiosItVerified() {
         let left = makeWindow(id: 951)
         let right = makeWindow(id: 952)
@@ -239,8 +221,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                 setMessagingTimeout: { _, _ in .success },
                 writeSize: { id, size, _ in frames[id]?.size = size; return .success },
                 writePosition: { id, position, timeout in
-                    // the right window's first move to its tile hangs to
-                    // the messaging timeout, once
                     if id == 952, position != originals[952]!.origin {
                         rightWrites += 1
                         if !timedOut {
@@ -291,8 +271,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         }
         XCTAssertEqual(fixture.trace.candidateApplications, 1)
         XCTAssertEqual(fixture.trace.restorationApplications, 1)
-        // only the rollback calls on the recovery's 250 ms (issue #99). the
-        // candidate ran once, so no retry did
         XCTAssertEqual(fixture.trace.maximumTimeout, 0.25, accuracy: 0.001)
     }
 
@@ -389,7 +367,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
             511: CGRect(x: 40, y: 40, width: 440, height: 620),
             512: CGRect(x: 520, y: 40, width: 440, height: 620)
         ]
-        // whole-cell rounding the other way: one point wider, eight taller
         let trace = QuantizingSizingTrace(frames: originals, quantizedWindowID: 511,
                                           quantizationDelta: CGSize(width: 1, height: 8))
         let engine = TilingEngine(
@@ -426,8 +403,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
             521: CGRect(x: 40, y: 40, width: 440, height: 620),
             522: CGRect(x: 520, y: 40, width: 440, height: 620)
         ]
-        // 16 pt wider than asked: through the 8 pt gap and 8 pt into the
-        // window next door, all of it inside the per-window size allowance
         let trace = QuantizingSizingTrace(frames: originals, quantizedWindowID: 521,
                                           quantizationDelta: CGSize(width: 16, height: 0))
         let engine = TilingEngine(
@@ -519,7 +494,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         guard case let .accepted(_, progress) = outcome else {
             return XCTFail("expected accepted layout, got \(outcome)")
         }
-        // this is what the publication gate reads
         XCTAssertEqual(Set(progress.candidate.targetIDs), [571, 572])
         XCTAssertEqual(progress.candidate.writesCompleted, [571, 572])
         XCTAssertTrue(progress.candidate.readbackComplete)
@@ -536,8 +510,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(tree.insert(second, maxDepth: 3))
 
         let usable = CGRect(x: 0, y: 0, width: 1000, height: 700)
-        // both windows sit on the same spot, the way an untiled newcomer sits
-        // over the incumbent it was admitted next to
         let stacked = CGRect(x: 40, y: 40, width: 400, height: 300)
         let trace = CappedSizingTrace(frames: [581: stacked, 582: stacked],
                                       cappedWindowID: 581,
@@ -634,8 +606,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                 frameSizingIOFactory: { _, generation in trace.io(generation: generation) }
             )
             let prepared = engine.seedTree([first, second], onWorkspace: 1, screen: screen)
-            // a little off their slots: a layout the windows already stand
-            // on is accepted from the capture and writes nothing
             let originals = Dictionary(uniqueKeysWithValues: prepared.map {
                 ($0.0.windowID, $0.1.insetBy(dx: 5, dy: 5))
             })
@@ -697,10 +667,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         }
     }
 
-    /// Every reentrant engine change that invalidates what a layout in
-    /// flight was computed from must supersede it, and none of them may roll
-    /// back to frames the change has already made stale. A force insert the
-    /// tree refuses is the exception, and says why inline.
     func testReentrantStateChangesSupersedeActiveLayoutWithoutOldRollback() throws {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else {
             throw XCTSkip("generation integration requires a display")
@@ -715,8 +681,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                 frameSizingIOFactory: { _, generation in trace.io(generation: generation) }
             )
             let prepared = engine.seedTree([first, second], onWorkspace: 1, screen: screen)
-            // a little off the slots: the mutation fires on the first read
-            // after a write, and a layout already in place writes nothing
             trace.frames = Dictionary(uniqueKeysWithValues: prepared.map {
                 ($0.0.windowID, $0.1.insetBy(dx: 5, dy: 5))
             })
@@ -740,10 +704,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
 
             let accepted = engine.swapWindows(first, second, onWorkspace: 1, screen: screen)
 
-            // a refused force insert is the one change that changes nothing:
-            // the candidate is private and discarded and no generation is
-            // spent, so the layout in flight is still describing the truth and is left to finish. Every other
-            // change here mutates something the layout was computed from.
             XCTAssertEqual(accepted, change == .forceInsertNoFit,
                            "\(change) supersession")
             XCTAssertEqual(trace.restorationStarts, 0, "\(change) must not restore stale frames")
@@ -764,9 +724,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         )
     }
 
-    // a position that never lands on target no longer holds the size back
-    // until the deadline. the settle budget runs out, the sizes go out, and
-    // the readback refuses the frames
     func testHiddenOriginalsAreNotRestoredAfterKnownPositionRefusal() {
         let fixture = hiddenOriginalFixture(mode: .positionRefusal)
 
@@ -785,11 +742,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                       "the candidate writes stay visible")
     }
 
-    // MARK: - the no-fit outcome
-
-    /// three parked tiles revealed side by side, where 1 and 2 cannot share
-    /// the screen any way. the refusals teach the floors, the follow-up
-    /// leaves out the fewest, and the tiles left do not overlap
     func testParkedRevealWhereNothingFitsDropsOneAndLeavesNoTileOverlap() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 500), 2: CGSize(width: 600, height: 500),
                                    3: CGSize(width: 200, height: 150)])
@@ -803,9 +755,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(rig.tileOverlaps().isEmpty, "no two tiles overlap: \(rig.tileFrames)")
     }
 
-    /// side by side is refused, then the stacked re-ask is refused on 1's
-    /// height. the parked originals refuse the rollback, and the follow-up
-    /// asks again with that height: the stack it writes lands
     func testParkedRefusalReasksAndStacksWithinTheBudget() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 400), 2: CGSize(width: 600, height: 200)])
 
@@ -819,10 +768,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.contains("source=parkedFollowUp") }, "the follow-up asked")
     }
 
-    /// side by side is refused, and the stacked re-ask spends the budget
-    /// on its last size write, so it times out unread. a timeout teaches
-    /// nothing, so the follow-up does as next: nothing dropped, the key
-    /// stays unverified, and the next pass fixes the frames
     func testParkedFollowUpAfterATimeoutDropsNothing() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 400), 2: CGSize(width: 600, height: 200)])
         rig.spendBudgetAfterSizeWrites = 8
@@ -836,9 +781,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                        "the follow-up did not act: \(lines.filter { $0.hasPrefix("layout fit:") })")
     }
 
-    /// the timeout above leaves the key unverified with both tiles. the
-    /// next pass, with a budget to spend, writes a layout where no two
-    /// tiles overlap and verifies it
     func testThePassAfterATimedOutFollowUpLeavesNoOverlap() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 400), 2: CGSize(width: 600, height: 200)])
         rig.spendBudgetAfterSizeWrites = 8
@@ -856,10 +798,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(rig.engine.unverifiedLayouts.isEmpty, "the next pass verified it")
     }
 
-    /// side by side is refused and teaches the widths. the stacked re-ask
-    /// fits every floor, but 1 lands 60 pt low wherever it is put, so the
-    /// stack overlaps. the floors are not why, so the follow-up drops
-    /// nothing and ends degraded, as next
     func testAParkedFollowUpDropsNothingForATileThatLandedInTheWrongSpot() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 400), 2: CGSize(width: 600, height: 200)])
         rig.landPosition = { id, p in id == 1 ? CGPoint(x: p.x, y: p.y + 60) : p }
@@ -874,8 +812,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(rig.engine.unverifiedLayouts.isEmpty, "degraded, as next")
     }
 
-    /// the recovery floats a dropped window 250 ms after its pass. a retile
-    /// in between leaves it out and writes it nothing
     func testRetileWithin250msDoesNotWriteTheDroppedWindow() {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 500), 2: CGSize(width: 600, height: 500),
                                    3: CGSize(width: 200, height: 150)])
@@ -892,12 +828,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                        "no write to the dropped window: \(rig.sizesWritten)")
     }
 
-    /// 3 is maximized over 1 / 2 / 3, then the workspace is shown from the
-    /// hide corner. 1 and 2 can't share the screen and nothing lands, so
-    /// the parked follow-up drops one of them by its overlaps, still in the
-    /// tree the pass holds. 3, now capped, refuses the full frame. the
-    /// maximize-end pass lays out the rest without the drop and never
-    /// writes it, and the drop goes to the admission recovery and floats
     func testAMaximizeEndAfterAParkedDropNeverWritesTheDroppedWindow() throws {
         let rig = ParkedRevealRig([1: CGSize(width: 600, height: 500), 2: CGSize(width: 600, height: 500),
                                    3: CGSize(width: 200, height: 150)])
@@ -906,12 +836,7 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(rig.engine.maximize(three, onWorkspace: 1, screen: rig.screen), .maximized)
         rig.frames = parked
         rig.caps[3] = CGSize(width: 300, height: 300)
-        // 1's floor is known, so once 2 teaches its own the floors are why
-        // nothing fits and the follow-up may drop
         rig.knowFloor(1, width: 600, height: 500)
-        // 1 lands 30 pt right wherever it is put, over 2, so the follow-up's
-        // re-ask is not accepted either: its drop stays in the tree the
-        // pass holds
         rig.landPosition = { id, p in id == 1 ? CGPoint(x: p.x + 30, y: p.y) : p }
         rig.sizesWritten = []
 
@@ -925,7 +850,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         let dropped = Set(rig.windows.map(\.windowID)).subtracting(rig.treeIDs)
         XCTAssertEqual(dropped.count, 1, "one of 1 and 2 left out: \(rig.treeIDs)")
         XCTAssertFalse(dropped.contains(3))
-        // the end pass's writes follow 3's last full-frame write
         let fill = rig.rect.insetBy(dx: rig.engine.outerPadding, dy: rig.engine.outerPadding).size
         let start = try XCTUnwrap(rig.sizesWritten.lastIndex { $0.0 == 3 && $0.1 == fill },
                                   "3 was asked for the full frame: \(rig.sizesWritten)")
@@ -934,7 +858,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(endPass.contains { dropped.contains($0.0) }, "no write to the drop: \(Array(endPass))")
         XCTAssertNil(rig.engine.maximizedWindowID(onWorkspace: 1, screen: rig.screen))
 
-        // the drop reaches the admission recovery, which floats it in place
         let recovery = AdmissionRecovery()
         var scheduled: [() -> Void] = []
         var floated: [(CGWindowID, String)] = []
@@ -953,12 +876,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(floated.map(\.1), [AdmissionRecovery.fitDropCause])
     }
 
-    // MARK: - the gate's drops on every exit
-
-    /// the gate drops 3, whose known floor is wider than the screen, before
-    /// the first write. 1 lands 5 pt off wherever it is put, so nothing
-    /// overlaps, and the parked originals refuse the rollback. 3 leaves the
-    /// tree all the same instead of staying tiled in the hide corner
     func testAGateDropLeavesTheTreeWhenTheParkedFollowUpFindsNoOverlap() {
         let rig = ParkedRevealRig([1: .zero, 2: .zero, 3: .zero])
         rig.knowFloor(3, width: 1200)
@@ -971,9 +888,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(rig.sizesWritten.contains { $0.0 == 3 }, "3 was never written")
     }
 
-    /// whichever way the attempt ends, the window the gate dropped before
-    /// the first write is out of the tree, reported as dropped and never
-    /// written. each case checks it reached the exit it names
     func testTheGatesDropIsAppliedOnEveryExitOfTheAttempt() {
         for exit in AttemptExit.allCases {
             let rig = ParkedRevealRig([1: .zero, 2: .zero, 3: .zero])
@@ -983,13 +897,11 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
             case .accepted:
                 break
             case .rejectedRestored:
-                // on screen, and only the candidate's spot is off
                 for (id, origin) in standing { rig.frames[id] = CGRect(origin: origin, size: CGSize(width: 300, height: 200)) }
                 rig.landPosition = { id, p in
                     id == 1 && p != standing[1] ? CGPoint(x: p.x + 5, y: p.y) : p
                 }
             case .degraded:
-                // on screen, and the rollback lands off too
                 for (id, origin) in standing { rig.frames[id] = CGRect(origin: origin, size: CGSize(width: 300, height: 200)) }
                 rig.landPosition = { id, p in id == 1 ? CGPoint(x: p.x + 5, y: p.y) : p }
             case .parkedRefused:
@@ -1007,10 +919,8 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
             case .axRetryRefused:
                 rig.busyWrites = [1: 1000]
             case .adjustedAccepted:
-                // 2 needs 600 wide, which nobody knew
                 rig.floors[2] = CGSize(width: 600, height: 0)
             case .reaskAccepted:
-                // 2 needs 950 wide: no side by side holds it, stacked does
                 rig.floors[2] = CGSize(width: 950, height: 300)
             case .parkedFollowUpAccepted:
                 rig.floors[1] = CGSize(width: 600, height: 400)
@@ -1034,9 +944,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         }
     }
 
-    /// the gate drops 3 on known floors. the first pass then teaches that
-    /// 2 needs 950, and the re-ask judges again. it judges the gate's rest,
-    /// so it can never keep 3, write it and then lose it again
     func testAReaskNeverBringsBackAGateDrop() {
         let rig = ParkedRevealRig([1: .zero, 2: .zero, 3: .zero])
         rig.knowFloor(2, width: 450, height: 400, real: CGSize(width: 950, height: 400))
@@ -1050,8 +957,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
                       "precondition: the gate dropped 3: \(lines.filter { $0.hasPrefix("layout fit") })")
         XCTAssertFalse(rig.sizesWritten.contains { $0.0 == 3 }, "3 never written: \(rig.sizesWritten)")
         XCTAssertFalse(rig.treeIDs.contains(3))
-        // the gate's drop of 3 is final; the write then teaches 2's real floor and the
-        // re-ask drops 2 as well. fewest holds per judgment, not per pass
         XCTAssertEqual(result?.droppedIDs, [2, 3])
         XCTAssertEqual(rig.treeIDs, [1])
         XCTAssertTrue(rig.treeIDs.isDisjoint(with: result?.droppedIDs ?? []), "a drop is out of the tree")
@@ -1061,9 +966,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.hasPrefix("layout write of a fit drop refused") })
     }
 
-    // MARK: - the unplaced-member notice
-
-    /// a plain accepted reveal places every member: no notice
     func testAnAcceptedPassLogsNoUnplacedMember() {
         let rig = ParkedRevealRig([1: .zero, 2: .zero])
 
@@ -1073,7 +975,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.hasPrefix("layout unplaced:") }, "\(lines)")
     }
 
-    /// a pass that could not read its originals wrote nothing: no notice
     func testAnAttemptThatWroteNothingLogsNoUnplacedMember() {
         let rig = ParkedRevealRig([1: .zero, 2: .zero])
         rig.frames[2] = nil
@@ -1085,9 +986,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.hasPrefix("layout unplaced:") }, "\(lines)")
     }
 
-    /// a member that joins the tree mid-attempt is in the tree when the
-    /// attempt ends, but no layout of it placed the member: one notice
-    /// names the source and the id
     func testAMemberNoLayoutPlacedIsNamedOnce() {
         let rig = ParkedRevealRig([1: .zero, 2: .zero])
         let tree = BSPTree()
@@ -1106,10 +1004,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(notices.first?.contains("ids=[9]") == true, "\(notices)")
     }
 
-
-    // MARK: - the fit gate, automatic policy
-
-    /// known floors on the engine side, as earlier passes taught them
     private func knownFloors(_ floors: [CGWindowID: CGFloat], in tree: BSPTree, engine: TilingEngine,
                              provenance: MinSizeProvenance = .observed) {
         for window in tree.allWindows {
@@ -1120,9 +1014,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         engine.primeMinimumSizes(tree.allWindows)
     }
 
-    /// the bug's 15:58 shape: a parked pair revealed side by side, whose
-    /// known floors only fit stacked. the gate stacks it before the first
-    /// write, so no side-by-side frame ever goes out and nothing degrades
     func testRevealOfAKnownInfeasibleSplitStacksBeforeAnyWrite() throws {
         let floors: [CGWindowID: CGFloat] = [401: 400, 402: 600]
         let fixture = hiddenOriginalFixture(mode: .floors(floors))
@@ -1142,8 +1033,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(fixture.trace.hiddenPositionWrites.isEmpty)
     }
 
-    /// seeded guesses never reshape: the saved side-by-side shape goes out
-    /// as it is
     func testRevealWithOnlySeededFloorsWritesTheSavedShape() {
         let fixture = hiddenOriginalFixture(mode: .success)
         knownFloors([401: 400, 402: 600], in: fixture.tree, engine: fixture.engine, provenance: .seeded)
@@ -1157,10 +1046,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(fixture.tree.structuralFingerprint(), before, "the shape and ratios are unchanged")
     }
 
-    /// nothing is known before the reveal. the side-by-side candidate is
-    /// refused and teaches both floors, the adjusted pass cannot hold them,
-    /// and the re-ask stacks the pair. its later pass lands, and the tree
-    /// takes the stacked root
     func testRefusalReaskReshapesAnIncumbentTree() throws {
         let fixture = hiddenOriginalFixture(mode: .floors([401: 600, 402: 600]))
         XCTAssertTrue(fixture.engine.knownMinimumSizes.isEmpty, "precondition: no floor known")
@@ -1182,9 +1067,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         }
     }
 
-    /// 951's known floor rules out side by side, so the gate stacks the
-    /// pair. 952's first move times out once. the root the gate judged is
-    /// what the tree keeps, whichever retry lands it
     private func reshapedTimeoutFixture(arriving: Bool)
         -> (engine: TilingEngine, tree: BSPTree, usable: CGRect, originals: [CGWindowID: CGRect],
             frames: () -> [CGWindowID: CGRect], timedOut: () -> Bool) {
@@ -1194,7 +1076,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertTrue(tree.insert(left, maxDepth: 3))
         XCTAssertTrue(tree.insert(right, maxDepth: 3))
         let usable = CGRect(x: 0, y: 0, width: 1600, height: 1000)
-        // arriving: 952 stands off the rect, on the screen it came from
         let originals: [CGWindowID: CGRect] = [
             951: CGRect(x: 8, y: 8, width: 700, height: 900),
             952: CGRect(x: arriving ? 1700 : 800, y: 8, width: 700, height: 900)
@@ -1236,8 +1117,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         XCTAssertEqual(published, actual, "the tree describes what landed", file: file, line: line)
     }
 
-    /// 952 stands on the rect: the rollback runs, then the timeout
-    /// recovery writes the stacked layout again and it lands
     func testReshapeSwapsTheRootOnTheTimeoutRecovery() {
         let f = reshapedTimeoutFixture(arriving: false)
 
@@ -1249,8 +1128,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         assertTookTheStackedRoot(f.tree, usable: f.usable, actual: actual)
     }
 
-    /// 952 arrives from off the rect: it is written again before any
-    /// rollback, and that lands
     func testReshapeSwapsTheRootOnTheTimeoutRetry() {
         let f = reshapedTimeoutFixture(arriving: true)
 
@@ -1348,8 +1225,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
             402: CGRect(x: 999, y: 699, width: 480, height: 620)
         ]
         let trace = HiddenOriginalTrace(frames: hidden, hiddenFrames: hidden, mode: mode)
-        // no screens, so the originals are on none and every write moves
-        // first, whatever display the test host has
         let engine = TilingEngine(
             displayManager: DisplayManager(screenSource: { [] }),
             frameSizingIOFactory: { _, generation in trace.io(generation: generation) }
@@ -1360,7 +1235,6 @@ final class TilingEngineVerifiedLayoutTests: XCTestCase {
         let generation = engine.beginLayoutGeneration()
         return (engine, tree, trace, usable, targets, generation)
     }
-
 }
 
 private enum DirectMutation: CaseIterable {
@@ -1402,7 +1276,6 @@ private enum OrdinaryEntryPoint: CaseIterable {
     }
 }
 
-/// pairs whose frames share more than a point each way
 private func overlappingPairs(_ frames: [CGWindowID: CGRect]) -> [(CGWindowID, CGWindowID)] {
     let ids = frames.keys.sorted()
     var pairs: [(CGWindowID, CGWindowID)] = []
@@ -1415,7 +1288,6 @@ private func overlappingPairs(_ frames: [CGWindowID: CGRect]) -> [(CGWindowID, C
     return pairs
 }
 
-/// how a verified-layout attempt ended, and how a test sees that it did
 private enum AttemptExit: CaseIterable {
     case accepted, rejectedRestored, degraded, parkedRefused, parkedDeadline, superseded
     case keptUnverified, axRetryAccepted, axRetryRefused
@@ -1452,10 +1324,6 @@ private final class ParkedRevealScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-/// A workspace shown from the hide corner: its tiles, seeded in a tree on
-/// a 1000x700 screen, stand parked past the screen's far corner. Every
-/// write lands, but a size under a window's floor reads back at the floor,
-/// as a real app keeps it. Nothing is known about the floors beforehand.
 private final class ParkedRevealRig {
     let screen = ParkedRevealScreen()
     let engine: TilingEngine
@@ -1463,18 +1331,12 @@ private final class ParkedRevealRig {
     let workspace = 1
     var frames: [CGWindowID: CGRect] = [:]
     var floors: [CGWindowID: CGSize]
-    /// the largest size a window takes, as an app with a maximum keeps it
     var caps: [CGWindowID: CGSize] = [:]
     var sizesWritten: [(CGWindowID, CGSize)] = []
-    /// after this many size writes the clock jumps past the pass budget
     var spendBudgetAfterSizeWrites: Int?
-    /// where a position write lands instead, as an app that nudges itself
     var landPosition: ((CGWindowID, CGPoint) -> CGPoint)?
-    /// runs after every size write, with the count so far
     var afterSizeWrite: ((Int) -> Void)?
-    /// how many more writes to a window time out, as a busy app's do
     var busyWrites: [CGWindowID: Int] = [:]
-    /// windows whose position never reads the same twice
     var jitter: Set<CGWindowID> = []
     private var jitterFlip = false
     private var now: TimeInterval = 0
@@ -1524,7 +1386,6 @@ private final class ParkedRevealRig {
         _ = engine.seedTree(windows, onWorkspace: workspace, screen: screen)
     }
 
-    /// a write to a busy window spends its whole timeout and fails
     private func busy(_ id: CGWindowID, _ timeout: TimeInterval) -> Bool {
         guard let left = busyWrites[id], left > 0 else { return false }
         busyWrites[id] = left - 1
@@ -1535,7 +1396,6 @@ private final class ParkedRevealRig {
     var rect: CGRect { engine.displayManager.cgRect(for: screen) }
     var tree: BSPTree? { engine.existingTree(forWorkspace: workspace, screen: screen) }
     var treeIDs: Set<CGWindowID> { Set(tree?.allWindows.map(\.windowID) ?? []) }
-    /// where each window of the tree stands now
     var tileFrames: [CGWindowID: CGRect] { frames.filter { treeIDs.contains($0.key) } }
 
     func reveal() -> TilingEngine.AdmissionResult {
@@ -1544,8 +1404,6 @@ private final class ParkedRevealRig {
 
     func tileOverlaps() -> [(CGWindowID, CGWindowID)] { overlappingPairs(tileFrames) }
 
-    /// a floor an earlier pass taught the engine, so the gate knows it.
-    /// `real` is what the app holds, when the engine's floor is stale
     func knowFloor(_ id: CGWindowID, width: CGFloat, height: CGFloat = 0, real: CGSize? = nil) {
         floors[id] = real ?? CGSize(width: width, height: max(height, floors[id]?.height ?? 0))
         let window = windows.first { $0.windowID == id }!
@@ -1614,13 +1472,10 @@ private final class TimeoutRecoveryTrace {
     var candidateApplications = 0
     var restorationApplications = 0
     var maximumTimeout: TimeInterval = 0
-    /// a floor the window answers for the candidate's size, the way a
-    /// min-size app refuses a slot; the rollback to its original is honoured
     var minWidth: CGFloat?
     var elapsed: TimeInterval { now }
     var onSecondCandidate: (() -> Void)?
     private var now: TimeInterval = 0
-    /// time spent before the attempt, by earlier rounds sharing its budget
     func advance(by interval: TimeInterval) { now += interval }
     private let original: CGRect
     private let target: CGRect
@@ -1724,8 +1579,6 @@ private final class SizingTrace {
             setMessagingTimeout: { _, _ in .success },
             writeSize: { [self] id, size, _ in
                 sizeWrites += 1
-                // two windows consume four size writes in pass 1. Fail the first
-                // write of the adjusted pass, then allow one restoration pass.
                 if sizeWrites == 5 {
                     failedWrites += 1
                     return .cannotComplete
@@ -1750,8 +1603,6 @@ private final class SizingTrace {
             readPosition: { [self] id, _ in (.success, frames[id]?.origin) },
             readSize: { [self] id, _ in
                 guard var size = frames[id]?.size else { return (.invalidUIElement, nil) }
-                // Pass 1 settles with window 1 wider than its allocation. That
-                // gives the engine one actionable minimum-size conflict.
                 if sizeWrites == 4, id == 1 { size.width += 100 }
                 return (.success, size)
             },
@@ -1762,9 +1613,6 @@ private final class SizingTrace {
     }
 }
 
-/// One window refuses the candidate tile by `candidateOvershoot` points of
-/// width, then accepts the adjusted tile `adjustedUndershoot` points short
-/// of what it was asked for. Everything lands at the origin it was given.
 private final class TwoPassSizingTrace {
     var frames: [CGWindowID: CGRect]
     private var now: TimeInterval = 0
@@ -1787,7 +1635,6 @@ private final class TwoPassSizingTrace {
         FrameSizingIO(
             setMessagingTimeout: { _, _ in .success },
             writeSize: { [self] id, size, _ in
-                // a write after a readback means the next pass has started
                 if sawRead { pass += 1; sawRead = false }
                 hasWritten = true
                 var frame = frames[id] ?? .zero
@@ -1916,8 +1763,6 @@ private final class HiddenOriginalTrace {
         case unknownRead
         case deadline
         case positionRefusal
-        /// every write lands, but a width under a window's floor reads back
-        /// at the floor, as a real app keeps it
         case floors([CGWindowID: CGFloat])
     }
 
@@ -2020,10 +1865,6 @@ private final class ReentrantMutationTrace {
     }
 }
 
-/// Writes always land, except that one window refuses to grow past a cap.
-/// The candidate therefore reads back short of its target while every
-/// original still fits, so the restoration pass writes each window back
-/// exactly where it was.
 private final class CappedSizingTrace {
     var frames: [CGWindowID: CGRect]
     private var now: TimeInterval = 0
@@ -2062,7 +1903,6 @@ private final class CappedSizingTrace {
     }
 }
 
-/// The attempt's main-thread budget, on the passes' own virtual clock.
 final class TilingEnginePassBudgetTests: XCTestCase {
     private let usable = CGRect(x: 0, y: 0, width: 1600, height: 1000)
 
@@ -2076,23 +1916,15 @@ final class TilingEnginePassBudgetTests: XCTestCase {
             originals[window.windowID] = CGRect(x: 40 + 20 * index, y: 40 + 20 * index, width: 400, height: 300)
         }
         let trace = SlowAppTrace(frames: originals)
-        // a screen well past the rect, so no target hangs off it and nothing
-        // is staged in place: the setter counts below would otherwise follow
-        // the host's screen and Dock
         let screen = RoomyTestScreen()
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { [screen] }),
                                   frameSizingIOFactory: { _, generation in trace.io(generation) })
         return (engine, tree, trace, originals)
     }
 
-    /// a hung app can spend the whole budget inside the candidate. the
-    /// rollback after it still gets its own 0.75 s, not the 0.25 s the
-    /// budget would leave it, so it puts every window back instead of
-    /// stopping mid-write
     func testARollbackAfterACandidateThatSpentTheBudgetRestoresEveryWindow() {
         let (engine, tree, trace, originals) = fixture(3)
         trace.firstWriteCost = PassBudget.total + 0.1
-        // nine setters at 50 ms: past the floor, inside the rollback's own
         trace.setterCost = 0.05
 
         let outcome = engine.applyVerifiedLayout(tree, in: usable, generation: engine.beginLayoutGeneration(),
@@ -2105,14 +1937,8 @@ final class TilingEnginePassBudgetTests: XCTestCase {
         XCTAssertGreaterThan(trace.now, PassBudget.total, "the candidate spent the budget")
     }
 
-    /// the candidate and its rollback leave less than the floor of the
-    /// budget, so the timeout recovery's retry does not start: no setter
-    /// past the rollback's, and the refusal stands restored
     func testOnceTheBudgetIsSpentTheTimeoutRetryDoesNotStart() {
         let (engine, tree, trace, originals) = fixture(8)
-        // 24 setters at 25 ms and a read that times out at 100 ms: 0.7 s,
-        // inside the candidate's 0.86 s. the rollback's 24 at 45 ms and a
-        // settle take 1.11 s of its 1.25 s, leaving 0.19 s
         trace.setterCost = 0.025
         trace.afterTimeoutSetterCost = 0.045
 
@@ -2128,10 +1954,6 @@ final class TilingEnginePassBudgetTests: XCTestCase {
         XCTAssertLessThan(trace.now, PassBudget.total)
     }
 
-    /// the admission recovery's narrowing rounds share one budget. an
-    /// attempt inside it finds what the earlier rounds spent, so the
-    /// timeout retry it would get on a budget of its own does not start;
-    /// its rollback still runs, on its own deadline
     func testAnAttemptInASharedBudgetFindsWhatEarlierRoundsSpent() {
         let fixture = timeoutRecoveryFixture(mode: .readTimeout)
 
@@ -2153,10 +1975,6 @@ final class TilingEnginePassBudgetTests: XCTestCase {
     }
 }
 
-/// An app on a virtual clock that answers each setter in `setterCost`.
-/// `firstWriteCost` is a hung first write that answers late. With
-/// `afterTimeoutSetterCost` set, the first position read times out at its
-/// messaging timeout, and every setter after it costs that instead.
 private final class SlowAppTrace {
     var frames: [CGWindowID: CGRect]
     var now: TimeInterval = 0
@@ -2209,19 +2027,9 @@ private final class SlowAppTrace {
     }
 }
 
-/// Issue #99: an app slow to answer a size write that narrows it. Telegram
-/// took 100–251 ms for those. The call times out at 100 ms, the app still
-/// carries the write out, and it answers nothing else until it has.
 final class TilingEngineSlowWriteRollbackTests: XCTestCase {
     private let usable = CGRect(x: 0, y: 0, width: 1600, height: 1000)
 
-    /// the candidate's narrowing write to the slow window times out, so the
-    /// pass stops before the window after it. the rollback opens that
-    /// window's writes while the app is still busy with the late size. on
-    /// the 100 ms call timeout that also times out and the layout is left
-    /// degraded, half-applied. on the recovery budget's 250 ms the rollback
-    /// waits the app out and verifies, and the timeout retry lays the whole
-    /// layout out
     func testARollbackOutwaitsTheWriteItIsUndoing() {
         let tree = BSPTree()
         let windows = [makeWindow(id: 9901), makeWindow(id: 9902), makeWindow(id: 9903)]
@@ -2252,11 +2060,6 @@ final class TilingEngineSlowWriteRollbackTests: XCTestCase {
     }
 }
 
-/// One slow app on a virtual clock. A size write that narrows `slowWindowID`
-/// keeps its app busy for `narrowingCost`. A call to that window waits for
-/// the app; one that would wait past its timeout answers -25204 at the
-/// timeout and still lands when the app gets to it. Other windows answer at
-/// once.
 private final class BusyAppTrace {
     var frames: [CGWindowID: CGRect]
     private(set) var restorationTimeout: TimeInterval = 0
@@ -2279,9 +2082,6 @@ private final class BusyAppTrace {
         pending.removeAll { $0.at <= now }
     }
 
-    /// waits for the app, then spends `cost`. false when that runs past
-    /// `timeout`: the caller gets -25204 at the timeout, the work still
-    /// happens
     private func call(_ id: CGWindowID, timeout: TimeInterval, cost: TimeInterval = 0) -> (Bool, TimeInterval) {
         land()
         guard id == slowWindowID else { return (true, now) }
@@ -2325,8 +2125,6 @@ private final class BusyAppTrace {
             sleep: { [self] interval in now += interval; land() },
             currentGeneration: generation
         )
-        // opening a window's writes reads its enhanced-UI flag: an AX call
-        // like any other, and the one dex157's rollback timed out on
         io.beginFrameWrite = { [self] id, timeout, _ in
             let (answered, _) = call(id, timeout: timeout)
             return answered ? .ready(.noop(windowID: id)) : .failed(.cannotComplete)
@@ -2335,11 +2133,6 @@ private final class BusyAppTrace {
     }
 }
 
-/// Issue #99, part 2: a size written where a window stands is clamped at the
-/// screen's edge (AppKit does this to any window, seen on the hub), and an
-/// app like Telegram takes 32 pt off its height when a size write carries it
-/// across its layout switch. In the plain order the crossing write is the
-/// last one, so nothing puts the 32 pt back.
 final class TilingEngineInPlaceStagingTests: XCTestCase {
     private let usable = CGRect(x: 0, y: 0, width: 1600, height: 1000)
 
@@ -2351,7 +2144,6 @@ final class TilingEngineInPlaceStagingTests: XCTestCase {
         var trace: ClampingAppTrace!
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { [screen] }),
                                   frameSizingIOFactory: { _, generation in trace.io(generation) })
-        // the stack is the target; the two right windows start as columns
         let targets = Dictionary(uniqueKeysWithValues: tree.layout(
             in: usable, gap: engine.gapSize, padding: engine.outerPadding
         ).map { ($0.0.windowID, $0.1) })
@@ -2367,9 +2159,6 @@ final class TilingEngineInPlaceStagingTests: XCTestCase {
         return (engine, tree, trace, originals, targets)
     }
 
-    /// back to a stack: the right column's target hangs off the screen from
-    /// where it stands, so it moves first, takes the crossing write there and
-    /// gets its height back from the last size
     func testAWindowWhoseTargetHangsOffFromWhereItStandsIsStagedAndLands() {
         let (engine, tree, trace, originals, targets) = fixture()
 
@@ -2384,9 +2173,6 @@ final class TilingEngineInPlaceStagingTests: XCTestCase {
         XCTAssertEqual(trace.writes[9912], ["size", "position", "size"], "fits from where it stands")
     }
 
-    /// the window before it times out, so the layout is rolled back and
-    /// retried on the longer budget. the rollback put the column back where
-    /// its target hangs off again, so the retry stages it too
     func testTheTimeoutRetryStagesAsTheFirstPassDid() {
         let (engine, tree, trace, originals, targets) = fixture()
         trace.slowFirstSize = (9912, 0.15)
@@ -2398,7 +2184,6 @@ final class TilingEngineInPlaceStagingTests: XCTestCase {
             return XCTFail("expected the timeout retry to land, got \(outcome)")
         }
         XCTAssertEqual(trace.frames, targets)
-        // the rollback writes it first, in place: it fits from there
         XCTAssertEqual(trace.writes[9913], ["size", "position", "size", "position", "size", "position", "size"],
                        "rolled back in place, then the retry staged it")
     }
@@ -2414,12 +2199,6 @@ private final class RoomyTestScreen: SyntheticScreen {
     override var visibleFrame: NSRect { frame }
 }
 
-/// Windows on a virtual clock that clamp a size at the screen's right and
-/// bottom edges from where they stand. `switchWindowID` loses 32 pt of height,
-/// bottom edge kept, when a size write takes it from under `switchWidth` to
-/// at least that. `slowFirstSize` makes one window's first size write busy
-/// its app for that long: past the call's timeout it answers -25204 and
-/// lands late, and every call to that window waits for it.
 private final class ClampingAppTrace {
     var frames: [CGWindowID: CGRect]
     var slowFirstSize: (CGWindowID, TimeInterval)?
@@ -2455,8 +2234,6 @@ private final class ClampingAppTrace {
         frames[id] = frame
     }
 
-    /// waits for the window's app, then spends `cost`. false when that runs
-    /// past `timeout`
     private func call(_ id: CGWindowID, timeout: TimeInterval, cost: TimeInterval = 0) -> (Bool, TimeInterval) {
         land()
         let done = max(now, busyUntil[id] ?? 0) + cost

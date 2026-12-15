@@ -1,8 +1,3 @@
-// One run of the stage window: onboarding (required, once on a fresh
-// install) and then, if the user takes it, the tutorial (optional,
-// replayable). A Mac that ran OsXLand before but lost access gets the
-// Access step alone.
-
 import Combine
 import SwiftUI
 
@@ -25,22 +20,13 @@ final class StageSession: ObservableObject {
     let fixWindow: FixWindowLessonModel
     let menuBarAndKeys: MenuBarAndKeysLessonModel
     let pause: PauseLessonModel
-    /// access was lost on a Mac that's already set up: Access, then done
     let accessOnly: Bool
     private var escMonitor: Any?
     private var localEscMonitor: Any?
-    /// Esc asked "Leave the tutorial?" in the card
     let leaveConfirmation = LeaveConfirmation()
-    /// the lesson this run started at after a resume, for its Start over link
     private(set) var resumedAt: TutorialLesson?
-    /// where the resume point lives: local defaults, never the synced config
     var resumeDefaults: UserDefaults = .standard
-    /// Make it yours' Keep floating windows in front, preselected on. It
-    /// writes the config only when onboarding ends, so macOS asks for
-    /// Screen Recording then and not while the step is open
     @Published var keepFloatersInFront = true
-    /// onboarding ended with the switch on and Screen Recording missing:
-    /// the step shows the permission, holding whether the tutorial was picked
     @Published private(set) var awaitingScreenRecording: Bool?
     var config: UserConfig = .shared
     var screenRecording: ScreenRecordingAccess = .shared
@@ -48,15 +34,12 @@ final class StageSession: ObservableObject {
 
     static let builtOnboarding: [OnboardingStep] = [.access, .superKey, .makeItYours]
     static let builtLessons: [TutorialLesson] = TutorialLesson.allCases
-    /// lessons done on the practice windows
     static let practiceLessons: Set<TutorialLesson> = [.moveAround, .workspaces, .floating, .fixWindow,
                                                        .menuBarAndKeys, .pause]
 
     private let controller = TutorialWindowController()
     var onClose: () -> Void = {}
     var onQuit: () -> Void = {}
-    /// the tutorial is about to start: before its first screen, practice
-    /// included. Once per run, also when onboarding leads into it
     var onTutorialStart: () -> Void = {}
     private(set) var tutorialStarted = false
 
@@ -66,7 +49,6 @@ final class StageSession: ObservableObject {
         onTutorialStart()
     }
 
-    /// Onboarding starts at Access only while access is missing.
     static func onboarding(accessGranted: Bool, practiceHost: PracticeHost? = nil) -> StageSession {
         let first = accessGranted ? builtOnboarding.first { $0 != .access } ?? .makeItYours : .access
         let session = StageSession(screen: .onboarding(first), practiceHost: practiceHost)
@@ -74,14 +56,10 @@ final class StageSession: ObservableObject {
         return session
     }
 
-    /// For a Mac that ran OsXLand before: just Access, never SUPER key or
-    /// Make it yours, so nothing the user set changes.
     static func accessOnly() -> StageSession {
         StageSession(screen: .onboarding(.access), accessOnly: true)
     }
 
-    /// From the first lesson, or from `resume`, the lesson a run left early
-    /// was on. Each lesson starts on its own: practice opens its windows.
     static func tutorial(practiceHost: PracticeHost? = nil, resume: TutorialLesson? = nil) -> StageSession {
         let start = resume.flatMap { builtLessons.contains($0) && $0 != .finish ? $0 : nil } ?? builtLessons[0]
         let session = StageSession(screen: .tutorial(start), practiceHost: practiceHost)
@@ -114,22 +92,17 @@ final class StageSession: ObservableObject {
         controller.show(StageFlowView(session: self), level: level)
         addEscMonitor()
         if case .tutorial = screen { noteTutorialStart() }
-        // a resumed run can start on a practice lesson
         enterScreen(wasPractice: false)
     }
 
     private var level: NSWindow.Level {
-        // System Settings has to come up over the stage for either grant
         TutorialWindowController.level(forAccess: screen == .onboarding(.access) || awaitingScreenRecording != nil)
     }
-
-    // MARK: onboarding
 
     func grantAccess() {
         access.grant(beside: controller.window) { [weak self] in self?.controller.bringToFront() }
     }
 
-    /// The launch poll saw the grant.
     func noteAccessGranted() { access.refresh() }
 
     func nextOnboardingStep() {
@@ -152,38 +125,30 @@ final class StageSession: ObservableObject {
         guard case let .onboarding(step) = screen,
               let index = Self.builtOnboarding.firstIndex(of: step), index > 0 else { return }
         let previous = Self.builtOnboarding[index - 1]
-        // access can't be undone, so Back stops at the step after it
         guard previous != .access else { return }
         go(to: .onboarding(previous))
     }
 
-    /// Onboarding's last choice. With Keep floating windows in front on and
-    /// Screen Recording not usable yet, the step shows the permission first.
     func finishOnboarding(takeTutorial: Bool) {
         config.keepFloatingWindowsInFront = keepFloatersInFront
         if keepFloatersInFront, !screenRecording.isGrantedHere {
             hyprLog(.notice, .lifecycle, "onboarding: floaters in front on, waiting on screen recording")
             awaitingScreenRecording = takeTutorial
             controller.window?.level = level
-            // back in front once System Settings has turned it on
             screenRecordingWatch = screenRecording.$state.dropFirst().removeDuplicates()
                 .filter { $0 == .granted || $0 == .needsReopen }
                 .sink { [weak self] _ in self?.controller.bringToFront() }
-            // a reopen on the way, ours or macOS's own, lands in the tutorial
             if takeTutorial { resumeDefaults.set(true, forKey: AppDelegate.tutorialAfterReopenKey) }
             return
         }
         completeOnboarding(takeTutorial: takeTutorial)
     }
 
-    /// Past the Screen Recording question: granted, or going on without it.
-    /// The switch stays on; a covered floater shows a card until the grant.
     func continuePastScreenRecording() {
         guard let takeTutorial = awaitingScreenRecording else { return }
         completeOnboarding(takeTutorial: takeTutorial)
     }
 
-    /// Back to the choices from the Screen Recording question.
     func backFromScreenRecording() {
         stopAwaitingScreenRecording()
     }
@@ -206,8 +171,6 @@ final class StageSession: ObservableObject {
         }
     }
 
-    // MARK: tutorial
-
     func nextLesson() {
         guard case let .tutorial(lesson) = screen else { return }
         lessonsDone.insert(lesson)
@@ -219,29 +182,21 @@ final class StageSession: ObservableObject {
         }
     }
 
-    // MARK: leaving
-
-    /// Done on the finish: the whole tutorial, so no resume point.
     func finishTutorial() {
         TutorialResume.clear(resumeDefaults)
         close()
     }
 
-    /// Skip Tutorial, or Leave in Esc's question: the lesson is kept, and
-    /// the tutorial opens there next time.
     func leaveEarly() {
         noteLeaving()
         close()
     }
 
-    /// Remembers the lesson this run is on, when it's one to come back to.
-    /// OsXLand quitting mid-lesson calls this before the cleanup.
     func noteLeaving() {
         guard case let .tutorial(lesson) = screen, lesson != .finish else { return }
         TutorialResume.save(lesson, resumeDefaults)
     }
 
-    /// Start over from lesson 1, forgetting the resume point.
     func startOver() {
         TutorialResume.clear(resumeDefaults)
         resumedAt = nil
@@ -249,7 +204,6 @@ final class StageSession: ObservableObject {
         go(to: .tutorial(Self.builtLessons[0]))
     }
 
-    /// Esc on a lesson asks first; Esc again keeps going.
     func escPressed() {
         guard case let .tutorial(lesson) = screen, lesson != .finish else { return }
         leaveConfirmation.isAsking.toggle()
@@ -257,9 +211,6 @@ final class StageSession: ObservableObject {
 
     func keepGoing() { leaveConfirmation.isAsking = false }
 
-    /// Every way out ends here: Done, Skip Tutorial, Leave, Quit OsXLand.
-    /// The helper quits, its rules go, the workspace goes back, and tiling
-    /// resumes if the pause lesson left it paused. Safe to call twice.
     func close() {
         leaveConfirmation.isAsking = false
         stopScreen()
@@ -269,18 +220,11 @@ final class StageSession: ObservableObject {
         onClose()
     }
 
-    /// The part of `close` that must also run when OsXLand quits.
     func cleanUp() {
-        // the SUPER+/ list or the SUPER+I rules a lesson opened go first, before
-        // the practice ends and the desk goes back
         practice.closeOsXLandPanels()
-        // back on the user's own workspace first: resuming re-tiles the
-        // windows on screen, and they should be the user's, not the practice
         practice.end()
         PauseLessonModel.resumeOwnedPause(config: .shared)
     }
-
-    // MARK: switching
 
     private func go(to next: StageScreen) {
         let wasPractice = isPractice
@@ -291,8 +235,6 @@ final class StageSession: ObservableObject {
 
     private func enterScreen(wasPractice: Bool) {
         if isPractice, !practice.isActive {
-            // each practice lesson tries again; without an empty workspace
-            // the stage stays in front of the user's windows
             practice.begin()
             if practice.isActive { controller.setPracticeMode(true, level: level) }
         } else if !isPractice, wasPractice {
@@ -304,7 +246,6 @@ final class StageSession: ObservableObject {
         startScreen()
     }
 
-    /// Why a lesson that works on windows can't run, if it can't.
     func practiceBlocked(_ lesson: TutorialLesson) -> String? {
         guard Self.windowLessons.contains(lesson) else { return nil }
         if let reason = practice.unavailable { return reason }
@@ -312,7 +253,6 @@ final class StageSession: ObservableObject {
         return nil
     }
 
-    /// lessons that focus, move, float or give rules to windows
     static let windowLessons: Set<TutorialLesson> = [.moveAround, .workspaces, .floating, .fixWindow]
 
     private func startScreen() {
@@ -350,8 +290,6 @@ final class StageSession: ObservableObject {
     }
 
     private var exit: () -> Void { { [weak self] in self?.leaveEarly() } }
-    /// what the card offers besides its lesson: Keep Going and Leave for
-    /// Esc's question, and Start over on the lesson a resume began at
     var cardActions: LessonCardActions {
         var actions = LessonCardActions(onKeepGoing: { [weak self] in self?.keepGoing() },
                                         onLeave: { [weak self] in self?.leaveEarly() })
@@ -361,7 +299,6 @@ final class StageSession: ObservableObject {
         return actions
     }
 
-    /// the card's height, so the practice tiles end above it
     private var cardHeight: (CGFloat) -> Void { { [weak self] in self?.practice.setCardHeight($0) } }
     private var next: () -> Void { { [weak self] in self?.nextLesson() } }
 
@@ -373,26 +310,16 @@ final class StageSession: ObservableObject {
         controller.hideBar()
     }
 
-    /// Esc on a lesson asks "Leave the tutorial?" in the card while a
-    /// practice window or the stage has the keys; Esc again keeps going.
-    /// Onboarding and the finish have no Esc, and Esc in OsXLand's own
-    /// panels (SUPER+/, SUPER+I) or another app stays theirs.
     static func escAsksToLeave(screen: StageScreen, keyCode: UInt16,
                                onStage: Bool, helperIsFront: Bool) -> Bool {
         guard keyCode == 53, case let .tutorial(lesson) = screen, lesson != .finish else { return false }
         return onStage || helperIsFront
     }
 
-    /// Return answers Keep Going while the question shows, from the same places
     static func returnKeepsGoing(asking: Bool, keyCode: UInt16, onStage: Bool, helperIsFront: Bool) -> Bool {
         asking && (keyCode == 36 || keyCode == 76) && (onStage || helperIsFront)
     }
 
-    // The card never takes keys. A practice window's keys go to the helper,
-    // seen here as global events; the stage's, while it's in front
-    // (practice blocked, lesson 1), are local ones. While the stage covers
-    // the screen another app can still be active behind it, as after SUPER+/
-    // closes; its Esc is the tutorial's too.
     private func addEscMonitor() {
         if escMonitor == nil {
             escMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -467,7 +394,6 @@ struct StageFlowView: View {
                                 onTakeTutorial: { session.finishOnboarding(takeTutorial: true) })
             }
         case .tutorial(let lesson) where StageSession.practiceLessons.contains(lesson):
-            // behind the practice windows; the lesson is on the bar
             StageBackdrop()
         case .tutorial(.finish):
             FinishView(completed: session.lessonsDone, onDone: { session.finishTutorial() })
@@ -486,14 +412,10 @@ struct StageFlowView: View {
     }
 }
 
-// MARK: - leaving and coming back
-
-/// Esc's question in the card, shown in place of the lesson.
 final class LeaveConfirmation: ObservableObject {
     @Published var isAsking = false
 }
 
-/// What the card does beyond its lesson; set by the stage.
 struct LessonCardActions {
     var startOver: (() -> Void)? = nil
     var onKeepGoing: () -> Void = {}
@@ -511,8 +433,6 @@ extension EnvironmentValues {
     }
 }
 
-/// The lesson a run was left on, in local defaults (never the synced
-/// config): the tutorial opens there next time. Done clears it.
 enum TutorialResume {
     static let key = "tutorialResumeLesson"
 
@@ -530,8 +450,6 @@ enum TutorialResume {
     }
 }
 
-/// The card, or Esc's question in its place: "Leave the tutorial?" with
-/// Keep Going (Return) and Leave.
 struct LeaveConfirmSwitch<Content: View>: View {
     @ObservedObject var confirmation: LeaveConfirmation
     let actions: LessonCardActions

@@ -2,12 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// Same-screen drift: a tiled window whose app put it back where it wanted.
-// The interesting part is the bound, not the reaction — one re-apply per
-// window per episode, and a stop rather than a write-for-write fight.
-
 final class TiledDriftMonitorTests: XCTestCase {
-
     private var monitor: TiledDriftMonitor!
     private var screen: NSScreen!
     private var clock: Date!
@@ -28,8 +23,6 @@ final class TiledDriftMonitorTests: XCTestCase {
         TiledDriftReading(windowID: id, workspace: workspace, screen: screen,
                           actual: actual, intended: tile)
     }
-
-    // MARK: - noticing
 
     func testOneDriftedPollAsksForNothing() {
         XCTAssertTrue(monitor.note([reading(32913, at: fullScreen)]).isEmpty,
@@ -67,16 +60,11 @@ final class TiledDriftMonitorTests: XCTestCase {
 
         XCTAssertTrue(duringDrag.isEmpty)
 
-        // and nothing was banked: it still takes two polls of its own
         monitor.isSuspended = { false }
         XCTAssertTrue(monitor.note([reading(32913, at: fullScreen)]).isEmpty)
         XCTAssertEqual(monitor.note([reading(32913, at: fullScreen)]).count, 1)
     }
 
-    // MARK: - native full screen
-
-    /// issue #104: the green button put Chrome at the display's frame, two
-    /// polls agreed on it, and the re-apply's size write ended full screen
     func testAWindowInNativeFullScreenIsNeverReapplied() {
         var full = reading(32913, at: fullScreen)
         full.isFullScreen = { true }
@@ -92,7 +80,6 @@ final class TiledDriftMonitorTests: XCTestCase {
         _ = monitor.note([full])
         _ = monitor.note([full])
 
-        // out of full screen and still off its tile: two polls of its own
         XCTAssertTrue(monitor.note([reading(32913, at: fullScreen)]).isEmpty)
         XCTAssertEqual(monitor.note([reading(32913, at: fullScreen)]),
                        [.reapply(workspace: 1, screen: screen, windowID: 32913)])
@@ -108,8 +95,6 @@ final class TiledDriftMonitorTests: XCTestCase {
 
         XCTAssertEqual(asked, 0, "the AX read is spent only on a window off its tile")
     }
-
-    // MARK: - the bound
 
     func testOneDriftedPollAfterTheReapplyIsNotEnoughToStop() {
         _ = monitor.note([reading(32913, at: fullScreen)])
@@ -159,10 +144,8 @@ final class TiledDriftMonitorTests: XCTestCase {
         _ = monitor.note([reading(32913, at: fullScreen)])
         _ = monitor.note([reading(32913, at: fullScreen)])
 
-        // the re-apply was accepted and stuck
         XCTAssertTrue(monitor.note([reading(32913, at: tile)]).isEmpty)
 
-        // much later it drifts again, and gets a full episode of its own
         XCTAssertTrue(monitor.note([reading(32913, at: fullScreen)]).isEmpty)
         XCTAssertEqual(monitor.note([reading(32913, at: fullScreen)]),
                        [.reapply(workspace: 1, screen: screen, windowID: 32913)])
@@ -189,7 +172,6 @@ final class TiledDriftMonitorTests: XCTestCase {
     func testAWindowThatLeavesTheReadingsIsForgotten() {
         _ = monitor.note([reading(32913, at: fullScreen)])
 
-        // floated, hidden, or its key went unverified
         _ = monitor.note([])
 
         XCTAssertTrue(monitor.note([reading(32913, at: fullScreen)]).isEmpty,

@@ -2,10 +2,8 @@ import XCTest
 @testable import OsXLand
 
 final class NotchContentTests: XCTestCase {
-
     private typealias W = StatusSnapshot.Window
 
-    // two screens: the laptop shows 2, the external shows 5
     private func snapshot(scratchpadVisible: Bool = false) -> StatusSnapshot {
         StatusSnapshot(
             focusedWorkspace: 2, focusedMonitor: "Built-in Retina Display",

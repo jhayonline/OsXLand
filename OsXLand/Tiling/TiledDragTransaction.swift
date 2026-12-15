@@ -10,9 +10,6 @@ struct TiledDragContext: Equatable {
     let memberIDs: Set<CGWindowID>
     let floatingIDs: Set<CGWindowID>
     let fingerprint: BSPTree.StructuralFingerprint
-    // what a rollback verifies against. it covers the unpadded screen too:
-    // tiles laid out before a padding change still stand in the old strip.
-    // nil means usableFrame
     var restorationFrame: CGRect? = nil
 }
 
@@ -20,8 +17,6 @@ enum TiledDragMode {
     case insert(targetID: CGWindowID, edge: BSPTargetEdge)
     case swap(targetID: CGWindowID)
     case resize(frame: CGRect)
-    /// released over another monitor. only the engine can resolve that
-    /// screen's tree, so the pointer travels as it was.
     case crossMonitor(pointer: CGPoint, swapRequested: Bool)
 }
 
@@ -31,7 +26,6 @@ enum TiledDragRejection: Equatable, Error {
     case invalidTarget
     case maxDepthExceeded
     case noTarget
-    /// a known minimum does not fit its slot even after ratio adjustment
     case noRoom
 }
 
@@ -39,7 +33,6 @@ enum TiledDragFailure: Equatable {
     case preflight(TiledDragRejection)
     case sizing(FrameSizingFailure)
 
-    /// the failure with raw AX codes, for logs
     var trace: String {
         switch self {
         case let .preflight(rejection): return "preflight(\(rejection))"
@@ -48,12 +41,9 @@ enum TiledDragFailure: Equatable {
     }
 }
 
-/// What a tiled drag did to the dragged window.
 enum TiledDragGesture: String, Equatable {
-    /// nothing a point or more: a press that selected text, say
     case unmoved
     case move
-    /// a manual resize from an edge or corner
     case resize
 }
 
@@ -65,48 +55,28 @@ enum TiledDragCaptureResult {
 
 enum TiledDragDropOutcome {
     case ignored
-    /// `progress` says what the accepted attempt actually did, so the
-    /// engine can apply the same publication gate the tiling trees use.
     case committed(candidate: BSPTree, actualFrames: [CGWindowID: CGRect],
                    progress: FrameSizingProgressReport)
     case rejectedRestored(reason: TiledDragFailure, actualFrames: [CGWindowID: CGRect])
-    /// `progress` is nil when nothing knows what was written — provenance
-    /// the cache policy cannot narrow with, so it falls back to clearing
-    /// every member.
     case degraded(candidateReason: TiledDragFailure?, restorationReason: FrameSizingFailure?,
                   actualFrames: [CGWindowID: CGRect],
                   progress: FrameSizingProgressReport?)
     case superseded
-    /// a drop that reached another monitor's tree. the inner outcome is
-    /// committed, rejectedRestored or degraded, over both trees' members;
-    /// its candidate is the source tree's.
     indirect case acrossTrees(TiledDragDropOutcome, TiledDragCrossTree)
 }
 
-/// What a drop onto another monitor's tree did beyond the source tree.
 struct TiledDragCrossTree {
-    /// the release screen's tree as it stood when the drop started
     let target: TiledDragContext
-    /// the release screen's new tree. set on a commit only
     let targetCandidate: BSPTree?
-    /// the workspace each window belongs to after a commit: the dragged one
-    /// on the release screen's, a swapped one on the source's. empty
-    /// otherwise, because membership changes only on a commit
     let moves: [CGWindowID: Int]
 }
 
-/// The release screen's tree for a drop onto another monitor, and how to
-/// tell it is still the one on screen. `tree` is an empty stand-in when that
-/// workspace has no tree yet.
 struct TiledDragCrossTarget {
     let tree: BSPTree
     let context: TiledDragContext
     let currentContext: () -> TiledDragContext?
 }
 
-/// One drop's time on the main thread. Once it is spent, a call that times
-/// out gets no longer try; the plain attempts and rollbacks still run. The
-/// worst case with every retry was over ten seconds.
 final class TiledDragBudget {
     static let defaultLimit: TimeInterval = 2.5
 
@@ -117,7 +87,6 @@ final class TiledDragBudget {
         self.limit = limit
     }
 
-    /// The drop began at `now`. Only the first call counts.
     func start(at now: TimeInterval) {
         if startedAt == nil { startedAt = now }
     }
@@ -133,7 +102,6 @@ struct TiledDragTransaction {
 
     let ioFactory: IOFactory
     let minimumSize: (HyprWindow?) -> CGSize
-    /// shared by every attempt of the drop this transaction runs
     let budget: TiledDragBudget
 
     init(ioFactory: @escaping IOFactory,
@@ -144,8 +112,6 @@ struct TiledDragTransaction {
         self.budget = budget
     }
 
-    /// A sizing transaction for this drop: one longer try for a call that
-    /// times out, while the drop's budget lasts.
     private func sizing(_ attempt: FrameSizingAttempt) -> FrameSizingTransaction {
         let budget = self.budget
         return FrameSizingTransaction(attempt: attempt, recoversTimeouts: true,
@@ -182,7 +148,6 @@ struct TiledDragTransaction {
             return generation
         }
         let ids = windows.map(\.windowID)
-        // reads every window one after another, so its deadline grows per window
         let captured = FrameSizingAttempt(io: io, configuration: FrameReadbackPoller.captureConfiguration(
             FrameSizingConfiguration(), for: ids.count))
             .captureFrames(windowIDs: ids, generation: generation)
@@ -206,7 +171,6 @@ struct TiledDragTransaction {
             captured.actualFrames[$0.windowID]?.contains(pointer) == true
         }
         let originals = captured.actualFrames.filter { tiledIDs.contains($0.key) }
-        // a resize can start in the gap, just outside the tile's edge
         if tiledHits.isEmpty, !occluded,
            let near = TiledDragTargetResolver.nearest(
                pointer: pointer, slots: originals,
@@ -255,7 +219,6 @@ struct TiledDragTransaction {
             }
             return generation
         }
-        // reads every window one after another, so its deadline grows per window
         let captured = FrameSizingAttempt(io: io, configuration: FrameReadbackPoller.captureConfiguration(
             FrameSizingConfiguration(), for: ids.count))
             .captureFrames(windowIDs: ids, generation: generation)
@@ -336,9 +299,6 @@ struct TiledDragTransaction {
         }
     }
 
-    /// `moved`, when given, takes a plain move in place of the same-tree
-    /// drop, with the frame the dragged window was read at. A resize, an
-    /// unmoved window and a failed read go the ordinary way.
     func dropRelease(_ snapshot: TiledDragSnapshot, mode: TiledDragMode?,
                      currentContext: @escaping () -> TiledDragContext?,
                      moved: ((CGRect) -> TiledDragDropOutcome)? = nil)
@@ -367,7 +327,6 @@ struct TiledDragTransaction {
         }
         guard isCurrent(snapshot, currentContext: currentContext) else { return .superseded }
         let original = snapshot.originalFrames[snapshot.draggedID]
-        // the same rule the live preview applies as the drag goes
         let gesture = snapshot.gesture(to: frame)
         let resized = gesture == .resize
         let unchanged = gesture == .unmoved
@@ -389,10 +348,8 @@ struct TiledDragTransaction {
         let edges = snapshot.pressedEdges.map { edges in
             "[" + BSPTargetEdge.allCases.filter(edges.contains).map { "\($0)" }.joined(separator: ",") + "]"
         } ?? "unknown"
-        // how far each grabbed edge's opposite moved; a resize holds them all
         let drift = "[" + snapshot.oppositeEdgeDrift(to: frame)
             .map { "\($0.edge):\(Self.traced($0.drift))" }.joined(separator: ",") + "]"
-        // every plain click lands here unmoved. that goes to the trace tier
         hyprLog(unchanged ? .debug : .notice, .tiling, "tiled drag settle read: dragged=\(snapshot.draggedID) "
                 + "original=\(original.map(Self.traced) ?? "none") read=\(Self.traced(frame)) "
                 + "dw=\(original.map { Self.traced(frame.width - $0.width) } ?? "?") "
@@ -415,17 +372,6 @@ struct TiledDragTransaction {
         return outcome
     }
 
-    /// A plain move released over another monitor's tree. The dragged window
-    /// leaves the source tree and joins `target` beside the tile nearest the
-    /// release point, trades places with that tile on a swap, or becomes the
-    /// root of an empty tree. Both candidates are private clones and both are
-    /// verified, the release screen first. Any failure puts both trees'
-    /// captured originals back and verifies them.
-    ///
-    /// The release screen's originals are read here, before anything is
-    /// written. `releaseFrame` is where the drag left the dragged window.
-    /// `crossing` decides, per screen, how the windows that cross onto it
-    /// take their frames (see `TilingEngine.crossingWrites`).
     func dropAcrossTrees(
         _ snapshot: TiledDragSnapshot, into target: TiledDragCrossTarget,
         pointer: CGPoint, swapRequested: Bool, releaseFrame: CGRect,
@@ -457,7 +403,6 @@ struct TiledDragTransaction {
             return restore(snapshot, reason: .preflight(.invalidTarget), attempt: attempt)
         }
 
-        // the read gets a deadline grown per window, within this drop's cap
         let captureAttempt = FrameSizingAttempt(io: io, configuration: FrameReadbackPoller.captureConfiguration(
             configuration, for: targetIDs.count))
         let captured = sizing(captureAttempt).capture(windowIDs: targetIDs, generation: snapshot.generation)
@@ -467,7 +412,6 @@ struct TiledDragTransaction {
             if failure == .superseded { return .superseded }
             hyprLog(.notice, .tiling, "tiled drag across monitors: release screen read failed "
                     + "reason=\(failure.trace) — restoring the source")
-            // nothing was written over there, so only the source goes back
             return restore(snapshot, reason: .sizing(failure), attempt: attempt)
         }
         let targetOriginals = captured.actualFrames
@@ -478,9 +422,6 @@ struct TiledDragTransaction {
                           reason: reason, attempt: attempt, candidate: candidate, cross: untouched)
         }
 
-        // a refusal before the first write puts back only the source: the
-        // release screen was read, never written. the target comes from the
-        // tree's own slots, as the live preview's does, not the frames read
         var hit: TiledDragTarget?
         if !targetIDs.isEmpty {
             let slots = TiledDropPlanner.slots(of: target.tree, in: target.context.usableFrame,
@@ -525,8 +466,6 @@ struct TiledDragTransaction {
         }
         guard isCurrent() else { return .superseded }
 
-        // where each window stands before the writes: its original, and the
-        // dragged one wherever the drag left it
         var standing = snapshot.originalFrames.merging(targetOriginals) { first, _ in first }
         standing[dragged.windowID] = releaseFrame
         var progress: FrameSizingAttempt.Progress?
@@ -549,9 +488,6 @@ struct TiledDragTransaction {
             if failure != nil { break }
         }
         let candidateProgress = progress ?? FrameSizingAttempt.Progress()
-        // accepted frames the setters did not all confirm cannot publish. the
-        // dragged window may already stand on the release screen, so put both
-        // trees back rather than leave membership claiming the source
         if failure == nil, let unverified = Self.unverifiedCommit(candidateProgress) {
             hyprLog(.notice, .tiling, "tiled drag across monitors accepted but not fully written: "
                     + "\(unverified.trace) — restoring both trees")
@@ -566,7 +502,6 @@ struct TiledDragTransaction {
                 TiledDragCrossTree(target: target.context, targetCandidate: targetCandidate,
                                    moves: moves))
         }
-        // a newer operation owns the geometry now; write nothing over it
         if reason == .superseded { return .superseded }
         guard isCurrent() else {
             return .acrossTrees(.degraded(candidateReason: .sizing(reason), restorationReason: nil,
@@ -577,8 +512,6 @@ struct TiledDragTransaction {
         return restoreBoth(.sizing(reason), candidate: candidateProgress)
     }
 
-    /// The source tree after a same-tree `mode`, within Max Splits, or why
-    /// the drop refuses it. The drop and its preview both build it here.
     private func sameTreeCandidate(_ snapshot: TiledDragSnapshot,
                                    mode: TiledDragMode) -> Result<BSPTree, TiledDragRejection> {
         let targetID: CGWindowID?
@@ -618,7 +551,6 @@ struct TiledDragTransaction {
                                    padding: snapshot.context.padding)
             candidate = clone
         case .crossMonitor:
-            // another screen's tree is the engine's to resolve
             return .failure(.noTarget)
         }
         guard let candidate else { return .failure(.maxDepthExceeded) }
@@ -630,13 +562,8 @@ struct TiledDragTransaction {
         return .success(candidate)
     }
 
-    /// Where the dragged window lands for `plan`, from the same candidates
-    /// and layouts the drop builds, without a single AX call. nil when the
-    /// drop would restore. `target` is the release screen's side for an
-    /// `.otherMonitor` plan.
     func previewFrame(_ snapshot: TiledDragSnapshot, plan: TiledDropPlan, swap: Bool,
                       target: TiledDragCrossTarget?) -> CGRect? {
-        // frame checks only; nothing here reads or writes a window
         let attempt = FrameSizingAttempt(io: ioFactory([:]) { snapshot.generation })
         let layouts: [(HyprWindow, CGRect)]
         switch plan {
@@ -670,10 +597,6 @@ struct TiledDragTransaction {
         let placement: String
     }
 
-    /// Both trees after a drop onto another monitor's tree, within each
-    /// screen's Max Splits and with every member accounted for, or why the
-    /// drop refuses them. A nil `hit` is an empty tree taking its root. The
-    /// drop and its preview both build them here.
     private func crossCandidates(_ snapshot: TiledDragSnapshot, into target: TiledDragCrossTarget,
                                  hit: TiledDragTarget?,
                                  swap: Bool) -> Result<CrossCandidates, TiledDragRejection> {
@@ -683,7 +606,6 @@ struct TiledDragTransaction {
         var moves: [CGWindowID: Int] = [dragged.windowID: target.context.workspace]
         let sourceCandidate: BSPTree?
         let targetCandidate: BSPTree?
-        // why a nil target candidate is refused
         var refusal = TiledDragRejection.invalidTarget
         let placement: String
         if let hit {
@@ -711,8 +633,6 @@ struct TiledDragTransaction {
         }
         guard let sourceCandidate else { return .failure(.invalidTarget) }
         guard let targetCandidate else { return .failure(refusal) }
-        // max splits holds for both screens, including a limit lowered
-        // under an existing tree
         guard sourceCandidate.root.allLeavesRightToLeft().allSatisfy({
             $0.depth <= snapshot.context.maxDepth
         }), targetCandidate.root.allLeavesRightToLeft().allSatisfy({
@@ -733,13 +653,10 @@ struct TiledDragTransaction {
 
     private enum CrossLayouts {
         case fitted(source: [(HyprWindow, CGRect)], target: [(HyprWindow, CGRect)])
-        /// a known minimum still overflows this slot after ratio adjustment
         case noRoom(HyprWindow, CGRect)
         case invalid
     }
 
-    /// Both screens' layouts for `built`, with the same known-minimum ratio
-    /// adjustment as any drop.
     private func crossLayouts(_ built: CrossCandidates, snapshot: TiledDragSnapshot,
                               target: TiledDragCrossTarget,
                               attempt: FrameSizingAttempt) -> CrossLayouts {
@@ -776,8 +693,6 @@ struct TiledDragTransaction {
             return .rejectedRestored(reason: reason, actualFrames: result.actualFrames)
         case let .rejected(failure), let .unknown(failure):
             if failure == .superseded { return .superseded }
-            // nothing ran a candidate here, so the only writes on record
-            // are the rollback's own
             return .degraded(candidateReason: reason,
                              restorationReason: failure,
                              actualFrames: result.actualFrames,
@@ -787,9 +702,6 @@ struct TiledDragTransaction {
         }
     }
 
-    /// Both trees back where they were: the source's originals, the dragged
-    /// window's among them, then the release screen's. Each is verified
-    /// against its own screen. Superseded work writes nothing more.
     private func restoreAcross(_ snapshot: TiledDragSnapshot, target: TiledDragCrossTarget,
                                targetOriginals: [CGWindowID: CGRect], reason: TiledDragFailure,
                                attempt: FrameSizingAttempt,
@@ -820,8 +732,6 @@ struct TiledDragTransaction {
                 restorationOverlaps: source.overlaps + arriving.overlaps)), cross)
     }
 
-    /// `tree`'s layout in `context`, with split ratios moved for any known
-    /// minimum that would not fit its slot. Adjusts the candidate in place.
     private func adjustedLayouts(_ tree: BSPTree,
                                  context: TiledDragContext) -> [(HyprWindow, CGRect)] {
         var layouts = tree.layout(in: context.usableFrame, gap: context.gap,
@@ -843,9 +753,6 @@ struct TiledDragTransaction {
         return layouts
     }
 
-    /// The first window whose known minimum still overflows its slot after
-    /// ratio adjustment by more than a readback may overshoot. A drop that
-    /// has one is refused before any write, on either path.
     private func crowded(_ layouts: [(HyprWindow, CGRect)]) -> (HyprWindow, CGRect)? {
         layouts.first { window, frame in
             let minimum = minimumSize(window)
@@ -887,10 +794,6 @@ struct TiledDragTransaction {
         "(\(traced(rect.minX)),\(traced(rect.minY)),\(traced(rect.width)),\(traced(rect.height)))"
     }
 
-    /// Why accepted frames may not publish: a target whose setters did not
-    /// all return success, or a readback that was not complete and stable.
-    /// nil when the progress can publish. `FrameSizingAttempt` does not
-    /// accept either today; this holds the drop to the same gate the trees use.
     static func unverifiedCommit(_ progress: FrameSizingAttempt.Progress) -> FrameSizingFailure? {
         guard !FrameSizingProgressReport(candidate: progress).candidateVerified else { return nil }
         if let unwritten = progress.targetIDs.first(where: { !progress.writesCompleted.contains($0) }) {
@@ -899,8 +802,6 @@ struct TiledDragTransaction {
         return .attemptsExhausted
     }
 
-    /// Two screens' attempts read as one: every target, every write, and a
-    /// readback that is complete and stable only if both were.
     private static func merged(_ first: FrameSizingAttempt.Progress,
                                _ second: FrameSizingAttempt.Progress) -> FrameSizingAttempt.Progress {
         var both = first

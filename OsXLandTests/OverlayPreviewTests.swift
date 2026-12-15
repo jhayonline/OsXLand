@@ -2,7 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class OverlayPreviewTests: XCTestCase {
-    // the debug preview's grid: keybinds and overview on top, five HUDs below
     func testFlowFitsTheOverlaysOnA1080pScreenWithoutOverlap() {
         let bounds = CGRect(x: 0, y: 0, width: 1920, height: 1050)
         let sizes = [CGSize(width: 748, height: 690), CGSize(width: 1172, height: 690)]

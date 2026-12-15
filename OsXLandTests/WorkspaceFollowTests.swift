@@ -2,16 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// pins where focus and the cursor land when a move follows its window.
-// ensureFocus picks from the screen under the cursor, so a follow that warps
-// to the window's live frame while that frame still reads the source screen
-// hands the next SUPER press to a tile on the wrong monitor. the warp has to
-// aim at the destination.
-//
-// also pins move-and-follow (SUPER+Ctrl+Shift+N): the move goes through the
-// same checks as SUPER+Shift+N, then switches to the destination with the
-// moved window focused. a refused move never switches.
-
 private final class FollowScreen: SyntheticScreen {
     let bounds: NSRect
     let name: String
@@ -29,8 +19,6 @@ private final class FollowScreen: SyntheticScreen {
     override var localizedName: String { name }
 }
 
-/// a window whose live AX frame is whatever the test says, like one whose
-/// frame reads have not caught up with the layout yet
 private final class StuckWindow: HyprWindow {
     var live: CGRect
 
@@ -43,8 +31,6 @@ private final class StuckWindow: HyprWindow {
     override var frame: CGRect? { live }
 }
 
-/// two side-by-side screens, fake windows, and frame i/o that takes every
-/// write unless the window is told to ignore them
 private final class FollowRig {
     let screens: [FollowScreen]
     let displayManager: DisplayManager
@@ -54,16 +40,13 @@ private final class FollowRig {
     let focusController: FocusStateController
     let orchestrator: WorkspaceOrchestrator
     var frames: [CGWindowID: CGRect] = [:]
-    // windows that take every write and never move, so their layout fails
     var ignoresWrites: Set<CGWindowID> = []
-    /// the smallest size a window takes, as an app keeps its minimum
     var floors: [CGWindowID: CGSize] = [:]
     var windows: [CGWindowID: HyprWindow] = [:]
     var focused: HyprWindow?
     var warps: [CGPoint] = []
     var bordered: [CGWindowID] = []
     var announced: [String] = []
-    /// every size the engine wrote, in order
     var sizeWrites: [(CGWindowID, CGSize)] = []
     private var clock: TimeInterval = 0
 
@@ -139,14 +122,11 @@ private final class FollowRig {
 
     func visible(on index: Int) -> Int { workspaceManager.workspaceForScreen(screens[index]) }
 
-    /// a workspace anchored to screen `index` that is not showing
     func hidden(on index: Int) -> Int {
         let up = visible(on: index)
         return workspaceManager.workspacesAnchoredTo(screens[index]).first { $0 != up }!
     }
 
-    /// assign a window to `workspace`, standing on screen 0 until a layout
-    /// moves it. `window` stands in for the plain fake one.
     @discardableResult
     func add(_ raw: Int, to workspace: Int, floating: Bool = false,
              window: HyprWindow? = nil) -> HyprWindow {
@@ -164,7 +144,6 @@ private final class FollowRig {
         return made
     }
 
-    /// lay a visible workspace out the way a retile would
     func tile(_ workspace: Int) {
         let screen = workspaceManager.homeScreenForWorkspace(workspace)!
         let list = assigned(workspace)
@@ -184,7 +163,6 @@ private final class FollowRig {
         }
     }
 
-    /// what the app's retile does for every screen
     func retileVisible() {
         for screen in screens {
             let ws = workspaceManager.workspaceForScreen(screen)
@@ -196,15 +174,12 @@ private final class FollowRig {
 private func center(_ rect: CGRect) -> CGPoint { CGPoint(x: rect.midX, y: rect.midY) }
 
 final class WorkspaceFollowTests: XCTestCase {
-
     private var rig: FollowRig!
 
     override func setUp() {
         rig = FollowRig()
     }
 
-    /// a tiled window on screen 0 beside a sibling, whose live frame stays
-    /// on screen 0 whatever the layout does; and a tenant on screen 1
     private func seedVisibleMove() -> (mover: StuckWindow, tenant: HyprWindow, destination: Int) {
         let source = rig.visible(on: 0)
         let destination = rig.visible(on: 1)
@@ -260,8 +235,6 @@ final class WorkspaceFollowTests: XCTestCase {
 
         rig.orchestrator.moveToWorkspace(destination)
 
-        // carried with its relative position: same spot, one screen over,
-        // so its middle is (3400, 550). the live frame never moved.
         XCTAssertEqual(rig.workspaceManager.workspaceFor(mover.windowID), destination)
         XCTAssertEqual(rig.warps.count, 1)
         XCTAssertEqual(rig.warps.first?.x ?? 0, 3400, accuracy: 0.01)
@@ -269,9 +242,6 @@ final class WorkspaceFollowTests: XCTestCase {
         XCTAssertEqual(rig.focusController.lastFocusedID, mover.windowID)
     }
 
-    // MARK: - move and follow
-
-    /// a tiled window on screen 0 beside a sibling, both laid out
     private func seedSource() -> (mover: HyprWindow, sibling: HyprWindow, source: Int) {
         let source = rig.visible(on: 0)
         let mover = rig.add(11, to: source)
@@ -339,9 +309,6 @@ final class WorkspaceFollowTests: XCTestCase {
         XCTAssertEqual(rig.warps, [center(slot)])
     }
 
-    /// the hidden destination was laid out side by side before 21 and 22
-    /// learned floors that only fit stacked. the follow's reveal judges the
-    /// tenants before it writes: stacked, and never side by side
     func testFollowOntoAHiddenSideBySideTreeThatOnlyFitsStackedStacksIt() throws {
         let (mover, _, _) = seedSource()
         let destination = rig.hidden(on: 1)
@@ -349,7 +316,6 @@ final class WorkspaceFollowTests: XCTestCase {
         _ = rig.engine.seedTree(tenants, onWorkspace: destination, screen: rig.screens[1])
         XCTAssertEqual(rig.engine.existingTree(forWorkspace: destination, screen: rig.screens[1])?
             .root.splitOverride ?? .horizontal, .horizontal, "precondition: side by side")
-        // parked, as a hidden workspace's windows are
         rig.frames[21] = CGRect(x: 4795, y: 1595, width: 1192, height: 1584)
         rig.frames[22] = CGRect(x: 4796, y: 1596, width: 1192, height: 1584)
         for (tenant, width) in zip(tenants, [CGFloat(1300), 1150]) {
@@ -413,7 +379,6 @@ final class WorkspaceFollowTests: XCTestCase {
     func testARefusedFollowDoesNotSwitch() {
         let (mover, _, source) = seedSource()
         let destination = rig.hidden(on: 0)
-        // one tile per workspace, and the destination already holds one
         rig.engine.maxSplitsPerMonitor = ["Follow 0": 0]
         rig.add(31, to: destination)
 
@@ -427,8 +392,6 @@ final class WorkspaceFollowTests: XCTestCase {
         XCTAssertEqual(rig.focusController.lastFocusedID, 0)
     }
 
-    // 0 is the scratchpad's internal id and 11 does not exist. a hand edit
-    // can still put either in a keybind; neither moves or switches anything.
     func testAMoveToANumberOutsideOneToTenDoesNothing() {
         let (mover, sibling, source) = seedSource()
 
@@ -478,8 +441,6 @@ final class WorkspaceFollowTests: XCTestCase {
         XCTAssertTrue(rig.cache.floatingWindowIDs.contains(preview.windowID))
         XCTAssertTrue(rig.treeIDs(destination).isEmpty)
         XCTAssertEqual(rig.focusController.lastFocusedID, preview.windowID)
-        // carried to the same spot one screen over, middle (3400, 550), while
-        // the live frame still reads screen 0
         XCTAssertEqual(rig.warps.count, 1)
         XCTAssertEqual(rig.warps.first?.x ?? 0, 3400, accuracy: 0.01)
         XCTAssertEqual(rig.warps.first?.y ?? 0, 550, accuracy: 0.01)
@@ -494,8 +455,6 @@ final class WorkspaceFollowTests: XCTestCase {
     }
 }
 
-// the follow point asks for the live frame, an AX read of the app the switch
-// just fronted, only when the slot and the placed frame both miss the screen
 final class FollowPointCandidateTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 0, width: 2400, height: 1600)
     private let slot = CGRect(x: 100, y: 100, width: 1000, height: 800)

@@ -1,13 +1,5 @@
-// Menu bar dropdown contents and workspace label.
-
 import SwiftUI
 
-/// `MenuBarExtra` dropdown contents: status header, per-monitor
-/// workspace state, and standard actions (Settings, Retile, Check
-/// for Updates, Quit). Restyled to match the settings window — same
-/// surface treatment, mono accent typography, cyan active-state
-/// indicator. The label rendered in the menu bar itself is
-/// `WorkspaceIndicatorLabel` (below).
 struct MenuBarView: View {
     let appDelegate: AppDelegate
     @ObservedObject var config = UserConfig.shared
@@ -27,11 +19,8 @@ struct MenuBarView: View {
         .padding(HyprSpacing.md)
         .frame(width: 320)
         .background(Color.hyprBackground)
-        // hover focus pauses while this panel is open (OwnPanelTracker)
         .background(HostingWindowReader { OwnPanelTracker.shared.track($0) })
     }
-
-    // MARK: header
 
     private var header: some View {
         HStack(spacing: HyprSpacing.sm) {
@@ -48,8 +37,6 @@ struct MenuBarView: View {
         }
         .padding(.horizontal, HyprSpacing.xs)
     }
-
-    // MARK: workspace panel
 
     @ViewBuilder
     private var workspacePanel: some View {
@@ -120,8 +107,6 @@ struct MenuBarView: View {
         .padding(.vertical, HyprSpacing.sm)
     }
 
-    // MARK: actions
-
     private var actions: some View {
         VStack(spacing: 1) {
             MenuBarRow("Keybinds", icon: "keyboard") {
@@ -170,7 +155,6 @@ struct MenuBarView: View {
                             .font(.hyprMonoXs)
                             .foregroundStyle(row.highlighted ? Color.hyprCyan : Color.hyprTextTertiary)
                     }
-                    // a beta's version is long; the title wraps before it truncates
                     .fixedSize()
                 }
                 .disabled(!UpdatePresentation.canActivate(notice: updateState.notice,
@@ -181,8 +165,6 @@ struct MenuBarView: View {
                 .fill(Color.hyprSeparator)
                 .frame(height: 0.5)
                 .padding(.vertical, HyprSpacing.xs)
-            // quit and open again, windows kept on their workspaces: picks
-            // up a new build in place, permissions and all
             MenuBarRow("Restart OsXLand", icon: "arrow.clockwise") {
                 appDelegate.reopen()
             }
@@ -207,13 +189,10 @@ struct MenuBarView: View {
     }
 }
 
-// MARK: - menu row
-
 private struct MenuBarRow<Trailing: View>: View {
     let label: String
     let icon: String
     let destructive: Bool
-    /// colored icon and heavier label, for the one row that wants attention
     let accent: Bool
     let action: () -> Void
     let trailing: () -> Trailing
@@ -245,7 +224,6 @@ private struct MenuBarRow<Trailing: View>: View {
                 Text(label)
                     .font(accent ? .hyprBody.weight(.semibold) : .hyprBody)
                     .foregroundStyle(destructive ? Color.red.opacity(0.95) : Color.hyprTextPrimary)
-                    // two lines, then an ellipsis: app names can be long
                     .lineLimit(2)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
@@ -267,10 +245,6 @@ private struct MenuBarRow<Trailing: View>: View {
     }
 }
 
-/// Opens the Settings window from AppKit code, such as a reopen of the app.
-/// SwiftUI only hands out `openWindow` inside views, so the menu bar label
-/// stores it when it first appears. The label is built even while the menu
-/// bar item is hidden.
 enum SettingsWindow {
     static var openWindow: OpenWindowAction?
 
@@ -282,7 +256,6 @@ enum SettingsWindow {
         return true
     }
 
-    /// Opens Settings at `section`, scrolled to `anchor`.
     @discardableResult
     static func show(_ section: SettingsSection, at anchor: SettingsAnchor? = nil,
                      route: SettingsRoute = .shared) -> Bool {
@@ -292,26 +265,15 @@ enum SettingsWindow {
     }
 }
 
-// Bridge for the menu bar label between WindowManager (which knows the
-// workspace state but is not available at app init) and the SwiftUI
-// MenuBarExtra label (which is built before WindowManager exists).
-// WorkspaceStatusPresenter.updateMenuBarState writes to .shared after every poll;
-// WorkspaceIndicatorLabel observes it.
 class MenuBarState: ObservableObject {
     static let shared = MenuBarState()
-    /// The Numbers strip in words, for VoiceOver ("Workspaces 1, 4, showing 4").
     @Published var numbersText = ""
     @Published var numberEntries: [MenuBarNumberEntry] = []
-    /// A window fills a display showing now. The label swaps the numbers for one icon.
     @Published var isFullscreen = false
     @Published var monitors: [MenuBarMonitorSnapshot] = []
-    /// The compact style's one badge: the focused workspace, else the one
-    /// on the cursor's screen. nil with no screens.
     @Published var compactWorkspace: MenuBarCompactWorkspace?
     @Published var hasData = false
-    /// Whether the main scratchpad holds windows (false = no scratchpad mark).
     @Published var scratchpadHasWindows = false
-    /// Whether the scratchpad layer is currently summoned (filled mark).
     @Published var scratchpadVisible = false
 }
 
@@ -332,7 +294,6 @@ struct MenuBarMonitorSnapshot: Equatable, Identifiable {
     }
 }
 
-/// One workspace in the Numbers strip.
 struct MenuBarNumberEntry: Equatable, Identifiable {
     let id: Int
     let isActive: Bool
@@ -344,21 +305,16 @@ struct MenuBarWorkspaceBadge: Equatable, Identifiable {
     let isOccupied: Bool
 }
 
-/// The workspace the Compact style shows, and what its badge marks.
 struct MenuBarCompactWorkspace: Equatable {
     let id: Int
     let isMaximized: Bool
 }
 
-/// What the Compact style draws: a badge with the workspace's number, or
-/// with its name when that is one Latin letter or digit; else the name as text,
-/// beside the fullscreen icon while the workspace has a maximized window.
 enum MenuBarCompactLabel: Equatable {
     case name(String, fullscreen: Bool)
     case symbol(String)
 }
 
-/// What the menu bar item shows. Per Mac, kept in UserDefaults.
 enum MenuBarStyle: String, CaseIterable, Identifiable {
     case full
     case compact
@@ -374,12 +330,10 @@ enum MenuBarStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The stored style. Read only; `@AppStorage` does the writing.
     static var stored: MenuBarStyle {
         UserDefaults.standard.string(forKey: UserConfig.menuBarStyleKey).flatMap(MenuBarStyle.init) ?? .full
     }
 
-    /// Style for a Mac that still has the two old settings.
     static func migrated(showIcon: Bool, showIndicator: Bool) -> MenuBarStyle {
         if !showIcon { return .hidden }
         return showIndicator ? .full : .compact
@@ -393,8 +347,6 @@ enum MenuBarPresentation {
         }
     }
 
-    /// The Numbers strip in words, for VoiceOver: "Workspaces 1, 4, showing 4".
-    /// Empty when no workspace is in use. Empty workspaces are left out.
     static func workspaceNumbers(active: Set<Int>, occupied: Set<Int>) -> String {
         let inUse = active.union(occupied).filter { Constants.workspaceRange.contains($0) }.sorted()
         guard !inUse.isEmpty else { return "" }
@@ -405,7 +357,6 @@ enum MenuBarPresentation {
         return "\(list), showing \(shown.joined(separator: " and "))"
     }
 
-    /// The Numbers image's VoiceOver label: the strip, then the scratchpad.
     static func numbersAccessibilityLabel(numbersText: String, scratchpadHasWindows: Bool,
                                           scratchpadVisible: Bool = false) -> String {
         guard scratchpadHasWindows else { return numbersText }
@@ -413,38 +364,23 @@ enum MenuBarPresentation {
         return numbersText.isEmpty ? stash : "\(numbersText). \(stash)"
     }
 
-    /// The Numbers strip as entries in order: the workspace, and whether
-    /// it is shown now. Empty workspaces are left out.
     static func workspaceNumberEntries(active: Set<Int>, occupied: Set<Int>) -> [MenuBarNumberEntry] {
         active.union(occupied).filter { Constants.workspaceRange.contains($0) }.sorted().map {
             MenuBarNumberEntry(id: $0, isActive: active.contains($0))
         }
     }
 
-    // the app's own mono face (`Font.hyprMonoSm` and the menu's badges)
     static let numbersFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .medium)
     static let numbersBadgeHeight: CGFloat = 15
     static let numbersGap: CGFloat = 4
     static let numbersBadgeRadius: CGFloat = 3.5
-    // a shown badge is this much wider than its number; a plain number 2
     static let numbersBadgePadding: CGFloat = 8
     static let numbersPlainPadding: CGFloat = 2
 
-    // the scratchpad mark is an S in a badge the same size and corner as
-    // the shown workspace's. the outline is about as thick as the digits'
-    // strokes. the wider gap after it keeps "S 2 4" from reading as one row
     static let scratchpadMarkLineWidth: CGFloat = 1.3
     static let numbersStripGap: CGFloat = 8
-    // the fullscreen icon that stands in for the numbers, at a menu bar symbol's size
     static let fullscreenSymbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
 
-    /// The Numbers strip drawn as one template image in SF Mono: a menu bar
-    /// label draws text in the menu bar's own font and ignores a set one.
-    /// A shown workspace is a filled rounded badge with its number cut out,
-    /// like the shown workspace in the menu's grid. A label also keeps only
-    /// one image, so the scratchpad mark comes first in it, and the
-    /// fullscreen icon takes the numbers' place while a window fills a shown
-    /// display. nil when there is nothing to draw.
     static func numbersImage(_ entries: [MenuBarNumberEntry],
                              scratchpadHasWindows: Bool = false,
                              scratchpadVisible: Bool = false,
@@ -492,7 +428,6 @@ enum MenuBarPresentation {
         return image
     }
 
-    /// The scratchpad mark alone, for the menu's Workspaces panel.
     static func scratchpadMarkImage(visible: Bool) -> NSImage {
         let mark = numbersText("S")
         let size = NSSize(width: badgeWidth(mark), height: numbersBadgeHeight)
@@ -509,16 +444,12 @@ enum MenuBarPresentation {
         NSAttributedString(string: string, attributes: [.font: numbersFont, .foregroundColor: NSColor.black])
     }
 
-    // a shown workspace's badge width, which the scratchpad mark shares
     static func badgeWidth(_ text: NSAttributedString) -> CGFloat {
         ceil(text.size().width) + numbersBadgePadding
     }
 
     private enum BadgeStyle { case plain, outlined, filled }
 
-    // one slot of the strip. plain is the bare number; filled is the shown
-    // workspace, its text cut out; outlined is the same badge as a ring.
-    // every style centers the text the same way, so baselines line up
     private static func drawBadge(_ text: NSAttributedString, in slot: NSRect,
                                   style: BadgeStyle, context: CGContext) {
         let size = text.size()
@@ -534,7 +465,6 @@ enum MenuBarPresentation {
             text.draw(at: origin)
             context.restoreGState()
         case .outlined:
-            // inset by half the line so the outer edge matches the filled badge
             let inset = scratchpadMarkLineWidth / 2
             let radius = numbersBadgeRadius - inset
             let ring = NSBezierPath(roundedRect: slot.insetBy(dx: inset, dy: inset),
@@ -557,11 +487,9 @@ enum MenuBarPresentation {
             && (!monitors.isEmpty || scratchpadHasWindows)
     }
 
-    /// The menu's update row: a plain check, or the pending update.
     struct UpdateRow: Equatable {
         let title: String
         let icon: String
-        /// the version on the right: the pending one, else the running one
         let version: String
         let highlighted: Bool
     }
@@ -580,26 +508,20 @@ enum MenuBarPresentation {
         }
     }
 
-    /// The disabled menu row shown instead of the update row when
-    /// something outside OsXLand updates it.
     static func managedUpdatesTitle(nixInstall: Bool) -> String {
         nixInstall ? "Updates are managed by Nix" : "Updates are managed by your package manager"
     }
 
-    /// The line under that title in Settings → General → Updates.
     static func managedUpdatesHint(nixInstall: Bool) -> String {
         nixInstall
             ? "Update OsXLand through Nix."
             : "To turn the in-app updater back on, run this in Terminal, then quit and reopen OsXLand."
     }
 
-    /// The command that clears the defaults key. nil for a Nix install,
-    /// where the key doesn't decide anything.
     static func updaterBackOnCommand(nixInstall: Bool) -> String? {
         nixInstall ? nil : "defaults delete com.jhayonline.OsXLand \(RuntimeVariant.updatesManagedExternallyKey)"
     }
 
-    /// Tooltip for the menu bar item's update dot.
     static func updateHelp(for notice: UpdateNotice) -> String {
         switch notice {
         case .available(let version): return "OsXLand \(version) is available"
@@ -607,33 +529,23 @@ enum MenuBarPresentation {
         }
     }
 
-    /// The symbol glyph for a one-character name: a Latin (ASCII) letter or
-    /// a digit, lowercased as symbol names are (`w.square` draws a capital W).
-    /// nil for any other name: SF Symbols has letter badges only for a–z.
     static func badgeGlyph(_ name: String) -> String? {
         guard name.count == 1, let char = name.first, char.isASCII,
               char.isLetter || char.isNumber else { return nil }
         return name.lowercased()
     }
 
-    // no name keeps the number; a Latin letter or a digit takes its place in
-    // the badge; any other name is text, in full. A blank name counts as
-    // none, as everywhere else.
     static func compactLabel(_ workspace: MenuBarCompactWorkspace, names: [String: String]) -> MenuBarCompactLabel {
         let name = UserConfig.workspaceDisplayName(workspace.id, names: names, fallback: "")
         guard let glyph = name.isEmpty ? String(workspace.id) : badgeGlyph(name) else {
             return .name(name, fullscreen: workspace.isMaximized)
         }
-        // filled when maximized
         return .symbol("\(glyph).square\(workspace.isMaximized ? ".fill" : "")")
     }
 
-    // 17 pt medium is about the size of the icons next to it
     static let compactPointSize: CGFloat = 17
-    // the square is 20x18 at that size; the box keeps the item's width and height
     static let compactCanvasSize = NSSize(width: 20, height: 20)
 
-    // swiftui sizing is ignored in a menu bar label, so size the image itself
     static func compactImage(symbol: String) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: compactPointSize, weight: .medium)
         guard let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
@@ -649,8 +561,6 @@ enum MenuBarPresentation {
     }
 }
 
-/// The fullscreen icon, then the text, for a Compact name; the HStack
-/// around it spaces them.
 struct MenuBarLabelText: View {
     let fullscreen: Bool
     let text: String
@@ -666,7 +576,6 @@ struct MenuBarLabelText: View {
     }
 }
 
-// the label stays visible while tiling is paused
 struct WorkspaceIndicatorLabel: View {
     @ObservedObject private var config = UserConfig.shared
     @ObservedObject private var state = MenuBarState.shared
@@ -704,7 +613,6 @@ struct WorkspaceIndicatorLabel: View {
             }
             .help(MenuBarPresentation.monitorSummary(state.monitors, names: config.workspaceNames))
         } else if style != .compact, state.hasData,
-                  // a label keeps one image, so the scratchpad mark is drawn into the numbers
                   let image = MenuBarPresentation.numbersImage(
                     state.numberEntries,
                     scratchpadHasWindows: state.scratchpadHasWindows,
@@ -722,12 +630,6 @@ struct WorkspaceIndicatorLabel: View {
     }
 }
 
-/// The "update pending" mark for the menu bar item: one bullet after the
-/// label. A menu bar label is drawn as one image and one line of text in
-/// the menu bar's own font, so a second image is dropped and a font size is
-/// ignored; the mark has to be a small glyph. A compact fixed-width item
-/// can append the same glyph, or draw its own dot when
-/// `UpdateState.shared.notice` is set.
 struct MenuBarUpdateDot: View {
     static let glyph = "•"
 

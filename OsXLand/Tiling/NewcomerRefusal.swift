@@ -1,12 +1,6 @@
-// Which newcomers an admission retry leaves out. Pure over its two closures.
-
 import CoreGraphics
 
 enum NewcomerRefusal {
-    /// The fewest newcomers to leave out so the rest fit beside the
-    /// incumbents on the known floors. Drops the newcomer whose removal makes
-    /// the rest fit, else the one with the biggest floor, and repeats. nil
-    /// when no newcomer would be left to tile.
     static func choose(_ judged: [HyprWindow], newcomers: Set<CGWindowID>,
                        minimumSize: (HyprWindow) -> CGSize,
                        fits: ([HyprWindow]) -> Bool) -> Set<CGWindowID>? {

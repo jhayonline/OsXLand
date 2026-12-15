@@ -1,7 +1,6 @@
 import Cocoa
 import Combine
 
-/// A post-mutation snapshot of the settings that have live runtime effects.
 struct RuntimeConfigState: Equatable {
     let enabled: Bool
     let keybinds: [Keybind]
@@ -30,10 +29,7 @@ struct RuntimeConfigState: Equatable {
     let scratchpadTileByDefault: Bool
     let scratchpadRegionInset: CGFloat
     let doubleTapSuperTogglesCapsLock: Bool
-    /// apps that live in a custom scratchpad: bundle ID → scratchpad id.
-    /// empty for a user with none, so main pins never reach the runtime
     let scratchpadHomes: [String: Int]
-    /// the custom scratchpads that exist
     let customScratchpadIDs: Set<Int>
 
     init(
@@ -119,8 +115,6 @@ struct RuntimeConfigState: Equatable {
             customScratchpadIDs: Set(config.scratchpads.map(\.id)))
     }
 
-    /// Bundle ID → custom scratchpad id, from the rules. The first rule for
-    /// an app wins, as it does at placement.
     static func customHomes(_ rules: [WindowRule]) -> [String: Int] {
         var homes: [String: Int] = [:]
         var seen = Set<String>()
@@ -155,8 +149,6 @@ enum FocusBracketAppearanceUpdate {
     }
 }
 
-/// Compares complete, post-mutation snapshots and invokes the production
-/// effect route once per logical config update.
 final class ConfigUpdateCoordinator {
     var onEnabled: (Bool) -> Void = { _ in }
     var onKeybinds: ([Keybind]) -> Void = { _ in }
@@ -165,15 +157,11 @@ final class ConfigUpdateCoordinator {
     var onMaximumSplits: ([String: Int]) -> Void = { _ in }
     var onDisabledMonitors: (Set<String>) -> Void = { _ in }
     var onOuterPaddingOverride: ([String: EdgePadding]) -> Void = { _ in }
-    // the fallback mapping and the per-display-set ones, together: either
-    // changing is one reconcile
     var onWorkspaceMonitors: ([String: [Int]], [DisplaySetWorkspaces]) -> Void = { _, _ in }
     var onChrome: (RuntimeConfigState, ChromeConfigChanges) -> Void = { _, _ in }
     var onScratchpadRegion: (CGFloat) -> Void = { _ in }
     var onScratchpadEntryMode: (Bool) -> Void = { _ in }
     var onDoubleTapCapsLock: (Bool) -> Void = { _ in }
-    // an app joined, left or moved between custom scratchpads, or one was
-    // added or deleted
     var onScratchpadHomes: () -> Void = {}
 
     private var current: RuntimeConfigState

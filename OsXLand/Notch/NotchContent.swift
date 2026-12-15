@@ -1,6 +1,3 @@
-// What one screen's notch shows, built from the status snapshot OsXLand
-// already makes for status bars. Pure, so tests can feed it any snapshot.
-
 import CoreGraphics
 
 struct NotchContent: Equatable {
@@ -9,45 +6,30 @@ struct NotchContent: Equatable {
         let bundleID: String?
     }
 
-    /// One workspace in the strip and the switcher.
     struct Slot: Equatable, Identifiable {
         let id: Int
         let name: String?
         let windowCount: Int
-        /// shown on this screen right now
         let isHere: Bool
-        /// shown on another screen right now
         let isElsewhere: Bool
-        /// its home is this screen
         let isHomeHere: Bool
 
         var isOccupied: Bool { windowCount > 0 }
-        /// The label on its button: the keybind digit, 10 as "0" like the key.
         var keyLabel: String { id == 10 ? "0" : String(id) }
     }
 
-    /// the workspace shown on this screen
     let workspace: Int
     let workspaceName: String?
     let windowCount: Int
-    /// the focused window's app, when the focused window is on this screen
     let focusedApp: App?
-    /// this screen holds focus
     let isFocusedScreen: Bool
-    /// every workspace 1–10, in order
     let slots: [Slot]
-    /// the main scratchpad or a custom one is up
     let scratchpadUp: Bool
 
-    /// The slots the compact strip shows: occupied or on a screen, plus this
-    /// screen's own workspace even when empty.
     var stripSlots: [Slot] {
         slots.filter { $0.isOccupied || $0.isHere || $0.isElsewhere }
     }
 
-    /// The content for the screen at `screenIndex` in the snapshot's
-    /// monitors (enabled screens, left to right). nil when there is no such
-    /// screen.
     static func build(from snapshot: StatusSnapshot, screenIndex: Int) -> NotchContent? {
         guard snapshot.monitors.indices.contains(screenIndex) else { return nil }
         let monitor = snapshot.monitors[screenIndex]

@@ -1,6 +1,3 @@
-// The per-app lengths windows kept, so a restart doesn't repeat the resize and
-// rollback each app already showed. Per machine, never synced.
-
 import Foundation
 
 final class FixedSizeHintStore {
@@ -13,7 +10,6 @@ final class FixedSizeHintStore {
         self.fileURL = fileURL
     }
 
-    // learned data, so an unreadable file costs one more try per app and no more
     func load() -> [FixedSize] {
         guard let data = try? Data(contentsOf: fileURL) else { return [] }
         do {

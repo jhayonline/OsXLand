@@ -3,8 +3,6 @@ import Combine
 import XCTest
 @testable import OsXLand
 
-// custom scratchpads in config.json: the definitions, their decode, the
-// reconcile that rebuilds names an older build dropped, and the edit calls
 final class ScratchpadConfigTests: XCTestCase {
     private var dir: URL!
     private var configURL: URL { dir.appendingPathComponent("config.json") }
@@ -36,10 +34,7 @@ final class ScratchpadConfigTests: XCTestCase {
         return try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
     }
 
-    // a chord no default uses
     private let freeKey: (UInt16, ModifierFlags) = (17, [.superKey, .control, .option])
-
-    // MARK: - encoding
 
     func testDefinitionsRoundTripThroughSavedConfig() throws {
         var saved = SavedConfig.empty
@@ -67,8 +62,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertNil(try decode(#","scratchpads":null"#).scratchpads)
     }
 
-    // MARK: - tolerant decode
-
     func testABadDefinitionCostsOnlyItself() throws {
         let saved = try decode(#","scratchpads":[{"id":101,"name":"A"},{"id":"x","name":"B"},null,{"name":"C"},{"id":103,"name":"D"}]"#)
         XCTAssertEqual(saved.scratchpads?.map(\.id), [101, 103])
@@ -95,8 +88,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(saved.windowRules, [WindowRule(bundleID: "a", workspace: 3)])
     }
 
-    // MARK: - the action
-
     func testTheKeyRoundTripsBesideAnUnknownAction() throws {
         let json = #"{"keybinds":[{"keyCode":17,"modifiers":1,"action":{"toggleCustomScratchpad":{"_0":101}}},{"keyCode":18,"modifiers":1,"action":{"someFutureAction":{}}}],"gapSize":8,"outerPadding":8,"enabled":true}"#
         let decoded = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
@@ -105,7 +96,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(again.keybinds, decoded.keybinds)
     }
 
-    // 0 would be a second main toggle. the bind is dropped, the rest kept
     func testAKeyNamingNoCustomScratchpadIsDropped() throws {
         let json = #"{"keybinds":[{"keyCode":17,"modifiers":1,"action":{"toggleCustomScratchpad":{"_0":0}}},{"keyCode":18,"modifiers":1,"action":{"toggleCustomScratchpad":{"_0":100}}},{"keyCode":19,"modifiers":1,"action":{"toggleScratchpad":{}}}],"gapSize":8,"outerPadding":8,"enabled":true}"#
         let decoded = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
@@ -115,8 +105,6 @@ final class ScratchpadConfigTests: XCTestCase {
     func testNoDefaultKeyTogglesACustomScratchpad() {
         XCTAssertFalse(Keybind.defaults.contains(where: ScratchpadConfig.isScratchpadKey))
     }
-
-    // MARK: - reconcile
 
     func testReconcileBuildsADefinitionForARuleWithNone() {
         let result = ScratchpadConfig.reconcile(
@@ -154,7 +142,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(ScratchpadConfig.nextID(
             definitions: [ScratchpadDefinition(id: 102, name: "B")],
             rules: [WindowRule(bundleID: "a", workspace: 10)], keybinds: []), 103)
-        // a rule or key still naming 107 keeps it from being reused
         XCTAssertEqual(ScratchpadConfig.nextID(
             definitions: [ScratchpadDefinition(id: 101, name: "A")],
             rules: [WindowRule(bundleID: "a", workspace: 107)], keybinds: []), 108)
@@ -163,10 +150,6 @@ final class ScratchpadConfigTests: XCTestCase {
             keybinds: [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(110))]), 111)
     }
 
-    // MARK: - an older build's save
-
-    // 0.17.0 to 0.29.0 keep the rules but drop `scratchpads` and the key on
-    // save. the apps come back as "Scratchpad N", with no key
     func testAnOlderBuildsSaveComesBackAsPlaceholders() throws {
         let json = #"""
         {"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true,
@@ -188,7 +171,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertTrue(config.setHome(.scratchpad(ScratchpadID(workspace: terminal.id)!), forBundleID: "com.apple.Terminal"))
         XCTAssertTrue(config.setScratchpadKey(terminal.id, keyCode: freeKey.0, modifiers: freeKey.1, system: []))
 
-        // what an older build writes back: no scratchpads key, no custom key
         var object = try savedJSON()
         object.removeValue(forKey: "scratchpads")
         let binds = try XCTUnwrap(object["keybinds"] as? [[String: Any]])
@@ -203,8 +185,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(WindowRule.home(forBundleID: "com.apple.Terminal", in: config.windowRules),
                        .scratchpad(ScratchpadID(workspace: 101)!))
     }
-
-    // MARK: - edits
 
     func testAddNamesAndNumbersEachNewScratchpad() throws {
         let config = load()
@@ -235,7 +215,6 @@ final class ScratchpadConfigTests: XCTestCase {
         config.setHome(.scratchpad(ScratchpadID(workspace: notes.id)!), forBundleID: "com.apple.Notes")
         config.setHome(.workspace(3), forBundleID: "com.apple.Safari")
         config.setScratchpadKey(terminal.id, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
-        // a second bind on the same scratchpad goes too
         config.keybinds.append(Keybind(keyCode: 16, modifiers: [.superKey, .control, .option],
                                        action: .toggleCustomScratchpad(terminal.id)))
         let others = config.keybinds.filter { !ScratchpadConfig.isScratchpadKey($0) }
@@ -248,7 +227,6 @@ final class ScratchpadConfigTests: XCTestCase {
                                                   WindowRule(bundleID: "com.apple.Safari", workspace: 3)])
             XCTAssertEqual(reloaded.keybinds, others)
         }
-        // IDs count up from the highest in use
         XCTAssertEqual(config.addScratchpad().id, notes.id + 1)
     }
 
@@ -259,12 +237,10 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(load().scratchpadKey(id),
                        Keybind(keyCode: freeKey.0, modifiers: freeKey.1, action: .toggleCustomScratchpad(id)))
 
-        // moving it changes that bind, and adds no second one
         XCTAssertTrue(config.setScratchpadKey(id, keyCode: 16, modifiers: freeKey.1, system: []))
         XCTAssertEqual(config.keybinds.filter { $0.action == .toggleCustomScratchpad(id) },
                        [Keybind(keyCode: 16, modifiers: freeKey.1, action: .toggleCustomScratchpad(id))])
 
-        // a chord another bind holds is refused, and nothing changes
         let taken = try XCTUnwrap(Keybind.defaults.first)
         let before = config.keybinds
         XCTAssertFalse(config.setScratchpadKey(id, keyCode: taken.keyCode, modifiers: taken.modifiers, system: []))
@@ -276,8 +252,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertNil(load().scratchpadKey(id))
     }
 
-    // the scratchpad key goes through the same checker as every recorder:
-    // macOS shortcuts and the modifier rule block too
     func testSetKeyRefusesAMacOSShortcutAndABareKey() {
         let config = load()
         let id = config.addScratchpad().id
@@ -292,9 +266,7 @@ final class ScratchpadConfigTests: XCTestCase {
                        .needsModifier)
         XCTAssertFalse(config.setScratchpadKey(id, keyCode: UInt16(kVK_ANSI_T), modifiers: .shift, system: []))
 
-        // unreadable macOS list: only OsXLand binds block
         XCTAssertTrue(config.setScratchpadKey(id, keyCode: UInt16(kVK_Space), modifiers: .command, system: nil))
-        // keeping its own key is never a conflict
         XCTAssertNil(config.scratchpadKeyConflict(id, keyCode: UInt16(kVK_Space), modifiers: .command,
                                                   system: [spotlight]))
     }
@@ -315,7 +287,6 @@ final class ScratchpadConfigTests: XCTestCase {
                                             WindowRule(bundleID: "b", workspace: 10),
                                             WindowRule(bundleID: "c", workspace: 0)])
 
-        // removing an app from its scratchpad leaves it with no home
         XCTAssertTrue(config.setHome(nil, forBundleID: "a"))
         XCTAssertNil(WindowRule.home(forBundleID: "a", in: load().windowRules))
     }
@@ -327,8 +298,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertFalse(config.setHome(.workspace(11), forBundleID: "a"))
         XCTAssertEqual(config.windowRules, [])
     }
-
-    // MARK: - resets
 
     func testResetAllRemovesEveryScratchpad() throws {
         let config = load()
@@ -357,13 +326,11 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertTrue(reloaded.keybinds.contains(launcher), "other keys are not this section's")
     }
 
-    // a scratchpad's key goes with the scratchpad, not with a key reset
     func testResettingKeysKeepsScratchpadKeysOffTheDefaultChords() throws {
         let config = load()
         let first = config.addScratchpad().id
         let second = config.addScratchpad().id
         config.setScratchpadKey(first, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
-        // a key on a chord a default uses (its default bind was removed first)
         let taken = try XCTUnwrap(Keybind.defaults.first)
         config.keybinds.removeAll { $0.id == taken.id }
         XCTAssertTrue(config.setScratchpadKey(second, keyCode: taken.keyCode, modifiers: taken.modifiers, system: []))
@@ -383,8 +350,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(UserConfig.keybindsAfterReset(Keybind.defaults + [key]), Keybind.defaults + [key])
     }
 
-    // MARK: - one write for several apps
-
     func testSetHomesMovesSeveralAppsInOneWrite() throws {
         let config = load()
         let id = config.addScratchpad(named: "Terminal").id
@@ -396,7 +361,6 @@ final class ScratchpadConfigTests: XCTestCase {
         let home = AppHome.scratchpad(try XCTUnwrap(ScratchpadID(workspace: id)))
         XCTAssertTrue(config.setHomes(["slack", "term", "mail"], to: home))
         XCTAssertEqual(writes, 1)
-        // an existing rule keeps its place in the list
         XCTAssertEqual(config.windowRules, [WindowRule(bundleID: "slack", workspace: id), WindowRule(bundleID: "mail", workspace: id), WindowRule(bundleID: "term", workspace: id)])
 
         XCTAssertTrue(config.setHomes(["slack", "mail"], to: nil))

@@ -2,17 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// pop-ups: every real window on the normal layer floats, whoever owns it,
-// and only standard windows tile: any of a regular app, and the resizable
-// layer-0 ones of an app that is not regular (BetterTouchTool's settings). AX and CG facts go in as
-// plain values, read on the macOS 15.7 hub: NSAlert and runModal Open and
-// Save panels are AXDialog, modal, on layer 8 while their app is active and
-// layer 0 when it isn't; a plain NSPanel is AXDialog on layer 0; a utility
-// panel is AXFloatingWindow on layer 3; About This Mac is System
-// Information running as a UI element, AXStandardWindow on layer 0.
-
 final class PopUpAdmissionTests: XCTestCase {
-
     private typealias Filter = WindowAdmissionFilter
 
     private func cg(_ layer: Int = 0, alpha: CGFloat = 1, width: CGFloat = 420, height: CGFloat = 200)
@@ -27,13 +17,10 @@ final class PopUpAdmissionTests: XCTestCase {
                         isFullScreen: { false }, cgWindow: { cg }, isResizable: { resizable })
     }
 
-    // MARK: - admitted
-
     func testAModalAlertIsAPopUp() {
         XCTAssertEqual(classify(subrole: "AXDialog", modal: true, cg: cg(8, width: 260, height: 204)), .popUp)
     }
 
-    // Word's Cmd-O panel, the report this started from
     func testAModalOpenOrSavePanelIsAPopUpWhetherItsAppIsActiveOrNot() {
         XCTAssertEqual(classify(subrole: "AXDialog", modal: true, cg: cg(8, width: 945, height: 448)), .popUp)
         XCTAssertEqual(classify(subrole: "AXDialog", modal: true, cg: cg(0, width: 945, height: 448)), .popUp)
@@ -56,27 +43,22 @@ final class PopUpAdmissionTests: XCTestCase {
     }
 
     func testAboutThisMacIsAPopUp() {
-        // a UI element app's fixed-size standard window never tiles
         XCTAssertEqual(classify(subrole: "AXStandardWindow", regular: false, cg: cg(0, width: 280, height: 527)),
                        .popUp)
         XCTAssertEqual(classify(subrole: nil, regular: false, cg: cg(0)), .popUp)
         XCTAssertEqual(classify(subrole: "AXDialog", regular: false, cg: cg(0)), .popUp)
     }
 
-    // BetterTouchTool's settings window floated as a pop-up whenever BTT
-    // was an accessory app, and tiled while it was regular
     func testAnAccessoryAppsResizableStandardWindowTiles() {
         for subrole in ["AXStandardWindow", nil] as [String?] {
             XCTAssertEqual(classify(subrole: subrole, regular: false, resizable: true,
                                     cg: cg(0, width: 850, height: 644)), .standard, subrole ?? "nil")
-            // an app that did not answer is not called fixed
             XCTAssertEqual(classify(subrole: subrole, regular: false, resizable: nil,
                                     cg: cg(0, width: 850, height: 644)), .standard, subrole ?? "nil")
         }
     }
 
     func testAnAccessoryAppsFixedSizeWindowStillFloats() {
-        // About BetterTouchTool declares min = max, About This Mac can't be sized
         XCTAssertEqual(classify(subrole: "AXStandardWindow", regular: false, resizable: false,
                                 cg: cg(0, width: 1015, height: 639)), .popUp)
     }
@@ -111,8 +93,6 @@ final class PopUpAdmissionTests: XCTestCase {
         }
     }
 
-    // MARK: - kept out
-
     func testSheetsMenusPopoversAndOtherRolesStayOut() {
         for role in ["AXSheet", "AXMenu", "AXPopover", "AXHelpTag", "AXDrawer", "AXGroup"] as [String?] + [nil] {
             XCTAssertEqual(classify(role: role, subrole: "AXDialog", cg: cg(0)), .dropped(.role), role ?? "nil")
@@ -120,7 +100,6 @@ final class PopUpAdmissionTests: XCTestCase {
     }
 
     func testHelperSubrolesStayOut() {
-        // TextEdit keeps a display-sized AXUnknown window on layer 0
         XCTAssertEqual(classify(subrole: "AXUnknown", cg: cg(0, width: 1920, height: 1080)), .dropped(.subrole))
         XCTAssertEqual(classify(subrole: "AXSiriUIAffordance", cg: cg(0)), .dropped(.subrole))
         XCTAssertEqual(classify(subrole: "AXUnknown", regular: false, cg: cg(0)), .dropped(.subrole))
@@ -132,7 +111,6 @@ final class PopUpAdmissionTests: XCTestCase {
         for layer in high {
             XCTAssertEqual(classify(subrole: "AXDialog", cg: cg(layer)), .dropped(.layer), "layer \(layer)")
         }
-        // a launcher or banner from an app that is not regular: only layer 0
         for layer in [3, 8] + high {
             XCTAssertEqual(classify(subrole: "AXStandardWindow", regular: false, cg: cg(layer)), .dropped(.layer),
                            "layer \(layer)")
@@ -142,16 +120,11 @@ final class PopUpAdmissionTests: XCTestCase {
     func testInvisibleAndTinyHelperWindowsStayOut() {
         XCTAssertEqual(classify(subrole: "AXDialog", cg: cg(0, alpha: 0)), .dropped(.noVisibleWindow))
         XCTAssertEqual(classify(subrole: "AXDialog", cg: nil), .dropped(.noVisibleWindow), "no own id")
-        // Chrome's and Word's 52x20 'Window'
         XCTAssertEqual(classify(subrole: "AXDialog", cg: cg(0, width: 52, height: 20)), .dropped(.tooSmall))
         XCTAssertEqual(classify(subrole: "AXDialog", cg: cg(0, width: 0, height: 0)), .dropped(.tooSmall))
     }
 
-    // MARK: - too small for the focus marks
-
     func testTheCutoffIsTheSmallestSideTheDefaultMarksFitOn() {
-        // two corners of inset + arc radius + leg, and one outline stroke
-        // between their round caps
         let reach = CornerMarkGeometry.focusMarkInset + UserConfigDefaults.focusBracketRadius
             + UserConfigDefaults.focusBracketLength
         let gap = UserConfigDefaults.focusBracketThickness + 2
@@ -181,7 +154,6 @@ final class PopUpAdmissionTests: XCTestCase {
         }
     }
 
-    // Granola's meeting widget: a non-modal AXDialog, pref 42x70
     func testGranolasNubIsLeftAloneAsBeforePopUpsFloated() {
         XCTAssertEqual(classify(subrole: "AXDialog", cg: cg(0, width: 42, height: 70)), .dropped(.tooSmall))
     }
@@ -200,15 +172,12 @@ final class PopUpAdmissionTests: XCTestCase {
             let paths = CornerMarkGeometry.paths(
                 in: CGRect(x: 0, y: 0, width: side, height: side), inset: CornerMarkGeometry.focusMarkInset,
                 radius: UserConfigDefaults.focusBracketRadius, legLength: UserConfigDefaults.focusBracketLength)
-            // TL and TR along x; the stroke reaches half the outline past each path
             return paths[1].boundingBoxOfPath.minX - paths[0].boundingBoxOfPath.maxX - outline
         }
         XCTAssertEqual(gap(Filter.minimumPopUpSide), 0, accuracy: 0.001, "caps just apart at the cutoff")
         XCTAssertLessThan(gap(Filter.minimumPopUpSide - 1), 0, "caps overlap below it")
         XCTAssertLessThan(gap(70), 0, "Granola's 70 pt side")
     }
-
-    // MARK: - the walk
 
     func testAnAppThatIsNotRegularIsWalkedOnlyWithANormalWindowOnScreen() {
         func walked(_ policy: NSApplication.ActivationPolicy, _ windows: [Filter.CGWindowFacts],
@@ -230,8 +199,6 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertFalse(walked(.accessory, [cg(0)], bundle: "com.apple.quicklook.QuickLookUIService"))
         XCTAssertFalse(walked(.regular, [cg(0)]), "regular apps go through isWalked")
     }
-
-    // MARK: - floating policy
 
     func testAPopUpAlwaysFloatsWhateverTheRules() {
         typealias P = FloatingAdmissionPolicy
@@ -263,8 +230,6 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertEqual(P.tileRefusal(isQuickLookPanel: false, isSizeSettable: false, popUp: dialog),
                        P.notResizableTileMessage)
     }
-
-    // MARK: - discovery
 
     private func popUp(_ id: CGWindowID, pid: pid_t = 900, modal: Bool = false, layer: Int = 0) -> HyprWindow {
         let window = makeWindow(id: id, pid: pid)
@@ -300,7 +265,6 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertEqual(opened.newWindows.map(\.windowID), [60])
         XCTAssertTrue(cache.floatingWindowIDs.contains(60))
         XCTAssertTrue(alert.isFloating)
-        // not the #114 mark: that one also keeps a floater out of keep-in-front
         XCTAssertFalse(cache.popupWindowIDs.contains(60))
         XCTAssertFalse(cache.filePanelWindowIDs.contains(60), "no identifier read for a pop-up")
         XCTAssertNil(service.secondsUntilARetryIsDue, "no fixed-size re-check hands it back to tiling")
@@ -340,8 +304,6 @@ final class PopUpAdmissionTests: XCTestCase {
         XCTAssertTrue(closed.focusedWindowGone)
     }
 
-    // MARK: - modal focus
-
     func testAModalHoldsOnlyItsOwnAppsOtherWindows() {
         let main = makeWindow(id: 70, pid: 900)
         let modal = popUp(71, pid: 900, modal: true, layer: 8)
@@ -369,17 +331,12 @@ final class PopUpAdmissionTests: XCTestCase {
     func testKeyboardFocusToAWindowAModalHoldsLandsOnTheModalOrStaysQuietly() {
         let main = makeWindow(id: 82, pid: 900)
         let modal = popUp(83, pid: 900, modal: true)
-        // from another app's tile: macOS would bring the dialog forward
         XCTAssertTrue(ActionDispatcher.keyboardFocusTarget(main, heldBy: modal, focusedID: 84) === modal)
-        // from the dialog itself: nothing to do, no retry
         XCTAssertNil(ActionDispatcher.keyboardFocusTarget(main, heldBy: modal, focusedID: 83))
     }
 }
 
-// admission of a pop-up never moves focus, and the record follows only what
-// macOS did: the dispatcher's pass after a discovery poll writes no focus
 final class PopUpAdmissionFocusTests: XCTestCase {
-
     private var configDir: URL?
     private var store: ConfigStore?
 
@@ -438,7 +395,6 @@ final class PopUpAdmissionFocusTests: XCTestCase {
                                 iCloudRootURL: dir.appendingPathComponent("cloud", isDirectory: true))
         self.store = store
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        // A setup: no border, so the focus invariant never steps in
         config.showFocusBorder = false
         let dispatcher = ActionDispatcher(
             stateCache: stateCache, accessibility: accessibility,
@@ -503,7 +459,6 @@ final class PopUpAdmissionFocusTests: XCTestCase {
         _ = h.dispatcher.retile([left, right])
         h.focus.recordFocus(right.windowID, reason: "test")
 
-        // NSAlert runModal: macOS makes the alert key in its app
         let alert = dialog(95, pid: 900, modal: true, in: h)
         h.accessibility.focused = alert
         _ = h.dispatcher.applyChanges(changes(new: [alert]), allWindows: [left, right, alert])
@@ -520,8 +475,6 @@ final class PopUpAdmissionFocusTests: XCTestCase {
         h.focus.recordFocus(alert.windowID, reason: "test")
         h.stateCache.forget(alert.windowID)
 
-        // macOS hands the keyboard back to the alert's app window, while the
-        // pointer sits over the other tile
         h.accessibility.focused = left
         _ = h.dispatcher.applyChanges(changes(gone: [alert.windowID], popUpGone: true), allWindows: [left, right])
 
@@ -531,10 +484,7 @@ final class PopUpAdmissionFocusTests: XCTestCase {
     }
 }
 
-// hover onto a window its app's modal dialog holds records nothing and
-// focuses nothing; another app's tile still takes hover
 final class PopUpHoverTests: XCTestCase {
-
     private func tracker(holder: HyprWindow?, records: @escaping (CGWindowID) -> Void,
                          focuses: @escaping (CGWindowID) -> Void) -> MouseTrackingManager {
         let tile = makeWindow(id: 50, pid: 900)

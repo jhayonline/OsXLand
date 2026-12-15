@@ -2,7 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// #29: workspaces put on monitors by name, the formula for the rest
 final class WorkspaceMonitorMappingTests: XCTestCase {
     private let example = ["Left": [1, 2, 3], "Middle": [4, 5], "Right": [6, 7]]
 
@@ -20,8 +19,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
     private func homeNames(_ manager: WorkspaceManager) -> [String?] {
         Constants.workspaceRange.map { manager.homeScreenForWorkspace($0)?.localizedName }
     }
-
-    // MARK: - resolver
 
     func testNothingConfiguredIsTheFormulaOnOneTwoAndThreeScreens() {
         for count in 1...3 {
@@ -43,7 +40,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
     func testTheExampleMappingOnThreeScreens() {
         let (left, middle, right) = desk()
         let workspaces = manager([left, middle, right], mapping: example)
-        // 8, 9 and 10 are unmapped and keep their formula homes
         XCTAssertEqual(homeNames(workspaces),
                        ["Left", "Left", "Left", "Middle", "Middle", "Right", "Right", "Middle", "Right", "Left"])
         XCTAssertEqual(workspaces.workspacesAnchoredTo(left), [1, 2, 3, 10])
@@ -54,7 +50,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
     func testAMissingOrDisabledMappedMonitorsWorkspacesUseTheFormula() {
         let (left, middle, right) = desk()
         let unplugged = manager([left, right], mapping: example)
-        // 4 and 5 fall to the formula over two screens: 4 → right, 5 → left
         XCTAssertEqual(homeNames(unplugged),
                        ["Left", "Left", "Left", "Right", "Left", "Right", "Right", "Right", "Left", "Right"])
 
@@ -77,20 +72,17 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertTrue(workspaces.homeScreenForWorkspace(5) === bravo)
     }
 
-    // #89: only connected, enabled monitors can own a number
     func testANumberUnderAConnectedAndAMissingMonitorGoesToTheConnectedOne() {
         let mapping = ["Away": [2, 3], "Right": [2]]
         let left = MappingScreen(x: 0, name: "Left")
         let right = MappingScreen(x: 2000, name: "Right")
         let workspaces = manager([left, right], mapping: mapping)
         XCTAssertTrue(workspaces.homeScreenForWorkspace(2) === right, "Away sorts first but isn't here")
-        // 3 is only under the missing monitor: its formula home
         XCTAssertTrue(workspaces.homeScreenForWorkspace(3) === left)
         XCTAssertEqual(WorkspaceHomeResolver.owners(mapping, among: ["Left", "Right"]).duplicates, [])
         XCTAssertEqual(WorkspaceHomeResolver.owners(mapping).duplicates, [2])
     }
 
-    // tioan's docked desk, lid closed, with the road mapping in the same file
     func testTheClamshellExampleFromIssue89() {
         let mapping = ["Built-in Retina Display": [1, 2, 3, 4, 5, 6],
                        "DELL U4021QW": [1, 2, 3, 4, 5, 6],
@@ -101,8 +93,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(docked.workspacesAnchoredTo(dell), [1, 2, 3, 4, 5, 6])
         XCTAssertEqual(docked.workspacesAnchoredTo(lg), [7, 8, 9, 10])
 
-        // on the road the built-in display is the only one here listing 1–6;
-        // 7–10 sit under the missing LG and use the formula
         let builtIn = MappingScreen(x: -1512, name: "Built-in Retina Display")
         let sidecar = MappingScreen(x: 0, name: "Sidecar Display (AirPlay)")
         let road = manager([builtIn, sidecar], mapping: mapping)
@@ -134,13 +124,11 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertNil(workspaces.homeScreenForWorkspace(11))
     }
 
-    // rule 4: a monitor never ends up with nothing, falling back to ws1
     func testAMappingThatEmptiesAMonitorIsIgnoredForThatLayout() {
         let left = MappingScreen(x: 0, name: "Left")
         let right = MappingScreen(x: 2000, name: "Right")
         let everything = ["Left": Array(Constants.workspaceRange)]
         XCTAssertTrue(WorkspaceHomeResolver.resolve(enabledNames: ["Left", "Right"], mapping: everything).mappingIgnored)
-        // the evens are right's formula homes; taking them all empties it
         let evens = ["Left": [2, 4, 6, 8, 10]]
         XCTAssertTrue(WorkspaceHomeResolver.resolve(enabledNames: ["Left", "Right"], mapping: evens).mappingIgnored)
 
@@ -149,11 +137,9 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(workspaces.workspacesAnchoredTo(right), [2, 4, 6, 8, 10])
         XCTAssertEqual(workspaces.workspaceForScreen(right), 2)
 
-        // the same mapping is fine alone on the left screen
         XCTAssertFalse(WorkspaceHomeResolver.resolve(enabledNames: ["Left"], mapping: evens).mappingIgnored)
     }
 
-    // two displays of one model share a name; the leftmost takes the mapping
     func testASharedNameMapsToTheLeftmostDisplay() {
         let first = MappingScreen(x: 0, name: "LG HDR 4K")
         let second = MappingScreen(x: 2000, name: "LG HDR 4K")
@@ -161,8 +147,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertTrue(workspaces.homeScreenForWorkspace(2) === first)
         XCTAssertEqual(workspaces.workspacesAnchoredTo(second), [4, 6, 8, 10])
     }
-
-    // MARK: - consumers
 
     func testNextEmptyWorkspaceWalksTheMappedWorkspaces() {
         let (left, middle, right) = desk()
@@ -191,7 +175,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(workspaces.workspaceForScreen(middle), 5)
     }
 
-    // unplug, replug, remap: homes move, window membership never does
     func testHomesFollowTheLayoutAndTheMappingWhileMembershipStays() {
         let (left, middle, right) = desk()
         var live: [NSScreen] = [left, middle, right]
@@ -215,7 +198,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertTrue(workspaces.homeScreenForWorkspace(4) === middle)
         XCTAssertEqual(workspaces.workspaceForScreen(middle), 5, "back on what it showed")
 
-        // ws5 moves to the left screen: the middle falls back to its own, 4
         workspaces.workspaceMonitors = WorkspaceHomeResolver.setting([1, 2, 3, 5], for: "Left",
                                                                       in: workspaces.workspaceMonitors)
         workspaces.initializeMonitors()
@@ -224,20 +206,17 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(workspaces.workspaceForScreen(left), 1)
         XCTAssertEqual(workspaces.workspaceFor(41), 4)
 
-        // cleared: the formula again
         workspaces.workspaceMonitors = [:]
         workspaces.initializeMonitors()
         XCTAssertEqual(workspaces.workspacesAnchoredTo(middle), [2, 5, 8])
         XCTAssertTrue([2, 5, 8].contains(workspaces.workspaceForScreen(middle)))
     }
 
-    // a mapping change re-homes trees the way a monitor change does
     func testDisplayChangeMigratesATreeToItsMappedHome() {
         let (left, middle, right) = desk()
         let screens: [NSScreen] = [left, middle, right]
         let workspaces = manager(screens)
         let engine = TilingEngine(displayManager: DisplayManager(screenSource: { screens }))
-        // ws4's formula home on three screens is the left one
         XCTAssertTrue(workspaces.homeScreenForWorkspace(4) === left)
         _ = engine.seedTree([makeWindow(id: 501)], onWorkspace: 4, screen: left)
         XCTAssertEqual(engine.windowIDs(inTreeForWorkspace: 4, screen: left), [501])
@@ -251,8 +230,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(engine.windowIDs(inTreeForWorkspace: 4, screen: left), [])
     }
 
-    // MARK: - settings toggles
-
     func testTurningANumberOnTakesItOffEveryOtherMonitor() {
         var mapping: [String: [Int]] = [:]
         mapping = WorkspaceHomeResolver.setting([1, 2, 3], for: "Left", in: mapping)
@@ -265,7 +242,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         XCTAssertEqual(mapping, [:])
     }
 
-    // on the road, a toggle must not wipe the docked monitors' numbers
     func testATogglesOnlyTakeNumbersOffConnectedMonitors() {
         let docked = ["DELL U4021QW": [1, 2, 3, 4, 5, 6], "LG SDQHD": [7, 8, 9, 10]]
         let next = WorkspaceHomeResolver.setting([1, 2, 3, 7], for: "Built-in Retina Display", in: docked,
@@ -276,8 +252,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
                                                       connected: ["DELL U4021QW", "LG SDQHD"])
         XCTAssertEqual(connected, ["DELL U4021QW": [1, 2, 3, 4, 6], "LG SDQHD": [5]])
     }
-
-    // MARK: - monitor-config
 
     func testMonitorConfigRoundTripsTheMapping() throws {
         let original = SavedMonitorConfig(maxSplitsPerMonitor: ["Left": 4], disabledMonitors: [],
@@ -290,7 +264,6 @@ final class WorkspaceMonitorMappingTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(json["workspaceMonitors"] as? [String: [Int]], example)
 
-        // no mapping is left out, not written as null
         let none = try JSONEncoder().encode(SavedMonitorConfig(maxSplitsPerMonitor: nil, disabledMonitors: nil))
         XCTAssertFalse(String(decoding: none, as: UTF8.self).contains("workspaceMonitors"))
     }

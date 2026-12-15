@@ -1,9 +1,5 @@
-// Segmented picker for `switchWorkspace`, `moveToWorkspace` and
-// `moveToWorkspaceAndFollow`.
-
 import SwiftUI
 
-/// Segmented workspace picker.
 struct WorkspacePicker: View {
     @Binding var workspace: Int
     @ObservedObject private var config = UserConfig.shared

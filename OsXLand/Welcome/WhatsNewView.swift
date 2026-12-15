@@ -1,7 +1,3 @@
-// The What's New window an update shows once: the version, this release's
-// rows from WhatsNewFeatures, and Continue. A row can carry a button
-// (WhatsNewAction), for a new setting an upgrader would otherwise miss.
-
 import SwiftUI
 
 struct WhatsNewView: View {
@@ -27,7 +23,6 @@ struct WhatsNewView: View {
         HStack {
             HyprLockup(markSize: 20)
             Spacer()
-            // cyan version chip
             Text(WelcomeContent.appVersion)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(Color.hyprCyan)
@@ -73,7 +68,6 @@ private struct CyanButton: View {
 }
 
 private struct WhatsNewPage: View {
-    // a row's button flips a setting; its done state redraws from these
     @ObservedObject var config: UserConfig = .shared
     @ObservedObject var channel: UpdateChannel = .shared
 
@@ -133,8 +127,6 @@ private struct WhatsNewPage: View {
                         .padding(.top, 3)
                 }
                 if let action = feature.action {
-                    // read here, where the config is observed: the closure
-                    // alone never tells SwiftUI the row changed
                     WhatsNewActionView(action: action, done: action.isDone(), tint: tint)
                         .padding(.top, 6)
                 }
@@ -153,7 +145,6 @@ private struct WhatsNewPage: View {
     }
 }
 
-/// A row's button, then its done state and detail.
 private struct WhatsNewActionView: View {
     let action: WhatsNewAction
     let done: Bool
@@ -182,13 +173,10 @@ private struct WhatsNewActionView: View {
     }
 }
 
-/// Screen Recording under the floaters-in-front row once it's on.
 struct WhatsNewScreenRecordingStatus: View {
     @ObservedObject var access: ScreenRecordingAccess
 
     var body: some View {
-        // a stack even with no state yet: an empty view never appears, so it
-        // would never ask for one
         VStack(alignment: .leading, spacing: 5) {
             if let state = access.state {
                 Group {
@@ -216,10 +204,6 @@ struct WhatsNewScreenRecordingStatus: View {
     }
 }
 
-// MARK: - window
-
-/// Titled with a transparent titlebar and a draggable background; pinned
-/// above passive chrome so it stays readable over tiled windows.
 final class WhatsNewWindowController {
     private var window: NSWindow?
 

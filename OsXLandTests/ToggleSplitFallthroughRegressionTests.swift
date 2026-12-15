@@ -2,12 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// pins the ActionDispatcher.toggleSplit single-mutation behavior. the
-// dispatcher just calls tilingEngine.toggleSplit directly. the regression test
-// stays as a guard against a double-toggle path coming back.
-
 final class ToggleSplitFallthroughRegressionTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var tilingEngine: TilingEngine!
     private var workspaceManager: WorkspaceManager!
@@ -28,11 +23,6 @@ final class ToggleSplitFallthroughRegressionTests: XCTestCase {
     private var workspace: Int!
 
     override func setUpWithError() throws {
-        // use displayManager.screens.first to match the dispatcher's resolution path:
-        // ActionDispatcher.toggleSplit falls back to displayManager.screens.first when
-        // a window has no frame (which is true for our test fixtures). picking
-        // NSScreen.main here would mismatch on a multi-monitor host where main is
-        // not the first screen.
         let dm = DisplayManager()
         guard let primary = dm.screens.first else {
             throw XCTSkip("no NSScreen available — test requires a display")
@@ -97,10 +87,6 @@ final class ToggleSplitFallthroughRegressionTests: XCTestCase {
             config: config
         )
 
-        // resolve the workspace WorkspaceManager actually maps to our test screen.
-        // on multi-monitor test hosts, the test screen is not necessarily workspace 1.
-        // the dispatcher will use the same lookup, so we must seed the tree at the
-        // same key.
         workspace = workspaceManager.workspaceForScreen(screen)
     }
 
@@ -108,7 +94,6 @@ final class ToggleSplitFallthroughRegressionTests: XCTestCase {
         tilingEngine.existingTree(forWorkspace: workspace, screen: screen)
     }
 
-    // build a 2-window tree so the toggleSplit operates on a real parent node.
     private func seedTwoWindowTree() -> (HyprWindow, HyprWindow) {
         let w1 = makeWindow(id: 1)
         let w2 = makeWindow(id: 2)
@@ -125,23 +110,15 @@ final class ToggleSplitFallthroughRegressionTests: XCTestCase {
             return
         }
 
-        // initial state: the split is pinned to the axis dwindle computed
-        // from the rect when the second window was inserted.
         let screenRect = displayManager.cgRect(for: screen)
         let dwindleDefault: SplitDirection = screenRect.width >= screenRect.height ? .horizontal : .vertical
         XCTAssertEqual(parent.splitOverride, dwindleDefault, "the insert pins the computed axis")
         XCTAssertTrue(parent.splitOverrideIsAutomatic)
 
-        // wire dispatcher to focus w1, leave the rest as defaults.
         dispatcher.currentFocusedWindow = { w1 }
 
         dispatcher.dispatch(.toggleSplit)
 
-        // after a single toggle, splitOverride should be set to the OPPOSITE of
-        // what dwindle would compute from the rect. for a wide screen rect that's
-        // .vertical; for a tall one it's .horizontal. either way it must be
-        // non-nil — and crucially it must NOT match the rect-derived default,
-        // because that's what double-toggle would leave behind.
         let expectedAfterOneToggle: SplitDirection = (dwindleDefault == .horizontal) ? .vertical : .horizontal
 
         XCTAssertNotNil(parent.splitOverride, "splitOverride should be set after toggle")
@@ -149,5 +126,4 @@ final class ToggleSplitFallthroughRegressionTests: XCTestCase {
                        "single toggle should flip exactly once — double-toggle would leave \(dwindleDefault)")
         XCTAssertFalse(parent.splitOverrideIsAutomatic, "a togglesplit pin is the user's")
     }
-
 }

@@ -56,7 +56,6 @@ final class WorkspaceOverviewPresentationTests: XCTestCase {
         let names = ["4": "term", "1": "  "]
         XCTAssertEqual(WorkspaceOverviewPresentation.visibleWorkspaces(snapshots, query: "TER", names: names).map(\.id), [4])
         XCTAssertEqual(WorkspaceOverviewPresentation.visibleWorkspaces(snapshots, query: "term", names: [:]).map(\.id), [])
-        // the number still matches when a name is set
         XCTAssertEqual(WorkspaceOverviewPresentation.visibleWorkspaces(snapshots, query: "4", names: names).map(\.id), [4])
     }
 
@@ -137,12 +136,9 @@ final class WorkspaceOverviewPresentationTests: XCTestCase {
         XCTAssertEqual(text.caption, "WORKSPACE")
         XCTAssertEqual(text.number, "7")
         XCTAssertEqual(WorkspaceOverviewPresentation.switchHUDText(workspace: 10, names: [:]).number, "10")
-        // a custom name replaces the number; the caption stays
         let named = WorkspaceOverviewPresentation.switchHUDText(workspace: 4, names: ["4": "term"])
         XCTAssertEqual(named.caption, "WORKSPACE")
         XCTAssertEqual(named.number, "term")
-        // no monitor name on the switch HUD in any topology — monitor names
-        // stay in the overview grid and its type-to-filter.
         let fields = Mirror(reflecting: text).children.map { $0.label ?? "" }
         XCTAssertEqual(fields, ["caption", "number"])
         XCTAssertFalse(fields.contains { $0.localizedCaseInsensitiveContains("monitor") })
@@ -252,7 +248,6 @@ final class WorkspaceOverviewPresentationTests: XCTestCase {
         settle(until: 2)
         XCTAssertEqual(Set(frames.keys), [1, 2])
 
-        // same hosting view, no new rootView: the open panel's path
         model.update(snapshots: workspaces(1...3), scratchpad: [])
         settle(until: 3)
         XCTAssertEqual(Set(frames.keys), [1, 2, 3])

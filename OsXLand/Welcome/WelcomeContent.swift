@@ -1,31 +1,19 @@
-// Data tables for the Welcome / Tour window.
-
 import SwiftUI
 
-// MARK: - what's new feature list
-// Update this array before each release with features from git log;
-// see docs/release.md for the workflow.
-
-/// Accent used for a changelog row's icon tile.
 enum WhatsNewTint {
-    case cyan   // default
-    case magenta // floating / scratchpad features
+    case cyan
+    case magenta
 }
 
-/// One row in the "What's New" page: icon, title, description, tint.
 struct WhatsNewFeature {
     let icon: String
     let title: String
     let description: String
     var tint: WhatsNewTint = .cyan
-    /// github handle of an outside contributor, shown under the description
     var credit: String? = nil
-    /// a button on the row, for a new setting that's off by default
     var action: WhatsNewAction? = nil
 }
 
-/// A row's button. Once `isDone`, the row shows `doneTitle` in its place,
-/// and `doneDetail` under the description.
 struct WhatsNewAction {
     let title: String
     let doneTitle: String
@@ -35,7 +23,6 @@ struct WhatsNewAction {
 }
 
 enum WhatsNewFeatures {
-    // update this before each release — see docs/release.md
     static let current: [WhatsNewFeature] = [
         WhatsNewFeature(
             icon: "display.2",
@@ -82,8 +69,6 @@ enum WhatsNewFeatures {
 }
 
 extension WhatsNewFeatures {
-    /// Turns on Keep floating windows in front. The switch asks macOS for
-    /// Screen Recording as it goes on; the row then shows the grant.
     static func keepFloatersInFront(config: UserConfig = .shared,
                                     access: ScreenRecordingAccess = .shared) -> WhatsNewAction {
         WhatsNewAction(
@@ -99,7 +84,6 @@ extension WhatsNewFeatures {
 }
 
 extension WhatsNewFeatures {
-    /// Opens Settings → Workspaces at the scratchpads. Done once one exists.
     static func setUpScratchpad(config: UserConfig = .shared,
                                 open: @escaping () -> Void = {
                                     SettingsWindow.show(.workspaces, at: .scratchpads)
@@ -116,8 +100,6 @@ extension WhatsNewFeatures {
 }
 
 extension WhatsNewFeatures {
-    /// Turns on Get beta updates. The updater resets its cycle and may
-    /// find a beta right away. Off again in Settings → General → Updates.
     static func getBetaUpdates(channel: UpdateChannel = .shared) -> WhatsNewAction {
         WhatsNewAction(
             title: "Turn On",

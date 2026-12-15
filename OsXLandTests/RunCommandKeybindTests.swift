@@ -1,12 +1,7 @@
 import XCTest
 @testable import OsXLand
 
-// RunCommandKeybindTests cover the settings side of the `runCommand`
-// action: where it files in the keybind list, what the row says, and
-// the editor's load / validate / build cycle.
-
 final class RunCommandKeybindTests: XCTestCase {
-
     func testRunCommandFilesUnderApps() {
         XCTAssertEqual(
             KeybindCategory.from(.runCommand(label: "x", command: "/usr/bin/true")), .apps)

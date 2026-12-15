@@ -2,16 +2,7 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// Quick Look preview panels: which AX windows count as one, and how one
-// lives as a floater from opening to closing. AX and CG facts go in as
-// plain values. The subrole and layers are what the macOS 15.7 hub probe
-// read off QLPreviewPanel; macOS 27 is unconfirmed until the laptop log
-// shows it.
-
 final class QuickLookPanelTests: XCTestCase {
-
-    // MARK: - identification
-
     private func classify(role: String? = "AXWindow", subrole: String?, modal: Bool = false,
                           fullScreen: Bool = false,
                           cg: WindowAdmissionFilter.CGWindowFacts? = .init(layer: 0, alpha: 1))
@@ -33,7 +24,6 @@ final class QuickLookPanelTests: XCTestCase {
     func testOtherWindowKindsArePopUpsOrStayOut() {
         XCTAssertEqual(classify(role: "AXSheet", subrole: nil), .dropped(.role))
         XCTAssertEqual(classify(role: nil, subrole: "AXStandardWindow"), .dropped(.role))
-        // dialogs and palettes float (PopUpAdmissionTests has the rest)
         for subrole in ["AXDialog", "AXSystemDialog", "AXFloatingWindow", "AXSystemFloatingWindow"] {
             XCTAssertEqual(classify(subrole: subrole), .popUp, subrole)
         }
@@ -43,14 +33,11 @@ final class QuickLookPanelTests: XCTestCase {
 
     func testAQuickLookPanelIsManagedFromTheNormalOrFloatingLayer() {
         XCTAssertEqual(classify(subrole: "Quick Look", cg: .init(layer: 0, alpha: 1)), .quickLookPanel)
-        // the hub probe read layer 3 while the panel's app was frontmost
         XCTAssertEqual(classify(subrole: "Quick Look", cg: .init(layer: 3, alpha: 1)), .quickLookPanel)
         XCTAssertEqual(WindowAdmissionFilter.quickLookLayers, [0, 3])
     }
 
     func testOnlyTheExactQuickLookSubrolePasses() {
-        // a different spelling on another macOS floats as a pop-up instead,
-        // and logs as one
         for subrole in ["quick look", "QuickLook", "AXQuickLook", "Quick Look Panel"] {
             XCTAssertEqual(classify(subrole: subrole), .popUp, subrole)
         }
@@ -65,8 +52,6 @@ final class QuickLookPanelTests: XCTestCase {
     }
 
     func testQuickLooksOwnFullScreenViewIsNotManaged() {
-        // hub probe: the full-screen view drops the panel to alpha 0 and
-        // draws on layers 18 and 19
         XCTAssertEqual(classify(subrole: "Quick Look", cg: .init(layer: 3, alpha: 0)),
                        .dropped(.noVisibleWindow))
         XCTAssertEqual(classify(subrole: "Quick Look", cg: .init(layer: 19, alpha: 1)),
@@ -77,20 +62,15 @@ final class QuickLookPanelTests: XCTestCase {
         XCTAssertEqual(classify(subrole: "Quick Look", cg: nil), .dropped(.noVisibleWindow))
     }
 
-    // MARK: - floating policy
-
     func testAQuickLookPanelAlwaysFloats() {
         XCTAssertEqual(FloatingAdmissionPolicy.reason(isExcluded: false, isSizeSettable: true,
                                                       isQuickLookPanel: true), .quickLook)
-        // resize capability does not matter: the panel sizes itself per file
         XCTAssertEqual(FloatingAdmissionPolicy.reason(isExcluded: false, isSizeSettable: nil,
                                                       isQuickLookPanel: true), .quickLook)
         XCTAssertEqual(FloatingAdmissionPolicy.reason(isExcluded: true, isSizeSettable: false,
                                                       isQuickLookPanel: true), .quickLook)
         XCTAssertNil(FloatingAdmissionPolicy.reason(isExcluded: false, isSizeSettable: true))
     }
-
-    // MARK: - discovery
 
     private func panel(_ id: CGWindowID, pid: pid_t) -> HyprWindow {
         let window = makeWindow(id: id, pid: pid)
@@ -147,7 +127,6 @@ final class QuickLookPanelTests: XCTestCase {
         XCTAssertNil(cache.originalFrames[40])
         XCTAssertTrue(access.queries.isEmpty, "the panel's AX state is never asked")
 
-        // the same long-lived panel comes back with the same id
         let reopened = poll(service, [panel(40, pid: 900)], running: [900])
         XCTAssertEqual(reopened.newWindows.map(\.windowID), [40])
         XCTAssertTrue(reopened.returned.isEmpty)
@@ -155,7 +134,6 @@ final class QuickLookPanelTests: XCTestCase {
     }
 
     func testAPanelRegisteredAtStartupIsStillForgottenOnClose() {
-        // startup and Retile All register windows without a discovery pass
         let access = StubAccessibility()
         access.stateAnswer = .absent
         let (service, cache) = discovery(access)
@@ -212,10 +190,7 @@ final class QuickLookPanelTests: XCTestCase {
         XCTAssertFalse(again.needsRetile)
     }
 
-    // MARK: - workspace admission
-
     func testAFloatingPanelStaysOnTheWorkspaceItOpenedOnEvenWhenFull() {
-        // admission passes floaters as excluded ids: no slot used, no routing
         let excluded = ActionDispatcher.admissionExclusions(
             floatingWindowIDs: [40], hiddenWindowIDs: [], reservedHiddenWindowIDs: [])
         let plan = RetileAllPlanner.admit(
@@ -226,8 +201,6 @@ final class QuickLookPanelTests: XCTestCase {
         XCTAssertEqual(plan.assignments, [1: [40]])
         XCTAssertTrue(plan.overflow.isEmpty)
     }
-
-    // MARK: - float toggle
 
     func testSuperTOnAPreviewLeavesItFloatingAndOutOfEveryTree() {
         let screen = QuickLookTestScreen()

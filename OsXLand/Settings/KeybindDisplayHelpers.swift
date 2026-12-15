@@ -1,14 +1,6 @@
-// Display-side helpers on `Keybind`. Lives in Settings/ because every
-// caller is SwiftUI display code — keeps `Models/Keybind.swift` free
-// of UI strings and SF Symbol references.
-
 import SwiftUI
 
 extension Action {
-    /// Whether a keybind row for this action gets the ○ floating marker, in
-    /// the SUPER+/ list and in Settings. Sending a window to the scratchpad
-    /// floats it only while "Tile sent windows" is off, so that row follows
-    /// the setting (`UserConfig.scratchpadTileByDefault`).
     func showsFloatingMarker(scratchpadTilesSentWindows: Bool) -> Bool {
         switch self {
         case .toggleFloating, .focusFloating, .toggleScratchpad, .toggleCustomScratchpad:
@@ -24,7 +16,6 @@ extension Action {
 extension Keybind {
     var keyCodeName: String { keyCodeToName(keyCode) }
 
-    /// Modifier labels in badge order, for rows that show their own key.
     static func modifierLabels(_ modifiers: ModifierFlags) -> [String] {
         var parts: [String] = []
         if modifiers.contains(.superKey) { parts.append("SUPER") }
@@ -39,7 +30,6 @@ extension Keybind {
         Self.modifierLabels(modifiers) + [keyCodeName]
     }
 
-    /// the chord in words, like "SUPER+Shift+S" or "Ctrl+Opt+Space"
     var chordText: String {
         var parts: [String] = []
         if modifiers.contains(.superKey) { parts.append("SUPER") }
@@ -116,15 +106,12 @@ extension Keybind {
         }
     }
 
-    // the magenta ○ suffix. see Action.showsFloatingMarker
     func showsFloatingMarker(scratchpadTilesSentWindows: Bool) -> Bool {
         action.showsFloatingMarker(scratchpadTilesSentWindows: scratchpadTilesSentWindows)
     }
 
     var actionDescription: String { actionDescription(scratchpads: UserConfig.shared.scratchpads) }
 
-    /// The row title. A custom scratchpad's toggle reads "Toggle <Name>"
-    /// from `scratchpads`.
     func actionDescription(scratchpads: [ScratchpadDefinition]) -> String {
         switch action {
         case .focusDirection(let d):        return "Focus \(d.rawValue.capitalized)"
@@ -165,8 +152,6 @@ extension Keybind {
         }
     }
 
-    /// Row title for a `runCommand` bind: the user's label when they gave
-    /// one, else the program's basename.
     static func commandDescription(label: String, command: String) -> String {
         let trimmed = label.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { return trimmed }

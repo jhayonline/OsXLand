@@ -10,7 +10,6 @@ final class TrackpadGestureSettingsTests: XCTestCase {
     }
 
     func testDefaultsAsOnAMacOS27MacBook() {
-        // both domains as System Settings writes them, read from a MacBook Pro
         let pane: [String: Any] = ["TrackpadThreeFingerDrag": 0, "TrackpadThreeFingerHorizSwipeGesture": 2,
                                    "TrackpadThreeFingerVertSwipeGesture": 2, "TrackpadFourFingerHorizSwipeGesture": 2]
         let settings = read([builtIn: pane, magic: pane])
@@ -61,7 +60,6 @@ final class TrackpadGestureSettingsTests: XCTestCase {
     }
 }
 
-// the one-time notice: once per kind, remembered, only while the swipe is on
 final class SwipeConflictNoticePolicyTests: XCTestCase {
     private var suite = ""
     private var defaults: UserDefaults!
@@ -102,7 +100,6 @@ final class SwipeConflictNoticePolicyTests: XCTestCase {
         XCTAssertNil(policy.conflictToShow(swipeOn: true, settings: fullScreen))
         XCTAssertNil(policy.conflictToShow(swipeOn: true, settings: pages), "pages is the same kind")
         XCTAssertEqual(policy.conflictToShow(swipeOn: true, settings: drag), .threeFingerDrag)
-        // a new launch reads the same record
         let relaunched = SwipeConflictNoticePolicy(defaults: defaults)
         XCTAssertNil(relaunched.conflictToShow(swipeOn: true, settings: fullScreen))
         relaunched.markShown(.threeFingerDrag)

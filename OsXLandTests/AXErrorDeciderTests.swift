@@ -2,12 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// every place that decides what an AXError means, pinned for all 16 codes.
-// the expected answers are today's rules, written out as the raw codes that
-// get each answer. routing a decider through AXFault must leave every row
-// as it is.
-
-/// Every `AXError` the SDK has: success and 15 errors. Not `CaseIterable`.
 let allAXErrors: [AXError] = [
     .success, .failure, .illegalArgument, .invalidUIElement, .invalidUIElementObserver,
     .cannotComplete, .attributeUnsupported, .actionUnsupported, .notificationUnsupported,
@@ -28,8 +22,6 @@ final class AXErrorDeciderTests: XCTestCase {
         XCTAssertEqual(Set(allAXErrors.map(\.rawValue)).count, 16)
         XCTAssertEqual(Set(allAXErrors.map(\.rawValue)), Set([0] + (-25214 ... -25200).map { Int32($0) }))
     }
-
-    // MARK: - discovery
 
     func testIsUnanswered() {
         let answered: Set<Int32> = [success, attributeUnsupported, noValue, invalidElement]
@@ -91,8 +83,6 @@ final class AXErrorDeciderTests: XCTestCase {
         }
     }
 
-    // MARK: - HyprWindow reads
-
     func testFullScreenState() {
         for e in allAXErrors {
             let expected: Bool? = switch e.rawValue {
@@ -139,8 +129,6 @@ final class AXErrorDeciderTests: XCTestCase {
         XCTAssertEqual(HyprWindow.closeButtonAnswer(.success, value: nil), false)
     }
 
-    // MARK: - HyprWindow writes
-
     func testARefusedWriteIsOnlyMinus25205() {
         for e in allAXErrors {
             XCTAssertEqual(HyprWindow.isRefusedWrite(e), e.rawValue == attributeUnsupported, "\(e.rawValue)")
@@ -176,8 +164,6 @@ final class AXErrorDeciderTests: XCTestCase {
         }
     }
 
-    // MARK: - frame sizing failures
-
     func testIsTimeoutAndIsDirectCannotComplete() {
         for e in allAXErrors {
             let busy = e.rawValue == cannotComplete
@@ -199,8 +185,6 @@ final class AXErrorDeciderTests: XCTestCase {
         }
     }
 
-    // MARK: - through a scripted FrameSizingIO
-
     private static let id: CGWindowID = 61
     private static let target = CGRect(x: 0, y: 0, width: 400, height: 300)
     private static let usable = CGRect(x: 0, y: 0, width: 1000, height: 800)
@@ -214,7 +198,6 @@ final class AXErrorDeciderTests: XCTestCase {
                                                 usableFrame: Self.usable, gap: 8, generation: 1)
     }
 
-    /// accepted on success, unavailable on -25202, else `failed(e)`
     private func expected(_ e: AXError, unknown: Bool,
                           _ failed: (AXError) -> FrameSizingFailure) -> FrameSizingAttempt.Verdict {
         switch e.rawValue {
@@ -251,7 +234,6 @@ final class AXErrorDeciderTests: XCTestCase {
                     return .failed(e)
                 }
             }
-            // a begin that reports .failed(.success) is still a failure
             let verdict: FrameSizingAttempt.Verdict = e.rawValue == invalidElement
                 ? .unknown(.windowUnavailable(Self.id)) : .rejected(.writeFailed(Self.id, e))
             XCTAssertEqual(result.verdict, verdict, "\(e.rawValue)")
@@ -331,8 +313,6 @@ final class AXErrorDeciderTests: XCTestCase {
         }
     }
 
-    // MARK: - through RawOperations
-
     private func begin(copy: AXError, disable: AXError) -> (String, [String]) {
         var ops: [String] = []
         let application = AXFrameWriteBatch.Application()
@@ -382,7 +362,6 @@ final class AXErrorDeciderTests: XCTestCase {
                 XCTAssertEqual(outcome, "ready, restores")
                 XCTAssertEqual(ops, ["timeout", "read", "timeout", "off"])
             default:
-                // the cleanup puts enhanced UI back before the failure returns
                 XCTAssertEqual(outcome, "failed \(e.rawValue)", "\(e.rawValue)")
                 XCTAssertEqual(ops, ["timeout", "read", "timeout", "off", "timeout", "on"], "\(e.rawValue)")
             }
@@ -404,7 +383,6 @@ private final class ParkAnswerWindow: HyprWindow {
     override func setPositionOnly(_ point: CGPoint) -> AXError { answer }
 }
 
-/// One window, answered from `frame`, with scripted errors in call order.
 private final class ScriptedFrameIO {
     var time: TimeInterval = 0
     var frame: CGRect

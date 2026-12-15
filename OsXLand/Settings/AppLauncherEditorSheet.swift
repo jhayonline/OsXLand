@@ -1,11 +1,7 @@
-// Editor sheet for adding a `launchApp` keybind. Presented from the
-// Keys tab "＋ Add" menu ("App launcher…").
-
 import SwiftUI
 import Carbon
 
 struct AppLauncherEditorSheet: View {
-    /// the saved list, to refuse a chord another bind already holds
     var otherBinds: [Keybind] = []
     let onSave: (Keybind) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +14,6 @@ struct AppLauncherEditorSheet: View {
     @State private var useControl = false
     @State private var useOption = false
     @State private var useCommand = false
-    /// macOS shortcuts that are on. nil when they couldn't be read
     @State private var system: [SystemShortcut]? = []
 
     var body: some View {
@@ -26,7 +21,6 @@ struct AppLauncherEditorSheet: View {
             Text("Add App Launcher")
                 .font(.hyprTitle)
 
-            // app picker
             VStack(alignment: .leading, spacing: HyprSpacing.sm) {
                 Text("Application")
                     .font(.hyprSection)
@@ -78,7 +72,6 @@ struct AppLauncherEditorSheet: View {
                 )
             }
 
-            // shortcut recorder
             VStack(alignment: .leading, spacing: HyprSpacing.sm) {
                 Text("Shortcut")
                     .font(.hyprSection)

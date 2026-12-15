@@ -3,7 +3,6 @@ import Cocoa
 @testable import OsXLand
 
 final class ResizeDirectionTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var engine: TilingEngine!
     private var screen: NSScreen!
@@ -17,8 +16,6 @@ final class ResizeDirectionTests: XCTestCase {
         }
         screen = main
     }
-
-    // MARK: - horizontal resize
 
     func testResizeRightIncreasesRatio() {
         let a = makeWindow(id: 1)
@@ -61,8 +58,6 @@ final class ResizeDirectionTests: XCTestCase {
                        "resize step should be 0.05")
     }
 
-    // MARK: - right child resize
-
     func testRightChildResizeRightMovesBoundaryRight() {
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
@@ -91,12 +86,7 @@ final class ResizeDirectionTests: XCTestCase {
                           "left arrow moves the boundary left regardless of side (right child grows)")
     }
 
-    // MARK: - axis matching
-
     func testResizeWalksUpPastMismatchedAxis() {
-        // three windows: c's parent split is forced vertical, the root
-        // horizontal. a horizontal resize on c must skip the parent and
-        // adjust the root instead.
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
         let c = makeWindow(id: 3)
@@ -136,8 +126,6 @@ final class ResizeDirectionTests: XCTestCase {
         XCTAssertFalse(tree.root.userSetRatio)
     }
 
-    // MARK: - clamping
-
     func testResizeRespectsClamping() {
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
@@ -145,22 +133,18 @@ final class ResizeDirectionTests: XCTestCase {
 
         let tree = engine.existingTree(forWorkspace: 1, screen: screen)!
 
-        // push ratio to the upper clamp
         for _ in 0..<20 {
             engine.resizeInDirection(a, direction: .right, onWorkspace: 1, screen: screen)
         }
         XCTAssertLessThanOrEqual(tree.root.splitRatio, 0.85,
                                  "ratio should be clamped at 0.85")
 
-        // push ratio to the lower clamp
         for _ in 0..<30 {
             engine.resizeInDirection(a, direction: .left, onWorkspace: 1, screen: screen)
         }
         XCTAssertGreaterThanOrEqual(tree.root.splitRatio, 0.15,
                                     "ratio should be clamped at 0.15")
     }
-
-    // MARK: - no-op on missing window
 
     func testResizeUnknownWindowIsNoop() {
         let a = makeWindow(id: 1)
@@ -176,8 +160,6 @@ final class ResizeDirectionTests: XCTestCase {
         XCTAssertEqual(tree.root.splitRatio, ratioBefore, accuracy: 0.001)
     }
 
-    // MARK: - vertical split
-
     func testVerticalSplitTopChildDownMovesBoundaryDown() {
         let a = makeWindow(id: 1)
         let b = makeWindow(id: 2)
@@ -187,7 +169,6 @@ final class ResizeDirectionTests: XCTestCase {
         tree.root.splitOverride = .vertical
         let ratioBefore = tree.root.splitRatio
 
-        // a is the top child; down pushes the boundary down (a grows), up pulls it back
         engine.resizeInDirection(a, direction: .down, onWorkspace: 1, screen: screen)
         XCTAssertGreaterThan(tree.root.splitRatio, ratioBefore)
         XCTAssertTrue(tree.root.userSetRatio)
@@ -205,7 +186,6 @@ final class ResizeDirectionTests: XCTestCase {
         tree.root.splitOverride = .vertical
         let ratioBefore = tree.root.splitRatio
 
-        // b is the bottom child; up pulls the boundary up (b grows, ratio drops), down pushes it back
         engine.resizeInDirection(b, direction: .up, onWorkspace: 1, screen: screen)
         XCTAssertLessThan(tree.root.splitRatio, ratioBefore,
                           "bottom child pressing up should decrease ratio (boundary moves up, bottom grows)")
@@ -228,11 +208,7 @@ final class ResizeDirectionTests: XCTestCase {
         XCTAssertFalse(tree.root.userSetRatio)
     }
 
-    // MARK: - 2x2 grid (release 0.11.0 bug report)
-
     func testGridEveryWindowFollowsArrowDirection() {
-        // root horizontal, each column vertical. every window's arrow must
-        // move the matching boundary in the arrow direction.
         let a = makeWindow(id: 1), b = makeWindow(id: 2)
         let c = makeWindow(id: 3), d = makeWindow(id: 4)
         _ = engine.seedTree([a, b], onWorkspace: 1, screen: screen)
@@ -240,7 +216,6 @@ final class ResizeDirectionTests: XCTestCase {
         guard let left = tree.root.left, let right = tree.root.right else {
             XCTFail("expected root split"); return
         }
-        // build the grid by hand: a/c in the left column, b/d in the right
         left.insert(c)
         right.insert(d)
         tree.root.splitOverride = .horizontal
@@ -266,8 +241,6 @@ final class ResizeDirectionTests: XCTestCase {
             }
         }
     }
-
-    // MARK: - defaults coverage
 
     func testDefaultsContainAllResizeDirections() {
         var dirs: Set<Direction> = []

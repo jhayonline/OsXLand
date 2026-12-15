@@ -12,7 +12,6 @@ final class KeybindOverlayContentTests: XCTestCase {
         sections(scratchpadTiles: scratchpadTiles).flatMap(\.rows).filter(\.isFloating).map(\.description)
     }
 
-    // sent windows tile by default, so Send to Scratchpad is not a floating row
     func testSendToScratchpadHasNoFloatingMarkerWhileSentWindowsTile() {
         XCTAssertTrue(UserConfigDefaults.scratchpadTileByDefault)
         XCTAssertEqual(floatingRows(scratchpadTiles: true),
@@ -24,7 +23,6 @@ final class KeybindOverlayContentTests: XCTestCase {
                        ["Cycle Floating Windows", "Toggle Floating", "Toggle Scratchpad", "Send to Scratchpad"])
     }
 
-    // the settings list and the overlay ask the same helper
     func testFloatingMarkerRuleIsSharedByActionAndKeybind() {
         for tiles in [true, false] {
             XCTAssertTrue(Action.toggleFloating.showsFloatingMarker(scratchpadTilesSentWindows: tiles))
@@ -145,8 +143,6 @@ final class KeybindOverlayContentTests: XCTestCase {
         XCTAssertEqual(workspaces.filter { $0.hasSuffix("and Follow") }.count, 10)
     }
 
-    // MARK: live chords (B12)
-
     func testTheHeaderShowsTheDefaultChordForThisList() {
         XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["SUPER", "/"])
     }
@@ -179,8 +175,6 @@ final class KeybindOverlayContentTests: XCTestCase {
         XCTAssertEqual(ShortcutHint.unboundText("Save a layout"), "Save a layout: no key set. Add one in Keys.")
     }
 
-    // MARK: scrolling
-
     private func layoutSections(_ counts: [Int]) -> [OverlaySection] {
         zip(KeybindCategory.allCases, counts).map { category, count in
             OverlaySection(category: category, rows: (0..<count).map {
@@ -190,7 +184,6 @@ final class KeybindOverlayContentTests: XCTestCase {
     }
 
     func testScrollStopsPutEachRowUnderThePinnedHeader() {
-        // header 30, rows 34: a first row shares its header's offset
         XCTAssertEqual(OverlayListLayout.scrollStops(for: layoutSections([3, 2])), [0, 34, 68, 132, 166])
     }
 
@@ -208,7 +201,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     }
 
     func testBottomPaddingMakesTheLastScrollPositionAStop() {
-        let sections = layoutSections([3, 2])  // 230 tall, stops 0 34 68 132 166
+        let sections = layoutSections([3, 2])
         XCTAssertEqual(OverlayListLayout.bottomPadding(for: sections, viewport: 100), 2)
         XCTAssertEqual(OverlayListLayout.bottomPadding(for: sections, viewport: 64), 0)
         XCTAssertEqual(OverlayListLayout.bottomPadding(for: sections, viewport: 300), 0, "fits, no scrolling")
@@ -242,8 +235,6 @@ final class KeybindOverlayContentTests: XCTestCase {
         XCTAssertEqual(scroller.stepOrigin, 34)
         withExtendedLifetime(scrollView) {}
     }
-
-    // MARK: keys
 
     private func command(_ keyCode: Int, _ chars: String?,
                          _ modifiers: NSEvent.ModifierFlags = []) -> OverlayKeyCommand {

@@ -72,10 +72,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         XCTAssertEqual(writes, ["position", "size", "size"])
     }
 
-    // issue #43, live trace 22:51:45: Ghostty parked at the hide corner with
-    // 1708x950, revealed into the Dell's bottom slot. Put at the slot origin
-    // with its old size it hangs below the screen, and the app ignores both
-    // size writes: `size→(-956,559,1708,905)`.
     private final class Ghostty {
         var frame: CGRect
         var writes: [String] = []
@@ -123,9 +119,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         XCTAssertEqual(app.writes, ["position", "size", "position", "size"])
     }
 
-    // a window whose old size stands on the screen from its target is left
-    // alone. one wider than the screen stands at its left edge, its height
-    // still pulled in, and is moved to its target again after the size
     func testStagingLeavesAWindowAloneWhenItsOldSizeStandsOnTheScreen() {
         let topSlot = CGRect(x: -1912, y: 37, width: 948, height: 1035)
         let staging = TilingEngine.stagingOrigins(
@@ -150,8 +143,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         XCTAssertEqual(app.frame.size, CGSize(width: 1708, height: 905))
     }
 
-    // the floor this teaches is the width it stood at in the corner. the
-    // observation carries that width so the engine can say so
     func testObservationCarriesThePreWriteSize() throws {
         let window = makeWindow(id: 45)
         let app = Ghostty(parked)
@@ -538,7 +529,6 @@ final class FrameReadbackPollerTests: XCTestCase {
     func testOversizeAtTheWrongOriginTeachesNoMinimum() {
         let window = makeWindow(id: 60)
         let target = CGRect(x: 0, y: 0, width: 300, height: 400)
-        // the app never moved: it is still where it was, at the size it was
         let stale = CGRect(x: 400, y: 120, width: 600, height: 500)
         var time: TimeInterval = 0
         let io = FrameSizingIO(
@@ -565,9 +555,7 @@ final class FrameReadbackPollerTests: XCTestCase {
         let strandedTarget = CGRect(x: 0, y: 0, width: 500, height: 800)
         let oversizedTarget = CGRect(x: 508, y: 0, width: 492, height: 800)
         let actual: [CGWindowID: CGRect] = [
-            // never moved: wrong origin and a size that means nothing
             61: CGRect(x: 0, y: 50, width: 560, height: 700),
-            // moved, settled, and refused to be this narrow
             62: CGRect(x: 508, y: 0, width: 600, height: 800)
         ]
         var time: TimeInterval = 0
@@ -618,8 +606,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         let neighbour = makeWindow(id: 67)
         let roundedTarget = CGRect(x: 0, y: 0, width: 500, height: 800)
         let neighbourTarget = CGRect(x: 508, y: 0, width: 492, height: 800)
-        // 16 pt of cell rounding: inside the per-window allowance, through
-        // the 8 pt gap and 8 pt into the neighbour
         let actual: [CGWindowID: CGRect] = [
             66: CGRect(x: 0, y: 0, width: 516, height: 800),
             67: neighbourTarget
@@ -639,8 +625,6 @@ final class FrameReadbackPollerTests: XCTestCase {
                          gap: 8, generation: 1)
 
         XCTAssertEqual(result.verdict, .rejected(.overlap(66, 67)))
-        // the rounding gets the adjusted pass, with room for the cell it
-        // grew by, instead of a rollback on every retile
         XCTAssertEqual(result.conflicts.map(\.window.windowID), [66])
         XCTAssertTrue(result.observations.isEmpty, "but no window here refused its own size")
         XCTAssertTrue(result.accepted.isEmpty, "a rejected layout accepts nothing")
@@ -648,7 +632,6 @@ final class FrameReadbackPollerTests: XCTestCase {
 
     func testRestorationReadbackIsNeverLearningEvidence() {
         let window = makeWindow(id: 64)
-        // the original frame we are rolling back to, answered oversized
         let target = CGRect(x: 0, y: 0, width: 300, height: 400)
         let actual = CGRect(x: 0, y: 0, width: 600, height: 400)
         var time: TimeInterval = 0
@@ -671,8 +654,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         XCTAssertTrue(result.accepted.isEmpty)
     }
 
-    /// an accept is what lowers a remembered floor and the app's hint, so a
-    /// readback that never settles must not produce one
     func testAnUnstableReadbackAcceptsNothing() {
         let window = makeWindow(id: 67)
         let target = CGRect(x: 0, y: 0, width: 300, height: 400)
@@ -748,7 +729,6 @@ final class FrameReadbackPollerTests: XCTestCase {
         XCTAssertEqual(refusal(verdict: .rejected(.writeFailed(90, .cannotComplete))), .ioFailure)
         XCTAssertEqual(refusal(verdict: .rejected(.cleanupFailed(90, primary: nil,
                                                                 error: .cannotComplete))), .ioFailure)
-        // another window's aggregate failure does not silence this one
         XCTAssertNil(refusal(verdict: .rejected(.overlap(91, 92))))
         XCTAssertNil(refusal(verdict: .rejected(.geometryMismatch(91))))
 
@@ -774,8 +754,6 @@ final class FrameReadbackPollerTests: XCTestCase {
     }
 
     func testAnEmptyAttemptCannotSatisfyTheLearningGuards() {
-        // an attempt with no targets reports a complete, stable readback of
-        // nothing. no window is in writesCompleted, so nothing can learn.
         let empty = FrameSizingAttempt.Progress(phase: .candidate, generation: 1,
                                                 readbackComplete: true, readbackStable: true)
         XCTAssertEqual(FrameReadbackPoller.learningRefusal(
@@ -816,9 +794,6 @@ final class FrameReadbackPollerInPlaceTests: XCTestCase {
             now: time, sleep: sleep, currentGeneration: { 1 })
     }
 
-    /// the retile's first pass hands the poller the frames the engine just
-    /// captured; a layout every window already stands on is accepted from
-    /// them, and it publishes like a written one
     func testALayoutAlreadyInPlaceIsAcceptedFromTheCaptureWithoutAWrite() {
         let desk = Desk()
         var operations: [String] = []
@@ -840,8 +815,6 @@ final class FrameReadbackPollerInPlaceTests: XCTestCase {
         XCTAssertEqual(desk.a.cachedFrame, desk.left, "nothing moved, so the cache stands")
     }
 
-    /// two stable reads, as for a written frame: a window that moved
-    /// between the capture and the second read is written
     func testASecondReadThatDiffersWritesInstead() {
         let desk = Desk()
         var operations: [String] = []
@@ -851,8 +824,6 @@ final class FrameReadbackPollerInPlaceTests: XCTestCase {
             setMessagingTimeout: { _, _ in .success },
             writeSize: { _, _, _ in operations.append("size"); return .success },
             writePosition: { _, _, _ in operations.append("position"); return .success },
-            // the capture handed over says 41 stands on its slot; the second
-            // read, the first through this io, finds it elsewhere
             readPosition: { id, _ in (.success, id == 41 ? moved.origin : desk.frames[id]?.origin) },
             readSize: { id, _ in (.success, desk.frames[id]?.size) },
             now: { time }, sleep: { time += $0 }, currentGeneration: { 1 })
@@ -866,9 +837,6 @@ final class FrameReadbackPollerInPlaceTests: XCTestCase {
         XCTAssertTrue(operations.contains("size"), "the ordinary pass ran: \(operations)")
     }
 
-    /// in place is all or nothing: one window off its slot runs the
-    /// ordinary pass, and that pass writes every window, the one already
-    /// standing on its slot too
     func testOneWindowOffItsTargetWritesEveryWindow() {
         let desk = Desk()
         var frames = desk.frames
@@ -913,8 +881,6 @@ final class FrameReadbackPollerInPlaceTests: XCTestCase {
 }
 
 final class FrameReadbackPollerBudgetTests: XCTestCase {
-    /// one deadline covered every setter and every sample of the whole key,
-    /// so eight healthy windows ran out of it on plain IPC latency
     func testTheDeadlineGrowsWithTheNumberOfTargets() {
         let base = FrameSizingConfiguration()
         XCTAssertEqual(FrameReadbackPoller.scaled(base, for: 3).deadline, base.deadline)
@@ -923,9 +889,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Double(eight.maximumAttempts) * eight.pollInterval, eight.deadline)
     }
 
-    /// a reveal of two parked windows spent the base deadline in its write
-    /// phase with both position settles succeeding, and timed out before a
-    /// single readback
     func testTheDeadlineGrowsWithEveryPositionFirstTarget() {
         let base = FrameSizingConfiguration()
         let reveal = FrameReadbackPoller.scaled(base, for: 3, positionFirst: 2)
@@ -934,9 +897,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertEqual(FrameReadbackPoller.scaled(base, for: 3, positionFirst: 0).deadline, base.deadline)
     }
 
-    /// what is left of the attempt's whole budget caps every growth a pass
-    /// may ask for: the per-target term, the scale-change budget and the
-    /// timeout recovery's budget
     func testARemainingBudgetCapsEveryGrowth() {
         let poller = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in
             FrameSizingIO(setMessagingTimeout: { _, _ in .success },
@@ -954,9 +914,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertEqual(base.withTimeoutRecoveryBudget.deadline, 0.5, accuracy: 0.0001)
     }
 
-    /// the cap each settle may spend is what was budgeted for it, not a
-    /// third of the grown deadline: three settles at a third each would
-    /// leave nothing for the size writes and the readback
     func testASettleKeepsTheCapItWasBudgetedFor() {
         let base = FrameSizingConfiguration()
         let reveal = FrameReadbackPoller.scaled(base, for: 3, positionFirst: 3)
@@ -969,14 +926,12 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
                        "the scale-change budget still grows the cap")
     }
 
-    /// Raycast Settings: moved, took the height, stayed at the 960 it had
     func testAWindowThatKeepsItsOwnWidthIsFixedOnWidth() {
         XCTAssertEqual(FrameReadbackPoller.fixedAxis(
             original: CGSize(width: 960, height: 934), target: CGSize(width: 1708, height: 1395),
             actual: CGSize(width: 960, height: 1395), tolerance: 20), .width)
     }
 
-    /// the Screen Sharing case: aspect-locked, and already as wide as its slot
     func testAKeptHeightWithTheWidthAlreadyOnTargetIsUnproven() {
         let original = CGRect(x: 1295, y: 227, width: 848, height: 529)
         let target = CGRect(x: 2582, y: 38, width: 850, height: 1300)
@@ -1000,25 +955,19 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
     }
 
     func testShortfallsThatAreNotAKeptLengthAreNotFixed() {
-        // the portrait Terminal stops short wherever it is asked, not at its old height
         XCTAssertNil(FrameReadbackPoller.fixedAxis(
             original: CGSize(width: 800, height: 600), target: CGSize(width: 800, height: 1500),
             actual: CGSize(width: 800, height: 1160), tolerance: 20))
-        // nothing moved on the other axis: no proof the app took the write at all
         XCTAssertNil(FrameReadbackPoller.fixedAxis(
             original: CGSize(width: 960, height: 1395), target: CGSize(width: 1708, height: 1395),
             actual: CGSize(width: 960, height: 1395), tolerance: 20))
-        // still catching up on the other axis
         XCTAssertNil(FrameReadbackPoller.fixedAxis(
             original: CGSize(width: 960, height: 934), target: CGSize(width: 1708, height: 1395),
             actual: CGSize(width: 960, height: 1100), tolerance: 20))
-        // a min-size window is larger, not shorter
         XCTAssertNil(FrameReadbackPoller.fixedAxis(
             original: CGSize(width: 1200, height: 934), target: CGSize(width: 900, height: 1395),
             actual: CGSize(width: 1200, height: 1395), tolerance: 20))
     }
-
-    // MARK: capture budget and per-window mismatch settle
 
     func testACaptureOfEightSlowButAnsweringWindowsFitsItsBudget() {
         let windows = (1...8).map { makeWindow(id: CGWindowID(700 + $0)) }
@@ -1030,7 +979,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         let captured = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in app.io() })
             .captureFrames(windows, generation: 1)
 
-        // 16 reads at 25 ms is 0.4 s, past the base 0.36
         XCTAssertEqual(captured.verdict, .accepted)
         XCTAssertEqual(captured.actualFrames.count, 8)
         XCTAssertEqual(app.time, 0.4, accuracy: 0.001)
@@ -1043,16 +991,12 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
                        FrameReadbackPoller.scaled(base, for: 8).deadline, accuracy: 0.0001)
         XCTAssertEqual(FrameReadbackPoller.captureConfiguration(base, for: 40).deadline,
                        FrameReadbackPoller.captureDeadlineCap, accuracy: 0.0001)
-        // a remaining budget below the cap still holds
         var remaining = base
         remaining.deadlineCap = 0.5
         XCTAssertEqual(FrameReadbackPoller.captureConfiguration(remaining, for: 8).deadline, 0.5,
                        accuracy: 0.0001)
     }
 
-    /// two readback samples of eight windows, position and size each at
-    /// 25 ms, are 0.8 s. the deadline grown for eight windows was 0.76 s,
-    /// so a pass that wrote every frame timed out before its second sample
     func testEightWindowsAt25msAReadFinishTheirPass() {
         let windows = (1...8).map { makeWindow(id: CGWindowID(730 + $0)) }
         let targets = (0..<8).map { CGRect(x: CGFloat($0) * 400, y: 0, width: 392, height: 800) }
@@ -1072,9 +1016,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertLessThanOrEqual(app.time, FrameReadbackPoller.scaled(FrameSizingConfiguration(), for: 8).deadline)
     }
 
-    /// slow writes to the first two windows used to spend the third
-    /// window's 240 ms settle. it read stale twice right after its setter,
-    /// was judged a refusal and taught its old width as a minimum
     func testSlowWritesToEarlierWindowsDoNotShortenALaterWindowsSettle() {
         let windows = (1...3).map { makeWindow(id: CGWindowID(710 + $0)) }
         let targets = [CGRect(x: 0, y: 0, width: 594, height: 800),
@@ -1096,9 +1037,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertTrue(result.conflicts.isEmpty)
     }
 
-    /// a window that really refuses is still judged, once its own settle
-    /// has run from its own last setter. writes that spent most of the
-    /// deadline leave the readback room for that settle
     func testARefusalIsJudgedAFullSettleAfterItsOwnSetter() {
         let app = refusingAfterSlowWrites()
         let configuration = FrameSizingConfiguration()
@@ -1114,7 +1052,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         XCTAssertGreaterThan(app.time, configuration.deadline, "the readback ran past the base deadline")
     }
 
-    /// that room stays inside the pass's cap
     func testTheSettleRoomStaysInsideThePassCap() {
         let app = refusingAfterSlowWrites()
         var configuration = FrameSizingConfiguration()
@@ -1133,7 +1070,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
         .init(windowID: 722, frame: CGRect(x: 904, y: 0, width: 496, height: 800))
     ]
 
-    // 721's three setters take 210 ms; 722 never goes below 700 wide
     private func refusingAfterSlowWrites() -> LaggingSizeApp {
         let app = LaggingSizeApp(frames: [721: CGRect(x: 0, y: 0, width: 500, height: 800),
                                           722: CGRect(x: 600, y: 0, width: 700, height: 800)])
@@ -1143,9 +1079,6 @@ final class FrameReadbackPollerBudgetTests: XCTestCase {
     }
 }
 
-/// An app that answers each call after a cost, and reports its old size for
-/// `sizeLag` after a size write, the way Dia does. A window with a floor
-/// never takes a width below it.
 private final class LaggingSizeApp {
     var time: TimeInterval = 0
     var frames: [CGWindowID: CGRect]
@@ -1153,7 +1086,6 @@ private final class LaggingSizeApp {
     var readCost: TimeInterval = 0
     var sizeLag: TimeInterval = 0
     var floors: [CGWindowID: CGFloat] = [:]
-    /// when each window's last setter returned
     private(set) var lastSetter: [CGWindowID: TimeInterval] = [:]
     private var pending: [CGWindowID: (size: CGSize, at: TimeInterval)] = [:]
 

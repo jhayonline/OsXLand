@@ -1,31 +1,12 @@
-// Float and tile rules: the user's word on whether an app, or one kind of
-// window inside it, floats or tiles. Plain values in and out, so tests drive
-// the precedence without live AX.
-
 import Foundation
 
-/// One rule. With no `match` it covers the whole app; with one, only the
-/// app's windows that match it.
-///
-/// An app's "Always float" is not stored here: it stays in
-/// `excludedBundleIDs`, the list Never tile has always used, so configs and
-/// Nix modules that set it keep working unchanged. A hand-written app float
-/// rule here means the same thing.
 struct FloatingRule: Codable, Equatable, Hashable, Identifiable {
     enum Action: String, Codable, CaseIterable {
         case float, tile
     }
 
-    /// Which windows of the app a rule covers. One criterion per rule.
-    ///
-    /// The title is the only one. A window above normal windows (picture in
-    /// picture, a call pop-up) is never managed, since discovery binds only
-    /// layer-0 windows, so it floats already and a rule on its layer could
-    /// never apply.
     enum Match: Equatable, Hashable {
-        /// the title, exactly
         case titleIs(String)
-        /// the title contains this text, ignoring case
         case titleContains(String)
     }
 
@@ -35,7 +16,6 @@ struct FloatingRule: Codable, Equatable, Hashable, Identifiable {
 
     var id: String { "\(bundleID)|\(match.map(Self.key) ?? "app")" }
 
-    /// Whether `match` covers a window with this title.
     static func matches(_ match: Match, title: String?) -> Bool {
         switch match {
         case let .titleIs(text):
@@ -54,20 +34,11 @@ struct FloatingRule: Codable, Equatable, Hashable, Identifiable {
     }
 }
 
-// MARK: - wire format
-
-// {"bundleID":"us.zoom.xos","action":"float","match":{"titleIs":"Zoom Meeting"}}
-// {"bundleID":"com.apple.FaceTime","action":"tile"}
-//
-// a match with no known criterion (including the "raised" key an unreleased
-// build wrote), two criteria or empty text throws, and so does "match": null, so the tolerant config decoder drops
-// that one rule instead of reading it as a whole-app rule.
 extension FloatingRule.Match: Codable {
     private enum Key: String, CodingKey {
         case titleIs, titleContains
     }
 
-    // every key the object holds, known or not
     private struct AnyKey: CodingKey {
         var stringValue: String
         var intValue: Int? { nil }
@@ -76,8 +47,6 @@ extension FloatingRule.Match: Codable {
     }
 
     init(from decoder: Decoder) throws {
-        // a key this build doesn't know makes the match unreadable, not
-        // narrower: {"titleIs": "x", "raised": true} drops, it isn't titleIs
         let all = try decoder.container(keyedBy: AnyKey.self).allKeys
         let c = try decoder.container(keyedBy: Key.self)
         guard all.count == 1, let key = c.allKeys.first else {
@@ -116,9 +85,6 @@ extension FloatingRule {
         }
         self.bundleID = bundleID
         self.action = try c.decode(Action.self, forKey: .action)
-        // "match": null is a bad match, not a whole-app rule. a Nix
-        // `match = null` never gets here: the module strips nulls, so
-        // nix/lib.nix stops the switch on it instead
         if c.contains(.match), try c.decodeNil(forKey: .match) {
             throw DecodingError.dataCorruptedError(forKey: .match, in: c, debugDescription: "null match")
         }
@@ -133,11 +99,7 @@ extension FloatingRule {
     }
 }
 
-// MARK: - precedence
-
-/// What the rules say about one window, and which rule said it.
 enum FloatingRuleVerdict: Equatable {
-    /// floats. `rule` is nil when the app is in `excludedBundleIDs`
     case float(FloatingRule?)
     case tile(FloatingRule)
 
@@ -146,8 +108,6 @@ enum FloatingRuleVerdict: Equatable {
         return false
     }
 
-    /// The rule that decided, as Settings and the menu name it. nil for the
-    /// plain app float, which lives in `excludedBundleIDs`.
     var rule: FloatingRule? {
         switch self {
         case let .float(rule): return rule
@@ -155,25 +115,15 @@ enum FloatingRuleVerdict: Equatable {
         }
     }
 
-    /// true when a window-kind rule decided, false for an app rule
     var isWindowKind: Bool { rule?.match != nil }
 }
 
-/// Every float and tile rule, read together.
-///
-/// Precedence, highest first: a window-kind rule (first match in list
-/// order), then the app's rule, then nothing (OsXLand's automatic logic
-/// decides). For the app rule, an app in `excludedBundleIDs` floats even if
-/// a hand edit also gave it an app tile rule: that is what it did before
-/// tile rules existed.
 struct FloatingRuleBook: Equatable {
     var rules: [FloatingRule] = []
     var excludedBundleIDs: Set<String> = []
 
     static let empty = FloatingRuleBook()
 
-    /// `title` is a live read: asked once at most, and only when one of the
-    /// app's rules needs it.
     func verdict(bundleID: String?, title: () -> String?) -> FloatingRuleVerdict? {
         guard let bundleID, !bundleID.isEmpty else { return nil }
         var readTitle: String??
@@ -190,29 +140,19 @@ struct FloatingRuleBook: Equatable {
         return nil
     }
 
-    /// Whether the app has a rule a title can decide, so a window whose
-    /// title arrives late is worth asking again.
     func hasTitleRules(bundleID: String?) -> Bool {
         guard let bundleID else { return false }
         return rules.contains { $0.bundleID == bundleID && $0.match != nil }
     }
 }
 
-// MARK: - one-click capture
-
 extension FloatingRule {
-    /// The rule "windows like this" makes from the focused window: its exact
-    /// title, which Settings can loosen to "contains". nil when the window
-    /// has no title, so nothing tells it apart.
     static func capture(bundleID: String?, title: String?, action: Action) -> FloatingRule? {
         guard let bundleID, !bundleID.isEmpty else { return nil }
         guard let title, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         return FloatingRule(bundleID: bundleID, action: action, match: .titleIs(title))
     }
 
-    /// `rule` added to `rules`: it replaces any rule for the same app and
-    /// the same windows, whatever that one's action. A new one goes ahead
-    /// of the app's other rules, so the newest choice wins where two match.
     static func upserting(_ rule: FloatingRule, into rules: [FloatingRule]) -> [FloatingRule] {
         var out = rules
         if let index = out.firstIndex(where: { $0.bundleID == rule.bundleID && $0.match == rule.match }) {
@@ -225,7 +165,6 @@ extension FloatingRule {
         return out
     }
 
-    /// Which windows it covers, in words for Settings and the menu.
     var matchDescription: String {
         switch match {
         case nil: return "All windows"
@@ -235,16 +174,11 @@ extension FloatingRule {
     }
 }
 
-// MARK: - config edits
-
 extension UserConfig {
     var floatingRuleBook: FloatingRuleBook {
         FloatingRuleBook(rules: floatingRules, excludedBundleIDs: excludedBundleIDs)
     }
 
-    /// Add `rule`, replacing any rule for the same app and windows. An app
-    /// float goes to `excludedBundleIDs`, where Never tile always lived; an
-    /// app tile takes the app out of it, so the two never disagree.
     func addFloatingRule(_ rule: FloatingRule) {
         if rule.match == nil {
             if rule.action == .float {
@@ -262,9 +196,6 @@ extension UserConfig {
         if updated != floatingRules { floatingRules = updated }
     }
 
-    /// Put `new` where `old` was, keeping its place in the order. An edit
-    /// that now matches the same windows as another rule of the app replaces
-    /// that one.
     func replaceFloatingRule(_ old: FloatingRule, with new: FloatingRule) {
         guard old != new else { return }
         if new.match == nil {
@@ -281,15 +212,10 @@ extension UserConfig {
         floatingRules = rules
     }
 
-    /// Settings' "Always float an app": Never tile for the app, and its app
-    /// tile rule gone.
     func addAlwaysFloatApp(_ bundleID: String) {
         addFloatingRule(FloatingRule(bundleID: bundleID, action: .float))
     }
 
-    /// Remove the rule a verdict named: a window-kind or app rule from
-    /// `floatingRules`, or the app from `excludedBundleIDs` when that list
-    /// decided.
     func removeFloatingRule(decidedBy verdict: FloatingRuleVerdict, bundleID: String) {
         if let rule = verdict.rule {
             floatingRules.removeAll { $0 == rule }
@@ -299,12 +225,8 @@ extension UserConfig {
     }
 }
 
-// MARK: - Settings rows
-
-/// One row of the Settings rule list: an app in Never tile, or a rule.
 struct FloatingRuleRow: Identifiable, Equatable {
     enum Source: Equatable {
-        /// the app is in `excludedBundleIDs`
         case neverTile
         case rule(FloatingRule)
     }
@@ -329,8 +251,6 @@ struct FloatingRuleRow: Identifiable, Equatable {
         return "All windows"
     }
 
-    /// Every row, grouped by app in bundle id order: the app's own rule
-    /// first, then its window rules in the order they are asked.
     static func rows(excludedBundleIDs: Set<String>, rules: [FloatingRule]) -> [FloatingRuleRow] {
         let apps = Set(rules.map(\.bundleID)).union(excludedBundleIDs).sorted()
         return apps.flatMap { bundleID -> [FloatingRuleRow] in
@@ -347,7 +267,6 @@ struct FloatingRuleRow: Identifiable, Equatable {
 }
 
 extension UserConfig {
-    /// Settings' Float/Tile switch on one row.
     func setAction(_ action: FloatingRule.Action, for row: FloatingRuleRow) {
         guard action != row.action else { return }
         switch row.source {
@@ -360,7 +279,6 @@ extension UserConfig {
         }
     }
 
-    /// Settings' remove button on one row.
     func remove(_ row: FloatingRuleRow) {
         switch row.source {
         case .neverTile: excludedBundleIDs.remove(row.bundleID)

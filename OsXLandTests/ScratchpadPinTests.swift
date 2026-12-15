@@ -2,9 +2,6 @@ import Cocoa
 import XCTest
 @testable import OsXLand
 
-// an app pinned to the scratchpad: its open windows park in the layer with the
-// layer down. bringing the layer up needs live AX, so that half is checked live.
-
 private final class PinScreen: NSScreen {
     override var frame: NSRect { NSRect(x: 0, y: 0, width: 2400, height: 1600) }
     override var visibleFrame: NSRect { frame }

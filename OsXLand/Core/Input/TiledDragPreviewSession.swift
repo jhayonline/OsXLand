@@ -1,7 +1,3 @@
-// The live drop preview for one tiled drag: asks where the window would
-// land as the pointer moves, at most once per frame interval, and tells the
-// presenter only when that changes.
-
 import CoreGraphics
 import Foundation
 
@@ -14,7 +10,6 @@ final class TiledDragPreviewSession {
         let hide: () -> Void
     }
 
-    /// about 60 updates a second, whatever rate the drag events come at
     static let interval: TimeInterval = 1.0 / 60
 
     private let presenter: Presenter
@@ -39,8 +34,6 @@ final class TiledDragPreviewSession {
         self.schedule = schedule
     }
 
-    /// Start a drag's preview. `frame` answers where the window would land
-    /// for a pointer, nil where the drop would restore.
     func begin(frame: @escaping Frame) {
         end()
         epoch &+= 1
@@ -48,21 +41,17 @@ final class TiledDragPreviewSession {
         lastUpdate = -.infinity
     }
 
-    /// The pointer moved. A move inside the interval is held and applied
-    /// once the interval is up, so the last position always shows.
     func move(to point: CGPoint) {
         guard isActive else { return }
         self.point = point
         update()
     }
 
-    /// Ask again at the last point: a modifier changed what a drop would do.
     func refresh() {
         guard isActive else { return }
         update()
     }
 
-    /// Hide the preview and drop any held move. Safe to call at any time.
     func end() {
         epoch &+= 1
         frame = nil

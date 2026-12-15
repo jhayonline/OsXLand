@@ -2,13 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// HandleDisplayChangeTests cover the orphan-and-prune path of
-// TilingEngine.handleDisplayChange, a tree already on its home, and migration
-// (the unverified mark carrying over, colliding trees merging on synthetic
-// screens). the classes below cover display fingerprints and returning screens.
-
 final class HandleDisplayChangeTests: XCTestCase {
-
     private var displayManager: DisplayManager!
     private var engine: TilingEngine!
     private var screen: NSScreen!
@@ -23,15 +17,12 @@ final class HandleDisplayChangeTests: XCTestCase {
     }
 
     func testHandleDisplayChangePrunesOrphanedTrees() {
-        // seed a tree
         engine.seedTree([makeWindow(id: 1), makeWindow(id: 2)],
                                  onWorkspace: 1, screen: screen)
         XCTAssertNotNil(engine.existingTree(forWorkspace: 1, screen: screen))
 
-        // simulate the screen vanishing with no home-screen destination
         engine.handleDisplayChange(currentScreens: [], homeScreenForWorkspace: { _ in nil })
 
-        // tree should be pruned
         XCTAssertNil(engine.existingTree(forWorkspace: 1, screen: screen))
     }
 
@@ -55,8 +46,6 @@ final class HandleDisplayChangeTests: XCTestCase {
         engine.tileWindows(windows, onWorkspace: 1, screen: screen)
         XCTAssertTrue(engine.intendedTileRects().isEmpty)
 
-        // the workspace's home moves to a screen that is not in the manager's
-        // live list, so the tree migrates and the claim has to go with it
         let destination = MigrationScreen()
         engine.handleDisplayChange(currentScreens: [screen, destination],
                                    homeScreenForWorkspace: { _ in destination })
@@ -73,8 +62,6 @@ final class HandleDisplayChangeTests: XCTestCase {
         XCTAssertNotNil(tree)
         let countBefore = tree?.allWindows.count
 
-        // a tree already sitting on its workspace's current home is left alone.
-        // (a nil home means "no live home" and prunes — covered above.)
         engine.handleDisplayChange(currentScreens: [screen], homeScreenForWorkspace: { _ in self.screen })
 
         XCTAssertNotNil(engine.existingTree(forWorkspace: 1, screen: screen))
@@ -106,10 +93,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
                        "migration must use the same geometric fit decision as admission")
     }
 
-    // MARK: - the judge at the publish point
-
-    /// windows with observed floors, primed into the engine's memory as a
-    /// tile pass would. a zero side means no floor on that axis
     private func floored(_ floors: [CGWindowID: CGSize]) -> [HyprWindow] {
         floors.keys.sorted().map { id in
             let window = makeWindow(id: id)
@@ -125,9 +108,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
             .map { ($0.0.windowID, $0.1) })
     }
 
-    /// the bug's unplug: a pair stacked on a portrait home moves to a
-    /// landscape built-in where its known floors only fit stacked. the
-    /// migration publishes it stacked, and writes nothing
     func testPortraitToLandscapeMigrationStacksAKnownInfeasibleSplit() throws {
         let portrait = CollisionScreen(x: 0, width: 1080, height: 1920)
         let landscape = CollisionScreen(x: 2000, width: 1512, height: 982)
@@ -147,9 +127,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertEqual(trace.sizeWrites, 0, "a publish point writes nothing")
     }
 
-    /// a pair stacked on a portrait home that fits neither side by side nor
-    /// stacked on the landscape one: the migration publishes the one that
-    /// fits, queues the other to float in place, and writes nothing
     func testMigrationWhereNothingFitsQueuesADrop() throws {
         let portrait = CollisionScreen(x: 0, width: 1080, height: 1920)
         let landscape = CollisionScreen(x: 2000, width: 1512, height: 982)
@@ -174,8 +151,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertEqual(trace.sizeWrites, 0, "a publish point writes nothing")
     }
 
-    /// a recovery wired to the engine and the trace, as WindowManager wires
-    /// it. `visible` says which workspaces are shown
     private func recovery(_ engine: TilingEngine, _ trace: FloorTrace, _ windows: [HyprWindow],
                           screen: NSScreen, visible: @escaping () -> Bool,
                           floated: @escaping (CGWindowID) -> Void) -> (AdmissionRecovery, () -> Void) {
@@ -204,9 +179,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         return (recovery, fire)
     }
 
-    /// a hidden workspace migrates to a smaller screen where its pair does
-    /// not fit. the dropped window stays parked in the corner until the
-    /// reveal, and floats on the screen, not in the corner
     func testAWindowDroppedWhileHiddenFloatsOnScreenAtTheReveal() throws {
         let big = CollisionScreen(x: 0, width: 2560, height: 1440)
         let landscape = CollisionScreen(x: 3000, width: 1512, height: 982)
@@ -243,10 +215,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertTrue(usable.contains(frame), "floated on the screen, not in the corner: \(frame)")
     }
 
-    /// a reveal whose pass leaves one parked window out writes it nothing.
-    /// smart insert turned it away (never admitted, 1000 wide beside
-    /// another 1000 on 1512), not the fit check, so it floats where it
-    /// stands, as next. only a fit drop or a fit refusal is centered
     func testAWindowSmartInsertLeftOutOfARevealFloatsWhereItStands() throws {
         let landscape = CollisionScreen(x: 0, width: 1512, height: 982)
         let trace = FloorTrace()
@@ -275,8 +243,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertEqual(trace.frames[out], corner, "floated where it stands, as next")
     }
 
-    /// a lone window wider than the new screen stays tiled, as before the
-    /// drop channel: a lone tile overlaps nothing
     func testALoneTooWideWindowIsNeverDroppedAtAPublishPoint() throws {
         let big = CollisionScreen(x: 0, width: 2560, height: 1440)
         let landscape = CollisionScreen(x: 3000, width: 1512, height: 982)
@@ -290,7 +256,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertEqual(engine.windowIDs(inTreeForWorkspace: 1, screen: landscape), [981])
     }
 
-    /// two windows each too wide alone: one stays tiled, the other floats
     func testTwoTooWideWindowsKeepOneTiled() throws {
         let big = CollisionScreen(x: 0, width: 3840, height: 1440)
         let landscape = CollisionScreen(x: 4000, width: 1512, height: 982)
@@ -307,7 +272,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertEqual(Set(engine.takeFitDrops().flatMap(\.ids)), Set<CGWindowID>([981, 982]).subtracting(kept))
     }
 
-    /// a tree whose floors still fit after the move is published as it was
     func testMigrationLeavesAFittingTreeAlone() throws {
         let portrait = CollisionScreen(x: 0, width: 1080, height: 1920)
         let landscape = CollisionScreen(x: 2000, width: 1512, height: 982)
@@ -315,7 +279,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         let windows = floored([983: CGSize(width: 300, height: 300), 984: CGSize(width: 300, height: 300)])
         engine.seedTree(windows, onWorkspace: 1, screen: portrait)
         let tree = try XCTUnwrap(engine.existingTree(forWorkspace: 1, screen: portrait))
-        // the turn drops smart insert's automatic pin, as it always has
         let expected = tree.deepClone()
         expected.dropAutomaticSplitOverrides(ifTurnedTo: engine.displayManager.cgRect(for: landscape))
 
@@ -327,9 +290,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertNil(migrated.root.splitOverride, "dwindle reads the new rect: side by side")
     }
 
-    /// a migrated pair lands on a screen that already holds the workspace's
-    /// tree. the larger tree is kept, the other's window merged by placement,
-    /// and the kept tree is judged before it is published
     func testCollisionJudgesTheKeptTree() throws {
         let wide = CollisionScreen(x: 0, width: 2400)
         let destination = CollisionScreen(x: 3000, width: 1400)
@@ -337,7 +297,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         let pair = floored([985: CGSize(width: 1000, height: 200), 986: CGSize(width: 1000, height: 200)])
         let guest = makeWindow(id: 987)
         engine.seedTree(pair, onWorkspace: 1, screen: wide)
-        // the destination is ws1's home and holds a smaller tree already
         engine.seedTree([guest], onWorkspace: 1, screen: destination)
 
         engine.handleDisplayChange(currentScreens: [destination], homeScreenForWorkspace: { _ in destination })
@@ -352,9 +311,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         }
     }
 
-    /// the guest is placed into the kept tree as next places it, against
-    /// the pair's side-by-side leaves, and is deferred to the next tile pass.
-    /// only then is the kept tree judged: the pair stacks to its floors
     func testCollisionJudgesTheKeptTreeOnceTheMergeIsDone() throws {
         let wide = CollisionScreen(x: 0, width: 2400)
         let destination = CollisionScreen(x: 3000, width: 1400)
@@ -376,8 +332,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         }
     }
 
-    /// a split the user stacked on a tall screen no longer fits stacked on a
-    /// shorter one. the pin gives way to the axis that fits
     func testAUserPinGivesWayAfterADisplayChange() throws {
         let tall = CollisionScreen(x: 0, width: 2400, height: 1600)
         let short = CollisionScreen(x: 3000, width: 1512, height: 982)
@@ -397,7 +351,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
                       "the user pin gave way to an automatic one")
     }
 
-    /// the same stacked pin on a screen still tall enough stays the user's
     func testAUserPinThatStillFitsSurvivesADisplayChange() throws {
         let tall = CollisionScreen(x: 0, width: 2400, height: 1600)
         let other = CollisionScreen(x: 3000, width: 1512, height: 1300)
@@ -414,10 +367,6 @@ final class FitAwareDisplayMigrationTests: XCTestCase {
         XCTAssertFalse(migrated.root.splitOverrideIsAutomatic, "still the user's pin")
     }
 
-    /// a resume from Pause migrates through the same call, judged the same way.
-    /// no test seam reaches `reconcileAfterResume` or the log, so the wiring
-    /// is read from the source: the resume passes `source: "resume"`, and the
-    /// settled reconcile does not
     func testResumeJudgesTreesLikeADisplayChange() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("OsXLand/Core/WindowManager.swift")
@@ -490,8 +439,6 @@ private final class MigrationTrace {
     }
 }
 
-/// `MigrationTrace` with floors: every write lands, but a size under a
-/// window's floor reads back at the floor, as a real app keeps it
 private final class FloorTrace {
     var frames: [CGWindowID: CGRect] = [:]
     var floors: [CGWindowID: CGSize] = [:]
@@ -542,8 +489,6 @@ final class DisplaySnapshotTests: XCTestCase {
         let screen = SnapshotScreen()
         let manager = DisplayManager(screenSource: { [screen] })
         let before = manager.refreshedFingerprint()
-        // each edge moves one point, so every edge delta is inside the slack,
-        // but the usable area is two points narrower
         screen.usable = screen.bounds.insetBy(dx: 1, dy: 0)
         XCTAssertNotEqual(manager.refreshedFingerprint(), before)
     }
@@ -555,8 +500,6 @@ final class DisplaySnapshotTests: XCTestCase {
         screen.usable = screen.bounds.insetBy(dx: 0, dy: 25)
         let inset = manager.refreshedFingerprint()
         XCTAssertNotEqual(inset, before)
-        // the id a display comes back with after a wake is not a new desk;
-        // the same name at the same frame is the same monitor
         screen.displayID = 42
         XCTAssertEqual(manager.refreshedFingerprint(), inset)
     }
@@ -589,9 +532,6 @@ private final class DeskScreen: SyntheticScreen {
 }
 
 final class DisplayReturnTests: XCTestCase {
-    /// an external monitor that leaves for a sleep and comes back showed
-    /// its lowest home workspace on return, which hid the one the user was
-    /// on and parked its windows. it shows what it showed before it left
     func testAReturningScreenShowsTheWorkspaceItLastShowed() {
         let laptop = DeskScreen(x: 0, width: 1400)
         let external = DeskScreen(x: 1400, width: 1920)
@@ -615,8 +555,6 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertEqual(workspaces.workspaceForScreen(laptop), 1)
     }
 
-    /// two displays of one model share a name. the one that leaves comes
-    /// back on its own workspace, not on the other's
     func testTwoSameNamedDisplaysRememberTheirWorkspacesApart() {
         let laptop = DeskScreen(x: 0, width: 1400)
         let left = DeskScreen(x: 1400, width: 1920, name: "LG HDR 4K")
@@ -641,14 +579,11 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertEqual(workspaces.workspaceForScreen(left), 5)
     }
 
-    /// a park write the app refuses asks for the repair poll a few times,
-    /// not every 0.3 s for as long as the app refuses
     func testAParkWriteThatKeepsFailingAsksForTheRepairPollAFewTimes() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
         var requests = 0
         workspaces.onParkFailed = { requests += 1 }
-        // its AX element answers nothing, so every write fails
         let window = makeWindow(id: 4711)
 
         for _ in 0..<(WorkspaceManager.parkRepairRequests + 3) {
@@ -658,15 +593,10 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertEqual(requests, WorkspaceManager.parkRepairRequests)
     }
 
-    /// issue #104: a workspace switch parks every window of the workspace it
-    /// leaves. a window in native full screen lives on its own Space, and a
-    /// write to it can take it out of full screen, so it is not parked
     func testAWindowInNativeFullScreenIsNotParked() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
         var writes = 0
-        // its AX element answers nothing, so a write that goes out fails
-        // and asks for the repair poll: the count of writes sent
         workspaces.onParkFailed = { writes += 1 }
         let full = makeWindow(id: 4712), tiled = makeWindow(id: 4713)
         workspaces.isInNativeFullScreen = { $0.windowID == full.windowID }
@@ -678,9 +608,6 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertEqual(writes, 1, "every other window is parked as before")
     }
 
-    /// a busy app may not answer the full-screen read. a park write on that
-    /// guess can take a full-screen window out of full screen, so none goes
-    /// out: it is retried like a failed park, and parked once the app says no
     func testAWindowWhoseFullScreenReadFailsIsNotParkedUntilItsAppAnswers() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
@@ -699,9 +626,6 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertEqual(window.positionWrites, 1, "parked once its app says it is not in full screen")
     }
 
-    /// a floater in native full screen is not parked, so a reveal has
-    /// nothing to put back. writing its saved frame can take it out of
-    /// full screen
     func testARevealWritesNoSavedFrameToAFloaterInNativeFullScreen() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
@@ -721,9 +645,6 @@ final class DisplayReturnTests: XCTestCase {
                      "nothing is left to write once it leaves full screen")
     }
 
-    /// a reveal whose full-screen read fails writes nothing and keeps the
-    /// saved frame, so the reveal repair can try again; once the app says
-    /// no, the frame goes back
     func testARevealWhoseFullScreenReadFailsKeepsTheFrameForTheRepair() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
@@ -748,9 +669,6 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertNil(workspaces.savedFloatingFrame(for: floater.windowID))
     }
 
-    /// hidden while in full screen: the frame saved earlier is stale, and
-    /// writing it on a later reveal would undo where macOS puts the window
-    /// when it leaves full screen
     func testHidingAFloaterInNativeFullScreenKeepsNoSavedFrame() {
         let screen = DeskScreen(x: 0, width: 1400)
         let workspaces = WorkspaceManager(displayManager: DisplayManager(screenSource: { [screen] }))
@@ -763,8 +681,6 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertNil(workspaces.savedFloatingFrame(for: full.windowID))
     }
 
-    /// a stacked desk, two screens on one x: the primary display keeps the
-    /// first homes, as it has, whatever its y
     func testAStackedDeskKeepsThePrimaryDisplaysHomesFirst() {
         let primary = DeskScreen(x: 0, y: 900, width: 1400)
         let below = DeskScreen(x: 0, y: 0, width: 1400)
@@ -777,15 +693,12 @@ final class DisplayReturnTests: XCTestCase {
         XCTAssertTrue(swapped.homeScreenForWorkspace(1) === below, "the list's first is the primary")
     }
 
-    /// NSScreen.screens comes back in another order after some wakes, and
-    /// the display id changes; neither is a new desk
     func testTheDisplayFingerprintIgnoresScreenOrderAndIDs() {
         let a = DeskScreen(x: 0, width: 1400, name: "Built-in")
         let b = DeskScreen(x: 1400, width: 1920, name: "External")
         let forward = DisplayManager(screenSource: { [a, b] }).refreshedFingerprint()
         let backward = DisplayManager(screenSource: { [b, a] }).refreshedFingerprint()
         XCTAssertEqual(forward, backward)
-        // same names and frames, new display ids
         let a2 = DeskScreen(x: 0, width: 1400, name: "Built-in")
         let b2 = DeskScreen(x: 1400, width: 1920, name: "External")
         XCTAssertNotEqual(a.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
@@ -794,7 +707,6 @@ final class DisplayReturnTests: XCTestCase {
     }
 }
 
-/// counts the park's position writes, all of which succeed
 private final class PositionWriteCountingWindow: HyprWindow {
     var positionWrites = 0
     init(id: CGWindowID) {
@@ -806,8 +718,6 @@ private final class PositionWriteCountingWindow: HyprWindow {
     }
 }
 
-// B10: with every display off or unplugged there is no screen under the
-// cursor, and callers get nil instead of a crash on NSScreen.main!
 final class NoScreenTests: XCTestCase {
     func testScreenUnderCursorIsNilWithNoScreens() {
         let displayManager = DisplayManager(screenSource: { [] })
@@ -817,7 +727,6 @@ final class NoScreenTests: XCTestCase {
 
     func testScreenUnderCursorFallsBackToTheFirstScreen() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first, "test requires a display")
-        // a screen list the cursor is never over still answers with its first screen
         let displayManager = DisplayManager(screenSource: { [screen] })
         XCTAssertNotNil(displayManager.screenUnderCursor())
     }

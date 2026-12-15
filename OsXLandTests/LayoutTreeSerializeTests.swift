@@ -2,15 +2,7 @@ import XCTest
 import Cocoa
 @testable import OsXLand
 
-// LayoutTreeSerializeTests pin TilingEngine.layoutTree — the read-only
-// walk that turns a live BSP tree into the LayoutNode a snapshot stores.
-// Node knobs (ratio, user-set flag, override) must come through
-// verbatim, a computed direction must stay nil, and a window the ref
-// closure declines must collapse its split like a close would.
-// runs on a synthetic screen so it executes headless as well as on a real display.
-
 final class LayoutTreeSerializeTests: XCTestCase {
-
     private var engine: TilingEngine!
     private var screen: NSScreen!
 

@@ -2,7 +2,6 @@ import XCTest
 @testable import OsXLand
 
 final class WorkspaceNameTests: XCTestCase {
-
     private func decode(_ json: String) throws -> SavedConfig {
         try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
     }
@@ -26,7 +25,6 @@ final class WorkspaceNameTests: XCTestCase {
             .workspaceNames)
     }
 
-    // only "1"…"10" with a non-empty name survive; a bad value costs only the names
     func testStrayKeysAndEmptyNamesAreDropped() throws {
         let saved = try decode("""
         {"keybinds":[],"gapSize":22,"outerPadding":8,"enabled":true,
