@@ -85,57 +85,9 @@ final class RelaunchHandoffTests: XCTestCase {
         store.discard()
     }
 
-    func testTheTutorialDeskIsKeptAtAnyAge() throws {
-        let old = RelaunchHandoff(savedAt: Date(timeIntervalSince1970: 1000), displayKey: "k", visibleWorkspaces: [1],
-                                  focused: nil, workspaces: [], floaters: [], scratchpad: [])
-        XCTAssertFalse(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "k"))
-        XCTAssertTrue(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "k", maxAge: nil))
-        XCTAssertFalse(old.isUsable(now: Date(timeIntervalSince1970: 1000 + 3600), displayKey: "other", maxAge: nil))
-        let later = RelaunchHandoff(savedAt: Date(timeIntervalSince1970: 5000), displayKey: "k", visibleWorkspaces: [1],
-                                    focused: nil, workspaces: [], floaters: [], scratchpad: [])
-        XCTAssertTrue(WindowManager.sameDesk(old, later))
-        let moved = RelaunchHandoff(savedAt: Date(timeIntervalSince1970: 5000), displayKey: "k", visibleWorkspaces: [2],
-                                    focused: nil, workspaces: [], floaters: [], scratchpad: [])
-        XCTAssertFalse(WindowManager.sameDesk(old, moved))
-    }
-
     func testALeafGivesBackItsWindowID() {
         XCTAssertEqual(RelaunchHandoff.windowID(RelaunchHandoff.ref(id: 8670, pid: 77)), 8670)
         XCTAssertNil(RelaunchHandoff.windowID(SavedWindowRef(bundleID: "com.apple.Safari", title: "Start Page")))
-    }
-
-    func testOnlyActionsOnTheWindowMarkItAsTheUsers() {
-        for action in [Action.moveToWorkspace(3), .toggleFloating, .swapDirection(.left), .resizeDirection(.right),
-                       .moveWindowToMonitor(.right), .toggleMaximize, .moveToScratchpad] {
-            XCTAssertTrue(WindowManager.actionTouchesWindow(action), "\(action)")
-        }
-        for action in [Action.retileAll, .switchWorkspace(2), .focusDirection(.left), .toggleTiling, .showKeybinds,
-                       .showWindowRules, .focusFloating] {
-            XCTAssertFalse(WindowManager.actionTouchesWindow(action), "\(action)")
-        }
-    }
-
-    func testADragMarksTheWindowItTookHoldOf() {
-        XCTAssertEqual(WindowManager.tutorialTouchTarget(draggedFloatingID: 0, pressedTileID: 7, focusedID: 8), 7,
-                       "the captured tile, not the focused one")
-        XCTAssertEqual(WindowManager.tutorialTouchTarget(draggedFloatingID: 9, pressedTileID: nil, focusedID: 8), 9)
-        XCTAssertEqual(WindowManager.tutorialTouchTarget(draggedFloatingID: 0, pressedTileID: nil, focusedID: 8), 8,
-                       "no tile captured, as in a maximized layout")
-    }
-
-    func testAnUnknownFullScreenReadHoldsTheDeskRestoreForTheNextPoll() {
-        let states: [(CGWindowID, Bool?)] = [(1, false), (2, nil), (3, true), (4, nil)]
-        XCTAssertEqual(WindowManager.deskRestoreGate(fullScreen: states, touched: [4], attempts: 0, retries: 3),
-                       .wait(unknown: [2]))
-        XCTAssertEqual(WindowManager.deskRestoreGate(fullScreen: states, touched: [4], attempts: 3, retries: 3),
-                       .proceed(fullScreen: [2, 3, 4]), "out of retries: no write to the unknown ones")
-        XCTAssertEqual(WindowManager.deskRestoreGate(fullScreen: [(1, false), (3, true)], touched: [],
-                                                     attempts: 0, retries: 3),
-                       .proceed(fullScreen: [3]))
-    }
-
-    func testTheRestoreSkipsFullScreenAndTheUsersWindows() {
-        XCTAssertEqual(WindowManager.restorableIDs([1, 2, 3, 4], touched: [2], fullScreen: [3]), [1, 4])
     }
 
     func testCustomScratchpadsSurviveTheFile() throws {

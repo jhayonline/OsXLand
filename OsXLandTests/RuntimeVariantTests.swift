@@ -17,44 +17,6 @@ final class RuntimeVariantTests: XCTestCase {
         super.tearDown()
     }
 
-    func testReleaseOnboardingPolicy() {
-        XCTAssertEqual(RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: false, lastVersion: nil, currentVersion: "0.12.0",
-            debugApp: false), .onboarding)
-        XCTAssertEqual(RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: true, lastVersion: "0.11.0", currentVersion: "0.12.0",
-            debugApp: false), .whatsNew)
-        XCTAssertNil(RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: true, lastVersion: "0.12.0", currentVersion: "0.12.0",
-            debugApp: false))
-    }
-
-    func testAnySignOfAnEarlierLaunchSkipsOnboarding() {
-        XCTAssertFalse(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: false, lastVersion: nil, hadConfigFile: false))
-        XCTAssertTrue(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: true, lastVersion: nil, hadConfigFile: false))
-        XCTAssertTrue(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: false, lastVersion: "0.27.1", hadConfigFile: false))
-        XCTAssertTrue(RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: false, lastVersion: nil, hadConfigFile: true))
-    }
-
-    func testUpgradeFrom0271ShowsWhatsNewNotOnboarding() {
-        let onboarded = RuntimeVariant.alreadyOnboarded(hasSeenOnboarding: true, lastVersion: "0.27.1", hadConfigFile: true)
-        XCTAssertEqual(RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: onboarded, lastVersion: "0.27.1", currentVersion: "0.28.0", debugApp: false), .whatsNew)
-    }
-
-    func testWhatsNewShowsOncePerBaseVersion() {
-        func welcome(_ last: String, _ current: String) -> WelcomeMode? {
-            RuntimeVariant.shouldShowWelcome(alreadyOnboarded: true, lastVersion: last,
-                                             currentVersion: current, debugApp: false)
-        }
-        XCTAssertEqual(welcome("0.29.1", "0.30.0-beta.1"), .whatsNew)
-        XCTAssertNil(welcome("0.30.0-beta.1", "0.30.0-beta.2"))
-        XCTAssertNil(welcome("0.30.0-beta.3", "0.30.0"))
-        XCTAssertEqual(welcome("0.30.0", "0.30.1"), .whatsNew)
-        XCTAssertEqual(welcome("0.30.1", "0.31.0-beta.1"), .whatsNew)
-        XCTAssertEqual(welcome("0.29.1", "0.30.0"), .whatsNew)
-    }
-
     func testReleaseDefaultsDoNotInheritAnotherDomain() throws {
         let suite = "RuntimeVariantTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -87,17 +49,6 @@ final class RuntimeVariantTests: XCTestCase {
             releaseDomain: ["iCloudSyncEnabled": true], debugApp: true))
     }
 
-    func testDockIconDefaultsOffAndMapsToActivationPolicy() throws {
-        let suite = "RuntimeVariantTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertFalse(RuntimeVariant.inheritedBool(
-            forKey: UserConfig.showDockIconKey, standard: defaults,
-            releaseDomain: [:], debugApp: false))
-        XCTAssertEqual(AppDelegate.activationPolicy(showDockIcon: false), .accessory)
-        XCTAssertEqual(AppDelegate.activationPolicy(showDockIcon: true), .regular)
-    }
-
     func testClosingTheLastWindowDoesNotQuit() {
         XCTAssertFalse(AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
     }
@@ -108,12 +59,6 @@ final class RuntimeVariantTests: XCTestCase {
             .appendingPathComponent("OsXLand/Info.plist")
         let info = try XCTUnwrap(NSDictionary(contentsOf: plist))
         XCTAssertEqual(info["LSUIElement"] as? Bool, true)
-    }
-
-    func testDebugSkipsUpdateWelcomeForExistingReleaseUser() {
-        XCTAssertNil(RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: true, lastVersion: nil,
-            currentVersion: "0.12.0", debugApp: true))
     }
 
     func testOnlyANixInstallLeavesUpdatesToNix() {

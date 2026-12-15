@@ -83,9 +83,6 @@ struct RelaunchHandoffStore {
         try? FileManager.default.removeItem(at: fileURL)
     }
 
-    static let tutorialDesk = RelaunchHandoffStore(
-        fileURL: ConfigStore.configDir.appendingPathComponent("tutorial-desk.json"))
-
     func take(now: Date = Date(), displayKey: String,
               maxAge: TimeInterval? = RelaunchHandoff.maxAge) -> RelaunchHandoff? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }

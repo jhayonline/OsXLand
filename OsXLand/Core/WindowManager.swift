@@ -40,7 +40,6 @@ class WindowManager {
     private let failedTilePolicy = FailedTilePromptPolicy(defaults: .standard)
     let swipeConflictNotice = SwipeConflictNoticeController()
     private let swipeConflictPolicy = SwipeConflictNoticePolicy(defaults: .standard)
-    var holdsNotices: () -> Bool = { false }
 
     private(set) var workspaceManager: WorkspaceManager!
     private(set) var tilingEngine: TilingEngine!
@@ -252,7 +251,6 @@ class WindowManager {
         self.workspaceOrchestrator.onFloatersRevealed = { [weak self] windows in self?.markRevealedFloaters(windows) }
         self.workspaceOrchestrator.onDidSwitch = { [weak self] workspace, _ in
             self?.statusPresenter.lastSwitchedWorkspace = workspace
-            self?.statusPresenter.updateMenuBarState()
             self?.refreshWorkspaceOverview()
         }
         self.workspaceOrchestrator.floatRule = { [weak self] window in
@@ -491,7 +489,6 @@ class WindowManager {
         floatingController.isDisplayTransitionPending = { [weak self] in self?.displayTransitionPending ?? false }
         floatingController.onMaximizeEnded = { [weak self] screen in
             self?.workspaceOverview.showFullscreenHUD(isOn: false, screen: screen)
-            self?.statusPresenter.updateMenuBarState()
         }
         floatingController.findPopup = { [weak self] windows, front in
             self?.mouseTracker.livePopup(in: windows, frontmostPID: front)
@@ -786,18 +783,15 @@ class WindowManager {
             self?.statusExporter.noteChange()
             self?.notch.noteChange()
             self?.endMaximizeIfFocusLeft()
-            self?.statusPresenter.updateMenuBarState()
         }
         tilingEngine.onMaximizeChanged = { [weak self] workspace, screen, isOn in
             guard let self, self.isRunning, !self.displayTransitionPending else { return }
-            self.statusPresenter.updateMenuBarState()
             guard let screen, self.workspaceManager.isWorkspaceVisible(workspace) else { return }
             self.workspaceOverview.showFullscreenHUD(isOn: isOn, screen: screen)
         }
         statusPresenter.maximizedFloaterIDs = { [weak self] in self?.floatingController.maximizedIDs ?? [] }
         actionDispatcher.onFloaterMaximizeChanged = { [weak self] screen, isOn in
             self?.workspaceOverview.showFullscreenHUD(isOn: isOn, screen: screen)
-            self?.statusPresenter.updateMenuBarState()
         }
         statusConfigObservation = config.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             self?.statusExporter.noteChange()
@@ -1356,11 +1350,6 @@ class WindowManager {
                         + "threshold=\(String(format: "%g", Double(TilingConfig.dragThresholdPx))) "
                         + "drag=\(isDrag)")
                 floaterDragged = isDrag && draggedFloatingID != 0
-                if isDrag {
-                    self.noteTutorialTouch(Self.tutorialTouchTarget(draggedFloatingID: draggedFloatingID,
-                                                                    pressedTileID: self.tiledDrag.pressedTileID,
-                                                                    focusedID: self.focusController.lastFocusedID))
-                }
                 let release = TiledDragEvent.release(
                     event: event,
                     primaryHeight: primaryHeight,
@@ -1420,8 +1409,6 @@ class WindowManager {
                 self.statusPresenter.lastSwitchedWorkspace = nil
             }
             self.statusExporter.noteChange()
-            guard self.isRunning, MenuBarStyle.stored == .compact else { return }
-            self.statusPresenter.updateMenuBarState()
         }
     }
 
@@ -1943,9 +1930,6 @@ class WindowManager {
 
     func handleAction(_ action: Action) {
         discovery.endSessionInterruption(evidence: "action")
-        if tutorialTouched != nil, Self.actionTouchesWindow(action) {
-            noteTutorialTouch(focusController.lastFocusedID)
-        }
         if action != .showWindowRules { windowRulesOverlay.noteOtherAction() }
         let decision = ActionPolicy.decide(action,
                                            displayTransitionPending: displayTransitionPending,
@@ -2168,123 +2152,10 @@ class WindowManager {
         }
     }
 
-    private var tutorialTouched: Set<CGWindowID>?
-
-    private func noteTutorialTouch(_ id: CGWindowID?) {
-        guard let id, tutorialTouched != nil else { return }
-        tutorialTouched?.insert(id)
-    }
-
-    static func actionTouchesWindow(_ action: Action) -> Bool {
-        !untouchingActions.contains(ActionDispatcher.discriminator(for: action))
-    }
-
-    static func restorableIDs(_ ids: [CGWindowID], touched: Set<CGWindowID>,
-                              fullScreen: Set<CGWindowID>) -> [CGWindowID] {
-        ids.filter { !touched.contains($0) && !fullScreen.contains($0) }
-    }
-
-    static func tutorialTouchTarget(draggedFloatingID: CGWindowID, pressedTileID: CGWindowID?,
-                                    focusedID: CGWindowID) -> CGWindowID {
-        if draggedFloatingID != 0 { return draggedFloatingID }
-        return pressedTileID ?? focusedID
-    }
-
-    private static let untouchingActions: Set<String> = [
-        "switchWorkspace", "cycleWorkspace", "focusDirection", "cycleWindowFocus", "focusFloating", "focusMenuBar",
-        "showKeybinds", "showWorkspaceOverview", "showWindowRules", "toggleTiling", "retileAll",
-        "saveLayout", "restoreLayout", "toggleScratchpad", "toggleCustomScratchpad", "launchApp", "runCommand",
-    ]
-
     func closeOwnPanels() {
         keybindOverlay.close()
         windowRulesOverlay.close(restoringFocus: false)
         workspaceOverview.close()
-    }
-
-    func snapshotDeskForTutorial() {
-        guard isRunning else { return }
-        tutorialTouched = []
-        pendingDeskRestore = nil
-        let desk = currentDesk()
-        do {
-            try RelaunchHandoffStore.tutorialDesk.write(desk)
-            hyprLog(.notice, .lifecycle, "tutorial desk saved: \(desk.workspaces.reduce(0) { $0 + $1.refs.count }) tiled,"
-                    + " \(desk.floaters.count) floating, \(desk.scratchpad.count) in the scratchpad, showing \(desk.visibleWorkspaces)")
-        } catch {
-            hyprLog(.warning, .lifecycle, "tutorial desk not written: \(error)")
-        }
-    }
-
-    func restoreDeskAfterTutorial() {
-        let touched = tutorialTouched ?? []
-        tutorialTouched = nil
-        putDeskBack(touched: touched, attempts: 0)
-    }
-
-    private var pendingDeskRestore: (touched: Set<CGWindowID>, attempts: Int)?
-    static let deskRestoreFullScreenRetries = 3
-
-    enum DeskRestoreGate: Equatable {
-        case wait(unknown: [CGWindowID])
-        case proceed(fullScreen: Set<CGWindowID>)
-    }
-
-    static func deskRestoreGate(fullScreen states: [(CGWindowID, Bool?)], touched: Set<CGWindowID>,
-                                attempts: Int, retries: Int) -> DeskRestoreGate {
-        let unknown = states.filter { $0.1 == nil && !touched.contains($0.0) }.map(\.0)
-        if !unknown.isEmpty, attempts < retries { return .wait(unknown: unknown) }
-        return .proceed(fullScreen: Set(states.filter { $0.1 != false }.map(\.0)))
-    }
-
-    private func putDeskBack(touched: Set<CGWindowID>, attempts: Int) {
-        pendingDeskRestore = nil
-        let key = LayoutSnapshotStore.displayKey(screens: displayManager.screens)
-        let all = accessibility.getAllWindows()
-        let states = all.map { ($0.windowID, workspaceManager.isInNativeFullScreen($0)) }
-        let fullScreen: Set<CGWindowID>
-        switch Self.deskRestoreGate(fullScreen: states, touched: touched, attempts: attempts,
-                                    retries: Self.deskRestoreFullScreenRetries) {
-        case let .wait(unknown):
-            guard isRunning else { return }
-            hyprLog(.notice, .lifecycle, "tutorial desk: full screen unknown for \(unknown.sorted()), no write — retrying at the next poll")
-            pendingDeskRestore = (touched, attempts + 1)
-            pollingScheduler.schedule(after: 0.5, trigger: .reveal)
-            return
-        case let .proceed(ids):
-            fullScreen = ids
-        }
-        guard let saved = RelaunchHandoffStore.tutorialDesk.take(displayKey: key, maxAge: nil) else { return }
-        guard isRunning else { return }
-        if Self.sameDesk(saved, currentDesk()) {
-            hyprLog(.notice, .lifecycle, "tutorial desk unchanged, nothing to put back")
-            return
-        }
-        hyprLog(.notice, .lifecycle, "tutorial desk: putting the user's windows back")
-        let keep = Set(Self.restorableIDs(all.map(\.windowID), touched: touched, fullScreen: fullScreen))
-        let windows = all.filter { keep.contains($0.windowID) }
-        if !fullScreen.isEmpty { hyprLog(.notice, .lifecycle, "tutorial desk: leaving \(fullScreen.count) full-screen window(s) alone") }
-        if !touched.isEmpty { hyprLog(.notice, .lifecycle, "tutorial desk: leaving \(touched.count) window(s) the user moved") }
-        let savedFloaters = Set(saved.floaters.map(\.window.id))
-        let savedTiles = Set(saved.workspaces.flatMap(\.refs).compactMap(RelaunchHandoff.windowID))
-        for window in windows where savedTiles.contains(window.windowID)
-            && !savedFloaters.contains(window.windowID) && stateCache.floatingWindowIDs.contains(window.windowID) {
-            stateCache.setFloating(false, window: window)
-            floatingController.noteManualChoice(window.windowID, floating: false)
-        }
-        restoreRelaunchHandoff(saved, windows: windows, exactOnly: true, keepFloatersInPlace: true)
-    }
-
-    func discardTutorialDesk() {
-        RelaunchHandoffStore.tutorialDesk.discard()
-    }
-
-    static func sameDesk(_ a: RelaunchHandoff, _ b: RelaunchHandoff) -> Bool {
-        var b = b
-        b = RelaunchHandoff(savedAt: a.savedAt, displayKey: b.displayKey, visibleWorkspaces: b.visibleWorkspaces,
-                            focused: b.focused, workspaces: b.workspaces, floaters: b.floaters, scratchpad: b.scratchpad,
-                            customScratchpads: b.customScratchpads)
-        return a == b
     }
 
     private func currentDesk() -> RelaunchHandoff {
@@ -2445,12 +2316,6 @@ class WindowManager {
         updatePositionCache(windows: allWindows)
         offerRecoveryEvidence()
         return results
-    }
-
-    func setTutorialBottomInset(_ inset: CGFloat?, workspace: Int) {
-        guard tilingEngine.workspaceBottomInsets[workspace] != inset else { return }
-        tilingEngine.workspaceBottomInsets[workspace] = inset
-        if isRunning { retile() }
     }
 
     private func knownWindowsForPress() -> [HyprWindow]? {
@@ -2636,7 +2501,6 @@ class WindowManager {
             }
         }
         refreshFloatingBorders(windows: allWindows, listed: listed)
-        statusPresenter.updateMenuBarState()
         refreshWorkspaceOverview(windows: allWindows)
 
         if let tid = focusBorder.trackedWindowID, let w = stateCache.cachedWindows[tid],
@@ -2835,7 +2699,6 @@ class WindowManager {
     }
 
     func checkSwipeConflicts() {
-        guard !holdsNotices() else { return }
         let settings = TrackpadGestureSettings.current()
         guard let conflict = swipeConflictPolicy.conflictToShow(swipeOn: config.swipeBetweenWorkspaces,
                                                                 settings: settings) else { return }
@@ -2953,10 +2816,6 @@ class WindowManager {
         offerRecoveryEvidence()
         if !retiled { applyTiledDrift(allWindows) }
         if returnTarget == nil { placement.repairParkedWindows(allWindows) }
-        if let pending = pendingDeskRestore {
-            pendingDeskRestore = nil
-            DispatchQueue.main.async { [weak self] in self?.putDeskBack(touched: pending.touched, attempts: pending.attempts) }
-        }
         tiledDragFeedback.reconcile(with: retileResults, allWindows: allWindows)
         refreshWorkspaceOverview(windows: allWindows)
         if changes.requestsRecheck {
@@ -3652,8 +3511,7 @@ class WindowManager {
         let windows = FloatingRuleSync.windowsToReapply(
             cached: Array(stateCache.cachedWindows.values), walked: accessibility.getAllWindows(),
             known: stateCache.knownWindowIDs)
-        guard floatingController.rulesChanged(windows: windows) != nil else { return }
-        statusPresenter.updateMenuBarState()
+        _ = floatingController.rulesChanged(windows: windows)
     }
 
     private func offerFailedTilePrompt(_ id: CGWindowID) {

@@ -41,8 +41,8 @@ mkdir -p "$BUILD_DIR" "$OUT/old" "$OUT/feed"
 cp "$ROOT/project.yml" "$SPEC"
 perl -0pi -e 's/packages:\n  Sparkle:\n    url: https:\/\/github\.com\/sparkle-project\/Sparkle\n    from: "2\.6\.0"\n\n//' "$SPEC"
 SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/- package: Sparkle/- framework: $ENV{SPARKLE_FRAMEWORK}/g' "$SPEC"
-# the debug target already lists the practice app, so sparkle joins that list
-SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/(  OsXLand Debug:\n    type: application\n    platform: macOS\n    sources:\n      - OsXLand\n    dependencies:\n)/$1      - framework: $ENV{SPARKLE_FRAMEWORK}\n/' "$SPEC"
+# sparkle joins the debug target's dependencies
+SPARKLE_FRAMEWORK="$SPARKLE_FRAMEWORK" perl -0pi -e 's/(        buildPhase: resources\n)(    settings:\n)/$1    dependencies:\n      - framework: $ENV{SPARKLE_FRAMEWORK}\n$2/' "$SPEC"
 ROOT="$ROOT" perl -0pi -e 's{(?<=: )OsXLand/}{$ENV{ROOT}/OsXLand/}g; s{(?m)^(\s+- )(OsXLand|OsXLandPractice)$}{$1$ENV{ROOT}/$2}g; s{(?m)^(\s+- )OsXLandTests$}{$1$ENV{ROOT}/OsXLandTests}g' "$SPEC"
 test "$(grep -c -F "framework: $SPARKLE_FRAMEWORK" "$SPEC")" = 2
 xcodegen generate --spec "$SPEC" --project "$BUILD_DIR" >/dev/null
@@ -96,11 +96,6 @@ build_app() {
     while IFS= read -r -d '' framework; do
         codesign --force --sign "$SIGN_ID" --options runtime "$framework"
     done < <(find "$dest/Contents/Frameworks" -name '*.framework' -print0)
-    # the tutorial's practice windows app
-    while IFS= read -r -d '' helper; do
-        find "$helper/Contents/MacOS" -name '*.dylib' -exec codesign --force --sign "$SIGN_ID" --options runtime {} \;
-        codesign --force --sign "$SIGN_ID" --options runtime "$helper"
-    done < <(find "$dest/Contents/Helpers" -maxdepth 1 -name '*.app' -print0 2>/dev/null)
     # a Debug build keeps its code in a dylib beside the executable
     while IFS= read -r -d '' dylib; do
         codesign --force --sign "$SIGN_ID" --options runtime "$dylib"

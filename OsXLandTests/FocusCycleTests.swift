@@ -130,7 +130,6 @@ final class FocusCycleTests: XCTestCase {
             XCTAssertFalse(ActionPolicy.endsMaximize(action))
             XCTAssertNil(ScratchpadActionRoute.route(for: action))
             XCTAssertEqual(KeybindCategory.from(action), .focusNav)
-            XCTAssertFalse(WindowManager.actionTouchesWindow(action))
         }
     }
 
@@ -148,21 +147,4 @@ final class FocusCycleTests: XCTestCase {
                        "Focus Previous Window")
     }
 
-    @MainActor
-    func testTheEditorBuildsAndLoadsBothDirections() {
-        let vm = KeybindEditorViewModel()
-        XCTAssertTrue(vm.pickerChoices.contains(.focusNextWindow))
-        XCTAssertTrue(vm.pickerChoices.contains(.focusPreviousWindow))
-        vm.recordedKeyCode = 126
-        vm.selectedAction = .focusNextWindow
-        XCTAssertEqual(vm.buildKeybind().action, .cycleWindowFocus(1))
-        vm.selectedAction = .focusPreviousWindow
-        XCTAssertEqual(vm.buildKeybind().action, .cycleWindowFocus(-1))
-
-        let loaded = KeybindEditorViewModel()
-        loaded.load(Keybind(keyCode: 125, modifiers: .superKey, action: .cycleWindowFocus(-1)))
-        XCTAssertEqual(loaded.selectedAction, .focusPreviousWindow)
-        loaded.load(Keybind(keyCode: 126, modifiers: .superKey, action: .cycleWindowFocus(1)))
-        XCTAssertEqual(loaded.selectedAction, .focusNextWindow)
-    }
 }

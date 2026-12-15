@@ -3,7 +3,6 @@ import Combine
 import SwiftUI
 
 class KeybindOverlayController {
-    var onShowTutorial: () -> Void = {}
     var screenUnderCursor: () -> NSScreen? = { NSScreen.main }
 
     private var panel: NSPanel?
@@ -35,11 +34,6 @@ class KeybindOverlayController {
             context.duration = 0.10
             closing.animator().alphaValue = 0
         } completionHandler: { closing.close() }
-    }
-
-    func openTutorial() {
-        close()
-        onShowTutorial()
     }
 
     private func show(keybinds: [Keybind]) {
@@ -103,10 +97,8 @@ class KeybindOverlayController {
     #endif
 
     private func content(_ keybinds: [Keybind], _ cardWidth: CGFloat, _ listHeight: CGFloat) -> some View {
-        KeybindOverlayView(keybinds: keybinds, cardWidth: cardWidth, listHeight: listHeight) { [weak self] in
-            self?.openTutorial()
-        }
-        .environmentObject(input)
+        KeybindOverlayView(keybinds: keybinds, cardWidth: cardWidth, listHeight: listHeight)
+            .environmentObject(input)
     }
 
     private func installMonitor() {
@@ -481,7 +473,6 @@ struct KeybindOverlayView: View {
     let keybinds: [Keybind]
     let cardWidth: CGFloat
     let listHeight: CGFloat
-    let showTutorial: () -> Void
     @EnvironmentObject var input: OverlayInput
     @ObservedObject private var config = UserConfig.shared
 
@@ -515,16 +506,6 @@ struct KeybindOverlayView: View {
                     .foregroundStyle(Color.hudFaint)
             }
             Spacer()
-            Button(action: showTutorial) {
-                Text("Tutorial")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.overlayPrimary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 5))
-            }
-            .buttonStyle(.plain)
         }
     }
 

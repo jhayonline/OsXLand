@@ -160,16 +160,6 @@ final class KeyConflictTests: XCTestCase {
         XCTAssertNil(check(kVK_F13, []))
     }
 
-    @MainActor
-    func testTheKeybindEditorRefusesAMacOSChord() {
-        let vm = KeybindEditorViewModel()
-        vm.recordedKeyCode = UInt16(kVK_Space)
-        vm.useSuper = false
-        vm.useCommand = true
-        XCTAssertEqual(vm.conflict(in: [], editing: nil, system: [spotlight], superKey: .capsLock),
-                       .macOS(name: "Show Spotlight search"))
-    }
-
     func testEveryNamedIdIsListedOnce() {
         let ids = SystemShortcuts.named.map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count)

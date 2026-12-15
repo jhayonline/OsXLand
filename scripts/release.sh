@@ -162,12 +162,6 @@ if gh release view "v$NEW_VERSION" --repo "$REPO" >/dev/null 2>&1; then
     echo "ERROR: GitHub release v$NEW_VERSION already exists." >&2
     exit 1
 fi
-# a test name can't hold a dash, and betas share their final's What's New
-WHATS_NEW_TEST="testWhatsNewDescribesOnlyThe${BASE_VERSION//./}Changes"
-if ! grep -q "func $WHATS_NEW_TEST" OsXLandTests/WelcomeContentTests.swift; then
-    echo "ERROR: $WHATS_NEW_TEST not found. Update What's New for v$BASE_VERSION first." >&2
-    exit 1
-fi
 
 echo "=== OsXLand Release v$NEW_VERSION ($CHANNEL, from $BRANCH) ==="
 
@@ -263,10 +257,6 @@ done < <(find "$APP_PATH/Contents/Frameworks" \( -name '*.xpc' -o -name '*.app' 
 while IFS= read -r -d '' framework; do
     codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$framework"
 done < <(find "$APP_PATH/Contents/Frameworks" -name '*.framework' -print0)
-# the tutorial's practice windows app
-while IFS= read -r -d '' helper; do
-    codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$helper"
-done < <(find "$APP_PATH/Contents/Helpers" -maxdepth 1 -name '*.app' -print0)
 codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
     --entitlements "$PROJECT_DIR/OsXLand/OsXLand-Release.entitlements" "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"

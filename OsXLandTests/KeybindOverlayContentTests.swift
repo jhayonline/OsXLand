@@ -160,21 +160,6 @@ final class KeybindOverlayContentTests: XCTestCase {
         XCTAssertEqual(KeybindOverlayContent.noOpenChordText, "No key opens this list")
     }
 
-    func testSettingsHintsReadTheLiveBind() throws {
-        var binds = Keybind.defaults
-        let index = try XCTUnwrap(binds.firstIndex { $0.action == .toggleScratchpad })
-        binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: [.superKey, .option], action: .toggleScratchpad)
-        let bind = try XCTUnwrap(ShortcutHint.bind(for: .toggleScratchpad, in: binds))
-        XCTAssertEqual(bind.badgeLabels(), ["SUPER", "⌥", "J"])
-        XCTAssertEqual(ShortcutHint.boundText("Show it"), "Show it with")
-    }
-
-    func testSettingsHintsSayWhenNoKeyIsSet() {
-        let binds = Keybind.defaults.filter { $0.action != .saveLayout }
-        XCTAssertNil(ShortcutHint.bind(for: .saveLayout, in: binds))
-        XCTAssertEqual(ShortcutHint.unboundText("Save a layout"), "Save a layout: no key set. Add one in Keys.")
-    }
-
     private func layoutSections(_ counts: [Int]) -> [OverlaySection] {
         zip(KeybindCategory.allCases, counts).map { category, count in
             OverlaySection(category: category, rows: (0..<count).map {

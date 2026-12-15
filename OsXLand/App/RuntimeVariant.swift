@@ -1,10 +1,5 @@
 import Foundation
 
-enum WelcomeMode {
-    case onboarding
-    case whatsNew
-}
-
 enum RuntimeVariant {
     static let releaseBundleIdentifier = "com.jhayonline.OsXLand"
 
@@ -44,26 +39,9 @@ enum RuntimeVariant {
             || folders.contains("Nix Apps") || folders.contains("Home Manager Apps")
     }
 
-    static func alreadyOnboarded(hasSeenOnboarding: Bool,
-                                 lastVersion: String?,
-                                 hadConfigFile: Bool) -> Bool {
-        hasSeenOnboarding || lastVersion != nil || hadConfigFile
-    }
-
     static func looksLikeFreshInstall(standard: UserDefaults = .standard,
                                       debugApp: Bool = isDebugApp) -> Bool {
         !inheritedBool(forKey: "hasSeenOnboarding", standard: standard, debugApp: debugApp)
             && standard.string(forKey: "lastSeenVersion") == nil
-    }
-
-    static func shouldShowWelcome(alreadyOnboarded: Bool,
-                                  lastVersion: String?,
-                                  currentVersion: String?,
-                                  debugApp: Bool = isDebugApp) -> WelcomeMode? {
-        if !alreadyOnboarded { return .onboarding }
-        if debugApp { return nil }
-        guard let lastVersion, let currentVersion else { return .whatsNew }
-        if UpdateChannel.baseVersion(lastVersion) != UpdateChannel.baseVersion(currentVersion) { return .whatsNew }
-        return nil
     }
 }

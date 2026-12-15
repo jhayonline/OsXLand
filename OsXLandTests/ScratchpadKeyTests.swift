@@ -142,9 +142,6 @@ final class ScratchpadKeyActionTests: XCTestCase {
         XCTAssertFalse(ExternalCommand.actionNames.contains("toggleCustomScratchpad"), "no link may launch an app")
     }
 
-    func testTheKeyLeavesTheTutorialDeskAlone() {
-        XCTAssertFalse(WindowManager.actionTouchesWindow(.toggleCustomScratchpad(101)))
-    }
 }
 
 private final class KeyScreen: SyntheticScreen {

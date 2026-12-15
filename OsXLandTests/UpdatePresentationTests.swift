@@ -45,13 +45,6 @@ final class UpdatePresentationTests: XCTestCase {
         XCTAssertTrue(row.enabled)
     }
 
-    func testDetailMatchesTheMenuBarTooltip() {
-        for notice in [UpdateNotice.available(version: "1.0"), .ready(version: "1.0")] {
-            XCTAssertEqual(UpdatePresentation.sidebarRow(for: notice, canCheckForUpdates: true).detail,
-                           MenuBarPresentation.updateHelp(for: notice))
-        }
-    }
-
     func testCanActivate() {
         XCTAssertTrue(UpdatePresentation.canActivate(notice: nil, canCheckForUpdates: true))
         XCTAssertFalse(UpdatePresentation.canActivate(notice: nil, canCheckForUpdates: false))
@@ -148,11 +141,4 @@ final class UpdateChannelTests: XCTestCase {
                        ["https://github.com/jhayonline/OsXLand/releases/latest/download/OsXLand.dmg"])
     }
 
-    func testUpdatesCardExplainsBeta() {
-        XCTAssertTrue(UpdateSettingsText.footer.hasPrefix("Betas come more often"))
-        XCTAssertTrue(UpdateSettingsText.footer.contains("next stable release"))
-        XCTAssertTrue(UpdateSettingsText.runningBeta("0.30.0-beta.1").contains("0.30.0-beta.1"))
-        XCTAssertEqual(SettingsSearchIndex.matches("beta").map(\.title), ["Get beta updates"])
-        XCTAssertEqual(SettingsSearchIndex.matches("stable").map(\.title), ["Get beta updates"])
-    }
 }

@@ -53,53 +53,6 @@ final class WorkspaceStatusPresenter {
             .union(floaters.compactMap { workspaceManager.workspaceFor($0) })
     }
 
-    func updateMenuBarState() {
-        let active = Set(activeWorkspaces())
-        let maximized = workspacesWithMaximizedWindow()
-        let isFullscreen = !active.isDisjoint(with: maximized)
-        let occupied = occupiedWorkspaces()
-        let numbersText = MenuBarPresentation.workspaceNumbers(active: active, occupied: occupied)
-        let numberEntries = MenuBarPresentation.workspaceNumberEntries(active: active, occupied: occupied)
-        let enabledScreens = workspaceManager.enabledScreensLeftToRight()
-        let monitors = enabledScreens.enumerated().map {
-            index, screen in
-                let anchored = workspaceManager.workspacesAnchoredTo(screen)
-                let current = workspaceManager.workspaceForScreen(screen)
-                return MenuBarMonitorSnapshot(
-                    id: index,
-                    name: screen.localizedName,
-                    currentWorkspace: current,
-                    isPortrait: screen.frame.height > screen.frame.width,
-                    workspaces: anchored.map { workspace in
-                        MenuBarWorkspaceBadge(
-                            id: workspace,
-                            isActive: active.contains(workspace),
-                            isOccupied: occupied.contains(workspace))
-                    })
-            }
-        let visible = monitors.map(\.currentWorkspace)
-        let focusedIndex = focusedScreenIndex(enabledScreens, visible: visible)
-        let compactWorkspace = focusedIndex.map { visible[$0] }.map { workspace in
-            MenuBarCompactWorkspace(
-                id: workspace,
-                isMaximized: maximized.contains(workspace))
-        }
-        let scratchpadHasWindows = !scratchpad.members(of: .main).isEmpty
-        let scratchpadVisible = scratchpad.activeID == .main
-
-        DispatchQueue.main.async {
-            let state = MenuBarState.shared
-            if state.numbersText != numbersText { state.numbersText = numbersText }
-            if state.numberEntries != numberEntries { state.numberEntries = numberEntries }
-            if state.isFullscreen != isFullscreen { state.isFullscreen = isFullscreen }
-            if state.monitors != monitors { state.monitors = monitors }
-            if state.compactWorkspace != compactWorkspace { state.compactWorkspace = compactWorkspace }
-            if state.scratchpadHasWindows != scratchpadHasWindows { state.scratchpadHasWindows = scratchpadHasWindows }
-            if state.scratchpadVisible != scratchpadVisible { state.scratchpadVisible = scratchpadVisible }
-            if !state.hasData { state.hasData = true }
-        }
-    }
-
     func focusedScreen() -> NSScreen? {
         let screens = workspaceManager.enabledScreensLeftToRight()
         let visible = screens.map { workspaceManager.workspaceForScreen($0) }

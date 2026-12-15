@@ -90,8 +90,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
 
     func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem,
                                                               andInImmediateFocus immediateFocus: Bool) -> Bool {
-        let iconShown = MenuBarStyle.stored != .hidden
-        return immediateFocus || !iconShown
+        true
     }
 
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem,

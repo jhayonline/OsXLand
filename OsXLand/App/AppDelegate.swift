@@ -2,12 +2,11 @@ import Cocoa
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var windowManager: WindowManager?
-    private var whatsNewController: WhatsNewWindowController?
-    private var stage: StageSession?
+    private var statusToggle: StatusToggle?
     private var permissionPollTimer: Timer?
     private var diagnosticOnly = false
-    private var dockIconObserver: NSObjectProtocol?
     private var terminateSignalSource: DispatchSourceSignal?
+    private let accessNotice = ConfigNoticeController()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
@@ -15,37 +14,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
     }
 
-    static func activationPolicy(showDockIcon: Bool) -> NSApplication.ActivationPolicy {
-        showDockIcon ? .regular : .accessory
-    }
-
-    private func installDockIconPolicy() {
-        applyDockIconPolicy()
-        dockIconObserver = NotificationCenter.default.addObserver(
-            forName: .osXLandDockIconChanged, object: nil, queue: .main) { [weak self] _ in
-                self?.applyDockIconPolicy()
-                NSApp.activate(ignoringOtherApps: true)
-            }
-    }
-
-    private func applyDockIconPolicy() {
-        let showDockIcon = RuntimeVariant.inheritedBool(forKey: UserConfig.showDockIconKey)
-        let wanted = Self.activationPolicy(showDockIcon: showDockIcon)
-        let current = NSApp.activationPolicy()
-        guard current != wanted else { return }
-        hyprLog(.debug, .lifecycle, "activation policy \(current.rawValue) → \(wanted.rawValue) showDockIcon=\(showDockIcon)")
-        NSApp.setActivationPolicy(wanted)
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !SettingsWindow.show() {
-            hyprLog(.notice, .lifecycle, "reopen: no settings opener captured yet")
-        }
-        return false
     }
 
     @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
@@ -58,7 +28,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        installDockIconPolicy()
+        NSApp.setActivationPolicy(.accessory)
 
         hyprLog(.debug, .lifecycle, "bundle: \(Bundle.main.bundleIdentifier ?? "?")")
         hyprLog(.debug, .lifecycle, "AXIsProcessTrusted=\(AXIsProcessTrusted())")
@@ -116,10 +86,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         quitCleanlyOnSIGTERM()
 
+        statusToggle = StatusToggle(config: UserConfig.shared)
+
         if AXIsProcessTrusted() {
             startAfterPermissionGranted()
         } else {
-            showAccessStage()
+            waitForAccessibility()
         }
     }
 
@@ -136,29 +108,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startAfterPermissionGranted() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
-        PauseLessonModel.resumeOwnedPause(config: UserConfig.shared)
         XenithConfigCoordinator.shared.start(config: UserConfig.shared)
         KeyRemapper.applySuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         startWindowManager()
     }
 
-    private func showAccessStage() {
+    static let accessMessage = "OsXLand needs Accessibility: System Settings → Privacy & Security → Accessibility"
+
+    private func waitForAccessibility() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        accessNotice.show(.warning, Self.accessMessage)
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             guard AXIsProcessTrusted() else { return }
             hyprLog(.notice, .lifecycle, "AX permission granted — starting")
             self?.permissionPollTimer?.invalidate()
             self?.permissionPollTimer = nil
+            self?.accessNotice.close()
             self?.startAfterPermissionGranted()
-            self?.stage?.noteAccessGranted()
         }
         RunLoop.main.add(timer, forMode: .common)
         permissionPollTimer = timer
-
-        if alreadyOnboarded {
-            presentStage(.accessOnly())
-        } else {
-            presentStage(.onboarding(accessGranted: false, practiceHost: practiceHost))
-        }
     }
 
     func startWindowManager() {
@@ -167,89 +137,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #if !OSXLAND_DEBUG_VARIANT
         UpdateController.shared.windowManager = { [weak self] in self?.windowManager }
         #endif
-        windowManager?.keybindOverlay.onShowTutorial = { [weak self] in
-            self?.showTutorial()
-        }
-        windowManager?.holdsNotices = { [weak self] in self?.stage?.isShowing == true }
         ScreenRecordingAccess.shared.reopenApp = { [weak self] in self?.reopen() }
-        PracticeSession.removeRules(bundleID: PracticeSession.helperBundleID, from: config)
-        windowManager?.discardTutorialDesk()
         if config.enabled {
             windowManager?.start()
         }
-        checkFirstLaunchOrUpdate()
-    }
-
-    private lazy var alreadyOnboarded: Bool = RuntimeVariant.alreadyOnboarded(
-        hasSeenOnboarding: RuntimeVariant.inheritedBool(forKey: "hasSeenOnboarding"),
-        lastVersion: UserDefaults.standard.string(forKey: "lastSeenVersion"),
-        hadConfigFile: UserConfig.shared.hadConfigFileAtLoad)
-
-    private func checkFirstLaunchOrUpdate() {
-        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-        let mode = Self.forcesOnboarding ? .onboarding : Self.forcesWhatsNew ? .whatsNew : RuntimeVariant.shouldShowWelcome(
-            alreadyOnboarded: alreadyOnboarded,
-            lastVersion: UserDefaults.standard.string(forKey: "lastSeenVersion"),
-            currentVersion: currentVersion)
-
-        if let mode {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.present(mode)
-            }
-        }
-        if mode != .onboarding {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-                self?.windowManager?.checkSwipeConflicts()
-            }
-        } else if UserDefaults.standard.bool(forKey: Self.tutorialAfterReopenKey) {
-            UserDefaults.standard.removeObject(forKey: Self.tutorialAfterReopenKey)
-            showTutorialOnceSettled()
-        }
-        UserDefaults.standard.set(true, forKey: "hasSeenOnboarding")
-        UserDefaults.standard.set(currentVersion, forKey: "lastSeenVersion")
-    }
-
-    private static var forcesOnboarding: Bool {
-        #if OSXLAND_DEBUG_VARIANT
-        return CommandLine.arguments.contains("--force-onboarding")
-        #else
-        return false
-        #endif
-    }
-
-    private static var forcesWhatsNew: Bool {
-        #if OSXLAND_DEBUG_VARIANT
-        return CommandLine.arguments.contains("--force-whats-new")
-        #else
-        return false
-        #endif
-    }
-
-    private func present(_ mode: WelcomeMode) {
-        switch mode {
-        case .onboarding:
-            presentStage(.onboarding(accessGranted: true, practiceHost: practiceHost))
-        case .whatsNew:
-            whatsNewController?.dismiss()
-            let controller = WhatsNewWindowController()
-            whatsNewController = controller
-            controller.show()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.windowManager?.checkSwipeConflicts()
         }
     }
-
-    private func showTutorialOnceSettled(waited: TimeInterval = 0) {
-        let settled = windowManager?.hasSettledAfterLaunch == true || !UserConfig.shared.enabled
-        guard settled || waited >= 10 else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.showTutorialOnceSettled(waited: waited + 0.25)
-            }
-            return
-        }
-        hyprLog(.notice, .lifecycle, "tutorial after reopen: opening, \(settled ? "settled" : "gave up waiting") after \(waited) s")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showTutorial() }
-    }
-
-    static let tutorialAfterReopenKey = "openTutorialAfterReopen"
 
     func reopen() {
         windowManager?.saveRelaunchHandoff()
@@ -267,40 +162,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    func showTutorial() {
-        hyprLog(.debug, .lifecycle, "tutorial requested")
-        presentStage(.tutorial(practiceHost: practiceHost, resume: TutorialResume.load()))
-    }
-
-    private var practiceHost: PracticeHost { LatePracticeHost { [weak self] in self?.windowManager } }
-
-    private func presentStage(_ session: StageSession) {
-        guard stage?.isShowing != true else { return }
-        whatsNewController?.dismiss()
-        session.onTutorialStart = { [weak self] in self?.windowManager?.snapshotDeskForTutorial() }
-        session.onClose = { [weak self, weak session] in
-            if session?.tutorialStarted == true { self?.windowManager?.restoreDeskAfterTutorial() }
-            self?.stage = nil
-            self?.windowManager?.checkSwipeConflicts()
-        }
-        session.onQuit = { [weak self] in
-            self?.permissionPollTimer?.invalidate()
-            self?.permissionPollTimer = nil
-            NSApp.terminate(nil)
-        }
-        stage = session
-        session.show()
-    }
-
     func applicationDidBecomeActive(_ notification: Notification) {
         windowManager?.checkSwipeConflicts()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         guard !diagnosticOnly else { return }
-        stage?.noteLeaving()
-        stage?.cleanUp()
-        if stage?.tutorialStarted == true { windowManager?.restoreDeskAfterTutorial() }
         windowManager?.stop(keepPauseShortcut: false)
         KeyRemapper.restoreCapsLock()
     }

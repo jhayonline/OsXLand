@@ -141,7 +141,7 @@ extension Keybind {
         case .toggleScratchpad:             return "Toggle Scratchpad"
         case .moveToScratchpad:             return "Send to Scratchpad"
         case .toggleCustomScratchpad(let id):
-            return "Toggle \(ScratchpadSettings.name(of: id, in: scratchpads))"
+            return "Toggle \(scratchpads.first { $0.id == id }?.name ?? ScratchpadDefinition.defaultName(for: id))"
         case .resizeDirection(let d):       return "Resize \(d.rawValue.capitalized)"
         case .toggleTiling:                 return "Pause / Resume Tiling"
         case .runCommand(let label, let cmd): return Keybind.commandDescription(label: label, command: cmd)
