@@ -42,6 +42,8 @@ class WindowManager {
     let mouseTracker = MouseTrackingManager()
     let keybindOverlay = KeybindOverlayController()
     let workspaceOverview = WorkspaceOverviewController()
+    // the dynamic notch: one surface per screen, fed from the status snapshot
+    let notch = NotchController()
 
     // status bar export (state.json + hook). every publish point below ends
     // in refreshWorkspaceOverview, which notes the change; focus notes its own
@@ -949,10 +951,16 @@ class WindowManager {
         }
         statusExporter.hookCommand = { [weak self] in self?.config.statusHookCommand }
         statusExporter.snapshot = { [weak self] in self?.statusPresenter.statusSnapshot() }
+        notch.contentSource = { [weak self] in
+            guard let self, self.isRunning else { return nil }
+            return (self.statusPresenter.statusSnapshot(), self.workspaceManager.enabledScreensLeftToRight())
+        }
+        notch.onSelectWorkspace = { [weak self] workspace in self?.handleAction(.switchWorkspace(workspace)) }
         focusController.onChange = { [weak self] in
             // the badge and state.json show the focused window's workspace again
             self?.statusPresenter.lastSwitchedWorkspace = nil
             self?.statusExporter.noteChange()
+            self?.notch.noteChange()
             self?.endMaximizeIfFocusLeft()
             self?.statusPresenter.updateMenuBarState()
         }
@@ -971,6 +979,7 @@ class WindowManager {
         // the write, so the note waits a turn to see the new value
         statusConfigObservation = config.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             self?.statusExporter.noteChange()
+            self?.notch.noteChange()
         }
         // the stand-in switch, from Settings or a reload: on asks for Screen
         // Recording, either way the panels follow at once
@@ -1430,6 +1439,8 @@ class WindowManager {
             name: .hyprOsXWorkspaceChanged, object: nil
         )
 
+        notch.start()
+
         if LogConfig.persistentFileLog {
             hyprLog(.notice, .lifecycle, "file log: \(DebugLogFile.shared.fileURL.path)")
         }
@@ -1484,6 +1495,7 @@ class WindowManager {
         standInPressTap.stop()
         trackpadSwipeTap.stop()
         standInStack = nil
+        notch.stop()
         dimmingOverlay.hideAll()
         hyprLog(.debug, .lifecycle, "stopped")
     }
@@ -3654,6 +3666,7 @@ class WindowManager {
         // the switch, the poll and the position cache all end here, so a
         // status bar hears of every change the overview would show
         statusExporter.noteChange()
+        notch.noteChange()
         workspaceOverview.refreshIfOpen { statusPresenter.workspaceOverviewSnapshots(windows: windows) }
     }
 
