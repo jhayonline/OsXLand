@@ -1,0 +1,72 @@
+grab { Config, Bind, Key, Direction, digit, emit } from "osxland"
+
+# OsXLand reads this file. Save it and OsXLand reloads within a second.
+# Mods are Super, Shift, Ctrl, Alt and Cmd. Apps go by name ("Ghostty") or bundle id.
+
+const TERMINAL: string = "Terminal"
+const BROWSER: string = "Safari"
+
+function main() -> i32 {
+    return emit(Config {
+        input: { super_key: CapsLock },
+        general: { gaps_in: 8, gaps_out: 8 },
+        decoration: { focus: Lens },
+        binds: apps() + arrows() + vim_keys() + workspaces() + other(),
+    })
+}
+
+function apps() -> list<Bind> {
+    return [
+        { mods: [Super], key: Return, action: App(TERMINAL) },
+        { mods: [Super], key: B, action: App(BROWSER) },
+    ]
+}
+
+function arrows() -> list<Bind> {
+    let keys: list<tuple<Key, Direction>> = [(ArrowLeft, Left), (ArrowDown, Down), (ArrowUp, Up), (ArrowRight, Right)]
+    return keys.flat_map(fn(pair: tuple<Key, Direction>) -> list<Bind> => [
+        { mods: [Super], key: pair[0], action: MoveFocus(pair[1]) },
+        { mods: [Super, Shift], key: pair[0], action: SwapWindow(pair[1]) },
+        { mods: [Super, Ctrl], key: pair[0], action: MoveToMonitor(pair[1]) },
+        { mods: [Super, Shift, Ctrl], key: pair[0], action: Resize(pair[1]) },
+    ])
+}
+
+function vim_keys() -> list<Bind> {
+    let keys: list<tuple<Key, Direction>> = [(H, Left), (J, Down), (K, Up), (L, Right)]
+    return keys.flat_map(fn(pair: tuple<Key, Direction>) -> list<Bind> => [
+        { mods: [Super], key: pair[0], action: MoveFocus(pair[1]) },
+        { mods: [Super, Shift], key: pair[0], action: SwapWindow(pair[1]) },
+    ])
+}
+
+function workspaces() -> list<Bind> {
+    return range(1, 11).flat_map(fn(i: i32) -> list<Bind> => [
+        { mods: [Super], key: digit(i), action: Workspace(i) },
+        { mods: [Super, Shift], key: digit(i), action: MoveToWorkspace(i) },
+        { mods: [Super, Shift, Ctrl], key: digit(i), action: MoveToWorkspaceAndFollow(i) },
+    ])
+}
+
+function other() -> list<Bind> {
+    return [
+        { mods: [Super], key: BracketRight, action: CycleFocus(1) },
+        { mods: [Super], key: BracketLeft, action: CycleFocus(-1) },
+        { mods: [Super, Ctrl], key: S, action: SaveLayout },
+        { mods: [Super, Ctrl], key: R, action: RestoreLayout },
+        { mods: [Super], key: R, action: RetileAll },
+        { mods: [Super], key: T, action: ToggleFloating },
+        { mods: [Super], key: E, action: ToggleSplit },
+        { mods: [Super], key: Slash, action: ShowKeybinds },
+        { mods: [Super], key: O, action: Overview },
+        { mods: [Super], key: P, action: PauseTiling },
+        { mods: [Super], key: F, action: Maximize },
+        { mods: [Super, Shift], key: T, action: FocusFloating },
+        { mods: [Super], key: S, action: Scratchpad },
+        { mods: [Super, Shift], key: S, action: MoveToScratchpad },
+        { mods: [Super], key: W, action: Close },
+        { mods: [Super], key: Tab, action: CycleWorkspace(1) },
+        { mods: [Super, Shift], key: Tab, action: CycleWorkspace(-1) },
+        { mods: [Super], key: Grave, action: FocusMenuBar },
+    ]
+}
