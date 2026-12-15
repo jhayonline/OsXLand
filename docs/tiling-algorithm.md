@@ -494,6 +494,20 @@ stable samples are required. Position may differ by at most one AX point.
 Candidate size may differ by at most twenty points in either direction, which
 covers apps that round a target to whole character cells, and the observed
 frame is retained. Restoration uses one point in both size directions.
+
+A window of an app that keeps its content's aspect ratio
+(`HyprWindow.aspectRatioBundleIDs`, today only VLC) may come back short of its
+target on either side by any amount (`aspectFitWindowIDs`). VLC sizes its
+window to the video: asked for 744×933 it takes 744×483. Without the
+allowance every pass that resized it failed as a `geometryMismatch`, the
+layout was rolled back, and a window opened beside it was floated. The window
+still has to stand on its target origin, may not overshoot by more than the
+usual tolerance, and passes the aggregate checks; it sits at the top left of
+its slot. The settle wait, the window-server verdict and restoration stay
+strict. The allowance is per app, not learned from the readback, because a
+window that stops short is otherwise read as still settling or crossing
+screens (`CrossMonitorArrivalEngineTests`), and one readback can't tell the two
+apart.
 Aggregate safety does not borrow that tolerance. It runs on a separate
 one-point slack, which is room for a readback that lands a fraction off a
 half-point target. Containment holds the origin to one point and the far
