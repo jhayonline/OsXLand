@@ -33,6 +33,7 @@ enum LogCategory: String, CaseIterable {
     case ui, border, dimming, overlay
     case config, persistence, migration, sync
     case lifecycle, accessibility, space, display
+    case notch
 }
 
 private let subsystem = Bundle.main.bundleIdentifier ?? "com.jhayonline.HyprOsX"
