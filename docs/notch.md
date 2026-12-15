@@ -53,6 +53,8 @@ All in `OsXLand/Notch/`.
 - `../Core/Input/MediaKeyTap.swift`: takes the volume and brightness keys.
 - `helpers/media/OsXLandMedia.m`: the now-playing helper library (see Media).
 - `NotchSurface.swift`: one screen's panel, model and timers.
+- `LockScreenSpace.swift`: the window-server space above the lock screen
+  that the panels move into (see How it fits into OsXLand).
 - `NotchController.swift`: one surface per display, rebuilt on
   `didChangeScreenParametersNotification`, mouse monitors, change coalescing.
 
@@ -66,6 +68,12 @@ All in `OsXLand/Notch/`.
   `WorkspaceManager.enabledScreensLeftToRight()`. A disabled screen gets no
   content: the housing stays bare and a pill hides.
 - The notch starts with tiling and stops with it, so pausing OsXLand clears it.
+- The notch stays on the lock screen. Its panel and drop catcher move into
+  a space OsXLand creates through SkyLight (`SLSSpaceCreate`,
+  `SLSSpaceSetAbsoluteLevel` 100, `SLSShowSpaces`,
+  `SLSSpaceAddWindowsAndRemoveFromSpaces`), since macOS has no public way to
+  draw over the lock screen. If a call is missing the panels keep their
+  ordinary space and hide with the desktop.
 
 ## Screenshots
 

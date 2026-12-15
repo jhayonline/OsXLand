@@ -163,6 +163,8 @@ final class NotchSurface: NotchDropHandler {
         catchView.registerForDraggedTypes([.fileURL])
         catcher.contentView = catchView
         catcher.backgroundColor = Self.catcherColor(geometry.kind)
+        LockScreenSpace.adopt(panel)
+        LockScreenSpace.adopt(catcher)
     }
 
     static func catcherFrame(_ layout: NotchLayout) -> CGRect {
