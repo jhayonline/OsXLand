@@ -1596,7 +1596,7 @@
 						ProvisioningStyle = Automatic;
 					};
 					A6F62C98F5BBE7801B8AF416 = {
-						DevelopmentTeam = WYY8494SWG;
+						DevelopmentTeam = "$(DEVELOPMENT_TEAM)";
 						ProvisioningStyle = Manual;
 					};
 				};
@@ -2504,7 +2504,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 82.1;
-				DEVELOPMENT_TEAM = WYY8494SWG;
+				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
 				ENABLE_HARDENED_RUNTIME = YES;
 				HYPROSX_SOURCE_REVISION = unknown;
 				INFOPLIST_FILE = HyprOsX/Info.plist;
@@ -2535,7 +2535,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 82.1;
-				DEVELOPMENT_TEAM = WYY8494SWG;
+				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
 				ENABLE_HARDENED_RUNTIME = YES;
 				HYPROSX_SOURCE_REVISION = unknown;
 				INFOPLIST_FILE = HyprOsX/Info.plist;

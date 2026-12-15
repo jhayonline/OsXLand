@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+: "${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your Apple team ID}"
+: "${HYPROSX_SIGN_ID:?Set HYPROSX_SIGN_ID to your Developer ID Application identity}"
 BUILD_DIR="$ROOT/build/debug-canonical.noindex"
 SPARKLE_FRAMEWORK=${1:-"$ROOT/build/audit-harness/Sparkle.xcframework"}
 SPARKLE_FRAMEWORK=$(cd "$SPARKLE_FRAMEWORK" && pwd)
@@ -38,15 +40,15 @@ xcodebuild \
     -destination 'generic/platform=macOS' \
     ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
     HYPROSX_SOURCE_REVISION="$SOURCE_REVISION" \
-    CODE_SIGN_IDENTITY='Developer ID Application: Zachary Gray (WYY8494SWG)' \
-    CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=WYY8494SWG \
+    CODE_SIGN_IDENTITY="$HYPROSX_SIGN_ID" \
+    CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
     clean build
 
 test -d "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 SIGNATURE=$(codesign -dvv "$APP" 2>&1)
-printf '%s\n' "$SIGNATURE" | rg -q '^TeamIdentifier=WYY8494SWG$'
-printf '%s\n' "$SIGNATURE" | rg -q '^Authority=Developer ID Application: Zachary Gray \(WYY8494SWG\)$'
+printf '%s\n' "$SIGNATURE" | rg -qxF "TeamIdentifier=$DEVELOPMENT_TEAM"
+printf '%s\n' "$SIGNATURE" | rg -qxF "Authority=$HYPROSX_SIGN_ID"
 test "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = 'com.jhayonline.HyprOsX.debug'
 test "$(plutil -extract CFBundleName raw "$APP/Contents/Info.plist")" = 'HyprOsX Debug'
 test "$(plutil -extract HyprOsXSourceRevision raw "$APP/Contents/Info.plist")" = "$SOURCE_REVISION"

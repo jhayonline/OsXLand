@@ -133,6 +133,10 @@ if [[ -z "${DEVELOPMENT_TEAM:-}" ]]; then
     echo "ERROR: DEVELOPMENT_TEAM not set." >&2
     exit 1
 fi
+if [[ -z "${HYPROSX_SIGN_ID:-}" ]]; then
+    echo "ERROR: HYPROSX_SIGN_ID not set (your Developer ID Application identity)." >&2
+    exit 1
+fi
 if [[ -n "$RELEASE_NOTES_FILE" && ! -s "$RELEASE_NOTES_FILE" ]]; then
     echo "ERROR: release notes file is missing or empty: $RELEASE_NOTES_FILE" >&2
     exit 1
@@ -248,7 +252,7 @@ for required_arch in arm64 x86_64; do
     fi
 done
 
-SIGN_ID="Developer ID Application: Zachary Gray (WYY8494SWG)"
+SIGN_ID="$HYPROSX_SIGN_ID"
 echo "       Re-signing nested code"
 while IFS= read -r -d '' bin; do
     codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$bin"

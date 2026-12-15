@@ -103,7 +103,8 @@ release with the beta switch has to be on `main` before the first beta.
 
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-export DEVELOPMENT_TEAM=WYY8494SWG
+export DEVELOPMENT_TEAM=<your Apple team ID>
+export HYPROSX_SIGN_ID="Developer ID Application: <Your Name> (<team ID>)"
 ./scripts/release.sh <version> [release-notes-file]           # stable, from main
 ./scripts/release.sh --hotfix <version> [release-notes-file]  # stable, no phased rollout
 ./scripts/release.sh --beta <x.y.z-beta.N> [release-notes-file] # beta, from next
@@ -118,26 +119,14 @@ If supplied, the release-notes file must exist and be nonempty. Set
 `KEYCHAIN_PASSWORD` when the login keychain needs unlocking. Otherwise the
 script requires the keychain to be unlocked already; it never prompts for a
 secret. A locked keychain makes `codesign` fail with `errSecInternalComponent`.
-
-The keychain password lives in 1Password, readable only with the app's
-approval (Touch ID) on the machine you sit at. Start the release from there
-with [yonder](https://github.com/zacharytgray/yonder). It reads the password
-after one approval and hands it to the script's environment on the hub, never
-its command line or log. `--detach` keeps the run going if your machine sleeps:
-
-```sh
-yonder run <hub> --detach --secret KEYCHAIN_PASSWORD -- \
-  'cd ~/GitHub/HyprOsX && export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" DEVELOPMENT_TEAM=WYY8494SWG && ./scripts/release.sh <version>'
-yonder jobs <hub> <id>    # the run's output so far
-```
 Pick a `<version>` above the current `MARKETING_VERSION` in `project.yml`.
 
 ## Prerequisites
 
 - `xcodegen`, `xcodebuild`, `xcrun`, `hdiutil`, `codesign`, `spctl`, `lipo`,
   `gh`, and `git` on `PATH`.
-- Apple team `WYY8494SWG` and the Developer ID Application identity in the
-  login keychain.
+- Your Apple team (`DEVELOPMENT_TEAM`) and its Developer ID Application identity
+  (`HYPROSX_SIGN_ID`) in the login keychain.
 - A `notarytool` keychain profile named `HyprOsX`.
 - `gh` authenticated for `jhayonline/HyprOsX`.
 - Permission to push `main`, the final tag, and the Homebrew tap.

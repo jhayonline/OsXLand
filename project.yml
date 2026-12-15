@@ -90,7 +90,7 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG HYPROSX_DEBUG_VARIANT"
         CODE_SIGN_IDENTITY: "Developer ID Application"
         CODE_SIGN_STYLE: Manual
-        DEVELOPMENT_TEAM: WYY8494SWG
+        DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
         CODE_SIGN_ENTITLEMENTS: HyprOsX/HyprOsX-Release.entitlements
         ENABLE_HARDENED_RUNTIME: true
         OTHER_LDFLAGS:
