@@ -71,6 +71,7 @@ final class XenithConfigCoordinator {
             Self.log.notice("config not applied: \(message, privacy: .public)")
             notice.show(.error, message)
         case .loaded(let settings, let problems):
+            Self.log.notice("config applied: \(settings.keybinds.count) binds, \(problems.count) problems")
             config?.applyXenith(settings)
             if let first = problems.first {
                 let more = problems.count > 1 ? " (+\(problems.count - 1) more)" : ""
