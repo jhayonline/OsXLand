@@ -86,13 +86,13 @@ enum XenithTranslation {
         var rules: [WindowRule] = []
         for home in doc.rules.homes {
             if let pad = home.scratchpad {
-                guard let id = scratchpadWorkspace(pad) else {
+                guard let id = scratchpadID(number: pad) else {
                     problems.append("home for \(home.app): scratchpad \(pad) must be 0 (main) or more"); continue
                 }
                 guard let bundle = bundleID(home.app, resolveApp: resolveApp) else {
                     problems.append("home for \(home.app): no such app"); continue
                 }
-                rules.append(WindowRule(bundleID: bundle, workspace: id))
+                rules.append(WindowRule(bundleID: bundle, workspace: id.workspace))
                 continue
             }
             guard Constants.workspaceRange.contains(home.workspace) else {
@@ -116,10 +116,10 @@ enum XenithTranslation {
 
         var definitions: [ScratchpadDefinition] = []
         for (key, name) in doc.scratchpads.names.sorted(by: { (Int($0.key) ?? 0) < (Int($1.key) ?? 0) }) {
-            guard let n = Int(key), n >= 1, let id = scratchpadWorkspace(n) else {
+            guard let n = Int(key), let id = scratchpadID(number: n), !id.isMain else {
                 problems.append("scratchpad name \(key): use 1 or more"); continue
             }
-            definitions.append(ScratchpadDefinition(id: id, name: ScratchpadDefinition.savedName(name)))
+            definitions.append(ScratchpadDefinition(id: id.workspace, name: ScratchpadDefinition.savedName(name)))
         }
         definitions = ScratchpadConfig.reconcile(definitions: definitions, rules: rules, keybinds: binds)
 
@@ -191,9 +191,9 @@ enum XenithTranslation {
         return (settings, problems)
     }
 
-    static func scratchpadWorkspace(_ n: Int) -> Int? {
-        if n == 0 { return ScratchpadID.main.workspace }
-        return n >= 1 ? ScratchpadID.firstCustom - 1 + n : nil
+    static func scratchpadID(number: Int) -> ScratchpadID? {
+        guard number >= 0 else { return nil }
+        return number == 0 ? .main : ScratchpadID(workspace: ScratchpadID.firstCustom - 1 + number)
     }
 
     static func chord(_ bind: XenithConfigDocument.Bind) -> String {
@@ -249,8 +249,10 @@ enum XenithTranslation {
         case .moveToWorkspaceAndFollow(let n): return workspace(n, Action.moveToWorkspaceAndFollow)
         case .cycleWorkspace(let step): return .success(.cycleWorkspace(step))
         case .customScratchpad(let n):
-            guard n >= 1, let id = scratchpadWorkspace(n) else { return .failure(ActionProblem("scratchpad \(n) must be 1 or more")) }
-            return .success(.toggleCustomScratchpad(id))
+            guard let id = scratchpadID(number: n), !id.isMain else {
+                return .failure(ActionProblem("scratchpad \(n) must be 1 or more"))
+            }
+            return .success(.toggleCustomScratchpad(id.workspace))
         case .app(let app):
             guard let id = bundleID(app, resolveApp: resolveApp) else { return .failure(ActionProblem("no app named \(app)")) }
             return .success(.launchApp(bundleID: id))
