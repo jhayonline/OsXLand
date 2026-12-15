@@ -70,9 +70,13 @@ All in `OsXLand/Notch/`.
 - The notch starts with tiling and stops with it, so pausing OsXLand clears it.
 - The notch stays on the lock screen. Its panel and drop catcher move into
   a space OsXLand creates through SkyLight (`SLSSpaceCreate`,
-  `SLSSpaceSetAbsoluteLevel` 100, `SLSShowSpaces`,
+  `SLSSpaceSetAbsoluteLevel` 400, `SLSShowSpaces`,
   `SLSSpaceAddWindowsAndRemoveFromSpaces`), since macOS has no public way to
-  draw over the lock screen. Space ids are 64-bit. A panel is moved again
+  draw over the lock screen. Level 100 is below macOS 26's lock screen and
+  400 is above it (a probe with one window per variant settled it on
+  2026-12-15); the panels then drop `canJoinAllSpaces` and
+  `fullScreenAuxiliary`, since the shown space already spans every Space.
+  Space ids are 64-bit. A panel is moved again
   each time it is ordered in, since ordering in can return it to the normal
   Spaces; the first move and any failure are logged. If a call is missing
   the panels keep their ordinary space and hide with the desktop.

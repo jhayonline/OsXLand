@@ -9,7 +9,9 @@ final class NotchPanel: NSPanel {
                    backing: .buffered, defer: false)
         isFloatingPanel = true
         level = Self.level
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        collectionBehavior = LockScreenSpace.isAvailable
+            ? [.stationary, .ignoresCycle]
+            : [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false

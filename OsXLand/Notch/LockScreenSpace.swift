@@ -1,7 +1,7 @@
 import AppKit
 
 enum LockScreenSpace {
-    static let absoluteLevel: Int32 = 100
+    static let absoluteLevel: Int32 = 400
     static let moveAndRemove: Int32 = 7
 
     private typealias MainConnectionID = @convention(c) () -> Int32
@@ -55,6 +55,8 @@ enum LockScreenSpace {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SLSCopySpacesForWindows") else { return nil }
         return unsafeBitCast(symbol, to: CopySpaces.self)
     }()
+
+    static var isAvailable: Bool { space != nil }
 
     static func describe(_ window: NSWindow) -> String {
         let number = window.windowNumber
