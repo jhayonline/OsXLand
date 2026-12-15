@@ -5,36 +5,17 @@ OsXLand can hand its workspace state to a status bar such as
 every change, a command run after each write, and `osxland://` links a bar's
 click handler opens. It is off by default.
 
-Turn it on in Settings → Advanced → Other apps → "Status bar export". The
-command field, "Run after each change", shows while it is on and saves on
-Return or when you click away. Both are set per Mac in
-`~/Library/Application Support/OsXLand/monitor-config.json`, the local file
-that never syncs over iCloud. To set them by hand instead, add the two keys
-to the object already in that file and keep its other keys:
+Turn it on in the config's `status` section. `on_change` is the command run after each write:
 
-```json
-{
-  "maxSplitsPerMonitor": {},
-  "disabledMonitors": [],
-  "statusExportEnabled": true,
-  "statusHookCommand": "sketchybar --trigger osxland_change"
-}
+```xen
+status: { export_state: true, on_change: Some("sketchybar --trigger osxland_change") },
 ```
 
-If the file is not there yet, an object with just the two keys works.
+The config reloads on save, so there is no need to quit first. Leave `status` out, or set
+`export_state: false`, to turn it off.
 
-OsXLand watches `monitor-config.json` and reloads it within about two
-seconds of an edit, so there is no need to quit first. To turn the export
-off, set `statusExportEnabled` to `false` or remove it, the same way. "Reset all settings" in Settings → Advanced also turns
-it off and clears the command.
-
-With `statusExportEnabled` off or missing, nothing below happens: no file, no
-hook, and the links are ignored unless "Allow other apps to control OsXLand"
-is on (see `docs/external-control.md`). OsXLand leaves `statusExportEnabled` out of
-the file while it is off, and `statusHookCommand` out while it is empty. An
-unreadable value costs only that key; the rest of the file still loads. An
-older build ignores both keys and drops them the next time it saves the file.
-Neither key goes in `config.json`, which can sync to other Macs.
+With the export off, nothing below happens: no file, no
+hook, and the links are ignored unless `accept_links` is on (see `docs/external-control.md`).
 
 ## State file
 
@@ -89,7 +70,7 @@ comes back with the next write after tiling resumes.
   `focused`. The Compact menu bar badge uses the same rule
   (`StatusSnapshot.focusedScreenIndex`).
 - `scratchpad` and `scratchpadVisible` are the main scratchpad (SUPER+S).
-  `scratchpads` lists the custom ones in Settings order, each with its
+  `scratchpads` lists the custom ones in config order, each with its
   `visible` flag and its windows. It is left out when there are none.
   `focused` counts a window in whichever layer is up.
 - Window titles are never written. Monitors are named as macOS names them, so
@@ -125,7 +106,7 @@ Opened with `open -g` so the bar keeps focus. Each takes a whole number
   next window of that workspace, wrapping. Right after a switch to another
   workspace, it does an ordinary switch instead.
 
-Both also run with "Allow other apps to control OsXLand" on, which adds
+Both also run with "`accept_links`" on, which adds
 `osxland://action/…` links for every other action (`docs/external-control.md`).
 Both are dropped while tiling is paused, and the switch follows the keybind's
 rules (dropped with a beep while displays settle, closes the scratchpad).

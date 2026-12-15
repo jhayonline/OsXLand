@@ -25,6 +25,9 @@ and multi-monitor support.
 - With Caps Lock as the SUPER key, macOS Modifier Keys settings must leave Caps Lock as
   "⇪ Caps Lock". Never advise "No Action"; it makes the key invisible to OsXLand.
 - Keep the red shake error feedback (`FocusBorder.flashError`).
+- No settings GUI. The one control is the menu bar on/off toggle (`App/StatusToggle.swift`).
+  Every setting and every keybind comes from the Xenith config (`docs/config.md`); Swift ships no
+  default keybinds, and OsXLand never writes the user's config.
 - No comments in Swift code: no `//`, `///`, `/* */` or `// MARK:`. Put a reason the code can't
   show in `docs/` or the commit body.
 - Never launch through the Xcode debugger. Accessibility is not granted there.
@@ -53,10 +56,9 @@ Tests do not prove window behavior; say so if you did not check it live.
 `xcodegen` (Homebrew) is required: `scripts/test-isolated.sh` regenerates the project from
 `project.yml`.
 
-Known failures, older than OsXLand's own changes (they fail on the first commit too):
-`ForceInsertWindowFallbackTests.
-testARefusedSlotMovesTheWindowToTheNextOne` (2 assertions) and `MoveAroundLessonTests.
-testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
+Known failure, older than OsXLand's own changes (it fails on the first commit too):
+`ForceInsertWindowFallbackTests.testARefusedSlotMovesTheWindowToTheNextOne` (2 assertions). Any
+other failure is new.
 
 ## Doc map
 
@@ -75,10 +77,12 @@ testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
 - `docs/settings-polish.md`: hover rates, focus appearance defaults, window radius research.
 - `docs/desktop-switching-notes.md`: why workspaces are virtual.
 - `docs/notch.md`: the dynamic notch, its files, how it hooks into `WindowManager`.
-- `docs/config.md`: the Xenith config: where it lives, how it loads, the JSON schema and actions.
+- `docs/config.md`: the Xenith config: writing one, how it loads, the JSON schema and actions.
+  `examples/config/` is a whole working config.
 - `plans/2026-11-01-architecture-assessment.md`: known problems, likely bugs, the refactor
   path, and what not to do. Read it before a refactor.
 - Other `plans/`: dated plans. Their facts go stale.
 
 Top-level layout: `OsXLand/` app source, `OsXLandTests/` unit tests, `scripts/` build, test and
-release scripts, `Casks/` Homebrew cask, `tools/` standalone SkyLight probe.
+release scripts, `Casks/` Homebrew cask, `tools/` standalone SkyLight probe, `examples/config/` an example Xenith
+config.

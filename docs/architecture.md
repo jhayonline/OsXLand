@@ -28,8 +28,7 @@ OsXLand/
 ├── Tiling/                   BSP trees, layout, the fit judge (LayoutFit), frame readback
 ├── Models/                   windows, keybinds, actions, persisted config
 ├── Persistence/              config I/O, schema migration, layout snapshots
-├── Settings/                 SwiftUI settings panes
-├── Welcome/                  onboarding + what's new
+├── Xenith/                   the Xenith config: build, run, decode, apply, banners
 ├── Shared/                   logging, constants, design system, coordinate helpers, asserts
 ├── Resources/                bundled assets
 └── PrivateAPI/               bridging header + CGS/SkyLight declarations
@@ -46,12 +45,12 @@ windows through an injected `FrameSizingIO`, which the engine supplies.
 ```mermaid
 flowchart TD
     Keys(["SUPER key chords"]) --> Hotkey["HotkeyManager"]
-    Links(["Menu bar, osxland:// links"]) --> WM
+    Links(["Menu bar toggle, osxland:// links"]) --> WM
     Mouse(["Mouse and NSWorkspace events"]) --> WM
     AppEvents(["AX events"]) --> AXN
 
     subgraph Config["Configuration and state"]
-        Settings["SettingsView"] --> UC["UserConfig"]
+        Xenith["XenithConfigCoordinator"] --> UC["UserConfig"]
         UC --> CS["ConfigStore"]
         CUC["ConfigUpdateCoordinator"] --> UC
         LSS["LayoutSnapshotStore"]
@@ -176,11 +175,11 @@ live for the entire app lifetime. The process-wide singletons are
 | `FloatingRuleCommands` | The rule edits behind the window rules overlay (SUPER+I) and the failed-tile prompt. Each acts on the window id it was opened for. Edits the config only; `WindowManager` watches the rule lists and re-applies (see "Float and tile rules"). |
 | `WindowRulesOverlayController` | The SUPER+I card over one window. `WindowRulesOverlayModel` holds its rows and keyboard and click state. |
 | `FailedTilePromptController` | The once-per-app offer after admission recovery floated a new window in place. `FailedTilePromptPolicy` decides. |
-| `ScreenRecordingAccess` | Screen Recording for Keep floating windows in front, as onboarding, Settings and What's New show it: granted, not granted, or granted but waiting on a reopen (a fresh `--check-screen-recording` copy of the binary answers that). Holds the Reopen OsXLand hook `AppDelegate.reopen` sets. |
+| `ScreenRecordingAccess` | Screen Recording for Keep floating windows in front: granted, not granted, or granted but waiting on a reopen (a fresh `--check-screen-recording` copy of the binary answers that). Holds the Reopen OsXLand hook `AppDelegate.reopen` sets. |
 | `OwnPanelTracker` | OsXLand's own panels (menu bar panel, rules overlay); hover focus pauses while one is visible. |
 | `UniversalControlHold` | Where Universal Control has the keyboard, from its notify key (`…universalcontrol.inputstate`, bit 0x1), or from it being the front app until that key publishes. While the keys are on the other device, hover moves only the dim, border and record; the front switch waits. A click here hands the keys back and lands as usual; a hand-back with no click fronts hover's pick (debugging.md, "Keys go nowhere after Universal Control"). |
 | `MouseTrackingManager` | Focus-follows-mouse, refocus-under-cursor, menu and popup suppression. Hover and clicks stop at a OsXLand window that takes the click (Settings, the Colors panel); click-through chrome and stand-ins are looked through. |
-| `TrackpadSwipeTap`, `SwipePicker`, `SwipeRing`, `SwipeDirection`, `TrackpadGestureSettings` | Settings → Mouse → Swipe between workspaces. A listen-only session tap on gesture events, installed only while the switch is on and OsXLand runs (pause and quit remove it, and cancel a swipe in flight). Three non-resting fingers moving mostly sideways past a 4% dead zone start a pick on the focused display (`WorkspaceStatusPresenter.focusedScreen`, the compact badge's rule). `SwipePicker` (pure, no AppKit; constants and reasons in `SwipePicker.Tuning`) turns finger travel into steps: detents with hysteresis, and velocity gain up to 1.6× once the overview shows. The overview stays hidden until the swipe is clearly a pick: past the 0.2 s flick window with fingers down, and either slow for 0.15 s or two steps out and still heading out (a timer covers still fingers that send no frames). A lift before that is a flick: at most one step, switched straight along `workspaceOverviewRing` with no overview, and a flick out and back switches nothing. Once shown (`WorkspaceOverviewController.beginSwipe`), every finger up opens what is shown. Both go through `performUserAction(.switchWorkspace)` and so every gate. `SwipeRing` walks the overview's cards in their order (1–10) and wraps. `SwipeDirection` (Natural: the cards move with the fingers; Inverted: the selection does) turns the steps. Lift on the current workspace, Esc, a fourth finger, or a display change (`screenParametersChanged`, or the display gone at lift) switch nothing. With macOS three-finger drag on it does nothing. `TrackpadGestureSettings` reads both trackpad domains for the Settings row's red conflict line and for `SwipeConflictNotice`, a one-time HUD per conflict kind (UserDefaults `SwipeConflictNoticesShown`), checked at launch, on activation and when the stage closes, never while onboarding or the tutorial shows. Needs only Accessibility, like the physical Caps Lock read. |
+| `TrackpadSwipeTap`, `SwipePicker`, `SwipeRing`, `SwipeDirection`, `TrackpadGestureSettings` | `input.swipe_between_workspaces` in the config. A listen-only session tap on gesture events, installed only while the switch is on and OsXLand runs (pause and quit remove it, and cancel a swipe in flight). Three non-resting fingers moving mostly sideways past a 4% dead zone start a pick on the focused display (`WorkspaceStatusPresenter.focusedScreen`, the compact badge's rule). `SwipePicker` (pure, no AppKit; constants and reasons in `SwipePicker.Tuning`) turns finger travel into steps: detents with hysteresis, and velocity gain up to 1.6× once the overview shows. The overview stays hidden until the swipe is clearly a pick: past the 0.2 s flick window with fingers down, and either slow for 0.15 s or two steps out and still heading out (a timer covers still fingers that send no frames). A lift before that is a flick: at most one step, switched straight along `workspaceOverviewRing` with no overview, and a flick out and back switches nothing. Once shown (`WorkspaceOverviewController.beginSwipe`), every finger up opens what is shown. Both go through `performUserAction(.switchWorkspace)` and so every gate. `SwipeRing` walks the overview's cards in their order (1–10) and wraps. `SwipeDirection` (Natural: the cards move with the fingers; Inverted: the selection does) turns the steps. Lift on the current workspace, Esc, a fourth finger, or a display change (`screenParametersChanged`, or the display gone at lift) switch nothing. With macOS three-finger drag on it does nothing. `TrackpadGestureSettings` reads both trackpad domains for the Settings row's red conflict line and for `SwipeConflictNotice`, a one-time HUD per conflict kind (UserDefaults `SwipeConflictNoticesShown`), checked at launch, on activation and when the stage closes, never while onboarding or the tutorial shows. Needs only Accessibility, like the physical Caps Lock read. |
 | `TiledFocusRouter` | Focus for hover, SUPER+Arrow, SUPER keydown and the focus invariant. Puts floaters an old tile covers back on top, then focuses and lifts the target. |
 | `WindowStacking` | Rules over the CG window list: the frontmost app's open popup, pointer hit-test, floaters above or below a tile, the tiles covering each floater, and the rect-strip `subtract` that `FocusBorder` shares. Pure apart from `onScreen()` and `bounds(of:)`, which read the list. `bounds(of:)` returns one window's current frame. |
 | `TiledDragHandler` | Owns captured press/release state, cancellation, and verified cache updates. |
@@ -217,9 +216,8 @@ live for the entire app lifetime. The process-wide singletons are
 | `TabSwitchPairing` | Pairs a window that left with one of the same app that took its frame: a native tab switch. Discovery reports it in `WindowChanges.tabSwitches`, and `TilingEngine.handOverLeaf` hands the leaf over (`docs/tiling-algorithm.md`, "Native tabs"). |
 | `DestroyRecheck` | Bounded re-poll after a destroy notification whose poll saw nothing gone: up to 2 more polls, 0.35 s apart. |
 | `KeyConflict`, `SystemShortcuts` | The check every chord recorder runs before Save (the scratchpad key sheet, the Keys tab, the app launcher). A taken chord can't be saved, and the caption names its holder: a OsXLand bind or a macOS shortcut. `SystemShortcuts` reads the macOS list. See "Shortcut conflicts" in `docs/keybinds-and-actions.md`. |
-| `SettingsWindow`, `SettingsRoute` | Opens Settings from AppKit code (a reopen, What's New). `show(_:at:)` picks a section and scrolls to a `SettingsAnchor` in it. |
 | `ExternalCommand` | Parses `osxland://` links (`docs/external-control.md`). `WindowManager.handleExternalURL` runs them. |
-| `LoginItemController` | Launch at login through `SMAppService.mainApp`. |
+| `LaunchAtLogin` | Launch at login through `SMAppService.mainApp`, from `general.launch_at_login`. |
 | `SingleInstance` | Lets one copy run per user, release or Debug. A second copy quits in `OsXLandApp.init` (see "Single instance"). |
 | `UpdateController` | Owns the Sparkle updater and is its delegate (see "Updates"). Not in the debug variant. |
 | `UpdateState` | The pending-update notice the menu bar shows, plus `IdleInstallPolicy` and `UpdateWindows`. No Sparkle, so every variant builds it. |
@@ -709,8 +707,7 @@ display with no name for a moment while one is unplugged, and a key
 built then names no real setup. `LayoutSnapshotStore.hasUnnamedDisplay`
 is the check. Saves, restores, and the relaunch handoff all skip such a
 key: `saveRelaunchHandoff` writes nothing, and the launch ignores a handoff
-it took under one. The tutorial's desk is not skipped. It is not kept for
-later reuse, and it must come back whenever the tutorial ends. `settledDisplayKey` still settles on it: the next
+it took under one. `settledDisplayKey` still settles on it: the next
 departing save refuses it, while keeping the old key would file the
 transient desk under the real setup. Loading the file drops entries
 saved under such keys by older builds and rewrites the file once.
@@ -1771,33 +1768,9 @@ on one Mac each run their own copy.
 
 - **Accessibility** (System Settings → Privacy → Accessibility) —
   required for AX queries and CGEventTap.
-  `AppDelegate.applicationDidFinishLaunching` checks it. Without it, the
-  stage opens at its Access step (`Welcome/AccessStep.swift`, see "First
-  launch, updates and the tutorial") and AppDelegate polls once a second;
-  a grant starts OsXLand with no relaunch.
-  Grant, on the Access step or in Settings → General, never fires the
-  system prompt:
-  `AccessibilityDragHelper` (`App/AccessibilityDragHelper.swift`) opens the
-  Accessibility list and floats a small panel under the System Settings
-  window, with the panel's icon in line with the icons in the list. That
-  window is the largest one of System Settings in the window list, so the
-  password dialog doesn't pull the panel away. The link is sent
-  again when that window first shows, since a System Settings still
-  launching can drop it and open on Wi-Fi. The panel's OsXLand icon drags
-  the app bundle's file URL, so dropping it on the list adds OsXLand
-  switched on. It follows the window while System Settings is in front.
-  The flow ends on the grant, or gives up on the panel's ×, when System
-  Settings quits, or after 15 s with no System Settings window on screen.
-  The panel flies in from the Grant click on its first show. The window
-  that pressed Grant stays on screen, moved beside System
-  Settings when its window first shows, and says it is waiting, with Open
-  Again in place of Grant: a user who looked away comes back to it. On the
-  grant the panel goes at once, and the rest waits 1 s so OsXLand can be
-  seen landing in the list: then that window comes to the front with the
-  check, and System Settings quits if Grant launched it; a second Grant
-  after × still counts that launch. The Access step's own poll leaves the
-  check alone while the flow runs. The panel is navy in light and dark,
-  for every caller.
+  `AppDelegate.applicationDidFinishLaunching` checks it. Without it,
+  OsXLand shows the system prompt once, plus a banner under the notch, and
+  polls once a second; a grant starts OsXLand with no relaunch.
   Accessibility also covers the physical Caps Lock read above: macOS
   treats an app with Accessibility as having Input Monitoring, so there is
   no second permission to grant.
@@ -1810,9 +1783,7 @@ on one Mac each run their own copy.
   Control, which older configs may still use (see "SUPER key" in
   `docs/keybinds-and-actions.md`). Shift, Tab, backtick, backslash and
   F13–F20 are not in that pane. macOS exposes no supported way to read or change this,
-  so OsXLand never claims it is verified: `SuperKeySystemGuidance`
-  supplies the copy and the deep link shown in onboarding's SUPER key step,
-  the tutorial's first lesson, and Settings → Keys.
+  so OsXLand never claims it is verified.
 
 OsXLand runs without disabling SIP, but is not App Store compatible —
 it uses private SkyLight APIs (`_SLPSSetFrontProcessWithOptions`,
@@ -1821,74 +1792,15 @@ it uses private SkyLight APIs (`_SLPSSetFrontProcessWithOptions`,
 (`_AXUIElementGetWindow`), and runs `hidutil` as a process. The public API replacements do not exist.
 Only the standalone `tools/space-test.swift` probe calls the CGS Space functions.
 
-## First launch, updates and the tutorial
+## First launch and updates
 
-`AppDelegate` decides once per launch, before it writes its own flags,
-whether this Mac is already set up (`RuntimeVariant.alreadyOnboarded`).
-Any one sign counts: `hasSeenOnboarding` (the Debug app also reads the
-release domain's), a `lastSeenVersion` from any earlier launch, or a
-config.json that was there when `UserConfig` loaded it
-(`UserConfig.hadConfigFileAtLoad`, true even for an unreadable file).
+There is no onboarding, tutorial or settings window. The menu bar holds one
+toggle (`App/StatusToggle.swift`) that flips `UserConfig.enabled`. Everything
+else comes from the Xenith config (`docs/config.md`). With no config there
+are no keybinds, and a banner says where to write one.
 
-| Launch | What shows |
-| --- | --- |
-| Fresh install, no access | The stage: onboarding from Access, then SUPER key, Make it yours, and the tutorial offer |
-| Fresh install, access already there | Onboarding from SUPER key |
-| Set up, no access (revoked, or a new copy) | The Access step alone (`StageSession.accessOnly`), with Done, then nothing else |
-| Set up, new version | What's New (`Welcome/WhatsNewView.swift`), release app only |
-| Set up, same version | Nothing |
-
-Upgraders never see SUPER key or Make it yours, so onboarding can't change
-their settings. Every launch then writes `hasSeenOnboarding` and
-`lastSeenVersion`. The tutorial (`StageSession.tutorial`) opens from the
-menu bar, SUPER+/'s Tutorial button and Settings → General's Replay the
-tutorial, all through `AppDelegate.showTutorial`. It runs on the OsXLand
-Practice helper's windows (`Contents/Helpers`) and leaves the user's own
-windows alone. Practice starts only on an empty workspace of the pointer's
-screen that tiles at least four windows (Max splits, and the display tiling
-at all), and only once the switch there has landed. Lesson 3 sends to a
-second empty workspace, picked when lesson 3 opens. Without them, lessons 2
-to 5 show why in place of their tasks, and each later lesson tries again.
-Lesson 4 starts from three tiled practice windows: one away on lesson 3's
-other workspace, or floating, closes and opens again tiled. It follows
-Keep floating windows in front. On, it's float two, click the tile (they
-stay in front), tile one back. Off, the floaters tuck behind the tile you
-go back to, so bringing each back with SUPER+Shift+T comes before tiling one
-back. The last why line names SUPER+Shift+T either way.
-Make it yours preselects Keep floating windows in front and writes it as
-onboarding ends, so macOS asks for Screen Recording then; without a usable
-grant the step shows the permission first (see docs/debugging.md, "Keep
-floating windows in front"). Upgraders to 0.29.0 got it from What's New's
-Turn On button (`WhatsNewAction`). A row's button can also open Settings at
-a place in it: 0.30.0's Set One Up opens Workspaces at the scratchpads
-(`SettingsWindow.show(_:at:)`, `SettingsRoute`).
-When the tutorial starts (a replay, or onboarding leading into it),
-`WindowManager.snapshotDeskForTutorial` writes the user's desk the way an
-update relaunch does (`tutorial-desk.json` in Application Support): trees,
-floaters and their frames, the scratchpad, each screen's workspace and the
-focused window. Every way out (Done, Skip Tutorial, Leave, quitting)
-puts it back after the practice cleanup (`restoreDeskAfterTutorial`).
-Windows opened since stay put, closed ones are skipped, an unchanged desk
-is left alone, and settings picked in Make it yours stay. A desk left by a
-crash is dropped at the next launch.
-Esc on a lesson asks first, in the card: "Leave the tutorial? You can pick
-up here later." Keep Going (Return) or Esc again carries on; Leave exits.
-Esc in SUPER+/ or SUPER+I only closes that panel. Leaving early (Leave, Skip
-Tutorial, or OsXLand quitting mid-lesson) keeps the lesson in local
-defaults (`tutorialResumeLesson`, never the synced config), and the
-tutorial opens there next time with a Start over link. Done clears it.
-Each lesson can start on its own: practice opens its windows, and a
-practice window the user closes opens again (window 4 floating, in
-lesson 5).
-Lesson 7 records whether tiling was on when it opened. Only an on-to-off
-change during it is its own, kept in local defaults
-(`tutorialPausedTiling`, never the synced config). Ending the tutorial,
-or the next launch after a crash, turns tiling back on only then.
-The stage fills the screen, but its bars and the lesson bar inset by the
-visible frame, so the Dock never covers them. In the Debug app, `--force-onboarding` runs onboarding on a
-Mac that's set up; Make it yours then writes real settings, so back up
-the config first. `--force-whats-new` shows What's New, which the Debug
-app otherwise never shows.
+Release builds keep Sparkle's background updater, with Sparkle's own window
+for an update; no menu rows. Debug builds have no updater.
 
 ## Known limitations
 

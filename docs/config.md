@@ -13,9 +13,43 @@ OsXLand's config is a Xenith program. This file is the contract between OsXLand 
 | The library | `~/Library/Application Support/OsXLand/xenith/osxland`, copied from the app bundle at every load when it differs |
 | The library's source | `xenith/osxland/` in this repo, bundled as the `osxland` folder resource |
 
-The config's `xenith.toml` names the library with a path dependency. The menu bar item
-**Create Xenith Config** writes both files from the current settings, so switching changes nothing.
-Once the config exists the item becomes **Open Xenith Config**.
+The config's `xenith.toml` names the library with a path dependency. OsXLand never writes the
+config: you write it yourself.
+
+## Writing your config
+
+[`examples/config/`](../examples/config/) is a whole working config. Copy it and edit it:
+
+```sh
+mkdir -p ~/.config/osxland
+cp -R examples/config/. ~/.config/osxland/
+```
+
+`xenith.toml` points at the library OsXLand copies out at launch:
+
+```toml
+[dependencies]
+osxland = { path = "~/Library/Application Support/OsXLand/xenith/osxland" }
+```
+
+`src/main.xen` returns `emit(Config { ... })`. Leave out any field to keep its default:
+
+```xen
+grab { Config, Bind, emit } from "osxland"
+
+function main() -> i32 {
+    return emit(Config {
+        general: { gaps_in: 8, gaps_out: 8 },
+        binds: [
+            { mods: [Super], key: Return, action: App("Terminal") },
+            { mods: [Super], key: H, action: MoveFocus(Left) },
+        ],
+    })
+}
+```
+
+Save it and OsXLand reloads within a second. With no config there are no keybinds, and a banner
+under the notch says where to write one. SUPER + / lists the binds the config set.
 
 ## How a load works
 
@@ -23,7 +57,7 @@ Once the config exists the item becomes **Open Xenith Config**.
 under the config changes. It ignores `target/` and dotfiles (editor swap files). A load, in
 `XenithConfigLoader`:
 
-1. No `xenith.toml`: the config is absent, and OsXLand uses `config.json` as before.
+1. No `xenith.toml`: the config is absent. OsXLand binds no keys and shows a banner.
 2. `xenith` not on the search path: a banner says to install it.
 3. `xenith --version` below 0.4.0: a banner says to run `brew upgrade xenith`.
 4. `xenith build --message-format json` in the config folder, with a 60 s limit. A compile error
@@ -37,9 +71,9 @@ Any failure keeps the last good settings. A rebuild after an edit takes about 0.
 build about 1 to 3 s.
 
 `UserConfig.applyXenith` sets the settings without saving them, and `reloadFromDisk` applies them
-again, so a `config.json` change can't undo the Xenith config. While a Xenith config exists, its
-fields win over the Settings window. Settings the config doesn't cover yet (scratchpad names,
-monitors, focus corner sizes, menu bar indicator, overlay appearance) still come from `config.json`.
+again, so a `config.json` change can't undo the Xenith config. `config.json` no longer holds
+keybinds. OsXLand still saves its own state there, such as the on/off switch from the menu bar
+toggle.
 
 ## The document, schema 1
 
@@ -85,7 +119,7 @@ gives every field a default.
 | `ToggleFloating`, `ToggleSplit`, `Maximize`, `Close` | `toggleFloating`, `toggleSplit`, `toggleMaximize`, `closeWindow` |
 | `FocusFloating`, `FocusMenuBar` | `focusFloating`, `focusMenuBar` |
 | `Scratchpad`, `MoveToScratchpad`, `CustomScratchpad(n)` | `toggleScratchpad`, `moveToScratchpad`, `toggleCustomScratchpad` |
-| `ShowKeybinds`, `Overview`, `WindowRules` | `showKeybinds`, `showWorkspaceOverview`, `showWindowRules` |
+| `ShowKeybinds`, `Overview` | `showKeybinds`, `showWorkspaceOverview` |
 | `PauseTiling`, `SaveLayout`, `RestoreLayout`, `RetileAll` | `toggleTiling`, `saveLayout`, `restoreLayout`, `retileAll` |
 | `App(name)` | `launchApp(bundleID:)` |
 | `Exec({ run, label })` | `runCommand(label:command:)`, no shell, as in `CommandRunner` |
@@ -93,6 +127,7 @@ gives every field a default.
 ## Changing the schema
 
 Add a field with a default in `lib.xen`, decode it in `XenithConfigDocument`, map it in
-`XenithTranslation` and `UserConfig.assignXenith`, and write it in `XenithStarter`. A field that
+`XenithTranslation` and `UserConfig.assignXenith`, and show it in `examples/config/` if people
+will want it. A field that
 removes or changes meaning needs `schema` raised and `supportedSchema` raised with it. The
 `Action` JSON wire keys in `config.json` are a separate contract and stay frozen.
