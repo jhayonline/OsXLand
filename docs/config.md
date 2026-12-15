@@ -101,7 +101,8 @@ gives every field a default.
  "rules":{"homes":[{"app":"com.spotify.client","workspace":9}],
           "floating":[{"app":"com.apple.finder","float":true,"title_contains":"Info"}],
           "never_tile":["com.apple.FaceTime","com.apple.systempreferences"]},
- "workspace_names":{"1":"code"}}
+ "workspace_names":{"1":"code"},
+ "animations":{"workspace_switch":"Slide","workspace_switch_ms":220}}
 ```
 
 - `mods` is a list of `Super`, `Shift`, `Ctrl`, `Alt`, `Cmd`.
@@ -109,6 +110,12 @@ gives every field a default.
   `Escape`, `Backspace`, the `Arrow*` keys and the punctuation names in the library.
 - An app (`App`, `homes`, `floating`, `never_tile`) is a bundle id, or a name looked up in
   `/Applications`, `/System/Applications` and `~/Applications`.
+- `animations.workspace_switch` is `Cut` (the default) or `Slide`. A slide pictures the
+  workspace you leave and slides it out as the next one comes in, over `workspace_switch_ms`
+  (50–1000, default 220). It covers SUPER+number and `CycleWorkspace`; other switches cut. It
+  needs macOS 14 and Screen Recording, and a config that asks for it without them names the
+  missing piece as a problem. When a picture takes over 250 ms the switch happens without it.
+  `docs/architecture.md` has how it works.
 - A schema newer than `XenithConfigDocument.supportedSchema` is refused, and the last good config stays.
 
 ### Actions

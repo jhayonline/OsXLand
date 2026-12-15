@@ -11,6 +11,7 @@ function main() -> i32 {
         input: { super_key: CapsLock },
         general: { gaps_in: 8, gaps_out: 8 },
         decoration: { focus: Lens },
+        animations: { workspace_switch: Cut, workspace_switch_ms: 220 },
         binds: apps() + arrows() + vim_keys() + workspaces() + other(),
     })
 }
