@@ -979,7 +979,7 @@ class WindowManager {
                    self.stateCache.hiddenWindowIDs.contains(main) {
                     self.pollingScheduler.schedule(after: 0.15, trigger: .focus)
                 } else {
-                    self.pollIfUnseenWindow(pid: pid, via: "axMain", after: 0.15)
+                    self.pollIfUnseenWindow(pid: pid, via: "axMain", after: 0)
                 }
                 self.scheduleRestackRefresh(after: 0.05)
             }
@@ -2910,7 +2910,13 @@ class WindowManager {
             hidden: stateCache.hiddenWindowIDs,
             onVisibleWorkspace: { workspaceManager.workspaceFor($0).map(workspaceManager.isWorkspaceVisible) ?? false })
         if needed {
-            pollingScheduler.schedule(after: delay, trigger: .focus)
+            let soon = FocusPollGate.delay(focusedID: focused, known: stateCache.knownWindowIDs,
+                                           filtered: accessibility.filteredWindowIDs,
+                                           onScreen: { Set(WindowStacking.onScreenIDs() ?? []) }, usual: delay)
+            if soon < delay, let focused {
+                hyprLog(.debug, .discovery, "focus on new window \(focused) via=\(via): polling now")
+            }
+            pollingScheduler.schedule(after: soon, trigger: .focus)
         } else if !pollIfUnseenWindow(pid: pid, via: via, after: delay) {
             hyprLog(.debug, .discovery, "focus poll skipped: wid=\(focused ?? 0) via=\(via)")
         }

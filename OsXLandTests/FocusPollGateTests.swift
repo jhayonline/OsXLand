@@ -32,4 +32,17 @@ final class FocusPollGateTests: XCTestCase {
     func testWindowOnAHiddenWorkspacePolls() {
         XCTAssertTrue(needsPoll(3), "park repair must see it pulled on screen")
     }
+
+    func testFocusOnANewWindowOnScreenPollsAtOnce() {
+        func delay(_ id: CGWindowID?, known: Set<CGWindowID> = [], filtered: Set<CGWindowID> = [],
+                   onScreen: Set<CGWindowID> = [7]) -> TimeInterval {
+            FocusPollGate.delay(focusedID: id, known: known, filtered: filtered,
+                                onScreen: { onScreen }, usual: 0.15)
+        }
+        XCTAssertEqual(delay(7), 0, "a terminal just opened: tile it before it lingers at the app's spot")
+        XCTAssertEqual(delay(7, known: [7]), 0.15)
+        XCTAssertEqual(delay(7, filtered: [7]), 0.15, "a window discovery turned down waits as before")
+        XCTAssertEqual(delay(8), 0.15, "not on screen yet")
+        XCTAssertEqual(delay(nil), 0.15)
+    }
 }
