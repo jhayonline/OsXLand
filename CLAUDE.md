@@ -25,6 +25,8 @@ and multi-monitor support.
 - With Caps Lock as the SUPER key, macOS Modifier Keys settings must leave Caps Lock as
   "⇪ Caps Lock". Never advise "No Action"; it makes the key invisible to OsXLand.
 - Keep the red shake error feedback (`FocusBorder.flashError`).
+- No comments in Swift code: no `//`, `///`, `/* */` or `// MARK:`. Put a reason the code can't
+  show in `docs/` or the commit body.
 - Never launch through the Xcode debugger. Accessibility is not granted there.
 - Intermittent bugs: no repro, no guess fix. Add `.notice` logs and confirm the cause first.
 - Debug and release share `~/Library/Application Support/OsXLand/`. Back it up before any
