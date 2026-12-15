@@ -13,6 +13,10 @@ final class NotchController {
     var contentSource: () -> (snapshot: StatusSnapshot, screens: [NSScreen])? = { nil }
     /// A workspace button was pressed.
     var onSelectWorkspace: (Int) -> Void = { _ in }
+    /// Hovering opens the switcher; off, only a click does.
+    var opensOnHover = true {
+        didSet { for surface in surfaces.values { surface.opensOnHover = opensOnHover } }
+    }
 
     static let coalesceDelay: TimeInterval = 0.03
 
@@ -76,6 +80,7 @@ final class NotchController {
                 let surface = NotchSurface(displayID: id, geometry: geometry) { [weak self] workspace in
                     self?.onSelectWorkspace(workspace)
                 }
+                surface.opensOnHover = opensOnHover
                 surfaces[id] = surface
                 hyprLog(.notice, .notch, "notch surface for display \(id): \(geometry.kind) at \(geometry.rest)")
             }

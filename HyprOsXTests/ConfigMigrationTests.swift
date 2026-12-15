@@ -163,6 +163,8 @@ final class ConfigMigrationTests: XCTestCase {
         workspaceNames: ["4": "term"],
         keepFloatingWindowsInFront: true,
         focusBorderFlash: false,
+        showNotch: false,
+        notchOpensOnHover: false,
         doubleTapHyprTogglesCapsLock: true,
         offeredDefaultKeys: ["toggleMaximize"],
         // both differ from the defaults
@@ -179,6 +181,7 @@ final class ConfigMigrationTests: XCTestCase {
         "restoreLayoutOnLaunch", "windowRules", "workspaceNames", "focusBorderFlash",
         "doubleTapHyprTogglesCapsLock", "keepFloatingWindowsInFront", "offeredDefaultKeys",
         "swipeBetweenWorkspaces", "swipeDirection",
+        "showNotch", "notchOpensOnHover",
     ]
 
     private func jsonObject(_ saved: SavedConfig) throws -> [String: Any] {

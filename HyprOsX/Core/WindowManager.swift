@@ -55,6 +55,7 @@ class WindowManager {
             publish: publisher.publish, clear: publisher.clear)
     }()
     private var statusConfigObservation: AnyCancellable?
+    private var notchConfigObservations: [AnyCancellable] = []
     private var standInSwitchObservation: AnyCancellable?
     private var swipeSwitchObservation: AnyCancellable?
     // the float and tile rules: watched so a change, from the menu, an
@@ -956,6 +957,17 @@ class WindowManager {
             return (self.statusPresenter.statusSnapshot(), self.workspaceManager.enabledScreensLeftToRight())
         }
         notch.onSelectWorkspace = { [weak self] workspace in self?.handleAction(.switchWorkspace(workspace)) }
+        notch.opensOnHover = config.notchOpensOnHover
+        // the switches in Settings → Appearance take effect at once
+        notchConfigObservations = [
+            config.$showNotch.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] on in
+                guard let self, self.isRunning else { return }
+                if on { self.notch.start() } else { self.notch.stop() }
+            },
+            config.$notchOpensOnHover.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in
+                self?.notch.opensOnHover = on
+            },
+        ]
         focusController.onChange = { [weak self] in
             // the badge and state.json show the focused window's workspace again
             self?.statusPresenter.lastSwitchedWorkspace = nil
@@ -1439,7 +1451,7 @@ class WindowManager {
             name: .hyprOsXWorkspaceChanged, object: nil
         )
 
-        notch.start()
+        if config.showNotch { notch.start() }
 
         if LogConfig.persistentFileLog {
             hyprLog(.notice, .lifecycle, "file log: \(DebugLogFile.shared.fileURL.path)")

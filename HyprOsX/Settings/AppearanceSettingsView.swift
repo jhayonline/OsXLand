@@ -37,6 +37,7 @@ struct AppearanceSettingsView: View {
             dimmingCard
             if indicator != .none { colorsCard }
             windowsCard
+            notchCard
             overlaysCard
             SectionResetFooter(title: "Reset Appearance to defaults",
                                message: "Puts back corner marks, dimming, the brand colors, the suggested window corners, the default fade and the system overlay look. Nothing outside Appearance changes.") {
@@ -206,6 +207,28 @@ struct AppearanceSettingsView: View {
                         subtitle: "Borders, dimming and the scratchpad backdrop.", divider: false) {
                 SettingsSlider(value: $config.chromeFadeDurationSec, range: 0...1, step: 0.01,
                                label: { String(format: "%.0f ms", $0 * 1000) })
+            }
+        }
+    }
+
+    // MARK: notch
+
+    private var notchCard: some View {
+        SettingsCard("Notch") {
+            SettingsRow("Show the notch", icon: "rectangle.topthird.inset.filled",
+                        subtitle: "Workspace and app at the top of every screen. Screens without a notch get a pill in the menu bar.",
+                        divider: config.showNotch) {
+                Toggle("", isOn: $config.showNotch)
+                    .toggleStyle(HyprToggleStyle())
+                    .labelsHidden()
+            }
+            if config.showNotch {
+                SettingsRow("Open on hover", icon: "cursorarrow.motionlines",
+                            subtitle: "Off: click the notch to open the workspace switcher.", divider: false) {
+                    Toggle("", isOn: $config.notchOpensOnHover)
+                        .toggleStyle(HyprToggleStyle())
+                        .labelsHidden()
+                }
             }
         }
     }

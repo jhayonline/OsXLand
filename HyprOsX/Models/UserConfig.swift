@@ -113,6 +113,14 @@ class UserConfig: ObservableObject {
     @Published var focusBorderFlash: Bool {
         didSet { persistRuntimeChange() }
     }
+    // the dynamic notch at the top of every screen
+    @Published var showNotch: Bool {
+        didSet { persistRuntimeChange() }
+    }
+    // hovering the notch opens the workspace switcher; off, only a click does
+    @Published var notchOpensOnHover: Bool {
+        didSet { persistRuntimeChange() }
+    }
     // hex string like "007AFF" — nil means brand cyan
     @Published var focusBorderColorHex: String? {
         didSet { persistRuntimeChange() }
@@ -383,6 +391,8 @@ class UserConfig: ObservableObject {
             self.overlayAppearance = saved.overlayAppearance ?? UserConfigDefaults.overlayAppearance
             self.showFocusBorder = saved.showFocusBorder ?? UserConfigDefaults.showFocusBorder
             self.focusBorderFlash = saved.focusBorderFlash ?? UserConfigDefaults.focusBorderFlash
+            self.showNotch = saved.showNotch ?? UserConfigDefaults.showNotch
+            self.notchOpensOnHover = saved.notchOpensOnHover ?? UserConfigDefaults.notchOpensOnHover
             self.focusBorderColorHex = saved.focusBorderColorHex
             self.floatingBorderColorHex = saved.floatingBorderColorHex
             self.focusBracketStyle = saved.focusBracketStyle ?? UserConfigDefaults.focusBracketStyle
@@ -428,6 +438,8 @@ class UserConfig: ObservableObject {
             self.overlayAppearance = UserConfigDefaults.overlayAppearance
             self.showFocusBorder = UserConfigDefaults.showFocusBorder
             self.focusBorderFlash = UserConfigDefaults.focusBorderFlash
+            self.showNotch = UserConfigDefaults.showNotch
+            self.notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
             self.focusBorderColorHex = nil
             self.floatingBorderColorHex = nil
             self.focusBracketStyle = UserConfigDefaults.focusBracketStyle
@@ -634,6 +646,8 @@ class UserConfig: ObservableObject {
             keepFloatingWindowsInFront: keepFloatingWindowsInFront,
             animateFocusIndicator: animateFocusIndicator,
             focusBorderFlash: focusBorderFlash,
+            showNotch: showNotch,
+            notchOpensOnHover: notchOpensOnHover,
             doubleTapHyprTogglesCapsLock: doubleTapHyprTogglesCapsLock,
             scratchpads: scratchpads.isEmpty ? nil : scratchpads,
             // every default has been offered once a load is done. names a
@@ -674,6 +688,8 @@ class UserConfig: ObservableObject {
         workspaceMonitorsPerDisplaySet = []
         showFocusBorder = UserConfigDefaults.showFocusBorder
         focusBorderFlash = UserConfigDefaults.focusBorderFlash
+        showNotch = UserConfigDefaults.showNotch
+        notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
         focusBorderColorHex = nil
         floatingBorderColorHex = nil
         overlayAccentHex = nil
@@ -744,6 +760,8 @@ class UserConfig: ObservableObject {
         windowCornerRadiusOverride = nil
         showFocusBorder = UserConfigDefaults.showFocusBorder
         focusBorderFlash = UserConfigDefaults.focusBorderFlash
+        showNotch = UserConfigDefaults.showNotch
+        notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
         focusBorderColorHex = nil
         floatingBorderColorHex = nil
         overlayAccentHex = nil
@@ -878,6 +896,8 @@ class UserConfig: ObservableObject {
         overlayAppearance = saved.overlayAppearance ?? UserConfigDefaults.overlayAppearance
         showFocusBorder = saved.showFocusBorder ?? UserConfigDefaults.showFocusBorder
         focusBorderFlash = saved.focusBorderFlash ?? UserConfigDefaults.focusBorderFlash
+        showNotch = saved.showNotch ?? UserConfigDefaults.showNotch
+        notchOpensOnHover = saved.notchOpensOnHover ?? UserConfigDefaults.notchOpensOnHover
         focusBorderColorHex = saved.focusBorderColorHex
         floatingBorderColorHex = saved.floatingBorderColorHex
         focusBracketStyle = saved.focusBracketStyle ?? UserConfigDefaults.focusBracketStyle

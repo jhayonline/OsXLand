@@ -63,6 +63,10 @@ final class NotchSurface {
 
     var geometry: NotchGeometry { model.layout.geometry }
     var isExpanded: Bool { interaction.phase == .expanded }
+    var opensOnHover: Bool {
+        get { interaction.opensOnHover }
+        set { interaction.opensOnHover = newValue }
+    }
 
     func show() {
         panel.orderFrontRegardless()
