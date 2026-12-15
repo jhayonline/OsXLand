@@ -253,6 +253,16 @@ final class DockAffordanceTests: XCTestCase {
                                              visibleScratchpad: custom), .showScratchpad(.main))
     }
 
+    func testANewWindowOpeningHereKeepsTheWorkspace() {
+        XCTAssertEqual(DockAffordance.decide(appWorkspaces: [1], keyIsNewOnScreen: true,
+                                             visibleWorkspaces: [3], visibleScratchpad: nil), .none,
+                       "SUPER+Return on workspace 3 opens the terminal there, not on workspace 1")
+        XCTAssertEqual(DockAffordance.decide(appWorkspaces: [0], keyIsNewOnScreen: true,
+                                             visibleWorkspaces: [3], visibleScratchpad: nil), .none)
+        XCTAssertEqual(DockAffordance.decide(appWorkspaces: [1], keyIsNewOnScreen: false,
+                                             visibleWorkspaces: [3], visibleScratchpad: nil), .switchWorkspace(1))
+    }
+
     func testAHiddenAppSwitchesToItsLowestWorkspace() {
         XCTAssertEqual(decide([5, 3]), .switchWorkspace(3))
     }

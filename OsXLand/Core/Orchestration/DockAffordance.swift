@@ -8,10 +8,11 @@ enum DockAffordance: Equatable {
 
     static func decide(appWorkspaces: [Int],
                        keyWorkspace: Int? = nil,
+                       keyIsNewOnScreen: Bool = false,
                        visibleWorkspaces: Set<Int>,
                        visibleScratchpad: ScratchpadID?) -> DockAffordance {
-        guard !anyVisible(appWorkspaces, visibleWorkspaces: visibleWorkspaces,
-                          visibleScratchpad: visibleScratchpad) else { return .none }
+        guard !keyIsNewOnScreen, !anyVisible(appWorkspaces, visibleWorkspaces: visibleWorkspaces,
+                                             visibleScratchpad: visibleScratchpad) else { return .none }
         if let key = keyWorkspace, appWorkspaces.contains(key), !visibleWorkspaces.contains(key) {
             if let scratchpad = ScratchpadID(workspace: key) {
                 if scratchpad != visibleScratchpad { return .showScratchpad(scratchpad) }

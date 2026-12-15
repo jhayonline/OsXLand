@@ -3144,8 +3144,16 @@ class WindowManager {
                 }
 
                 let appWorkspaces = Array(appWindowWorkspaces.values)
+                let keyIsNewOnScreen = keyID.map { id in
+                    !stateCache.knownWindowIDs.contains(id) && (WindowStacking.onScreenIDs()?.contains(id) ?? false)
+                } ?? false
+                if keyIsNewOnScreen, let keyID {
+                    hyprLog(.notice, .lifecycle, "dock-affordance: \(app.bundleIdentifier ?? "?") pid=\(pid) key=\(keyID)"
+                            + " is a new window on screen — staying on this workspace")
+                }
                 switch DockAffordance.decide(appWorkspaces: appWorkspaces,
                                              keyWorkspace: keyID.flatMap { appWindowWorkspaces[$0] },
+                                             keyIsNewOnScreen: keyIsNewOnScreen,
                                              visibleWorkspaces: visibleWorkspaces,
                                              visibleScratchpad: scratchpad.activeID) {
                 case .none:
