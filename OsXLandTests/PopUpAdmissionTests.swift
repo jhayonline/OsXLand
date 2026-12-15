@@ -438,7 +438,7 @@ final class PopUpAdmissionFocusTests: XCTestCase {
                                 iCloudRootURL: dir.appendingPathComponent("cloud", isDirectory: true))
         self.store = store
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        // Zach's setup: no border, so the focus invariant never steps in
+        // A setup: no border, so the focus invariant never steps in
         config.showFocusBorder = false
         let dispatcher = ActionDispatcher(
             stateCache: stateCache, accessibility: accessibility,

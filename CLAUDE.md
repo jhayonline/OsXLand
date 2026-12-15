@@ -1,8 +1,6 @@
 # OsXLand
 
-Built from [HyprMac](https://github.com/zacharytgray/HyprMac) 0.30.1 (MIT), growing into a full
-desktop environment: Hyprland-style tiling plus a dynamic notch. Upstream history is not
-carried over; OsXLand is diverging with its own UI.
+A macOS desktop environment in the making: Hyprland-style tiling plus a dynamic notch.
 
 Tiling window manager for macOS, inspired by Hyprland. It is an unsandboxed Swift/SwiftUI menu
 bar app built on Accessibility plus private SkyLight APIs, so SIP stays on. The SUPER key is
@@ -53,8 +51,8 @@ Tests do not prove window behavior; say so if you did not check it live.
 `xcodegen` (Homebrew) is required: `scripts/test-isolated.sh` regenerates the project from
 `project.yml`.
 
-Known failures, inherited from upstream and unrelated to the rename (they also fail on an
-unmodified HyprMac checkout on this machine): `ForceInsertWindowFallbackTests.
+Known failures, older than OsXLand's own changes (they fail on the first commit too):
+`ForceInsertWindowFallbackTests.
 testARefusedSlotMovesTheWindowToTheNextOne` (2 assertions) and `MoveAroundLessonTests.
 testTheDeskIsSavedOnceWhenTheTutorialStarts`. Any other failure is new.
 

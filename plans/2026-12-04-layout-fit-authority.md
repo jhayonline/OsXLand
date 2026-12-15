@@ -43,7 +43,7 @@ will be laid out in. It is written or published only if it fits the evidence flo
 call carries out the defined no-fit outcome: drop to `floatInPlace`, or refuse before writing.
 No pass ends with tiles overlapping and nothing scheduled.
 
-### Zach's five decisions
+### The owner's five decisions
 
 | # | Decision |
 |---|---|
@@ -391,7 +391,7 @@ replace the parts of 3.3-3.5 they touch.
   - B, shape: axes, user pins giving way, the dwindle rebuild and drops. Evidence floors only.
     Step 5 drops one window at a time and judges the rest again with steps 1-3, so it always
     keeps at least one window when stage A left any. It never rebuilds after a drop
-    (provisional, pending Zach).
+    (provisional, pending the owner).
   - C, ratios: the only stage that reads seeded floors. A ratio whose range already holds it in
     full stays. One that holds only within the 5 pt slack moves to the nearest value that meets
     the full floors. A ratio that must move is clamped into the seed range when one exists,
@@ -405,7 +405,7 @@ replace the parts of 3.3-3.5 they touch.
 - **Arrivals.** Steps 1-2 run on the whole tree. If they fail, the newcomers are dropped, since
   placement already judged them, and only the incumbents get steps 3-5. Newcomers are not
   added back. A focused newcomer is dropped with the other newcomers, as admission does
-  today (provisional, pending Zach). A key with only newcomers treats them as incumbents and gets the full ladder,
+  today (provisional, pending the owner). A key with only newcomers treats them as incumbents and gets the full ladder,
   as today's empty-key topology recovery does.
 - **Never move what fits, and the layout equals the judged shape.** These two rules can
   conflict: when a ratio must move, a child split's longer axis can turn. The judged shape wins
@@ -798,7 +798,7 @@ See section 5. Two parts:
 - **L1b** attempts the false floor with the P1b build.
 
 Exit: L1a's log lines and `hmt wins` frames are saved in the run folder and summarized in the P2
-commit body. L1b's result decides P8: cause confirmed, or "no repro", which means ask Zach.
+commit body. L1b's result decides P8: cause confirmed, or "no repro", which means ask the owner.
 
 ### P2: `LayoutFit`, pure, no wiring
 
@@ -976,7 +976,7 @@ commit body. L1b's result decides P8: cause confirmed, or "no repro", which mean
   greedy above. The last window of a tree is never dropped; a lone window too wide for the screen
   stays tiled and overflowing, as before. A recovery float whose window is not substantially
   visible on its workspace's screen is centered there first. `layout unplaced:` is a detection-only
-  notice. Known limit (open for Zach): fewest holds per judgment, not per pass. A gate drop made on
+  notice. Known limit (open for the owner): fewest holds per judgment, not per pass. A gate drop made on
   a stale low floor is final, so when the write then teaches the real floor, the re-ask can drop a
   second window where dropping only that one would have been enough.
 - **Files:** `TE` (`AdmissionResult.droppedIDs`, drop bookkeeping, `finishRefusedAttempt` branch,
@@ -1008,7 +1008,7 @@ commit body. L1b's result decides P8: cause confirmed, or "no repro", which mean
 
 ### P3b: swap, move and float→tile (after P6)
 
-- **Goal (coordinator decision, provisional pending Zach).** Two tiers. Toggle and resize refuse
+- **Goal (coordinator decision, provisional pending the owner).** Two tiers. Toggle and resize refuse
   before writing (P3). Swap, move, batch move and float→tile keep d224eb5's one visible retest per
   press, with learned floors set aside for the incoming or swapped windows and the destination's
   tenants. A real refusal rolls back and shakes.
@@ -1056,7 +1056,7 @@ commit body. L1b's result decides P8: cause confirmed, or "no repro", which mean
   (`dragMinimumSize`, `TE:520-525`), with 5 pt slack in the adjust and 20 pt in `crowded`. With the
   shared rule, seeded floors stop refusing drops, and the margin becomes 5 pt. The drag keeps its
   own floor closure, so app hints stay set aside, as the drag's doc comment requires. That is a
-  material change at the margins, so it stays its own phase. If Zach wants no change to drag
+  material change at the margins, so it stays its own phase. If the owner wants no change to drag
   behavior, defer P7 and keep `adjustedLayouts` + `crowded` (open question Q7).
 - **Files:** `TDT`, `TE` (`dropTiledDrag` passes the closure), tests.
 - **Tests first** (`TiledDragTransactionTests`, `TilingEngineTiledDragTests`):
@@ -1084,7 +1084,7 @@ merge.
 ### P8: false-floor behavior fix (conditional)
 
 - **Runs only if** L1b, or a later MacBook capture, confirmed the cause. Without a confirmed
-  cause, P8 does not run: ship P1b's line, keep behavior, and ask Zach (D4).
+  cause, P8 does not run: ship P1b's line, keep behavior, and ask the owner (D4).
 - **Shape depends on the cause.** If H1 or H2 (the window kept its old size after a parked,
   position-first write): a floor whose readback equals the pre-write size on that axis is not
   recorded as `observed` from a position-first pass. It is retested on the next same-screen pass
@@ -1099,7 +1099,7 @@ merge.
 
 ## 5. Live checks on the hub
 
-The hub is `zacharys-mac-mini`: macOS 15, one display, 1920x1080, usable `0,25,1920,970`, named
+The hub is a Mac mini: macOS 15, one display, 1920x1080, usable `0,25,1920,970`, named
 `Built-in Display` (from `hmt screens`), so the key is `Built-in Display:1920x1080`. Check it again
 with `hmt screens` before writing the snapshot.
 
@@ -1190,7 +1190,7 @@ newest template.
 
 ### L1b: the false-floor attempt (P1b build)
 
-- Todoist is not installed on the hub (checked 2026-12-04). Installing it is Zach's call. Without it,
+- Todoist is not installed on the hub (checked 2026-12-04). Installing it is the owner's call. Without it,
   a synthetic app only shows the mechanism, not Todoist's cause.
 - Synthetic app `SizeHold` (new, in `~/Scratch`, not the repo; about 60 lines of AppKit, scout C's
   sketch): flags `--title`, `--frame`, `--min w,h`, `--hold-after-move-ms N`, `--mode revert|defer`.
@@ -1206,7 +1206,7 @@ newest template.
   `frame write trace: … frames=[before→…,position→…,size→…,size2→…]`.
 - What it proves: that the line fires and what it prints for H1 and H2. It does not prove Todoist's
   cause. The hub has one display, so it cannot reproduce the cross-screen reveal (H6). Confirming
-  the cause needs a capture on the MacBook with Todoist, the P1b line and the write trace. Ask Zach
+  the cause needs a capture on the MacBook with Todoist, the P1b line and the write trace. Ask the owner
   before deploying a Debug build there (`docs/laptop-debug-deployment.md`).
 
 ### L2: the fix and regressions (P7 build)
@@ -1246,7 +1246,7 @@ Regressions (each with its log lines saved):
 - macOS 27 behavior.
 - Todoist itself (not installed).
 
-These need the MacBook and its displays. That is Zach's call after L2.
+These need the MacBook and its displays. That is the owner's call after L2.
 
 ---
 
@@ -1324,19 +1324,19 @@ A revert that removes or adds a file needs `xcodegen generate` in the same commi
 
 | # | Question | Default in this plan |
 |---|---|---|
-| Q1 | Retile All (Hypr+R): automatic or user policy? It is a key press, but its pass is a retile of every visible workspace. Automatic can float a window | **Provisional, pending Zach:** automatic. Retile All is the user asking OsXLand to fix the layout, so a refusal with a shake would leave him stuck |
-| Q2 | Seeded floors only steer, and only when something must move. Is that the meaning of "rank otherwise-fitting shapes and ratios"? | **Provisional, pending Zach:** yes, as in 3.2. Seeded guesses stay advisory, as today |
-| Q3 | Should a move's user policy allow automatic axis flips in the destination (ladder step 2), which rearranges tiles the user did not touch? | **Provisional, pending Zach:** yes, steps 1-2. Moves keep the user-action rule: never a user pin, never a float, else refuse with a shake |
+| Q1 | Retile All (Hypr+R): automatic or user policy? It is a key press, but its pass is a retile of every visible workspace. Automatic can float a window | **Provisional, pending the owner:** automatic. Retile All is the user asking OsXLand to fix the layout, so a refusal with a shake would leave him stuck |
+| Q2 | Seeded floors only steer, and only when something must move. Is that the meaning of "rank otherwise-fitting shapes and ratios"? | **Provisional, pending the owner:** yes, as in 3.2. Seeded guesses stay advisory, as today |
+| Q3 | Should a move's user policy allow automatic axis flips in the destination (ladder step 2), which rearranges tiles the user did not touch? | **Provisional, pending the owner:** yes, steps 1-2. Moves keep the user-action rule: never a user pin, never a float, else refuse with a shake |
 | Q4 | Arrival order: drop newcomers before dropping user pins or rebuilding incumbents? | Decided by the coordinator: yes (3.6) |
 | Q5 | A keyboard resize that cannot move at all (the current ratio is already at the floor): silent, as today's adjusted pass, or a shake? | silent, as today |
 | Q6 | `.cannotFit` on paths with no drop owner (`endMaximize`, `removeWindow` retile, `tileScratchpad`): schedule a `tileWindows` for the key, or wait for the next poll or reveal? Scratchpad keys never reach `AdmissionRecovery` | refuse before writing, mark, wait |
-| Q7 | P7: move the drag onto the shared rule (seeded floors stop refusing drops; 5 pt margin), or keep the drag's own check? | P7 as a separate phase; defer if Zach prefers no change |
+| Q7 | P7: move the drag onto the shared rule (seeded floors stop refusing drops; 5 pt margin), or keep the drag's own check? | P7 as a separate phase; defer if the owner prefers no change |
 | Q8 | A max-splits change leaves deeper trees as they are. Should `LayoutFit`'s rebuild step also enforce the new depth? | no; depth unchanged |
 | Q9 | Merge order with `refactor/window-handle-owner`: land it first and rebase this branch, or the other way? | decide before P3 |
 | Q10 | Should `LayoutTreeCodec.build` restore fallback pins as automatic pins instead of user pins? It is a separate bug, found by scout B | out of scope; note only |
 | Q11 | Snapshot key form: predicate on the key string, or an optional `displayKey`? | Decided: predicate, built in P1 (3.14) |
 | Q12 | The incumbent drop on a hidden workspace waits for the reveal. Acceptable, or float it at once since `floatInPlace` only flips state? | wait, as the design says |
-| Q13 | L1b without Todoist only shows the mechanism. Install Todoist on the hub, or go straight to a MacBook capture? | Decided by the coordinator: a synthetic repro does not confirm the cause. Ship the line, keep the behavior, ask Zach. The MacBook is not touched |
+| Q13 | L1b without Todoist only shows the mechanism. Install Todoist on the hub, or go straight to a MacBook capture? | Decided by the coordinator: a synthetic repro does not confirm the cause. Ship the line, keep the behavior, ask the owner. The MacBook is not touched |
 
 ---
 

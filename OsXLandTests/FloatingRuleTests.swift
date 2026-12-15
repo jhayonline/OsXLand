@@ -940,7 +940,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         }
     }
 
-    // Zach's rule: SUPER+T is never refused for a rule. it tiles a window a
+    // The rule: SUPER+T is never refused for a rule. it tiles a window a
     // float rule covers, and from then on no rule moves that window
     func testSuperTTilesAWindowAFloatRuleCoversAndRulesLeaveItAlone() {
         let h = Harness()
@@ -1218,7 +1218,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(ended, 1)
     }
 
-    // Zach's call: an edit on this Mac moves open windows; the same change
+    // The call: an edit on this Mac moves open windows; the same change
     // arriving by reload (iCloud, Nix, a hand edit) moves nothing open, as
     // a Never tile edit never did
     private func syncedConfig(_ h: Harness) -> (UserConfig, URL, FloatingRuleSync) {

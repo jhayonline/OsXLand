@@ -262,7 +262,7 @@ final class WorkspaceDisplaySetMappingTests: XCTestCase {
         }
     }
 
-    // Zach's laptop: no mapping, the built-in display alone or with one
+    // A laptop: no mapping, the built-in display alone or with one
     // external, or lid closed on it
     func testAConfigWithNoMappingIsTheFormulaOnEveryLaptopSetup() {
         let setups: [[String]] = [[builtIn], [builtIn, "BL450"], ["BL450"], [builtIn, sidecar], [builtIn, "BL450", sidecar]]

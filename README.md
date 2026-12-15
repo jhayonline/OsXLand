@@ -7,8 +7,8 @@ workspaces and scratchpads, with a dynamic notch on the way. It runs on macOS 13
 Integrity Protection left on.
 
 > [!NOTE]
-> OsXLand is at the start of its own road. Today it is the HyprMac tiling window manager under a
-> new name; the notch, a shared config and more are next. There are no releases yet, so build it
+> OsXLand is at the start of its road: tiling and the notch work today, a config language and
+> more are next. There are no releases yet, so build it
 > from source.
 
 ## The five keys to know
@@ -58,7 +58,7 @@ You'll feel at home. The differences are mostly macOS being macOS.
 | Fullscreen | <kbd>SUPER</kbd> + <kbd>F</kbd> fills the display over the workspace. Native macOS fullscreen spawns its own Space and wrecks the layout, so OsXLand does not use it. |
 | `follow_mouse` | Focus follows mouse, on by default, with an adjustable hover rate. |
 | `SUPER` | The SUPER key. Caps Lock by default. |
-| `superland.conf` | Settings, saved as JSON at `~/Library/Application Support/OsXLand/config.json`. The schema is in [Keybinds and actions](docs/keybinds-and-actions.md). |
+| `hyprland.conf` | Settings, saved as JSON at `~/Library/Application Support/OsXLand/config.json`. The schema is in [Keybinds and actions](docs/keybinds-and-actions.md). |
 | `exec`&nbsp;binds | Settings → Keys → Add → Command… binds a chord to any program or script. It runs directly, not through a shell, so keep pipes and redirects inside a script. |
 | `superctl`&nbsp;`dispatch` | [`osxland://action/…` links](docs/external-control.md), once you turn on "Allow other apps to control OsXLand". |
 
@@ -83,14 +83,9 @@ empty workspace there takes the window whole.
 
 ## Credits
 
-OsXLand is built on [HyprMac](https://github.com/zacharytgray/HyprMac) by Zachary Gray, a
-tiling window manager for macOS released under the MIT license. The original copyright and
-license are kept in [LICENSE](LICENSE). Thank you, Zach.
+OsXLand takes after:
 
-It also takes after:
-
-- [Hyprland](https://superland.org): the Wayland compositor this project is named after and
-  modelled on
+- [Hyprland](https://hyprland.org): the Wayland compositor it is modelled on
 - [yabai](https://github.com/asmvik/yabai), [AeroSpace](https://github.com/nikitabobko/AeroSpace)
   and [Amethyst](https://github.com/ianyh/Amethyst): macOS tiling window managers
 - [skhd](https://github.com/asmvik/skhd): hotkey daemon

@@ -558,7 +558,7 @@ final class WindowRuleTests: XCTestCase {
 
     // MARK: - Never tile refusal
 
-    // Zach's rule: a direct action wins. SUPER+T on a Never tile window tiles
+    // The rule: a direct action wins. SUPER+T on a Never tile window tiles
     // it, and Never tile leaves that window alone until it closes
     func testSuperTOnANeverTileWindowTilesItAndRemembersTheChoice() {
         let screen = WindowRuleTestScreen()

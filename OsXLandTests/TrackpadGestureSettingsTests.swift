@@ -10,7 +10,7 @@ final class TrackpadGestureSettingsTests: XCTestCase {
     }
 
     func testDefaultsAsOnAMacOS27MacBook() {
-        // both domains as System Settings writes them, read from zachbook-pro
+        // both domains as System Settings writes them, read from a MacBook Pro
         let pane: [String: Any] = ["TrackpadThreeFingerDrag": 0, "TrackpadThreeFingerHorizSwipeGesture": 2,
                                    "TrackpadThreeFingerVertSwipeGesture": 2, "TrackpadFourFingerHorizSwipeGesture": 2]
         let settings = read([builtIn: pane, magic: pane])

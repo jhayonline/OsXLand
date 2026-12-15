@@ -135,7 +135,7 @@ made the same call.
   on the rightmost monitor turns a documented wart into deliberate chrome, with
   optional per-window tabs as one-click rescue affordances.
 
-## Open questions for Zach
+## Open questions for the owner
 
 1. Default scrim intensity while shown (panel suggested ~0.45 vs the normal
    dim's 0.2) — and should scrim be on at all, or a config toggle?
@@ -149,7 +149,7 @@ made the same call.
 
 # v2 revisions (2026-07-06, after a day of daily-driving)
 
-Three items from Zach: Shift+T must stop removing members; the scrim
+Three items from the owner: Shift+T must stop removing members; the scrim
 carve-out lags dragged members (worst UX defect of the layer); consider
 folding all floating into the scratchpad.
 
@@ -225,7 +225,7 @@ Alternatives considered and cut:
   stack-once but via private API. Unnecessary — quasimodality gives us the
   ordering guarantee for free.
 - **Scratchpad as a real workspace visit** (park the tiles, wallpaper
-  backdrop, no dim at all — Zach's suggestion): genuinely works and kills
+  backdrop, no dim at all — the owner's suggestion): genuinely works and kills
   the whole chrome class, but show/hide gains a park/unpark of every visible
   tile on every monitor (Tahoe AX write latency × N windows, on BOTH edges
   of a quick-peek gesture), wake/display-change mid-show has two layers to
@@ -264,7 +264,7 @@ missed, "pinned members" is the v3 answer.
 
 Junk-drawer risk: membership accumulates until window close (`forget()`
 prunes on death). With exclusions kept loose this stays user-curated — only
-things Zach deliberately floated or that overflowed depth. Acceptable.
+things the owner deliberately floated or that overflowed depth. Acceptable.
 
 ## Sequencing
 
@@ -280,7 +280,7 @@ things Zach deliberately floated or that overflowed depth. Acceptable.
    lastShownFrames. all four landmines fixed: handleDisplayChange skips ws 0,
    Retile All gather excludes members, drag no-ops while layer visible,
    explicit ws-0 drift guard.)
-4. ~~The fold, scoped to overflow~~ (SHIPPED 2026-07-06 as decided: Zach kept
+4. ~~The fold, scoped to overflow~~ (SHIPPED 2026-07-06 as decided: The owner kept
    ordinary floating. Only tree-fit failures (onAutoFloat) and full-tree
    evictions adopt into the scratchpad, via ScratchpadController.adopt —
    parked + "→ scratchpad" banner when hidden, summoned when visible, MRU

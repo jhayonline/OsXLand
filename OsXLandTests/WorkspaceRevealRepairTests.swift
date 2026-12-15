@@ -174,7 +174,7 @@ final class WorkspaceRevealRepairTests: XCTestCase {
     // the outgoing chrome goes before the windows park, not after: a switch
     // to a workspace with windows parks after its retile, and the main
     // thread stays busy past that, so an outline dropped then stayed on
-    // the new workspace until the switch ended (Zach, 2026-11-24)
+    // the new workspace until the switch ended (2026-11-24)
     func testASwitchToAWorkspaceWithWindowsTakesTheOutgoingChromeBeforeThePark() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["OSXLAND_HEADLESS_TESTS"] == "1",
                       "hostless run excludes tests that create AppKit panels")

@@ -176,7 +176,7 @@ final class FloaterStandInPlanTests: XCTestCase {
             tiles: [1: tileA, 2: tileB], frontmostPID: tilePID, ownPID: ownPID)?.floaters, [10, 11])
     }
 
-    // MARK: two floaters over one tile (Zach's Calendar behind Orca)
+    // MARK: two floaters over one tile (a Calendar behind Orca)
 
     private let tile = CGRect(x: 0, y: 0, width: 1600, height: 1000)
     private let back = CGRect(x: 100, y: 100, width: 700, height: 500)
@@ -268,7 +268,7 @@ final class FloaterStandInPlanTests: XCTestCase {
         XCTAssertEqual(alpha(51, 51), 255, "the cut's rounded corner leaves the chrome")
     }
 
-    // MARK: ghosts (Zach's Teams window, 0.29.0)
+    // MARK: ghosts (a Teams window, 0.29.0)
 
     // the floater as OsXLand parked it for a hidden workspace: on screen, in
     // the hide corner, full size
