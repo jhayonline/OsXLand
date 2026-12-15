@@ -128,8 +128,8 @@ All in `OsXLand/Notch/`.
   since `statusBar + 1` can sit below a fullscreen Space. SkyLight would fix
   that if it matters.
 - No media, HUDs or other activities yet besides screenshots and AirDrop.
-- AirDrop: sending from the notch was seen working (2026-12-15). The received
-  card was checked with tagged test files, not a real transfer.
+- AirDrop: sending from the notch and the received card were both seen
+  working with a real transfer (2026-12-15).
 - The screenshot card shows live on a notched MacBook (checked 2026-12-15).
   Dragging the thumbnail into another app works too. Copy, Edit, Show and
   Delete are not confirmed yet.
