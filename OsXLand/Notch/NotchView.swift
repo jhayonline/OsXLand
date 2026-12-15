@@ -7,6 +7,7 @@ final class NotchViewModel: ObservableObject {
     @Published var content: NotchContent?
     @Published var media: NowPlaying?
     @Published var artwork: NSImage?
+    @Published var agenda: NotchAgenda?
     var onMediaCommand: (MediaCommand) -> Void = { _ in }
 
     struct Countdown: Equatable {
@@ -136,8 +137,16 @@ struct NotchView: View {
                         .frame(height: NotchLayout.peekStripHeight)
                         .transition(.opacity)
                 case .expanded:
-                    NotchMediaPanel(track: model.media, artwork: model.artwork, onCommand: model.onMediaCommand)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+                    HStack(spacing: 0) {
+                        NotchMediaPanel(track: model.media, artwork: model.artwork, onCommand: model.onMediaCommand)
+                        Rectangle()
+                            .fill(Color.white.opacity(0.08))
+                            .frame(width: 1)
+                            .padding(.vertical, 16)
+                            .padding(.trailing, 18)
+                        NotchCalendarPanel(agenda: model.agenda)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                 case .rest, .compact, .capture, .drop:
                     EmptyView()
                 }

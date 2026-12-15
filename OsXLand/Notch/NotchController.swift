@@ -17,6 +17,7 @@ final class NotchController {
     private let screenshots = ScreenshotWatcher()
     private let received = AirDropReceiveWatcher()
     private let nowPlaying = NowPlayingService()
+    private let calendar = NotchCalendar()
 
     private var surfaces: [CGDirectDisplayID: NotchSurface] = [:]
     private var monitors: [Any] = []
@@ -42,6 +43,11 @@ final class NotchController {
             for surface in self.surfaces.values { surface.update(media: track, artwork: artwork) }
         }
         nowPlaying.start()
+        calendar.onChange = { [weak self] agenda in
+            guard let self else { return }
+            for surface in self.surfaces.values { surface.update(agenda: agenda) }
+        }
+        calendar.start()
         updateScreenshotWatcher()
         updateReceiveWatcher()
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
@@ -54,6 +60,7 @@ final class NotchController {
         screenshots.stop()
         received.stop()
         nowPlaying.stop()
+        calendar.stop()
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -134,6 +141,8 @@ final class NotchController {
                     self?.nowPlaying.send(command)
                 }
                 surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
+                surface.update(agenda: calendar.agenda)
+                surface.onOpened = { [weak self] in self?.calendar.noteOpened() }
                 surface.opensOnHover = opensOnHover
                 surfaces[id] = surface
                 hyprLog(.notice, .notch, "notch surface for display \(id): \(geometry.kind) at \(geometry.rest)")

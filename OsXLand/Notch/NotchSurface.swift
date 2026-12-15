@@ -238,6 +238,12 @@ final class NotchSurface: NotchDropHandler {
         catcher.backgroundColor = Self.catcherColor(geometry.kind)
     }
 
+    var onOpened: () -> Void = {}
+
+    func update(agenda: NotchAgenda) {
+        if model.agenda != agenda { model.agenda = agenda }
+    }
+
     func update(media: NowPlaying?, artwork: NSImage?) {
         if model.media != media { model.media = media }
         if model.artwork !== artwork { model.artwork = artwork }
@@ -379,7 +385,9 @@ final class NotchSurface: NotchDropHandler {
     private func refreshPresentation() {
         let next = interaction.presentation(hasContent: model.content != nil)
         if model.presentation != next {
+            let opened = next == .expanded
             model.presentation = next
+            if opened { onOpened() }
         }
         if next != .capture, next != .drop, !model.captures.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in

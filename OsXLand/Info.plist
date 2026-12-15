@@ -37,6 +37,10 @@
     <true/>
     <key>LSMinimumSystemVersion</key>
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>OsXLand shows today's events in the notch.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>OsXLand shows today's events in the notch.</string>
     <key>NSAccessibilityUsageDescription</key>
     <string>OsXLand needs accessibility access for window management and keyboard shortcuts.</string>
     <key>NSMainStoryboardFile</key>
