@@ -1318,7 +1318,7 @@ final class FloatingRuleControllerTests: XCTestCase {
         XCTAssertEqual(KeybindCategory.from(.showWindowRules), .windowManagement)
         XCTAssertTrue(HotkeyManager.ignoresAutorepeat(.showWindowRules))
         XCTAssertFalse(ActionPolicy.cancelsPendingRecovery(.showWindowRules))
-        XCTAssertTrue(Keybind.defaults.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
+        XCTAssertTrue(Keybind.sample.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
     }
 }
 

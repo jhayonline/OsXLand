@@ -3,7 +3,7 @@ import Carbon
 @testable import OsXLand
 
 final class KeybindOverlayContentTests: XCTestCase {
-    private func sections(_ binds: [Keybind] = Keybind.defaults, filter: String = "",
+    private func sections(_ binds: [Keybind] = Keybind.sample, filter: String = "",
                           scratchpadTiles: Bool = UserConfigDefaults.scratchpadTileByDefault) -> [OverlaySection] {
         KeybindOverlayContent.sections(for: binds, filter: filter, scratchpadTilesSentWindows: scratchpadTiles)
     }
@@ -31,7 +31,7 @@ final class KeybindOverlayContentTests: XCTestCase {
             XCTAssertFalse(Action.toggleMaximize.showsFloatingMarker(scratchpadTilesSentWindows: tiles))
             XCTAssertFalse(Action.closeWindow.showsFloatingMarker(scratchpadTilesSentWindows: tiles))
             XCTAssertEqual(Action.moveToScratchpad.showsFloatingMarker(scratchpadTilesSentWindows: tiles), !tiles)
-            for bind in Keybind.defaults {
+            for bind in Keybind.sample {
                 XCTAssertEqual(bind.showsFloatingMarker(scratchpadTilesSentWindows: tiles),
                                bind.action.showsFloatingMarker(scratchpadTilesSentWindows: tiles))
             }
@@ -114,7 +114,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     }
 
     func testAddedLaunchersOnlyGrowTheAppsSection() {
-        var binds = Keybind.defaults
+        var binds = Keybind.sample
         let bundles = ["com.apple.Safari", "com.apple.mail", "com.apple.Notes", "com.apple.finder"]
         let keys = [kVK_ANSI_S, kVK_ANSI_M, kVK_ANSI_N, kVK_ANSI_F]
         for (bundle, key) in zip(bundles, keys) {
@@ -131,7 +131,7 @@ final class KeybindOverlayContentTests: XCTestCase {
     }
 
     func testCustomizedFollowBindListsOnlyThatFamilyBindByBind() throws {
-        var binds = Keybind.defaults
+        var binds = Keybind.sample
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .moveToWorkspaceAndFollow(4) })
         binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_Q), modifiers: [.superKey, .control, .shift],
                                action: .moveToWorkspaceAndFollow(4))
@@ -144,18 +144,18 @@ final class KeybindOverlayContentTests: XCTestCase {
     }
 
     func testTheHeaderShowsTheDefaultChordForThisList() {
-        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.defaults), ["SUPER", "/"])
+        XCTAssertEqual(KeybindOverlayContent.openChord(in: Keybind.sample), ["SUPER", "/"])
     }
 
     func testTheHeaderFollowsARebind() throws {
-        var binds = Keybind.defaults
+        var binds = Keybind.sample
         let index = try XCTUnwrap(binds.firstIndex { $0.action == .showKeybinds })
         binds[index] = Keybind(keyCode: UInt16(kVK_ANSI_L), modifiers: [.superKey, .shift], action: .showKeybinds)
         XCTAssertEqual(KeybindOverlayContent.openChord(in: binds), ["SUPER", "⇧", "L"])
     }
 
     func testTheHeaderHasNoChordWhenNothingIsBound() {
-        let binds = Keybind.defaults.filter { $0.action != .showKeybinds }
+        let binds = Keybind.sample.filter { $0.action != .showKeybinds }
         XCTAssertNil(KeybindOverlayContent.openChord(in: binds))
         XCTAssertEqual(KeybindOverlayContent.noOpenChordText, "No key opens this list")
     }

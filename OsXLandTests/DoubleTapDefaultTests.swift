@@ -33,16 +33,6 @@ final class DoubleTapDefaultTests: XCTestCase {
         XCTAssertFalse(load(freshInstall: false).doubleTapSuperTogglesCapsLock)
     }
 
-    func testResetsTurnItOnForAnUpgraderToo() throws {
-        let config = load(freshInstall: false)
-        config.resetToDefaults()
-        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock)
-        let other = load(freshInstall: false)
-        other.doubleTapSuperTogglesCapsLock = false
-        other.resetKeybindsToDefaults()
-        XCTAssertTrue(other.doubleTapSuperTogglesCapsLock)
-    }
-
     func testFreshInstallMeansNoEarlierLaunchInDefaults() throws {
         let suite = "DoubleTapDefaultTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -62,15 +52,6 @@ final class DoubleTapDefaultTests: XCTestCase {
         json.removeValue(forKey: "doubleTapHyprTogglesCapsLock")
         try JSONSerialization.data(withJSONObject: json).write(to: configURL)
         XCTAssertFalse(load().doubleTapSuperTogglesCapsLock)
-    }
-
-    func testResetAllSettingsTurnsItOnLikeANewInstall() throws {
-        let config = load()
-        config.doubleTapSuperTogglesCapsLock = false
-        config.save()
-        let reloaded = load()
-        reloaded.resetToDefaults()
-        XCTAssertTrue(reloaded.doubleTapSuperTogglesCapsLock)
     }
 
     func testSavedOffStaysOff() throws {

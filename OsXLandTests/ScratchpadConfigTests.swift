@@ -103,7 +103,7 @@ final class ScratchpadConfigTests: XCTestCase {
     }
 
     func testNoDefaultKeyTogglesACustomScratchpad() {
-        XCTAssertFalse(Keybind.defaults.contains(where: ScratchpadConfig.isScratchpadKey))
+        XCTAssertFalse(Keybind.sample.contains(where: ScratchpadConfig.isScratchpadKey))
     }
 
     func testReconcileBuildsADefinitionForARuleWithNone() {
@@ -133,8 +133,8 @@ final class ScratchpadConfigTests: XCTestCase {
     func testReconcileWithNothingMissingChangesNothing() {
         let have = [ScratchpadDefinition(id: 101, name: "A"), ScratchpadDefinition(id: 102, name: "Empty")]
         XCTAssertEqual(ScratchpadConfig.reconcile(
-            definitions: have, rules: [WindowRule(bundleID: "a", workspace: 101)], keybinds: Keybind.defaults), have)
-        XCTAssertEqual(ScratchpadConfig.reconcile(definitions: [], rules: [], keybinds: Keybind.defaults), [])
+            definitions: have, rules: [WindowRule(bundleID: "a", workspace: 101)], keybinds: Keybind.sample), have)
+        XCTAssertEqual(ScratchpadConfig.reconcile(definitions: [], rules: [], keybinds: Keybind.sample), [])
     }
 
     func testNextIDIsOnePastEveryIDInUse() {
@@ -230,28 +230,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertEqual(config.addScratchpad().id, notes.id + 1)
     }
 
-    func testSetKeyAddsMovesAndRefusesATakenChord() throws {
-        let config = load()
-        let id = config.addScratchpad().id
-        XCTAssertTrue(config.setScratchpadKey(id, keyCode: freeKey.0, modifiers: freeKey.1, system: []))
-        XCTAssertEqual(load().scratchpadKey(id),
-                       Keybind(keyCode: freeKey.0, modifiers: freeKey.1, action: .toggleCustomScratchpad(id)))
-
-        XCTAssertTrue(config.setScratchpadKey(id, keyCode: 16, modifiers: freeKey.1, system: []))
-        XCTAssertEqual(config.keybinds.filter { $0.action == .toggleCustomScratchpad(id) },
-                       [Keybind(keyCode: 16, modifiers: freeKey.1, action: .toggleCustomScratchpad(id))])
-
-        let taken = try XCTUnwrap(Keybind.defaults.first)
-        let before = config.keybinds
-        XCTAssertFalse(config.setScratchpadKey(id, keyCode: taken.keyCode, modifiers: taken.modifiers, system: []))
-        XCTAssertEqual(config.keybinds, before)
-
-        XCTAssertFalse(config.setScratchpadKey(150, keyCode: 15, modifiers: freeKey.1, system: []), "no such scratchpad")
-
-        config.removeScratchpadKey(id)
-        XCTAssertNil(load().scratchpadKey(id))
-    }
-
     func testSetKeyRefusesAMacOSShortcutAndABareKey() {
         let config = load()
         let id = config.addScratchpad().id
@@ -297,57 +275,6 @@ final class ScratchpadConfigTests: XCTestCase {
         XCTAssertFalse(config.setHome(.workspace(0), forBundleID: "a"))
         XCTAssertFalse(config.setHome(.workspace(11), forBundleID: "a"))
         XCTAssertEqual(config.windowRules, [])
-    }
-
-    func testResetAllRemovesEveryScratchpad() throws {
-        let config = load()
-        let id = config.addScratchpad().id
-        config.setHome(.scratchpad(ScratchpadID(workspace: id)!), forBundleID: "a")
-        config.setScratchpadKey(id, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
-        config.resetToDefaults()
-        XCTAssertEqual(load().scratchpads, [])
-        XCTAssertEqual(config.keybinds, Keybind.defaults)
-    }
-
-    func testResettingWorkspacesRemovesScratchpadsAndOnlyTheirKeys() throws {
-        let config = load()
-        let id = config.addScratchpad().id
-        config.setHome(.scratchpad(ScratchpadID(workspace: id)!), forBundleID: "a")
-        config.setScratchpadKey(id, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
-        let launcher = Keybind(keyCode: 16, modifiers: freeKey.1, action: .launchApp(bundleID: "com.apple.Notes"))
-        config.keybinds.append(launcher)
-
-        config.resetToDefaults(.workspaces)
-
-        let reloaded = load()
-        XCTAssertEqual(reloaded.scratchpads, [])
-        XCTAssertEqual(reloaded.windowRules, [])
-        XCTAssertFalse(reloaded.keybinds.contains(where: ScratchpadConfig.isScratchpadKey))
-        XCTAssertTrue(reloaded.keybinds.contains(launcher), "other keys are not this section's")
-    }
-
-    func testResettingKeysKeepsScratchpadKeysOffTheDefaultChords() throws {
-        let config = load()
-        let first = config.addScratchpad().id
-        let second = config.addScratchpad().id
-        config.setScratchpadKey(first, keyCode: freeKey.0, modifiers: freeKey.1, system: [])
-        let taken = try XCTUnwrap(Keybind.defaults.first)
-        config.keybinds.removeAll { $0.id == taken.id }
-        XCTAssertTrue(config.setScratchpadKey(second, keyCode: taken.keyCode, modifiers: taken.modifiers, system: []))
-        config.keybinds.append(Keybind(keyCode: 16, modifiers: freeKey.1, action: .launchApp(bundleID: "x")))
-
-        config.resetKeybindsToDefaults()
-
-        XCTAssertEqual(load().keybinds, Keybind.defaults + [
-            Keybind(keyCode: freeKey.0, modifiers: freeKey.1, action: .toggleCustomScratchpad(first)),
-        ])
-        XCTAssertEqual(config.scratchpads.map(\.id), [first, second], "the scratchpads themselves stay")
-    }
-
-    func testResettingKeysWithOnlyScratchpadKeysChangedWritesNothing() throws {
-        XCTAssertEqual(UserConfig.keybindsAfterReset(Keybind.defaults), Keybind.defaults)
-        let key = Keybind(keyCode: freeKey.0, modifiers: freeKey.1, action: .toggleCustomScratchpad(101))
-        XCTAssertEqual(UserConfig.keybindsAfterReset(Keybind.defaults + [key]), Keybind.defaults + [key])
     }
 
     func testSetHomesMovesSeveralAppsInOneWrite() throws {

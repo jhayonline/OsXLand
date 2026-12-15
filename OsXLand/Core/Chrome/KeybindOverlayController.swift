@@ -91,7 +91,7 @@ class KeybindOverlayController {
     #if DEBUG
     func previewPanel() -> NSPanel {
         let hosting = KeybindOverlayHostingView(rootView: content(
-            Keybind.defaults, KeybindOverlayView.preferredWidth, OverlayListLayout.preferredHeight))
+            UserConfig.shared.keybinds, KeybindOverlayView.preferredWidth, OverlayListLayout.preferredHeight))
         return Self.makePanel(NSRect(origin: .zero, size: hosting.fittingSize), hosting: hosting)
     }
     #endif

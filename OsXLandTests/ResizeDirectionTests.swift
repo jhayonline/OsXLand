@@ -244,7 +244,7 @@ final class ResizeDirectionTests: XCTestCase {
 
     func testDefaultsContainAllResizeDirections() {
         var dirs: Set<Direction> = []
-        for kb in Keybind.defaults {
+        for kb in Keybind.sample {
             if case .resizeDirection(let d) = kb.action { dirs.insert(d) }
         }
         XCTAssertEqual(dirs, Set([.left, .right, .up, .down]))

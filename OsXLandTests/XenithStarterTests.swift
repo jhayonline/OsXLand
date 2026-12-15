@@ -23,7 +23,7 @@ final class XenithStarterTests: XCTestCase {
     }
 
     func testTheDefaultBindsGroupIntoSections() {
-        let text = XenithStarter.render(defaults(keybinds: Keybind.defaults))
+        let text = XenithStarter.render(defaults(keybinds: Keybind.sample))
         XCTAssertTrue(text.contains("binds: arrows() + vim_keys() + workspaces() + other(),"), text)
         XCTAssertTrue(text.contains("{ mods: [Super, Shift], key: pair[0], action: SwapWindow(pair[1]) },"), text)
         XCTAssertTrue(text.contains("{ mods: [Super], key: digit(i), action: Workspace(i) },"), text)
@@ -36,7 +36,7 @@ final class XenithStarterTests: XCTestCase {
         let ghostty = Keybind(keyCode: UInt16(kVK_Return), modifiers: [.superKey],
                               action: .runCommand(label: "New Ghostty window",
                                                   command: #"osascript -e 'tell application "Ghostty" to activate'"#))
-        let source = defaults(keybinds: Keybind.defaults.filter { $0.id != ghostty.id } + [ghostty])
+        let source = defaults(keybinds: Keybind.sample.filter { $0.id != ghostty.id } + [ghostty])
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("xenith-starter-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let library = root.appendingPathComponent("lib/osxland")

@@ -270,146 +270,8 @@ final class ConfigMigrationTests: XCTestCase {
     private let oldFloatingFocus = Keybind(keyCode: 3, modifiers: .superKey, action: .focusFloating)
     private let newFloatingFocus = Keybind(keyCode: 17, modifiers: [.superKey, .shift], action: .focusFloating)
 
-    func testLegacyFloatDecodesUnchangedThenMigratesDuringDefaultMerge() throws {
-        let json = #"{"keybinds":[{"keyCode":17,"modifiers":3,"action":{"toggleFloating":{}}}],"gapSize":12,"outerPadding":9,"enabled":false}"#
-        let saved = try JSONDecoder().decode(SavedConfig.self, from: Data(json.utf8))
-        XCTAssertEqual(saved.keybinds, [oldFloat])
-        let merged = UserConfig.mergeNewDefaults(saved: saved.keybinds)
-        XCTAssertEqual(merged.filter { $0.action == .toggleFloating }, [newFloat])
-        XCTAssertEqual(merged.count, Set(merged.map(\.id)).count)
-        XCTAssertEqual(UserConfig.mergeNewDefaults(saved: merged), merged)
-        XCTAssertEqual(saved.gapSize, 12)
-        XCTAssertEqual(saved.outerPadding, 9)
-        XCTAssertFalse(saved.enabled)
-        let encoded = try JSONEncoder().encode(merged)
-        XCTAssertEqual(try JSONDecoder().decode([Keybind].self, from: encoded), merged)
-    }
-
-    func testFloatMigrationPreservesCustomizedKeysAndModifiers() {
-        let customs = [
-            Keybind(keyCode: 16, modifiers: [.superKey, .shift], action: .toggleFloating),
-            Keybind(keyCode: 17, modifiers: [.superKey, .option], action: .toggleFloating),
-            Keybind(keyCode: 17, modifiers: [.superKey, .shift, .command], action: .toggleFloating),
-            Keybind(keyCode: 17, modifiers: [], action: .toggleFloating), newFloat
-        ]
-        for custom in customs {
-            XCTAssertEqual(UserConfig.mergeNewDefaults(saved: [custom]).filter {
-                $0.action == .toggleFloating
-            }, [custom])
-        }
-    }
-
-    func testFloatMigrationLeavesOccupiedTargetChordAlone() {
-        let occupant = Keybind(keyCode: 17, modifiers: .superKey, action: .showKeybinds)
-        let saved = [oldFloat, occupant]
-        XCTAssertEqual(ConfigMigration.migrateToggleFloating(saved: saved), saved)
-        let merged = UserConfig.mergeNewDefaults(saved: saved)
-        XCTAssertEqual(merged.filter { $0.keyCode == 17 }, saved)
-        XCTAssertEqual(merged.count, Set(merged.map(\.id)).count)
-        XCTAssertFalse(UserConfig.mergeNewDefaults(saved: [occupant]).contains { $0.action == .toggleFloating })
-    }
-
-    func testFloatMigrationPreservesMultipleBindingsAndAmbiguousOldChord() {
-        let custom = Keybind(keyCode: 16, modifiers: .superKey, action: .toggleFloating)
-        let sameChord = Keybind(keyCode: 17, modifiers: [.superKey, .shift], action: .showKeybinds)
-        for saved in [[oldFloat, newFloat], [oldFloat, custom], [oldFloat, oldFloat], [oldFloat, sameChord]] {
-            XCTAssertEqual(ConfigMigration.migrateToggleFloating(saved: saved), saved)
-        }
-    }
-
-    func testFloatMigrationPreservesOrderAndUnrelatedBindings() {
-        let unrelated = Keybind(keyCode: 16, modifiers: .command, action: .toggleSplit)
-        XCTAssertEqual(ConfigMigration.migrateToggleFloating(saved: [unrelated, oldFloat]), [unrelated, newFloat])
-        XCTAssertEqual(ConfigMigration.migrateToggleFloating(saved: []), [])
-    }
-
-    func testFloatingFocusMigrationFreesSuperFForEmptyWorkspaceAction() {
-        let unrelated = Keybind(keyCode: 16, modifiers: .command, action: .toggleSplit)
-        let merged = UserConfig.mergeNewDefaults(saved: [unrelated, oldFloatingFocus])
-
-        XCTAssertEqual(merged.filter { $0.action == .focusFloating }, [newFloatingFocus])
-        XCTAssertTrue(merged.contains {
-            $0.keyCode == 3 && $0.modifiers == .superKey
-                && $0.action == .toggleMaximize
-        })
-        XCTAssertEqual(merged.first, unrelated)
-        XCTAssertEqual(UserConfig.mergeNewDefaults(saved: merged), merged)
-    }
-
-    func testToggleMigrationRunsBeforeFloatingFocusMigration() {
-        let merged = UserConfig.mergeNewDefaults(saved: [oldFloat, oldFloatingFocus])
-
-        XCTAssertEqual(merged.filter { $0.action == .toggleFloating }, [newFloat])
-        XCTAssertEqual(merged.filter { $0.action == .focusFloating }, [newFloatingFocus])
-        XCTAssertTrue(merged.contains { $0.action == .toggleMaximize })
-        XCTAssertEqual(merged.count, Set(merged.map(\.id)).count)
-    }
-
-    func testFloatingFocusMigrationPreservesCustomAndAmbiguousBindings() {
-        let custom = Keybind(keyCode: 4, modifiers: [.superKey, .option], action: .focusFloating)
-        let sameOldChord = Keybind(keyCode: 3, modifiers: .superKey, action: .showKeybinds)
-        let existingNewAction = Keybind(keyCode: 5, modifiers: .command,
-                                        action: .moveToNextEmptyWorkspace)
-        for saved in [
-            [custom],
-            [oldFloatingFocus, custom],
-            [oldFloatingFocus, oldFloatingFocus],
-            [oldFloatingFocus, sameOldChord],
-            [oldFloatingFocus, existingNewAction],
-        ] {
-            XCTAssertEqual(ConfigMigration.migrateFocusFloating(saved: saved), saved)
-        }
-    }
-
-    func testFloatingFocusMigrationLeavesOccupiedTargetAndSuperFAlone() {
-        let targetOccupant = Keybind(keyCode: 17, modifiers: [.superKey, .shift],
-                                     action: .showKeybinds)
-        let saved = [oldFloatingFocus, targetOccupant]
-
-        XCTAssertEqual(ConfigMigration.migrateFocusFloating(saved: saved), saved)
-        let merged = UserConfig.mergeNewDefaults(saved: saved)
-        XCTAssertEqual(merged.filter { $0.keyCode == 3 && $0.modifiers == .superKey },
-                       [oldFloatingFocus])
-        XCTAssertFalse(merged.contains { $0.action == .toggleMaximize })
-    }
-
     private let oldSuperF = Keybind(keyCode: 3, modifiers: .superKey, action: .moveToNextEmptyWorkspace)
     private let newSuperF = Keybind(keyCode: 3, modifiers: .superKey, action: .toggleMaximize)
-
-    func testSuperFMigratesOnceFromAnOlderConfig() {
-        let unrelated = Keybind(keyCode: 16, modifiers: .command, action: .toggleSplit)
-        XCTAssertEqual(ConfigMigration.migrateSuperFToMaximize(saved: [unrelated, oldSuperF], fromVersion: 1),
-                       [unrelated, newSuperF])
-    }
-
-    func testSuperFOnTheOldActionIsAChoiceAtV2() {
-        XCTAssertEqual(ConfigMigration.migrateSuperFToMaximize(saved: [oldSuperF], fromVersion: 2), [oldSuperF])
-    }
-
-    func testSuperFMigrationLeavesCustomBindingsAlone() {
-        let moved = Keybind(keyCode: 5, modifiers: .command, action: .moveToNextEmptyWorkspace)
-        let other = Keybind(keyCode: 3, modifiers: .superKey, action: .showKeybinds)
-        let existing = Keybind(keyCode: 6, modifiers: .command, action: .toggleMaximize)
-        for saved in [[moved], [other], [oldSuperF, existing]] {
-            XCTAssertEqual(ConfigMigration.migrateSuperFToMaximize(saved: saved, fromVersion: 1), saved)
-        }
-    }
-
-    func testOldActionOnAnotherChordKeepsItAndStillGainsMaximize() {
-        let moved = Keybind(keyCode: 5, modifiers: .command, action: .moveToNextEmptyWorkspace)
-        let merged = UserConfig.mergeNewDefaults(saved: [moved], fromVersion: 1)
-        XCTAssertEqual(merged.filter { $0.action == .moveToNextEmptyWorkspace }, [moved])
-        XCTAssertEqual(merged.filter { $0.action == .toggleMaximize }, [newSuperF])
-    }
-
-    func testOlderConfigFileLoadsWithMaximizeOnSuperF() throws {
-        let saved = try JSONDecoder().decode(SavedConfig.self, from: Data(
-            #"{"keybinds":[{"keyCode":3,"modifiers":1,"action":{"moveToNextEmptyWorkspace":{}}}],"gapSize":8,"outerPadding":8,"enabled":true}"#.utf8))
-        let merged = UserConfig.mergeNewDefaults(saved: saved.keybinds,
-                                                 fromVersion: ConfigMigration.schemaVersion(of: saved))
-        XCTAssertEqual(merged.filter { $0.keyCode == 3 && $0.modifiers == .superKey }, [newSuperF])
-        XCTAssertFalse(merged.contains { $0.action == .moveToNextEmptyWorkspace })
-    }
 
     private let focusNext = Keybind(keyCode: 30, modifiers: .superKey, action: .cycleWindowFocus(1))
     private let focusPrevious = Keybind(keyCode: 33, modifiers: .superKey, action: .cycleWindowFocus(-1))
@@ -419,7 +281,7 @@ final class ConfigMigrationTests: XCTestCase {
         binds.filter { if case .cycleWindowFocus = $0.action { return true }; return false }
     }
 
-    private var olderDefaults: [Keybind] { Keybind.defaults.filter { cycleBinds([$0]).isEmpty } }
+    private var olderDefaults: [Keybind] { Keybind.sample.filter { cycleBinds([$0]).isEmpty } }
     private var olderOffered: Set<String> {
         Keybind.defaultKeyNames.subtracting(["cycleWindowFocus(1)", "cycleWindowFocus(-1)"])
     }
@@ -442,7 +304,7 @@ final class ConfigMigrationTests: XCTestCase {
     }
 
     func testDefaultKeyNamesComeFromTheWireFormatAndAreUnique() {
-        XCTAssertEqual(Keybind.defaultKeyNames.count, Keybind.defaults.count)
+        XCTAssertEqual(Keybind.defaultKeyNames.count, Keybind.sample.count)
         XCTAssertEqual(Action.cycleWindowFocus(-1).defaultKeyName, "cycleWindowFocus(-1)")
         XCTAssertEqual(Action.switchWorkspace(10).defaultKeyName, "switchDesktop(10)")
         XCTAssertEqual(Action.focusDirection(.left).defaultKeyName, "focusDirection(left)")
@@ -450,14 +312,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(Action.launchApp(bundleID: "com.apple.Terminal").defaultKeyName,
                        "launchApp(com.apple.Terminal)")
         XCTAssertEqual(Action.toggleMaximize.defaultKeyName, "toggleMaximize")
-    }
-
-    func testFreshInstallLoadsWithBothCycleKeys() throws {
-        let (store, _, cleanup) = try tempStore()
-        defer { cleanup() }
-        let config = load(store)
-        XCTAssertEqual(config.keybinds, Keybind.defaults)
-        XCTAssertEqual(cycleBinds(config.keybinds), [focusNext, focusPrevious])
     }
 
     func testFreshInstallHasTheSwipeOnAndInverted() throws {
@@ -477,168 +331,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(config.swipeDirection, .inverted)
     }
 
-    func testASavedSwipeChoiceStaysAndTheMouseResetPutsTheDefaultsBack() throws {
-        let (store, local, cleanup) = try tempStore()
-        defer { cleanup() }
-        try Data(#"{"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true,"swipeBetweenWorkspaces":false,"swipeDirection":"natural"}"#.utf8)
-            .write(to: local)
-        let config = load(store)
-        XCTAssertFalse(config.swipeBetweenWorkspaces)
-        XCTAssertEqual(config.swipeDirection, .natural)
-        config.resetToDefaults(.mouse)
-        XCTAssertTrue(config.swipeBetweenWorkspaces)
-        XCTAssertEqual(config.swipeDirection, .inverted)
-    }
-
-    func testOldConfigMigratesWithNoVisibleChange() {
-        let custom = Keybind(keyCode: 16, modifiers: .command, action: .toggleSplit)
-        let saved = olderDefaults.filter { $0 != windowRules } + [custom]
-        let merged = UserConfig.mergeDefaults(saved: saved, offered: nil)
-        XCTAssertEqual(merged, saved + [focusNext, focusPrevious, windowRules])
-        XCTAssertEqual(merged, UserConfig.mergeNewDefaults(saved: saved))
-    }
-
-    func testNewDefaultArrivesOnce() {
-        let first = UserConfig.mergeDefaults(saved: olderDefaults, offered: olderOffered)
-        XCTAssertEqual(cycleBinds(first), [focusNext, focusPrevious])
-        let all = Keybind.defaultKeyNames
-        XCTAssertEqual(UserConfig.mergeDefaults(saved: first, offered: all), first)
-        let deleted = first.filter { $0 != focusNext }
-        XCTAssertEqual(cycleBinds(UserConfig.mergeDefaults(saved: deleted, offered: all)), [focusPrevious])
-    }
-
-    func testAlternateChordsArriveBesideTheirActionsOnFreeChords() {
-        let vim = Keybind.defaults.filter { !Keybind.isPrimaryDefault($0) }
-        XCTAssertEqual(vim.count, 8, "SUPER and SUPER+Shift with H J K L")
-        let older = Keybind.defaults.filter { Keybind.isPrimaryDefault($0) }
-        let olderNames = Set(older.map(Keybind.defaultName(of:)))
-        let mine = Keybind(keyCode: UInt16(kVK_ANSI_J), modifiers: .superKey, action: .toggleSplit)
-        let saved = older.filter { $0.chordKey != mine.chordKey } + [mine]
-        let merged = UserConfig.mergeDefaults(saved: saved, offered: olderNames)
-        XCTAssertEqual(Set(merged.map { $0.chordKey }), Set((saved + vim).map { $0.chordKey }))
-        XCTAssertTrue(merged.contains(mine), "SUPER+J stays the user's")
-        XCTAssertEqual(merged.filter { $0.chordKey == mine.chordKey }.count, 1)
-        XCTAssertTrue(Keybind.defaultKeyNames.contains("focusDirection(left)@\(kVK_ANSI_H)"))
-    }
-
-    func testDeletedOlderDefaultStaysDeleted() {
-        let saved = Keybind.defaults.filter { $0 != windowRules }
-        XCTAssertEqual(UserConfig.mergeDefaults(saved: saved, offered: Keybind.defaultKeyNames), saved)
-    }
-
-    func testEmptyKeybindsGetEveryDefaultEvenWithAList() {
-        XCTAssertEqual(UserConfig.mergeDefaults(saved: [], offered: Keybind.defaultKeyNames), Keybind.defaults)
-    }
-
-    func testNewDefaultOnATakenChordIsSkippedOnce() {
-        let holder = Keybind(keyCode: 30, modifiers: .superKey, action: .retileAll)
-        let saved = olderDefaults + [holder]
-        let merged = UserConfig.mergeDefaults(saved: saved, offered: olderOffered)
-        XCTAssertEqual(merged.filter { $0.id == holder.id }, [holder])
-        XCTAssertEqual(cycleBinds(merged), [focusPrevious])
-        let freed = merged.filter { $0 != holder }
-        XCTAssertEqual(cycleBinds(UserConfig.mergeDefaults(saved: freed, offered: Keybind.defaultKeyNames)),
-                       [focusPrevious])
-    }
-
-    func testNewDefaultTheUserAlreadyBoundStaysOnTheirChord() {
-        let custom = Keybind(keyCode: 126, modifiers: [.superKey, .option], action: .cycleWindowFocus(1))
-        let merged = UserConfig.mergeDefaults(saved: olderDefaults + [custom], offered: olderOffered)
-        XCTAssertEqual(cycleBinds(merged), [custom, focusPrevious])
-    }
-
-    func testSavedListIsThisBuildsDefaults() throws {
-        XCTAssertEqual(UserConfig.mergeDefaults(saved: Keybind.defaults,
-                                                offered: Keybind.defaultKeyNames.union(["someFutureAction"])),
-                       Keybind.defaults)
-        let (store, local, cleanup) = try tempStore()
-        defer { cleanup() }
-        let config = load(store)
-        config.gapSize = 10
-        let written = try JSONDecoder().decode(SavedConfig.self, from: Data(contentsOf: local))
-        XCTAssertEqual(written.offeredDefaultKeys, Keybind.defaultKeyNames.sorted())
-    }
-
-    func testDeletedDefaultStaysDeletedAfterARelaunch() throws {
-        let (store, local, cleanup) = try tempStore()
-        defer { cleanup() }
-        let old = SavedConfig(version: 2, keybinds: olderDefaults, gapSize: 8, outerPadding: 8, enabled: true,
-                              focusFollowsMouse: nil, superKey: nil, excludedBundleIDs: nil,
-                              showMenuBarIndicator: nil, maxSplitsPerMonitor: nil, disabledMonitors: nil,
-                              showFocusBorder: nil, focusBorderColorHex: nil, floatingBorderColorHex: nil,
-                              focusBracketStyle: nil, focusBracketColorHex: nil, focusBracketRadius: nil,
-                              focusBracketThickness: nil, dimInactiveWindows: nil, dimIntensity: nil,
-                              mouseHoverPollHz: nil, chromeFadeDurationSec: nil, windowCornerRadius: nil,
-                              scratchpadTileByDefault: nil, scratchpadRegionInset: nil)
-        try JSONEncoder().encode(old).write(to: local)
-
-        let first = load(store)
-        XCTAssertEqual(cycleBinds(first.keybinds), [focusNext, focusPrevious])
-        first.keybinds = first.keybinds.removingBind(focusNext).removingBind(windowRules)
-
-        let written = try JSONDecoder().decode(SavedConfig.self, from: Data(contentsOf: local))
-        XCTAssertEqual(written.offeredDefaultKeys.map(Set.init), Keybind.defaultKeyNames)
-        XCTAssertEqual(written.version, ConfigMigration.currentVersion)
-
-        let dir = local.deletingLastPathComponent()
-        let second = load(ConfigStore(localConfigURL: local,
-                                      monitorConfigURL: dir.appendingPathComponent("monitor-config.json"),
-                                      iCloudRootURL: dir.appendingPathComponent("cloud", isDirectory: true)))
-        XCTAssertEqual(cycleBinds(second.keybinds), [focusPrevious])
-        XCTAssertFalse(second.keybinds.contains(windowRules))
-        XCTAssertEqual(second.keybinds, first.keybinds)
-    }
-
-    func testRestoreAddsMissingDefaultsAndKeepsTheUsersBinds() {
-        let launcher = Keybind(keyCode: 0, modifiers: [.superKey, .option], action: .launchApp(bundleID: "com.apple.Safari"))
-        let binds = Keybind.defaults.filter { $0 != windowRules && $0 != focusPrevious } + [launcher]
-        let plan = UserConfig.restoreDefaultKeysPlan(for: binds)
-        XCTAssertEqual(plan.added, [focusPrevious, windowRules].sorted { a, b in
-            Keybind.defaults.firstIndex(of: a)! < Keybind.defaults.firstIndex(of: b)! })
-        XCTAssertTrue(plan.blocked.isEmpty)
-        XCTAssertTrue(plan.changesAnything)
-        XCTAssertEqual(plan.resultText, "Added 2 default keys.")
-        XCTAssertEqual(plan.addedList, "Focus Previous Window (SUPER+[), Show Window Rules (SUPER+I)")
-        let many = UserConfig.restoreDefaultKeysPlan(for: [launcher])
-        XCTAssertEqual(many.added, Keybind.defaults)
-        XCTAssertTrue(many.addedList.hasSuffix(" and \(Keybind.defaults.count - 4) more"), many.addedList)
-    }
-
-    func testRestoreReportsADefaultWhoseChordIsInUse() {
-        let holder = Keybind(keyCode: 30, modifiers: .superKey, action: .retileAll)
-        let binds = Keybind.defaults.filter { $0 != focusNext && $0 != windowRules } + [holder]
-        let plan = UserConfig.restoreDefaultKeysPlan(for: binds)
-        XCTAssertEqual(plan.added, [windowRules])
-        XCTAssertEqual(plan.blocked, [.init(bind: focusNext, holder: holder)])
-        XCTAssertEqual(plan.blockedText, "Focus Next Window wasn't added: SUPER+] is used by Retile All Spaces.")
-        XCTAssertEqual(plan.resultText,
-                       "Added 1 default key. Focus Next Window wasn't added: SUPER+] is used by Retile All Spaces.")
-    }
-
-    func testRestoreWithNothingToAddSaysSo() {
-        XCTAssertFalse(UserConfig.restoreDefaultKeysPlan(for: Keybind.defaults).changesAnything)
-        XCTAssertEqual(UserConfig.restoreDefaultKeysPlan(for: Keybind.defaults).resultText,
-                       "Every default key is already here.")
-        let holder = Keybind(keyCode: 30, modifiers: .superKey, action: .retileAll)
-        let onlyBlocked = UserConfig.restoreDefaultKeysPlan(
-            for: Keybind.defaults.filter { $0 != focusNext } + [holder])
-        XCTAssertFalse(onlyBlocked.changesAnything)
-        XCTAssertEqual(onlyBlocked.resultText,
-                       "No default keys were added. Focus Next Window wasn't added: SUPER+] is used by Retile All Spaces.")
-    }
-
-    func testRestoreAppliesAndSaves() throws {
-        let (store, local, cleanup) = try tempStore()
-        defer { cleanup() }
-        let config = load(store)
-        config.keybinds = config.keybinds.removingBind(windowRules)
-        let done = config.restoreDefaultKeys()
-        XCTAssertEqual(done.added, [windowRules])
-        XCTAssertTrue(config.keybinds.contains(windowRules))
-        let written = try JSONDecoder().decode(SavedConfig.self, from: Data(contentsOf: local))
-        XCTAssertTrue(written.keybinds.contains(windowRules))
-    }
-
     func testOfferedListIsOptionalAndTolerant() throws {
         var object = try jsonObject(fullConfig)
         XCTAssertEqual(object["offeredDefaultKeys"] as? [String], ["toggleMaximize"])
@@ -647,23 +339,6 @@ final class ConfigMigrationTests: XCTestCase {
         XCTAssertEqual(try decode(object).gapSize, 12)
         object.removeValue(forKey: "offeredDefaultKeys")
         XCTAssertNil(try decode(object).offeredDefaultKeys)
-    }
-
-    func testWorkspaceTenDefaultsPreserveOccupiedChordsAndCustomBindings() {
-        let customZero = Keybind(keyCode: 29, modifiers: .superKey, action: .showKeybinds)
-        let customShiftZero = Keybind(keyCode: 29, modifiers: [.superKey, .shift], action: .toggleSplit)
-        let occupied = UserConfig.mergeNewDefaults(saved: [customZero, customShiftZero])
-        XCTAssertTrue(occupied.contains(customZero))
-        XCTAssertTrue(occupied.contains(customShiftZero))
-        XCTAssertFalse(occupied.contains { $0.action == .switchWorkspace(10) })
-        XCTAssertFalse(occupied.contains { $0.action == .moveToWorkspace(10) })
-
-        let customSwitch = Keybind(keyCode: 12, modifiers: [.superKey, .option], action: .switchWorkspace(10))
-        let customMove = Keybind(keyCode: 12, modifiers: [.superKey, .option, .shift], action: .moveToWorkspace(10))
-        let customized = UserConfig.mergeNewDefaults(saved: [customSwitch, customMove])
-        XCTAssertEqual(customized.filter { $0.action == .switchWorkspace(10) }, [customSwitch])
-        XCTAssertEqual(customized.filter { $0.action == .moveToWorkspace(10) }, [customMove])
-        XCTAssertEqual(UserConfig.mergeNewDefaults(saved: customized), customized)
     }
 
     func testScratchpadTilesNewMembersByDefault() {

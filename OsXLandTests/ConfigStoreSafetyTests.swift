@@ -600,77 +600,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertFalse(store.isWatchingFile)
     }
 
-    func testResetIsOneUpdateAndKeepsWhatItReplaced() throws {
-        try good.write(to: local)
-        let monitorText = Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8)
-        try monitorText.write(to: monitor)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        var signals = 0
-        var gapAtSignal: [CGFloat] = []
-        var windowRulesAtSignal: [Int] = []
-        let observation = config.didApplyRuntimeChange.sink {
-            signals += 1
-            gapAtSignal.append(config.gapSize)
-            windowRulesAtSignal.append(config.windowRules.count)
-        }
-        defer { observation.cancel() }
-
-        config.resetToDefaults()
-
-        XCTAssertEqual(signals, 1, "one signal, with the whole reset already applied")
-        XCTAssertEqual(gapAtSignal, [UserConfigDefaults.gapSize])
-        XCTAssertEqual(try savedGap(local), UserConfigDefaults.gapSize)
-        XCTAssertEqual(try JSONDecoder().decode(SavedConfig.self, from: Data(contentsOf: local)).keybinds,
-                       Keybind.defaults)
-        XCTAssertEqual(store.loadSavedMonitorConfig()?.maxSplitsPerMonitor, [:])
-        XCTAssertEqual(copy(local, "replaced"), good)
-        XCTAssertEqual(copy(monitor, "replaced"), monitorText)
-    }
-
-    func testKeybindResetKeepsTheLaunchersItDrops() throws {
-        try good.write(to: local)
-        let monitorText = Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8)
-        try monitorText.write(to: monitor)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        config.keybinds.append(Keybind(keyCode: 11, modifiers: .superKey,
-                                       action: .launchApp(bundleID: "com.apple.Safari")))
-        let withLauncher = try Data(contentsOf: local)
-
-        config.resetKeybindsToDefaults()
-
-        XCTAssertEqual(config.keybinds, Keybind.defaults)
-        XCTAssertEqual(try JSONDecoder().decode(SavedConfig.self, from: Data(contentsOf: local)).keybinds,
-                       Keybind.defaults)
-        XCTAssertEqual(copy(local, "replaced"), withLauncher)
-        XCTAssertNil(copy(monitor, "replaced"), "the keybind reset leaves the monitor file alone")
-        XCTAssertEqual(config.gapSize, 23, "only the keybinds reset")
-        XCTAssertTrue(config.doubleTapSuperTogglesCapsLock, "double tap is on, as on a new install")
-    }
-
-    func testAppearanceResetKeepsCopiesFirst() throws {
-        try good.write(to: local)
-        try Data(#"{"maxSplitsPerMonitor":{"DELL":2}}"#.utf8).write(to: monitor)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        config.dimIntensity = 0.2
-        let before = try Data(contentsOf: local)
-        let monitorBefore = try Data(contentsOf: monitor)
-
-        config.resetAppearanceToDefaults()
-
-        XCTAssertEqual(config.dimIntensity, UserConfigDefaults.dimIntensity)
-        XCTAssertEqual(copy(local, "replaced"), before)
-        XCTAssertEqual(copy(monitor, "replaced"), monitorBefore)
-    }
-
-    func testKeybindResetOnDefaultsKeepsNoCopy() throws {
-        try good.write(to: local)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        config.keybinds = Keybind.defaults
-        config.doubleTapSuperTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
-        config.resetKeybindsToDefaults()
-        XCTAssertNil(copy(local, "replaced"))
-    }
-
     private func makeCopyFailButSaveWork() throws {
         let real = dir.appendingPathComponent("real", isDirectory: true)
         try fm.createDirectory(at: real, withIntermediateDirectories: true)
@@ -678,58 +607,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         try fm.moveItem(at: local, to: target)
         try fm.createSymbolicLink(at: local, withDestinationURL: target)
         try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
-    }
-
-    func testKeybindResetStopsWhenTheCopyFails() throws {
-        try good.write(to: local)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        let launcher = Keybind(keyCode: 11, modifiers: .superKey, action: .launchApp(bundleID: "com.apple.Safari"))
-        config.keybinds.append(launcher)
-        let withLauncher = try Data(contentsOf: local)
-        try makeCopyFailButSaveWork()
-
-        config.resetKeybindsToDefaults()
-
-        XCTAssertTrue(config.keybinds.contains(launcher), "no copy, no reset")
-        XCTAssertEqual(try Data(contentsOf: local), withLauncher)
-        XCTAssertNil(copy(local, "replaced"))
-    }
-
-    func testResetStopsWhenTheCopyFails() throws {
-        try good.write(to: local)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        try makeCopyFailButSaveWork()
-        var signals = 0
-        let observation = config.didApplyRuntimeChange.sink { signals += 1 }
-        defer { observation.cancel() }
-
-        config.resetToDefaults()
-
-        XCTAssertEqual(config.gapSize, 23, "no copy, no reset")
-        XCTAssertEqual(try Data(contentsOf: local), good)
-        XCTAssertEqual(signals, 0)
-    }
-
-    func testResetStopsWhenTheConfigWontOpen() throws {
-        try good.write(to: local)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        let launcher = Keybind(keyCode: 11, modifiers: .superKey, action: .launchApp(bundleID: "com.apple.Safari"))
-        config.keybinds.append(launcher)
-        try lock(local)
-        defer { try? unlock(local) }
-
-        config.resetKeybindsToDefaults()
-        config.resetToDefaults()
-
-        XCTAssertTrue(config.keybinds.contains(launcher))
-        XCTAssertEqual(config.gapSize, 23)
-    }
-
-    func testResetWhileHeldStaysOutOfICloud() throws {
-        try linkLocalToICloud()
-        let config = UserConfig(store: store, iCloudSyncEnabled: true)
-        config.resetToDefaults()
-        XCTAssertFalse(fm.fileExists(atPath: iCloudFile.path))
     }
 
     private func mode(_ url: URL) throws -> Int {
@@ -798,7 +675,7 @@ final class ConfigStoreSafetyTests: XCTestCase {
     func testTheSmallestConfigAnotherToolCanWriteLoads() throws {
         try linkLocalToReadOnlyFile(Data(#"{"keybinds":[],"gapSize":8,"outerPadding":8,"enabled":true}"#.utf8))
         let config = UserConfig(store: store, iCloudSyncEnabled: false)
-        XCTAssertEqual(config.keybinds, Keybind.defaults, "an empty list gets every default")
+        XCTAssertEqual(config.keybinds, [], "keybinds come only from the Xenith config")
         XCTAssertEqual(config.gapSize, UserConfigDefaults.gapSize)
         XCTAssertEqual(config.outerPadding, UserConfigDefaults.outerPadding)
         XCTAssertEqual(config.enabled, UserConfigDefaults.enabled)
@@ -1184,17 +1061,6 @@ final class ConfigStoreSafetyTests: XCTestCase {
         XCTAssertTrue(watched.isLinkedByAnotherTool, "the tool's link was replaced")
         XCTAssertEqual(try Data(contentsOf: file), other)
         XCTAssertEqual(try Data(contentsOf: iCloudFile), good)
-    }
-
-    func testAResetCopyKeepsTheFilesMode() throws {
-        try good.write(to: local)
-        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: local.path)
-        let config = UserConfig(store: store, iCloudSyncEnabled: false)
-
-        config.resetToDefaults()
-
-        XCTAssertEqual(copy(local, "replaced"), good)
-        XCTAssertEqual(try mode(URL(fileURLWithPath: "\(local.path).replaced")), 0o600)
     }
 
     func testJoinCopiesKeepTheModeOfTheSideTheyCameFrom() throws {

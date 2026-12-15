@@ -294,17 +294,6 @@ final class KeybindDecoderToleranceTests: XCTestCase {
         XCTAssertEqual(saved.keybinds.map(\.action), [.retileAll])
     }
 
-    func testSuperIIsAddedOnlyWhenTheChordIsFree() {
-        let free = UserConfig.mergeNewDefaults(saved: [Keybind(keyCode: 15, modifiers: .superKey, action: .retileAll)])
-        XCTAssertTrue(free.contains(Keybind(keyCode: 34, modifiers: .superKey, action: .showWindowRules)))
-
-        let mine = Keybind(keyCode: 34, modifiers: .superKey, action: .launchApp(bundleID: "com.example.app"))
-        let taken = UserConfig.mergeNewDefaults(saved: [mine])
-        XCTAssertTrue(taken.contains(mine))
-        XCTAssertFalse(taken.contains { $0.action == .showWindowRules }, "never onto a chord the user bound")
-        XCTAssertEqual(taken.filter { $0.keyCode == 34 && $0.modifiers == .superKey }.count, 1)
-    }
-
     func testMoveToWorkspaceAndFollowWireFormatDecodes() throws {
         let json = #"{"action":{"moveToWorkspaceAndFollow":{"_0":10}},"keyCode":29,"modifiers":11}"#
         let kb = try JSONDecoder().decode(Keybind.self, from: Data(json.utf8))
@@ -425,7 +414,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
     func testAllDefaultKeybindsRoundTrip() throws {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()
-        for kb in Keybind.defaults {
+        for kb in Keybind.sample {
             let data = try encoder.encode(kb)
             let decoded = try decoder.decode(Keybind.self, from: data)
             XCTAssertEqual(decoded.keyCode, kb.keyCode)
@@ -529,7 +518,7 @@ final class KeybindDecoderToleranceTests: XCTestCase {
 
     func testSavedConfigKeepsEveryGoodKeybind() throws {
         let saved = SavedConfig(
-            version: nil, keybinds: Keybind.defaults,
+            version: nil, keybinds: Keybind.sample,
             gapSize: 8, outerPadding: 8, enabled: true,
             focusFollowsMouse: nil, superKey: nil, excludedBundleIDs: nil,
             showMenuBarIndicator: nil,
@@ -544,8 +533,8 @@ final class KeybindDecoderToleranceTests: XCTestCase {
             scratchpadTileByDefault: nil, scratchpadRegionInset: nil)
         let data = try JSONEncoder().encode(saved)
         let decoded = try JSONDecoder().decode(SavedConfig.self, from: data)
-        XCTAssertEqual(decoded.keybinds.count, Keybind.defaults.count)
-        XCTAssertEqual(decoded.keybinds.map(\.action), Keybind.defaults.map(\.action))
+        XCTAssertEqual(decoded.keybinds.count, Keybind.sample.count)
+        XCTAssertEqual(decoded.keybinds.map(\.action), Keybind.sample.map(\.action))
     }
 
     func testRawValueObjectModifiersAreDropped() throws {

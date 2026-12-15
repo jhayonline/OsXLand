@@ -369,7 +369,7 @@ final class LayoutSnapshotStoreTests: XCTestCase {
     func testDefaultsContainSaveAndRestore() {
         var hasSave = false
         var hasRestore = false
-        for kb in Keybind.defaults {
+        for kb in Keybind.sample {
             switch kb.action {
             case .saveLayout: hasSave = true
             case .restoreLayout: hasRestore = true

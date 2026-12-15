@@ -1,7 +1,8 @@
 import Carbon
+@testable import OsXLand
 
 extension Keybind {
-    static let defaults: [Keybind] = {
+    static let sample: [Keybind] = {
         var binds: [Keybind] = []
 
         binds.append(Keybind(keyCode: UInt16(kVK_LeftArrow), modifiers: .superKey,
@@ -144,10 +145,10 @@ extension Keybind {
 }
 
 extension Keybind {
-    static let defaultKeyNames: Set<String> = Set(defaults.map(defaultName(of:)))
+    static let defaultKeyNames: Set<String> = Set(sample.map(defaultName(of:)))
 
     static func isPrimaryDefault(_ bind: Keybind) -> Bool {
-        defaults.first { "\($0.action)" == "\(bind.action)" } == bind
+        sample.first { "\($0.action)" == "\(bind.action)" } == bind
     }
 
     static func defaultName(of bind: Keybind) -> String {

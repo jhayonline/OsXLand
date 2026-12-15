@@ -264,9 +264,7 @@ class UserConfig: ObservableObject {
         self.externalControlEnabled = monitorConfig?.externalControlEnabled ?? false
 
         if let saved = savedConfig {
-            let keybinds = Self.mergeDefaults(saved: saved.keybinds,
-                                              offered: saved.offeredDefaultKeys.map(Set.init),
-                                              fromVersion: ConfigMigration.schemaVersion(of: saved))
+            let keybinds: [Keybind] = []
             self.keybinds = keybinds
             self.gapSize = saved.gapSize
             self.outerPadding = saved.outerPadding
@@ -309,7 +307,7 @@ class UserConfig: ObservableObject {
             self.overlayAccentHex = saved.overlayAccentHex
             self.workspaceNames = saved.workspaceNames ?? [:]
         } else {
-            self.keybinds = Keybind.defaults
+            self.keybinds = []
             self.gapSize = UserConfigDefaults.gapSize
             self.outerPadding = UserConfigDefaults.outerPadding
             self.enabled = UserConfigDefaults.enabled
@@ -382,55 +380,6 @@ class UserConfig: ObservableObject {
         store.startFileWatcher()
     }
 
-    static func mergeNewDefaults(saved: [Keybind],
-                                 fromVersion version: Int = ConfigMigration.currentVersion) -> [Keybind] {
-        mergeDefaults(saved: saved, offered: nil, fromVersion: version)
-    }
-
-    static func mergeDefaults(saved: [Keybind], offered: Set<String>?,
-                              fromVersion version: Int = ConfigMigration.currentVersion) -> [Keybind] {
-        let offered = saved.isEmpty ? nil : offered
-        let toggleMigrated = ConfigMigration.migrateToggleFloating(saved: saved)
-        let floatingMigrated = ConfigMigration.migrateFocusFloating(saved: toggleMigrated)
-        let saved = ConfigMigration.migrateSuperFToMaximize(saved: floatingMigrated, fromVersion: version)
-        let savedActions = Set(saved.map { "\($0.action)" })
-        let takenChords = Set(saved.map { "\($0.modifiers.rawValue)-\($0.keyCode)" })
-        var merged = saved
-        for bind in Keybind.defaults {
-            if let offered, offered.contains(Keybind.defaultName(of: bind)) { continue }
-            guard !Keybind.isPrimaryDefault(bind) || !savedActions.contains("\(bind.action)") else { continue }
-            guard !takenChords.contains("\(bind.modifiers.rawValue)-\(bind.keyCode)") else {
-                hyprLog(.notice, .config, "default keybind for \(bind.action) not injected — chord already bound by user")
-                continue
-            }
-            merged.append(bind)
-        }
-        return merged
-    }
-
-    static func restoreDefaultKeysPlan(for binds: [Keybind]) -> DefaultKeysRestore {
-        let actions = Set(binds.map { "\($0.action)" })
-        var added: [Keybind] = []
-        var blocked: [DefaultKeysRestore.Blocked] = []
-        for bind in Keybind.defaults where !actions.contains("\(bind.action)") {
-            if let holder = binds.conflict(with: bind, editing: nil) {
-                blocked.append(.init(bind: bind, holder: holder))
-            } else {
-                added.append(bind)
-            }
-        }
-        return DefaultKeysRestore(added: added, blocked: blocked)
-    }
-
-    @discardableResult
-    func restoreDefaultKeys() -> DefaultKeysRestore {
-        let plan = Self.restoreDefaultKeysPlan(for: keybinds)
-        hyprLog(.notice, .config,
-                "restore default keys: \(plan.added.count) added, \(plan.blocked.count) left out (chord in use)")
-        if !plan.added.isEmpty { keybinds += plan.added }
-        return plan
-    }
-
     static let defaultExcludedBundleIDs: [String] = [
         "com.apple.FaceTime",
         "com.apple.systempreferences",
@@ -475,7 +424,7 @@ class UserConfig: ObservableObject {
     private func makeSavedConfig() -> SavedConfig {
         SavedConfig(
             version: ConfigMigration.currentVersion,
-            keybinds: keybinds, gapSize: gapSize,
+            keybinds: [], gapSize: gapSize,
             outerPadding: outerPadding, enabled: enabled,
             focusFollowsMouse: focusFollowsMouse,
             superKey: superKey,
@@ -513,166 +462,8 @@ class UserConfig: ObservableObject {
             notchShowsScreenshots: notchShowsScreenshots,
             doubleTapSuperTogglesCapsLock: doubleTapSuperTogglesCapsLock,
             scratchpads: scratchpads.isEmpty ? nil : scratchpads,
-            offeredDefaultKeys: Keybind.defaultKeyNames.sorted(),
             swipeBetweenWorkspaces: swipeBetweenWorkspaces,
             swipeDirection: swipeDirection)
-    }
-
-    func resetToDefaults() {
-        guard store.keepCopiesBeforeReset() else { return }
-        isReloading = true
-        keybinds = Keybind.defaults
-        gapSize = UserConfigDefaults.gapSize
-        outerPadding = UserConfigDefaults.outerPadding
-        enabled = UserConfigDefaults.enabled
-        focusFollowsMouse = UserConfigDefaults.focusFollowsMouse
-        keepCursorOnWorkspaceSwitch = UserConfigDefaults.keepCursorOnWorkspaceSwitch
-        swipeBetweenWorkspaces = UserConfigDefaults.swipeBetweenWorkspaces
-        swipeDirection = UserConfigDefaults.swipeDirection
-        keepFloatingWindowsInFront = UserConfigDefaults.keepFloatingWindowsInFront
-        doubleTapSuperTogglesCapsLock = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
-        animateFocusIndicator = UserConfigDefaults.animateFocusIndicator
-        mouseHoverPollHz = UserConfigDefaults.mouseHoverPollHz
-        superKey = UserConfigDefaults.superKey
-        excludedBundleIDs = Set(Self.defaultExcludedBundleIDs)
-        showMenuBarIndicator = UserConfigDefaults.showMenuBarIndicator
-        overlayAppearance = UserConfigDefaults.overlayAppearance
-        maxSplitsPerMonitor = [:]
-        disabledMonitors = []
-        outerPaddingPerMonitor = [:]
-        workspaceMonitors = [:]
-        workspaceMonitorsPerDisplaySet = []
-        showFocusBorder = UserConfigDefaults.showFocusBorder
-        focusBorderFlash = UserConfigDefaults.focusBorderFlash
-        showNotch = UserConfigDefaults.showNotch
-        notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
-        notchShowsScreenshots = UserConfigDefaults.notchShowsScreenshots
-        focusBorderColorHex = nil
-        floatingBorderColorHex = nil
-        overlayAccentHex = nil
-        focusBracketStyle = UserConfigDefaults.focusBracketStyle
-        focusBracketColorHex = nil
-        focusBracketRadiusOverride = nil
-        focusBracketThicknessOverride = nil
-        focusBracketLengthOverride = nil
-        dimInactiveWindows = UserConfigDefaults.dimInactiveWindows
-        dimIntensity = UserConfigDefaults.dimIntensity
-        chromeFadeDurationSec = UserConfigDefaults.chromeFadeDurationSec
-        windowCornerRadiusOverride = nil
-        scratchpadTileByDefault = UserConfigDefaults.scratchpadTileByDefault
-        scratchpadRegionInset = UserConfigDefaults.scratchpadRegionInset
-        restoreLayoutOnLaunch = UserConfigDefaults.restoreLayoutOnLaunch
-        windowRules = []
-        scratchpads = []
-        floatingRules = []
-        workspaceNames = [:]
-        statusExportEnabled = false
-        statusHookCommand = nil
-        externalControlEnabled = false
-        isReloading = false
-        save()
-        didApplyRuntimeChange.send()
-        floatingRulesReloaded.send()
-    }
-
-    func resetKeybindsToDefaults() {
-        let doubleTap = UserConfigDefaults.freshInstallDoubleTapSuperTogglesCapsLock
-        let next = Self.keybindsAfterReset(keybinds)
-        guard keybinds != next || doubleTapSuperTogglesCapsLock != doubleTap,
-              store.keepCopiesBeforeReset(includingMonitorConfig: false) else { return }
-        keybinds = next
-        doubleTapSuperTogglesCapsLock = doubleTap
-    }
-
-    static func keybindsAfterReset(_ binds: [Keybind]) -> [Keybind] {
-        let defaultChords = Set(Keybind.defaults.map(\.id))
-        var kept = Keybind.defaults
-        for bind in binds where ScratchpadConfig.isScratchpadKey(bind) && !defaultChords.contains(bind.id) {
-            guard kept.conflict(with: bind, editing: nil) == nil else { continue }
-            kept.append(bind)
-        }
-        return kept
-    }
-
-    func resetAppearanceToDefaults() {
-        guard store.keepCopiesBeforeReset() else { return }
-        isReloading = true
-        overlayAppearance = UserConfigDefaults.overlayAppearance
-        animateFocusIndicator = UserConfigDefaults.animateFocusIndicator
-        dimInactiveWindows = UserConfigDefaults.dimInactiveWindows
-        dimIntensity = UserConfigDefaults.dimIntensity
-        focusBracketStyle = UserConfigDefaults.focusBracketStyle
-        focusBracketColorHex = nil
-        focusBracketRadiusOverride = nil
-        focusBracketThicknessOverride = nil
-        focusBracketLengthOverride = nil
-        windowCornerRadiusOverride = nil
-        showFocusBorder = UserConfigDefaults.showFocusBorder
-        focusBorderFlash = UserConfigDefaults.focusBorderFlash
-        showNotch = UserConfigDefaults.showNotch
-        notchOpensOnHover = UserConfigDefaults.notchOpensOnHover
-        notchShowsScreenshots = UserConfigDefaults.notchShowsScreenshots
-        focusBorderColorHex = nil
-        floatingBorderColorHex = nil
-        overlayAccentHex = nil
-        chromeFadeDurationSec = UserConfigDefaults.chromeFadeDurationSec
-        isReloading = false
-        save()
-        didApplyRuntimeChange.send()
-    }
-
-    enum ResetScope: CaseIterable {
-        case general, tiling, workspaces, monitors, mouse
-    }
-
-    func resetToDefaults(_ scope: ResetScope) {
-        guard store.keepCopiesBeforeReset() else { return }
-        isReloading = true
-        switch scope {
-        case .general:
-            enabled = UserConfigDefaults.enabled
-            restoreLayoutOnLaunch = UserConfigDefaults.restoreLayoutOnLaunch
-        case .tiling:
-            gapSize = UserConfigDefaults.gapSize
-            outerPadding = UserConfigDefaults.outerPadding
-            excludedBundleIDs = Set(Self.defaultExcludedBundleIDs)
-            floatingRules = []
-            keepFloatingWindowsInFront = UserConfigDefaults.keepFloatingWindowsInFront
-        case .workspaces:
-            workspaceNames = [:]
-            windowRules = []
-            scratchpads = []
-            keybinds.removeAll(where: ScratchpadConfig.isScratchpadKey)
-            scratchpadTileByDefault = UserConfigDefaults.scratchpadTileByDefault
-            scratchpadRegionInset = UserConfigDefaults.scratchpadRegionInset
-        case .monitors:
-            maxSplitsPerMonitor = [:]
-            disabledMonitors = []
-            outerPaddingPerMonitor = [:]
-            workspaceMonitors = [:]
-            workspaceMonitorsPerDisplaySet = []
-        case .mouse:
-            focusFollowsMouse = UserConfigDefaults.focusFollowsMouse
-            mouseHoverPollHz = UserConfigDefaults.mouseHoverPollHz
-            keepCursorOnWorkspaceSwitch = UserConfigDefaults.keepCursorOnWorkspaceSwitch
-            swipeBetweenWorkspaces = UserConfigDefaults.swipeBetweenWorkspaces
-            swipeDirection = UserConfigDefaults.swipeDirection
-        }
-        isReloading = false
-        save()
-        didApplyRuntimeChange.send()
-        if scope == .tiling { floatingRulesReloaded.send() }
-    }
-
-    func setFocusIndicators(showCorners: Bool, showBorders: Bool) {
-        isReloading = true
-        focusBracketStyle = showCorners
-            ? (focusBracketStyle == .off ? UserConfigDefaults.focusBracketStyle : focusBracketStyle)
-            : .off
-        showFocusBorder = showBorders
-        isReloading = false
-        save()
-        didApplyRuntimeChange.send()
     }
 
     var resolvedDropPreviewColor: NSColor {
@@ -714,9 +505,7 @@ class UserConfig: ObservableObject {
         }
 
         isReloading = true
-        keybinds = Self.mergeDefaults(saved: saved.keybinds,
-                                      offered: saved.offeredDefaultKeys.map(Set.init),
-                                      fromVersion: ConfigMigration.schemaVersion(of: saved))
+        keybinds = []
         gapSize = saved.gapSize
         outerPadding = saved.outerPadding
         enabled = saved.enabled
@@ -1026,38 +815,5 @@ extension UserConfig {
         }
         if rules != windowRules { windowRules = rules }
         return true
-    }
-}
-
-struct DefaultKeysRestore: Equatable {
-    struct Blocked: Equatable {
-        let bind: Keybind
-        let holder: Keybind
-    }
-    let added: [Keybind]
-    let blocked: [Blocked]
-
-    var changesAnything: Bool { !added.isEmpty }
-
-    var addedList: String {
-        let names = added.map { "\($0.actionDescription) (\($0.chordText))" }
-        guard names.count > 5 else { return names.joined(separator: ", ") }
-        return names.prefix(4).joined(separator: ", ") + " and \(names.count - 4) more"
-    }
-
-    var blockedText: String {
-        blocked.map {
-            "\($0.bind.actionDescription) wasn't added: \($0.bind.chordText) is used by \($0.holder.actionDescription)."
-        }.joined(separator: " ")
-    }
-
-    var resultText: String {
-        let head: String
-        switch added.count {
-        case 0: head = blocked.isEmpty ? "Every default key is already here." : "No default keys were added."
-        case 1: head = "Added 1 default key."
-        default: head = "Added \(added.count) default keys."
-        }
-        return blockedText.isEmpty ? head : head + " " + blockedText
     }
 }

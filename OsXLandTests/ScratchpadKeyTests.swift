@@ -138,7 +138,7 @@ final class ScratchpadKeyActionTests: XCTestCase {
         XCTAssertNil(ScratchpadActionRoute.route(for: key), "it dispatches normally; the controller swaps")
         XCTAssertEqual(ActionDispatcher.discriminator(for: key), "toggleCustomScratchpad")
         XCTAssertEqual(KeybindCategory.from(key), .windowManagement)
-        XCTAssertFalse(Keybind.defaults.contains { ScratchpadConfig.isScratchpadKey($0) }, "no default uses it")
+        XCTAssertFalse(Keybind.sample.contains { ScratchpadConfig.isScratchpadKey($0) }, "no default uses it")
         XCTAssertFalse(ExternalCommand.actionNames.contains("toggleCustomScratchpad"), "no link may launch an app")
     }
 

@@ -113,7 +113,7 @@ final class ScratchpadSurfaceTests: XCTestCase {
     }
 
     func testTheKeyReadsToggleAndItsName() throws {
-        let binds = Keybind.defaults + [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))]
+        let binds = Keybind.sample + [Keybind(keyCode: 17, modifiers: .superKey, action: .toggleCustomScratchpad(101))]
         let sections = KeybindOverlayContent.sections(
             for: binds, filter: "", scratchpadTilesSentWindows: true,
             scratchpads: [ScratchpadDefinition(id: 101, name: "Terminal")])

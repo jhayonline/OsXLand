@@ -134,7 +134,7 @@ final class FocusCycleTests: XCTestCase {
     }
 
     func testDefaultKeysAreSuperBrackets() {
-        let binds = Keybind.defaults.filter { if case .cycleWindowFocus = $0.action { return true }; return false }
+        let binds = Keybind.sample.filter { if case .cycleWindowFocus = $0.action { return true }; return false }
         XCTAssertEqual(binds, [Keybind(keyCode: 30, modifiers: .superKey, action: .cycleWindowFocus(1)),
                                Keybind(keyCode: 33, modifiers: .superKey, action: .cycleWindowFocus(-1))])
         XCTAssertEqual(binds.map(\.chordText), ["SUPER+]", "SUPER+["])

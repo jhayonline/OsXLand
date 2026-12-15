@@ -13,7 +13,7 @@ final class SwapAutorepeatTests: XCTestCase {
 
     private func manager() -> HotkeyManager {
         let manager = HotkeyManager()
-        manager.updateKeybinds(Keybind.defaults)
+        manager.updateKeybinds(Keybind.sample)
         let superEvent = CGEvent(keyboardEventSource: nil,
                            virtualKey: CGKeyCode(SuperKey.capsLock.keyCode), keyDown: true)!
         XCTAssertNil(manager.handleEvent(.keyDown, superEvent))

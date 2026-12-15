@@ -56,7 +56,7 @@ class HotkeyManager {
     private var superKey: SuperKey = .capsLock
     private var pressedModifierKeyCodes: Set<UInt16> = []
 
-    private var keybinds: [Keybind] = Keybind.defaults
+    private var keybinds: [Keybind] = []
     private var tilingEnabled = true
     private var keybindMap: [UInt32: Keybind] = [:]
 
