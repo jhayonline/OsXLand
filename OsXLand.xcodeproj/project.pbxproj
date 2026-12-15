@@ -115,6 +115,7 @@
 		2A603387DE5572FDFB8F8BA4 /* Keybind.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4C8490EDDBEC5B4B03C3F39 /* Keybind.swift */; };
 		2B290E19C399DB951D262665 /* LayoutSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B8CE929AB8ECBA4DE6BB5D9 /* LayoutSnapshotStore.swift */; };
 		2B6857955FCB41854C7C510D /* SwipePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC2570B4524BA89BF69AA7B /* SwipePicker.swift */; };
+		2C1C5FA1013DDCFCD2101E62 /* LaunchAtLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFB90EF0810286E40384C4E /* LaunchAtLogin.swift */; };
 		2C53ECE35BCF64459D9F1D31 /* MouseSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB46675E4901EA900687298 /* MouseSettingsView.swift */; };
 		2CBD86C67097D591427C00CA /* PollingSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF23EFB7E479F7B7BB062AFE /* PollingSchedulerTests.swift */; };
 		2CC67B39491C59561CB04DFA /* ConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B73244379D31848C629EF9A /* ConfigStore.swift */; };
@@ -462,6 +463,7 @@
 		C57455ED789EBC8B67189134 /* FloaterStandInPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11242E2F7959A505F97E8206 /* FloaterStandInPlan.swift */; };
 		C58A75FAD078D6A920492B07 /* TilingEngineVerifiedLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 967C1D638423E095E9A48E50 /* TilingEngineVerifiedLayoutTests.swift */; };
 		C5C8CB9D6F2F7A72B43A2DDC /* UniversalControlHoldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51AAC61FA24887BFD19C035 /* UniversalControlHoldTests.swift */; };
+		C60F737622BECA18F74B1412 /* LaunchAtLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFB90EF0810286E40384C4E /* LaunchAtLogin.swift */; };
 		C6E2A380B150286B28480DFB /* WorkspaceOverviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7079A26141FD5F28C0DCF63 /* WorkspaceOverviewController.swift */; };
 		C923A8895DD301906027B7DD /* OverlayGlassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05B025F123CE22873BEE954 /* OverlayGlassTests.swift */; };
 		C945E6B752EAAC5E8F4CA809 /* ScratchpadPinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D856197D95642B69D7CE78F6 /* ScratchpadPinTests.swift */; };
@@ -656,6 +658,7 @@
 		0C203FABAEB9538CC8EC2894 /* MoveAroundLessonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveAroundLessonTests.swift; sourceTree = "<group>"; };
 		0C6FE38C3FD067D0789873B6 /* FixedSizeHintStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedSizeHintStore.swift; sourceTree = "<group>"; };
 		0CB3A5E45A0E1369F5420950 /* SuperKeyPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperKeyPicker.swift; sourceTree = "<group>"; };
+		0EFB90EF0810286E40384C4E /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
 		0F1B98A0AE6BB434BC5A509C /* AccessStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessStep.swift; sourceTree = "<group>"; };
 		11242E2F7959A505F97E8206 /* FloaterStandInPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloaterStandInPlan.swift; sourceTree = "<group>"; };
 		1177431A0C1D0BDBA530A3F6 /* AdmissionRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdmissionRecoveryTests.swift; sourceTree = "<group>"; };
@@ -1324,6 +1327,7 @@
 		72E02D452D1696036CCF2B6C /* Xenith */ = {
 			isa = PBXGroup;
 			children = (
+				0EFB90EF0810286E40384C4E /* LaunchAtLogin.swift */,
 				B65F10C774876E5BD86CDB94 /* XenithConfigCoordinator.swift */,
 				7B5BCDDCFD67EA37A426FE20 /* XenithConfigDocument.swift */,
 				4F2A858B8207EC9BCB734A2F /* XenithConfigLoader.swift */,
@@ -2015,6 +2019,7 @@
 				E7EB5781AA9E777591D50AAC /* KeybindEditorViewModel.swift in Sources */,
 				9A8EE2D3A5452EA034736B2A /* KeybindOverlayController.swift in Sources */,
 				BEF16CE4DA99BE24B073B915 /* KeybindsSettingsView.swift in Sources */,
+				2C1C5FA1013DDCFCD2101E62 /* LaunchAtLogin.swift in Sources */,
 				0AABA097484ED4847E0ED956 /* LayoutEngine.swift in Sources */,
 				A527E8CD8293040EF0119F7F /* LayoutFit.swift in Sources */,
 				CBA38AD11074C5C42EBA5E02 /* LayoutMatcher.swift in Sources */,
@@ -2220,6 +2225,7 @@
 				3EDD8DFDDBE4E5920F6D1441 /* KeybindEditorViewModel.swift in Sources */,
 				090841FCDBBD4F145E53009D /* KeybindOverlayController.swift in Sources */,
 				5E1EDA054F6AC024727CDBD5 /* KeybindsSettingsView.swift in Sources */,
+				C60F737622BECA18F74B1412 /* LaunchAtLogin.swift in Sources */,
 				8971616AAB8B81A111CF56D3 /* LayoutEngine.swift in Sources */,
 				FD09FA10EBC35E2E2405ABBF /* LayoutFit.swift in Sources */,
 				9E544988E584DADE0C598719 /* LayoutMatcher.swift in Sources */,

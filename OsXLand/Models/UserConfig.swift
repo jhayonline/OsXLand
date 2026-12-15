@@ -813,7 +813,24 @@ class UserConfig: ObservableObject {
         floatingRules = s.floatingRules
         excludedBundleIDs = s.excludedBundleIDs
         workspaceNames = s.workspaceNames
-        scratchpads = ScratchpadConfig.reconcile(definitions: scratchpads, rules: windowRules, keybinds: keybinds)
+        externalControlEnabled = s.externalControlEnabled
+        focusBracketRadiusOverride = s.focusBracketRadius
+        focusBracketThicknessOverride = s.focusBracketThickness
+        focusBracketLengthOverride = s.focusBracketLength
+        scratchpadTileByDefault = s.scratchpadTileByDefault
+        scratchpadRegionInset = s.scratchpadRegionInset
+        scratchpads = s.scratchpads
+        overlayAppearance = s.overlayAppearance
+        overlayAccentHex = s.overlayAccentHex
+        statusExportEnabled = s.statusExportEnabled
+        statusHookCommand = s.statusHookCommand
+        if let m = s.monitors {
+            workspaceMonitors = m.workspaces
+            workspaceMonitorsPerDisplaySet = []
+            outerPaddingPerMonitor = m.outerPadding
+            maxSplitsPerMonitor = m.maxSplits
+            disabledMonitors = m.disabled
+        }
     }
 
     private func applyMonitorConfig(_ mc: SavedMonitorConfig) {

@@ -75,7 +75,9 @@ export struct General {
     gaps_out: i32 = 8,
     keep_cursor_on_workspace_switch: bool = false,
     keep_floating_in_front: bool = false,
-    restore_layout_on_launch: bool = false
+    restore_layout_on_launch: bool = false,
+    launch_at_login: bool = false,
+    accept_links: bool = false
 }
 
 export enum FocusStyle { Lens, Corners, Off }
@@ -91,7 +93,10 @@ export struct Decoration {
     animate: bool = true,
     dim_inactive: bool = true,
     dim_strength: float = 0.135,
-    fade_seconds: float = 0.13
+    fade_seconds: float = 0.13,
+    corner_radius: Option<i32> = None,
+    corner_thickness: Option<float> = None,
+    corner_length: Option<i32> = None
 }
 
 export struct Notch {
@@ -100,7 +105,7 @@ export struct Notch {
     screenshots: bool = true
 }
 
-export struct Home { app: string, workspace: i32 }
+export struct Home { app: string, workspace: i32 = 0, scratchpad: Option<i32> = None }
 
 export struct Floating {
     app: string,
@@ -115,6 +120,26 @@ export struct Rules {
     never_tile: list<string> = ["com.apple.FaceTime", "com.apple.systempreferences"]
 }
 
+export enum Appearance { System, Light, Dark }
+
+export struct Overlay { appearance: Appearance = System, accent: Option<string> = None }
+
+export struct Scratchpads {
+    tile: bool = true,
+    inset: float = 0.06,
+    names: map<string, string> = {}
+}
+
+export struct Monitor {
+    name: string,
+    workspaces: list<i32> = [],
+    gaps_out: Option<i32> = None,
+    max_splits: Option<i32> = None,
+    tile: bool = true
+}
+
+export struct Status { export_state: bool = false, on_change: Option<string> = None }
+
 export struct Config {
     schema: i32 = 1,
     input: Input = {},
@@ -123,7 +148,11 @@ export struct Config {
     notch: Notch = {},
     binds: list<Bind> = [],
     rules: Rules = {},
-    workspace_names: map<string, string> = {}
+    workspace_names: map<string, string> = {},
+    scratchpads: Scratchpads = {},
+    monitors: list<Monitor> = [],
+    overlay: Overlay = {},
+    status: Status = {}
 }
 
 export function emit(config: Config) -> i32 {

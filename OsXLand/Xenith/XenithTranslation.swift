@@ -32,6 +32,26 @@ struct XenithSettings: Equatable {
     var floatingRules: [FloatingRule]
     var excludedBundleIDs: Set<String>
     var workspaceNames: [String: String]
+    var launchAtLogin: Bool
+    var externalControlEnabled: Bool
+    var focusBracketRadius: CGFloat?
+    var focusBracketThickness: CGFloat?
+    var focusBracketLength: CGFloat?
+    var scratchpadTileByDefault: Bool
+    var scratchpadRegionInset: CGFloat
+    var scratchpads: [ScratchpadDefinition]
+    var monitors: Monitors?
+    var overlayAppearance: OverlayAppearance
+    var overlayAccentHex: String?
+    var statusExportEnabled: Bool
+    var statusHookCommand: String?
+
+    struct Monitors: Equatable {
+        var workspaces: [String: [Int]]
+        var outerPadding: [String: EdgePadding]
+        var maxSplits: [String: Int]
+        var disabled: Set<String>
+    }
 }
 
 enum XenithTranslation {
@@ -65,6 +85,16 @@ enum XenithTranslation {
 
         var rules: [WindowRule] = []
         for home in doc.rules.homes {
+            if let pad = home.scratchpad {
+                guard let id = scratchpadWorkspace(pad) else {
+                    problems.append("home for \(home.app): scratchpad \(pad) must be 0 (main) or more"); continue
+                }
+                guard let bundle = bundleID(home.app, resolveApp: resolveApp) else {
+                    problems.append("home for \(home.app): no such app"); continue
+                }
+                rules.append(WindowRule(bundleID: bundle, workspace: id))
+                continue
+            }
             guard Constants.workspaceRange.contains(home.workspace) else {
                 problems.append("home for \(home.app): workspace \(home.workspace) is not 1–10"); continue
             }
@@ -83,6 +113,33 @@ enum XenithTranslation {
             floating.append(FloatingRule(bundleID: id, action: rule.float ? .float : .tile, match: match))
         }
         let neverTile = Set(doc.rules.neverTile.compactMap { bundleID($0, resolveApp: resolveApp) })
+
+        var definitions: [ScratchpadDefinition] = []
+        for (key, name) in doc.scratchpads.names.sorted(by: { (Int($0.key) ?? 0) < (Int($1.key) ?? 0) }) {
+            guard let n = Int(key), n >= 1, let id = scratchpadWorkspace(n) else {
+                problems.append("scratchpad name \(key): use 1 or more"); continue
+            }
+            definitions.append(ScratchpadDefinition(id: id, name: ScratchpadDefinition.savedName(name)))
+        }
+        definitions = ScratchpadConfig.reconcile(definitions: definitions, rules: rules, keybinds: binds)
+
+        var monitors: XenithSettings.Monitors?
+        if !doc.monitors.isEmpty {
+            var m = XenithSettings.Monitors(workspaces: [:], outerPadding: [:], maxSplits: [:], disabled: [])
+            for monitor in doc.monitors {
+                let bad = monitor.workspaces.filter { !Constants.workspaceRange.contains($0) }
+                if !bad.isEmpty { problems.append("monitor \(monitor.name): workspace \(bad[0]) is not 1–10") }
+                let good = monitor.workspaces.filter(Constants.workspaceRange.contains)
+                if !good.isEmpty { m.workspaces[monitor.name] = good }
+                if let gap = monitor.gapsOut {
+                    let g = CGFloat(max(0, gap))
+                    m.outerPadding[monitor.name] = EdgePadding(top: g, left: g, bottom: g, right: g)
+                }
+                if let splits = monitor.maxSplits { m.maxSplits[monitor.name] = max(1, splits) }
+                if !monitor.tile { m.disabled.insert(monitor.name) }
+            }
+            monitors = m
+        }
 
         let d = doc.decoration
         let settings = XenithSettings(
@@ -117,8 +174,26 @@ enum XenithTranslation {
             windowRules: rules,
             floatingRules: floating,
             excludedBundleIDs: neverTile,
-            workspaceNames: doc.workspaceNames.filter { Int($0.key).map(Constants.workspaceRange.contains) == true })
+            workspaceNames: doc.workspaceNames.filter { Int($0.key).map(Constants.workspaceRange.contains) == true },
+            launchAtLogin: doc.general.launchAtLogin,
+            externalControlEnabled: doc.general.acceptLinks,
+            focusBracketRadius: d.cornerRadius.map { CGFloat(max(0, $0)) },
+            focusBracketThickness: d.cornerThickness.map { CGFloat(max(0.5, $0)) },
+            focusBracketLength: d.cornerLength.map { CGFloat(max(1, $0)) },
+            scratchpadTileByDefault: doc.scratchpads.tile,
+            scratchpadRegionInset: CGFloat(min(0.4, max(0, doc.scratchpads.inset))),
+            scratchpads: definitions,
+            monitors: monitors,
+            overlayAppearance: ["System": .system, "Light": .light, "Dark": .dark][doc.overlay.appearance] ?? .system,
+            overlayAccentHex: doc.overlay.accent.flatMap { hex($0, "overlay accent", &problems) },
+            statusExportEnabled: doc.status.exportState,
+            statusHookCommand: doc.status.onChange.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 })
         return (settings, problems)
+    }
+
+    static func scratchpadWorkspace(_ n: Int) -> Int? {
+        if n == 0 { return ScratchpadID.main.workspace }
+        return n >= 1 ? ScratchpadID.firstCustom - 1 + n : nil
     }
 
     static func chord(_ bind: XenithConfigDocument.Bind) -> String {
@@ -174,7 +249,8 @@ enum XenithTranslation {
         case .moveToWorkspaceAndFollow(let n): return workspace(n, Action.moveToWorkspaceAndFollow)
         case .cycleWorkspace(let step): return .success(.cycleWorkspace(step))
         case .customScratchpad(let n):
-            return n >= 1 ? .success(.toggleCustomScratchpad(n)) : .failure(ActionProblem("scratchpad \(n) must be 1 or more"))
+            guard n >= 1, let id = scratchpadWorkspace(n) else { return .failure(ActionProblem("scratchpad \(n) must be 1 or more")) }
+            return .success(.toggleCustomScratchpad(id))
         case .app(let app):
             guard let id = bundleID(app, resolveApp: resolveApp) else { return .failure(ActionProblem("no app named \(app)")) }
             return .success(.launchApp(bundleID: id))

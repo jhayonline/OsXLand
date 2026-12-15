@@ -16,6 +16,8 @@ struct XenithConfigDocument: Decodable, Equatable {
         var keepCursorOnWorkspaceSwitch: Bool
         var keepFloatingInFront: Bool
         var restoreLayoutOnLaunch: Bool
+        var launchAtLogin: Bool
+        var acceptLinks: Bool
     }
 
     struct Decoration: Decodable, Equatable {
@@ -30,6 +32,9 @@ struct XenithConfigDocument: Decodable, Equatable {
         var dimInactive: Bool
         var dimStrength: Double
         var fadeSeconds: Double
+        var cornerRadius: Double?
+        var cornerThickness: Double?
+        var cornerLength: Double?
     }
 
     struct Notch: Decodable, Equatable {
@@ -41,6 +46,31 @@ struct XenithConfigDocument: Decodable, Equatable {
     struct Home: Decodable, Equatable {
         var app: String
         var workspace: Int
+        var scratchpad: Int?
+    }
+
+    struct Scratchpads: Decodable, Equatable {
+        var tile: Bool
+        var inset: Double
+        var names: [String: String]
+    }
+
+    struct Monitor: Decodable, Equatable {
+        var name: String
+        var workspaces: [Int]
+        var gapsOut: Double?
+        var maxSplits: Int?
+        var tile: Bool
+    }
+
+    struct Overlay: Decodable, Equatable {
+        var appearance: String
+        var accent: String?
+    }
+
+    struct Status: Decodable, Equatable {
+        var exportState: Bool
+        var onChange: String?
     }
 
     struct Floating: Decodable, Equatable {
@@ -71,9 +101,14 @@ struct XenithConfigDocument: Decodable, Equatable {
     var unreadBinds: [Int]
     var rules: Rules
     var workspaceNames: [String: String]
+    var scratchpads: Scratchpads
+    var monitors: [Monitor]
+    var overlay: Overlay
+    var status: Status
 
     private enum Keys: String, CodingKey {
         case schema, input, general, decoration, notch, binds, rules, workspaceNames
+        case scratchpads, monitors, overlay, status
     }
 
     static let supportedSchema = 1
@@ -98,6 +133,10 @@ struct XenithConfigDocument: Decodable, Equatable {
         notch = try c.decode(Notch.self, forKey: .notch)
         rules = try c.decode(Rules.self, forKey: .rules)
         workspaceNames = try c.decode([String: String].self, forKey: .workspaceNames)
+        scratchpads = try c.decode(Scratchpads.self, forKey: .scratchpads)
+        monitors = try c.decode([Monitor].self, forKey: .monitors)
+        overlay = try c.decode(Overlay.self, forKey: .overlay)
+        status = try c.decode(Status.self, forKey: .status)
         let raw = try c.decode([RawBind].self, forKey: .binds)
         var binds: [Bind] = []
         var unread: [Int] = []

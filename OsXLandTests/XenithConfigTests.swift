@@ -3,20 +3,26 @@ import XCTest
 @testable import OsXLand
 
 final class XenithConfigTests: XCTestCase {
-    private func document(binds: String = "[]", rules: String? = nil, extra: String = "") -> String {
+    private func document(binds: String = "[]", rules: String? = nil, monitors: String = "[]",
+                          extra: String = "") -> String {
         let rulesJSON = rules ?? #"{"homes":[],"floating":[],"never_tile":["com.apple.FaceTime"]}"#
         return """
         {"schema":1,
          "input":{"super_key":"CapsLock","double_tap_super_toggles_caps_lock":false,"focus_follows_mouse":true,
                   "hover_rate_hz":120,"swipe_between_workspaces":true,"natural_swipe":false},
          "general":{"gaps_in":6,"gaps_out":10,"keep_cursor_on_workspace_switch":false,
-                    "keep_floating_in_front":false,"restore_layout_on_launch":false},
+                    "keep_floating_in_front":false,"restore_layout_on_launch":false,
+                    "launch_at_login":false,"accept_links":false},
          "decoration":{"focus":"Lens","focus_color":"#000000","rounding":12,"border":false,"flash_on_focus":true,
                        "animate":true,"dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
          "notch":{"enabled":true,"open_on_hover":true,"screenshots":true},
          "binds":\(binds),
          "rules":\(rulesJSON),
-         "workspace_names":{"1":"code","42":"nope"}\(extra)}
+         "workspace_names":{"1":"code","42":"nope"},
+         "scratchpads":{"tile":true,"inset":0.06,"names":{}},
+         "monitors":\(monitors),
+         "overlay":{"appearance":"System"},
+         "status":{"export_state":false}\(extra)}
         """
     }
 
@@ -68,7 +74,7 @@ final class XenithConfigTests: XCTestCase {
             .focusDirection(.left), .switchWorkspace(1), .moveToWorkspace(10),
             .launchApp(bundleID: "com.mitchellh.ghostty"), .launchApp(bundleID: "com.apple.Safari"),
             .runCommand(label: "open -na Ghostty", command: "open -na Ghostty"),
-            .toggleMaximize, .showKeybinds, .toggleCustomScratchpad(2), .cycleWorkspace(-1),
+            .toggleMaximize, .showKeybinds, .toggleCustomScratchpad(102), .cycleWorkspace(-1),
         ])
         XCTAssertEqual(s.keybinds[9].modifiers, [.superKey, .command])
     }
@@ -106,6 +112,46 @@ final class XenithConfigTests: XCTestCase {
             FloatingRule(bundleID: "com.apple.Notes", action: .tile, match: nil),
         ])
         XCTAssertEqual(problems, ["home for Missing: no such app", "home for com.x.y: workspace 0 is not 1–10"])
+    }
+
+    func testScratchpadsNumberFromOneAndNameTheirLayers() throws {
+        let json = document(binds: #"[{"mods":["Super"],"key":"M","action":{"CustomScratchpad":3}}]"#,
+                            rules: #"{"homes":[{"app":"com.apple.Music","workspace":0,"scratchpad":1},{"app":"com.x.y","workspace":0,"scratchpad":0}],"floating":[],"never_tile":[]}"#)
+            .replacingOccurrences(of: #""names":{}"#, with: #""names":{"1":"Music"}"#)
+        let (s, problems) = try translate(json)
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(s.windowRules, [WindowRule(bundleID: "com.apple.Music", workspace: 101),
+                                       WindowRule(bundleID: "com.x.y", workspace: ScratchpadID.main.workspace)])
+        XCTAssertEqual(s.scratchpads.map(\.id), [101, 103])
+        XCTAssertEqual(s.scratchpads.first?.name, "Music")
+        XCTAssertNotNil(ScratchpadID(workspace: s.scratchpads[1].id))
+    }
+
+    func testMonitorsReplaceTheMonitorSettingsOnlyWhenGiven() throws {
+        XCTAssertNil(try translate(document()).0.monitors)
+        let monitors = #"[{"name":"LG","workspaces":[6,7,12],"gaps_out":20,"max_splits":3,"tile":true},{"name":"Air","workspaces":[],"tile":false}]"#
+        let (s, problems) = try translate(document(monitors: monitors))
+        XCTAssertEqual(problems, ["monitor LG: workspace 12 is not 1–10"])
+        XCTAssertEqual(s.monitors?.workspaces, ["LG": [6, 7]])
+        XCTAssertEqual(s.monitors?.outerPadding["LG"], EdgePadding(top: 20, left: 20, bottom: 20, right: 20))
+        XCTAssertEqual(s.monitors?.maxSplits, ["LG": 3])
+        XCTAssertEqual(s.monitors?.disabled, ["Air"])
+    }
+
+    func testOverlayStatusAndCorners() throws {
+        let json = document()
+            .replacingOccurrences(of: #""overlay":{"appearance":"System"}"#, with: ##""overlay":{"appearance":"Dark","accent":"#ff8800"}"##)
+            .replacingOccurrences(of: #""status":{"export_state":false}"#, with: #""status":{"export_state":true,"on_change":"sketchybar --trigger osxland"}"#)
+            .replacingOccurrences(of: #""fade_seconds":0.13"#, with: #""fade_seconds":0.13,"corner_radius":18,"corner_length":22"#)
+        let (s, problems) = try translate(json)
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(s.overlayAppearance, .dark)
+        XCTAssertEqual(s.overlayAccentHex, "FF8800")
+        XCTAssertTrue(s.statusExportEnabled)
+        XCTAssertEqual(s.statusHookCommand, "sketchybar --trigger osxland")
+        XCTAssertEqual(s.focusBracketRadius, 18)
+        XCTAssertEqual(s.focusBracketLength, 22)
+        XCTAssertNil(s.focusBracketThickness)
     }
 
     func testANewerSchemaIsRefused() {
