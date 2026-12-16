@@ -9,6 +9,7 @@ final class AspectFitReadbackTests: XCTestCase {
         var frame: CGRect
         var time: TimeInterval = 0
         var originShift: CGFloat = 0
+        var sizeWrites = 0
         let sizeFor: (CGSize) -> CGSize
         init(_ frame: CGRect, sizeFor: @escaping (CGSize) -> CGSize) {
             self.frame = frame
@@ -18,7 +19,8 @@ final class AspectFitReadbackTests: XCTestCase {
         func io() -> FrameSizingIO {
             FrameSizingIO(
                 setMessagingTimeout: { _, _ in .success },
-                writeSize: { [unowned self] _, size, _ in frame.size = sizeFor(size); return .success },
+                writeSize: { [unowned self] _, size, _ in
+                    sizeWrites += 1; frame.size = sizeFor(size); return .success },
                 writePosition: { [unowned self] _, position, _ in frame.origin = CGPoint(x: position.x + originShift, y: position.y); return .success },
                 readPosition: { [unowned self] _, _ in (.success, frame.origin) },
                 readSize: { [unowned self] _, _ in (.success, frame.size) },
@@ -118,5 +120,67 @@ final class AspectFitReadbackTests: XCTestCase {
             XCTAssertTrue(window.keepsAspectRatio, bundleID)
         }
         XCTAssertFalse(makeWindow(id: 91).keepsAspectRatio)
+    }
+
+    func testAnAcceptedShortSizeIsRememberedWithItsTarget() {
+        let window = vlc(id: 82)
+        let original = CGRect(x: 3, y: 37, width: 1172, height: 724)
+        let player = Player(original, sizeFor: Self.videoRatio)
+
+        _ = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in player.io() })
+            .applyLayout([(window, halfSlot)], usableFrame: screen, gap: 8, generation: 1,
+                         originalFrames: [82: original])
+
+        XCTAssertEqual(window.aspectFitTake,
+                       AspectFitTake(target: halfSlot,
+                                     actual: CGRect(x: 760, y: 41, width: 744, height: 483)))
+    }
+
+    func testAPlayerOnItsTakeIsAcceptedInPlaceWithoutAWrite() {
+        let window = vlc(id: 83)
+        let taken = CGRect(x: 760, y: 41, width: 744, height: 483)
+        window.aspectFitTake = AspectFitTake(target: halfSlot, actual: taken)
+        let player = Player(taken, sizeFor: Self.videoRatio)
+
+        let result = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in player.io() })
+            .applyLayout([(window, halfSlot)], usableFrame: screen, gap: 8, generation: 1,
+                         originalFrames: [83: taken])
+
+        XCTAssertEqual(result.verdict, .accepted)
+        XCTAssertTrue(result.progress.verifiedInPlace)
+        XCTAssertEqual(player.sizeWrites, 0)
+    }
+
+    func testANewTargetIsWrittenEvenWhenThePlayerStandsOnItsOldTake() {
+        let window = vlc(id: 84)
+        let taken = CGRect(x: 760, y: 41, width: 744, height: 483)
+        window.aspectFitTake = AspectFitTake(target: halfSlot, actual: taken)
+        let player = Player(taken, sizeFor: Self.videoRatio)
+        let shorter = CGRect(x: 760, y: 41, width: 744, height: 833)
+
+        let result = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in player.io() })
+            .applyLayout([(window, shorter)], usableFrame: screen, gap: 8, generation: 1,
+                         originalFrames: [84: taken])
+
+        XCTAssertEqual(result.verdict, .accepted)
+        XCTAssertFalse(result.progress.verifiedInPlace)
+        XCTAssertGreaterThan(player.sizeWrites, 0)
+        XCTAssertEqual(window.aspectFitTake?.target, shorter)
+    }
+
+    func testAnotherAppIsNeverAcceptedInPlaceFromAShortFrame() {
+        let window = makeWindow(id: 85)
+        window.bundleID = "com.example.player"
+        let taken = CGRect(x: 760, y: 41, width: 744, height: 483)
+        window.aspectFitTake = AspectFitTake(target: halfSlot, actual: taken)
+        let player = Player(taken) { $0 }
+
+        let result = FrameReadbackPoller(generation: { 1 }, ioFactory: { _, _ in player.io() })
+            .applyLayout([(window, halfSlot)], usableFrame: screen, gap: 8, generation: 1,
+                         originalFrames: [85: taken])
+
+        XCTAssertEqual(result.verdict, .accepted)
+        XCTAssertFalse(result.progress.verifiedInPlace)
+        XCTAssertEqual(player.frame, halfSlot)
     }
 }

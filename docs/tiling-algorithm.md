@@ -504,7 +504,12 @@ layout was rolled back, and a window opened beside it was floated. The window
 still has to stand on its target origin, may not overshoot by more than the
 usual tolerance, and passes the aggregate checks; it sits at the top left of
 its slot. The settle wait, the window-server verdict and restoration stay
-strict. The allowance is per app, not learned from the readback, because a
+strict. An accepted short frame is kept with its target
+(`HyprWindow.aspectFitTake`), and the in-place shortcut takes a pass whose
+target is that same target while the window still stands on that frame, so a
+retile does not rewrite the player and wait out its settle. A new target is
+always written: being smaller than a slot says nothing about what the player
+would take for it. The allowance is per app, not learned from the readback, because a
 window that stops short is otherwise read as still settling or crossing
 screens (`CrossMonitorArrivalEngineTests`), and one readback can't tell the two
 apart.

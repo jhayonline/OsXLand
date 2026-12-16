@@ -1,5 +1,10 @@
 import Cocoa
 
+struct AspectFitTake: Equatable {
+    let target: CGRect
+    let actual: CGRect
+}
+
 struct FrameSizingConfiguration {
     var restorationStrict: FrameSizingConfiguration {
         var strict = self
@@ -8,6 +13,7 @@ struct FrameSizingConfiguration {
         strict.aggregateSafetySlack = sizeTolerance
         strict.correspondenceOnly = true
         strict.aspectFitWindowIDs = []
+        strict.aspectFitTakes = [:]
         return strict
     }
 
@@ -31,6 +37,7 @@ struct FrameSizingConfiguration {
     var inPlaceStagingOrigins: [CGWindowID: CGPoint] = [:]
     var correspondenceOnly = false
     var aspectFitWindowIDs: Set<CGWindowID> = []
+    var aspectFitTakes: [CGWindowID: AspectFitTake] = [:]
     var scaleChangeDeadline: TimeInterval = 1.0
 
     var positionSettleBudget: TimeInterval { positionSettleBudgetOverride ?? deadline / 3 }

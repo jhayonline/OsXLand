@@ -71,7 +71,8 @@ struct FrameSizingAttempt {
         for target in targets {
             guard actual[target.windowID] == nil, valid(target.frame),
                   let original = originalFrames[target.windowID], valid(original),
-                  standsOn(original, target.frame) else { return nil }
+                  standsOn(original, target.frame) || standsOnItsTake(original, target)
+            else { return nil }
             actual[target.windowID] = original
         }
         let validated = validateFrames(targets: targets, actualFrames: actual,
@@ -789,6 +790,12 @@ struct FrameSizingAttempt {
             && abs(actual.minY - target.minY) <= configuration.positionTolerance
             && abs(actual.width - target.width) <= configuration.sizeTolerance
             && abs(actual.height - target.height) <= configuration.sizeTolerance
+    }
+
+    private func standsOnItsTake(_ actual: CGRect, _ target: Target) -> Bool {
+        guard configuration.aspectFitWindowIDs.contains(target.windowID),
+              let take = configuration.aspectFitTakes[target.windowID] else { return false }
+        return standsOn(take.target, target.frame) && standsOn(actual, take.actual)
     }
 
     private func matches(_ actual: CGRect, _ target: CGRect, aspectFit: Bool) -> Bool {

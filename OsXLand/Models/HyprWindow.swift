@@ -37,6 +37,8 @@ class HyprWindow: Equatable, Hashable {
 
     var keepsAspectRatio: Bool { bundleID.map(Self.aspectRatioBundleIDs.contains) ?? false }
 
+    var aspectFitTake: AspectFitTake?
+
     var bundleID: String?
 
     var isQuickLookPanel = false

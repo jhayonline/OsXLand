@@ -156,8 +156,10 @@ struct FrameReadbackPoller {
         var configuration = Self.scaled(baseConfiguration, for: layouts.count,
                                         positionFirst: positionFirst)
         if phase != .restoration {
-            configuration.aspectFitWindowIDs.formUnion(
-                layouts.map(\.0).filter(\.keepsAspectRatio).map(\.windowID))
+            for window in layouts.map(\.0) where window.keepsAspectRatio {
+                configuration.aspectFitWindowIDs.insert(window.windowID)
+                configuration.aspectFitTakes[window.windowID] = window.aspectFitTake
+            }
         }
         let unstarted = FrameSizingAttempt.Progress(phase: phase, generation: requestedGeneration,
                                                     targetIDs: ids)
@@ -294,6 +296,9 @@ struct FrameReadbackPoller {
                         + "source=readback")
             } else if raw.verdict == .accepted {
                 accepted.append((window, actual.size))
+                if window.keepsAspectRatio {
+                    window.aspectFitTake = actual == target ? nil : AspectFitTake(target: target, actual: actual)
+                }
             }
             if case .rejected = raw.verdict, let original = originalFrames[window.windowID],
                !configuration.positionSettleWindowIDs.contains(window.windowID),
