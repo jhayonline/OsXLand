@@ -46,7 +46,7 @@ struct XenithConfigDocument: Decodable, Equatable {
         var features: NotchFeatures
 
         private enum Keys: String, CodingKey {
-            case enabled, openOnHover, screenshots, airdrop, media, calendar, volume, brightness, battery, recording
+            case enabled, openOnHover, screenshots, airdrop, media, calendar, volume, brightness, battery, recording, calls, camera, microphone
         }
 
         init(from decoder: Decoder) throws {
@@ -61,7 +61,10 @@ struct XenithConfigDocument: Decodable, Equatable {
                 volume: try c.decodeIfPresent(Bool.self, forKey: .volume) ?? true,
                 brightness: try c.decodeIfPresent(Bool.self, forKey: .brightness) ?? true,
                 battery: try c.decodeIfPresent(Bool.self, forKey: .battery) ?? true,
-                recording: try c.decodeIfPresent(Bool.self, forKey: .recording) ?? true)
+                recording: try c.decodeIfPresent(Bool.self, forKey: .recording) ?? true,
+                calls: try c.decodeIfPresent(Bool.self, forKey: .calls) ?? true,
+                camera: try c.decodeIfPresent(Bool.self, forKey: .camera) ?? true,
+                microphone: try c.decodeIfPresent(Bool.self, forKey: .microphone) ?? true)
         }
     }
 

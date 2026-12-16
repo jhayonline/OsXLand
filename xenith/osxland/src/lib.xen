@@ -110,7 +110,10 @@ export struct Notch {
     volume: bool = true,
     brightness: bool = true,
     battery: bool = true,
-    recording: bool = true
+    recording: bool = true,
+    calls: bool = true,
+    camera: bool = true,
+    microphone: bool = true
 }
 
 export struct Home { app: string, workspace: i32 = 0, scratchpad: Option<i32> = None }
