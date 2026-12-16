@@ -496,7 +496,7 @@ covers apps that round a target to whole character cells, and the observed
 frame is retained. Restoration uses one point in both size directions.
 
 A window of an app that keeps its content's aspect ratio
-(`HyprWindow.aspectRatioBundleIDs`, today only VLC) may come back short of its
+(`HyprWindow.aspectRatioBundleIDs`: VLC, QuickTime Player, IINA and mpv) may come back short of its
 target on either side by any amount (`aspectFitWindowIDs`). VLC sizes its
 window to the video: asked for 744×933 it takes 744×483. Without the
 allowance every pass that resized it failed as a `geometryMismatch`, the

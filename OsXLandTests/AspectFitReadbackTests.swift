@@ -110,4 +110,13 @@ final class AspectFitReadbackTests: XCTestCase {
 
         XCTAssertEqual(result.verdict, .rejected(.geometryMismatch(80)))
     }
+
+    func testEveryListedPlayerKeepsItsAspectRatio() {
+        for bundleID in ["org.videolan.vlc", "com.apple.QuickTimePlayerX", "com.colliderli.iina", "io.mpv"] {
+            let window = makeWindow(id: 90)
+            window.bundleID = bundleID
+            XCTAssertTrue(window.keepsAspectRatio, bundleID)
+        }
+        XCTAssertFalse(makeWindow(id: 91).keepsAspectRatio)
+    }
 }

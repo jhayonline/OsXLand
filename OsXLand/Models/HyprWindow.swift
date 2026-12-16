@@ -28,7 +28,12 @@ class HyprWindow: Equatable, Hashable {
 
     var minSizeProvenance: MinSizeProvenance = .seeded
 
-    static let aspectRatioBundleIDs: Set<String> = ["org.videolan.vlc"]
+    static let aspectRatioBundleIDs: Set<String> = [
+        "org.videolan.vlc",
+        "com.apple.QuickTimePlayerX",
+        "com.colliderli.iina",
+        "io.mpv",
+    ]
 
     var keepsAspectRatio: Bool { bundleID.map(Self.aspectRatioBundleIDs.contains) ?? false }
 
