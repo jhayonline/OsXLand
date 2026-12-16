@@ -109,6 +109,7 @@
 		2D233DA1FF5FD3251B44D584 /* FrameSizingConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B112C2F4BECDCA73D99226 /* FrameSizingConfiguration.swift */; };
 		2D444425870A440C75FD1EE5 /* DoubleTapDefaultTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 139C652EB7356D1644992E62 /* DoubleTapDefaultTests.swift */; };
 		2DB5D29F77B1F65B36BA537B /* SuperMissWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A6D15E21FEE36CC57979DE6 /* SuperMissWatch.swift */; };
+		2DCB1D644B866725120F4B1A /* AuthPromptWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304A2744386935639B5E70A1 /* AuthPromptWatcher.swift */; };
 		2DF81DAA0EC0A17C59F7EEE4 /* NotchEarsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6A42F75916C8B5C029FA8AE /* NotchEarsView.swift */; };
 		2E1EFCCA5B563E0A40ADA7CA /* SuppressionRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E233A7B0F84A6A987DAC8236 /* SuppressionRegistry.swift */; };
 		2E8445D962064F0E61475005 /* TiledDragSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41B5CD9F1CC5992B62B0D813 /* TiledDragSnapshot.swift */; };
@@ -313,6 +314,7 @@
 		881AC77BA596AFB32571A253 /* WindowPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D7903C24A716D2A97536C8 /* WindowPlacement.swift */; };
 		8951086CD9634857D228B228 /* FrameSizingTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA99A91F66E9D6A709978417 /* FrameSizingTransaction.swift */; };
 		8971616AAB8B81A111CF56D3 /* LayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E5B3D1D242256B5D63CCC8F /* LayoutEngine.swift */; };
+		8977419EFC503BADD988FAE5 /* AuthPromptWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304A2744386935639B5E70A1 /* AuthPromptWatcher.swift */; };
 		89F851123DEBFBD3DE27403F /* NotchLevelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5DD5FC0CDB7725CAC67BB0 /* NotchLevelView.swift */; };
 		8A46489B447B7E9FB817FD5A /* RunCommandKeybindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB89F62A493BFAE37B15E972 /* RunCommandKeybindTests.swift */; };
 		8A9246D0B24939FF1AC5AC81 /* WindowStateCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25370A648DA33B9C6A36FD51 /* WindowStateCacheTests.swift */; };
@@ -691,6 +693,7 @@
 		2ECCFBA573FE74725F49B03B /* NotchInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchInteraction.swift; sourceTree = "<group>"; };
 		2F08954E3A8AED536B469EFB /* FocusBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusBorder.swift; sourceTree = "<group>"; };
 		2F89D69B4B6388F42E0778B8 /* Action.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Action.swift; sourceTree = "<group>"; };
+		304A2744386935639B5E70A1 /* AuthPromptWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthPromptWatcher.swift; sourceTree = "<group>"; };
 		306AD40F4C865800A6FA0784 /* OuterPaddingOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OuterPaddingOverrideTests.swift; sourceTree = "<group>"; };
 		30EBA5570952B51D04EB10F8 /* FailedTilePromptPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailedTilePromptPolicyTests.swift; sourceTree = "<group>"; };
 		313BB89201C2B0DCF659DBFB /* ToggleSplitFallthroughRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToggleSplitFallthroughRegressionTests.swift; sourceTree = "<group>"; };
@@ -1021,6 +1024,7 @@
 			isa = PBXGroup;
 			children = (
 				39CE80C36A4BF7077F9EC620 /* AirDropReceiveWatcher.swift */,
+				304A2744386935639B5E70A1 /* AuthPromptWatcher.swift */,
 				CF9E022396422ACE2D8F00B7 /* DeviceUseWatcher.swift */,
 				F07A5723C9B2CC730084D2A3 /* FileTray.swift */,
 				362E7DF541519DC187B33061 /* LockScreenSpace.swift */,
@@ -1968,6 +1972,7 @@
 				FF80821239146A1927DFAC89 /* AirDropReceiveWatcher.swift in Sources */,
 				5BA6C2B5EC9FEC6B81BF91E9 /* AppDelegate.swift in Sources */,
 				81D0369725EC6C61CCFCD564 /* AppLauncherManager.swift in Sources */,
+				2DCB1D644B866725120F4B1A /* AuthPromptWatcher.swift in Sources */,
 				995840B014157CD1DF582B02 /* BSPNode.swift in Sources */,
 				259110FD0A0B9BB7DCD64D20 /* BSPTree.swift in Sources */,
 				C39AE630D1C462F3C4485C04 /* BundleIDUtils.swift in Sources */,
@@ -2166,6 +2171,7 @@
 				8B967272AF1CA9EB241ED70E /* AirDropReceiveWatcher.swift in Sources */,
 				64523ADFB3566A17D04CAF5F /* AppDelegate.swift in Sources */,
 				5AA42E46B9C3301E11CBD328 /* AppLauncherManager.swift in Sources */,
+				8977419EFC503BADD988FAE5 /* AuthPromptWatcher.swift in Sources */,
 				4182FF073577D4D24C8FA8E6 /* BSPNode.swift in Sources */,
 				6CB053966E588E5D6C69DE5D /* BSPTree.swift in Sources */,
 				A34265BB74BB1115474E8076 /* BundleIDUtils.swift in Sources */,

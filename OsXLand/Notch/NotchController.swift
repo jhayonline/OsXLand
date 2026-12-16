@@ -25,6 +25,8 @@ final class NotchController {
     private let trayStore = FileTrayStore()
     private var timer: NotchTimerState?
     private var fileDrag = FileDragWatch()
+    private let authPrompts = AuthPromptWatcher()
+    private var lockFromPrompt = false
     private var timerEnd: DispatchWorkItem?
     private var lock: NotchLockPhase?
     private var lockClear: DispatchWorkItem?
@@ -65,6 +67,7 @@ final class NotchController {
         recording.onChange = { [weak self] _ in self?.pushActivity() }
         devices.onChange = { [weak self] _ in self?.pushActivity() }
         downloads.onChange = { [weak self] _ in self?.pushActivity() }
+        authPrompts.onChange = { [weak self] showing in self?.authPrompt(showing) }
         downloads.onFinished = { [weak self] name in
             self?.showAlert(NotchNotice(kind: .info, text: name, style: .download))
         }
@@ -200,6 +203,7 @@ final class NotchController {
         recording.stop()
         devices.stop()
         downloads.stop()
+        authPrompts.stop()
         setTimer(nil)
         setLock(nil)
         LockScreenSpace.disengage()
@@ -274,6 +278,7 @@ final class NotchController {
         if next.downloads { downloads.start() } else { downloads.stop() }
         if !next.timer, timer != nil { setTimer(nil) }
         if !next.lock { setLock(nil) }
+        if next.lock { authPrompts.start() } else { authPrompts.stop() }
         NotchHaptics.enabled = next.haptics
         for surface in surfaces.values { configureShelf(surface, next) }
         pushActivity()
@@ -336,7 +341,20 @@ final class NotchController {
         hyprLog(.notice, .notch, "unlocked: notch panels rebuilt on the ordinary Spaces")
     }
 
+    private func authPrompt(_ showing: Bool) {
+        guard isRunning else { return }
+        if showing {
+            guard lock != .locked else { return }
+            lockFromPrompt = true
+            setLock(.locked)
+        } else if lockFromPrompt {
+            lockFromPrompt = false
+            if lock == .locked { setLock(nil) }
+        }
+    }
+
     private func screenLocked() {
+        lockFromPrompt = false
         if (features ?? NotchFeatures()).lock { setLock(.locked) }
         LockScreenSpace.engage(surfaces.values.flatMap(\.lockScreenWindows))
         for delay in [0.5, 2.0] {

@@ -297,6 +297,12 @@ workspace badge and the media artwork, on every screen:
 
 ## Lock and unlock
 
+- Any Touch ID or password prompt shows the lock and the sweeping
+  fingerprint while it is open: `AuthPromptWatcher` polls the on-screen
+  window list every 0.5 s for windows of `coreautha` (Touch ID for apps,
+  Safari, `sudo` with pam_tid) and `SecurityAgent` (admin prompts). macOS
+  tells only the asking app whether it succeeded, so when the prompt closes
+  the ears simply clear; there is no green check.
 - Locking the screen shows a lock and a sweeping Touch ID glyph in the ears
   (on the lock-screen space, see `LockScreenSpace.swift`). On
   `com.apple.screenIsUnlocked` the lock opens, the glyph turns green with a

@@ -283,7 +283,7 @@ final class GooeyBubbleRenderTests: XCTestCase {
     }
 }
 
-final class NotchDropApproachTests: XCTestCase {
+final class NotchDropAndPromptTests: XCTestCase {
     func testOnlyANewDragWithFilesCounts() {
         var watch = FileDragWatch()
         XCTAssertEqual(watch.files(change: 5) { 2 }, 0, "nothing settled yet")
@@ -308,5 +308,14 @@ final class NotchDropApproachTests: XCTestCase {
         XCTAssertTrue(zone.contains(layout.geometry.rest.origin))
         XCTAssertLessThan(zone.minY, layout.geometry.rest.minY - 60)
         XCTAssertGreaterThan(zone.width, layout.geometry.rest.width * 2)
+    }
+
+    func testPromptWindows() {
+        XCTAssertTrue(AuthPromptWindow(owner: "coreautha", layer: 1000, alpha: 1).isPrompt)
+        XCTAssertTrue(AuthPromptWindow(owner: "SecurityAgent", layer: 1000, alpha: 1).isPrompt)
+        XCTAssertFalse(AuthPromptWindow(owner: "coreautha", layer: 0, alpha: 1).isPrompt)
+        XCTAssertFalse(AuthPromptWindow(owner: "coreautha", layer: 1000, alpha: 0).isPrompt)
+        XCTAssertFalse(AuthPromptWindow(owner: "Finder", layer: 1000, alpha: 1).isPrompt)
+        XCTAssertFalse(AuthPromptWindow(owner: nil, layer: 1000, alpha: 1).isPrompt)
     }
 }
