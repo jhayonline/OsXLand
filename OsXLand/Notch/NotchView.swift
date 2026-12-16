@@ -6,7 +6,26 @@ final class NotchViewModel: ObservableObject {
     @Published var presentation: NotchPresentation = .rest
     @Published var content: NotchContent?
     @Published var media: NowPlaying?
-    @Published var activity: NotchActivity?
+    @Published var activities: [NotchActivity] = []
+    @Published var lock: NotchLockPhase?
+    @Published var timer: NotchTimerState?
+    @Published var showsTimer = true
+    @Published var tray = FileTray()
+    @Published var showsTray = true
+    @Published var onboarding = NotchOnboarding()
+    @Published var dropZone: NotchDropZone = .airDrop
+    @Published var dropAirDrop = true
+    @Published var dropTray = true
+    @Published var stretch: CGFloat = 0
+    var onTimerCommand: (NotchTimerCommand) -> Void = { _ in }
+    var onTrayCommand: (FileTrayCommand) -> Void = { _ in }
+    var onOnboardingCommand: (NotchOnboardingCommand) -> Void = { _ in }
+
+    var activity: NotchActivity? { activities.first }
+
+    var ears: [EarItem] {
+        activities.map(EarItem.activity) + (showsMedia && media?.isPlaying == true ? [.media] : [])
+    }
     @Published var artwork: NSImage?
     @Published var agenda: NotchAgenda?
     @Published var hud: NotchHUD?
@@ -68,10 +87,17 @@ struct NotchShape: Shape {
     }
 }
 
+enum EarItem: Equatable {
+    case activity(NotchActivity)
+    case media
+}
+
 struct NotchView: View {
     @ObservedObject var model: NotchViewModel
 
     static let morph = Animation.spring(response: 0.36, dampingFraction: 0.82)
+    static let open = Animation.spring(response: 0.44, dampingFraction: 0.66)
+    static let snapBack = Animation.spring(response: 0.3, dampingFraction: 0.5)
     static let drop = Animation.spring(response: 0.48, dampingFraction: 0.68)
 
     @State private var shutter: Double = 0
@@ -81,8 +107,8 @@ struct NotchView: View {
 
     var body: some View {
         let panel = layout.panelFrame()
-        let shape = layout.shapeFrame(model.presentation)
-        let body = layout.bodySize(model.presentation)
+        let shape = stretchedShape
+        let body = stretchedBody
 
         ZStack(alignment: .top) {
             NotchShape(flare: layout.topFlare, bottomRadius: layout.bottomRadius(model.presentation), isPill: isPill)
@@ -100,10 +126,11 @@ struct NotchView: View {
                 .clipped()
         }
         .frame(width: shape.width, height: shape.height, alignment: .top)
+        .background(alignment: .topLeading) { bubble(shape: shape) }
         .position(x: shape.midX - panel.minX, y: panel.maxY - shape.midY)
         .frame(width: panel.width, height: panel.height)
-        .animation(model.presentation == .capture || model.presentation == .drop ? Self.drop : Self.morph,
-                   value: model.presentation)
+        .animation(presentationAnimation, value: model.presentation)
+        .animation(Self.snapBack, value: model.stretch)
         .animation(Self.morph, value: model.content)
         .environment(\.colorScheme, .dark)
         .onChange(of: model.flash) { _ in
@@ -112,13 +139,52 @@ struct NotchView: View {
         }
     }
 
+    private var stretch: CGFloat {
+        max(model.stretch, -layout.bodySize(model.presentation).height * 0.3)
+    }
+
+    private var stretchedShape: CGRect {
+        let shape = layout.shapeFrame(model.presentation)
+        return CGRect(x: shape.minX, y: shape.minY - stretch, width: shape.width, height: shape.height + stretch)
+    }
+
+    private var stretchedBody: CGSize {
+        let body = layout.bodySize(model.presentation)
+        return CGSize(width: body.width, height: body.height + stretch)
+    }
+
     private var isOpen: Bool {
-        model.presentation == .expanded || model.presentation == .capture || model.presentation == .drop
+        [.expanded, .capture, .drop, .onboarding].contains(model.presentation)
+    }
+
+    private var presentationAnimation: Animation {
+        switch model.presentation {
+        case .capture, .drop: return Self.drop
+        case .expanded, .onboarding: return Self.open
+        default: return Self.morph
+        }
+    }
+
+    @ViewBuilder
+    private func bubble(shape: CGRect) -> some View {
+        if isPill, model.presentation == .compact, model.lock == nil {
+            let pill = CGSize(width: shape.width, height: shape.height)
+            let secondary = model.ears.dropFirst().first
+            NotchBubble(secondary: secondary, pill: pill, artwork: model.artwork)
+                .offset(x: -GooeyGeometry.margin,
+                        y: (shape.height - GooeyGeometry.canvasSize(pill: pill, diameter: pill.height).height) / 2)
+        }
     }
 
     @ViewBuilder
     private var content: some View {
-        if model.presentation == .notice, let notice = model.notice {
+        if model.presentation == .onboarding {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: layout.geometry.rest.height)
+                NotchOnboardingRow(onboarding: model.onboarding, onCommand: model.onOnboardingCommand)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        } else if model.presentation == .notice, let notice = model.notice {
             VStack(spacing: 0) {
                 Color.clear.frame(height: layout.geometry.rest.height)
                 NotchNoticeRow(notice: notice)
@@ -131,7 +197,8 @@ struct NotchView: View {
         } else if model.presentation == .drop {
             VStack(spacing: 0) {
                 Color.clear.frame(height: layout.geometry.rest.height)
-                NotchAirDropTarget(count: model.dropCount, targeted: model.dropTargeted)
+                NotchDropTargets(count: model.dropCount, targeted: model.dropTargeted, zone: model.dropZone,
+                                 airDrop: model.dropAirDrop, tray: model.dropTray)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
             }
         } else if model.presentation == .capture, !model.captures.isEmpty {
@@ -169,8 +236,16 @@ struct NotchView: View {
                                 .padding(.leading, model.showsMedia ? 0 : 22)
                         }
                     }
+                    .frame(height: NotchLayout.expandedExtraHeight)
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                case .rest, .compact, .capture, .drop, .hud, .notice:
+                    if layout.shelf {
+                        NotchShelf(timer: model.timer, showsTimer: model.showsTimer, tray: model.tray,
+                                   showsTray: model.showsTray, onTimer: model.onTimerCommand,
+                                   onTray: model.onTrayCommand)
+                            .frame(height: NotchLayout.shelfHeight)
+                            .transition(.opacity)
+                    }
+                case .rest, .compact, .capture, .drop, .hud, .notice, .onboarding:
                     EmptyView()
                 }
                 Spacer(minLength: 0)
@@ -207,7 +282,10 @@ struct NotchView: View {
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {
             Group {
-                if let activity = model.activity {
+                if let lock = model.lock {
+                    LockLeadingEar(phase: lock, compact: isPill)
+                        .transition(.scale.combined(with: .opacity))
+                } else if case .activity(let activity)? = model.ears.first {
                     ActivityLeadingEar(activity: activity, compact: isPill)
                         .transition(.scale.combined(with: .opacity))
                 } else if mediaPlaying {
@@ -229,7 +307,10 @@ struct NotchView: View {
                 Spacer(minLength: layout.geometry.rest.width)
             }
             Group {
-                if let activity = model.activity {
+                if let lock = model.lock {
+                    FingerprintEar(phase: lock, compact: isPill)
+                        .transition(.scale.combined(with: .opacity))
+                } else if case .activity(let activity)? = model.ears.first {
                     ActivityTrailingEar(activity: activity, compact: isPill)
                         .transition(.scale.combined(with: .opacity))
                 } else if mediaPlaying {
@@ -244,118 +325,7 @@ struct NotchView: View {
         }
         .animation(NotchView.morph, value: mediaPlaying)
         .animation(NotchView.morph, value: model.activity)
-    }
-}
-
-private enum ActivityColor {
-    static let recording = Color(red: 1, green: 0.23, blue: 0.19)
-    static let recordingText = Color(red: 1, green: 0.38, blue: 0.34)
-    static let camera = Color(red: 0.2, green: 0.84, blue: 0.29)
-    static let microphone = Color(red: 1, green: 0.62, blue: 0.04)
-}
-
-private struct ActivityLeadingEar: View {
-    let activity: NotchActivity
-    let compact: Bool
-
-    var body: some View {
-        switch activity {
-        case .recording:
-            RecordingDot(size: compact ? 7 : 9)
-        case .call(let app, _, _):
-            ActivityAppIcon(bundleID: app, size: compact ? 14 : 18)
-        case .devices(let camera, let microphone, _):
-            HStack(spacing: 4) {
-                if camera { DeviceGlyph(symbol: "video.fill", color: ActivityColor.camera, compact: compact) }
-                if microphone { DeviceGlyph(symbol: "mic.fill", color: ActivityColor.microphone, compact: compact) }
-            }
-        }
-    }
-}
-
-private struct ActivityTrailingEar: View {
-    let activity: NotchActivity
-    let compact: Bool
-
-    var body: some View {
-        switch activity {
-        case .recording(let since):
-            ElapsedTime(since: since, color: ActivityColor.recordingText, size: compact ? 9.5 : 11)
-        case .call(_, let since, let camera):
-            HStack(spacing: 3) {
-                if camera && !compact {
-                    Circle().fill(ActivityColor.camera).frame(width: 4, height: 4)
-                }
-                ElapsedTime(since: since, color: ActivityColor.camera, size: compact ? 9.5 : 11)
-            }
-        case .devices(_, _, let app):
-            if let app {
-                ActivityAppIcon(bundleID: app, size: compact ? 14 : 18)
-            }
-        }
-    }
-}
-
-private struct DeviceGlyph: View {
-    let symbol: String
-    let color: Color
-    let compact: Bool
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: compact ? 8 : 10, weight: .semibold))
-            .foregroundStyle(color)
-    }
-}
-
-private struct ActivityAppIcon: View {
-    let bundleID: String
-    let size: CGFloat
-
-    var body: some View {
-        if let icon = NotchAppIcons.icon(for: bundleID) {
-            Image(nsImage: icon)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: size, height: size)
-        } else {
-            Image(systemName: "phone.fill")
-                .font(.system(size: size * 0.6, weight: .semibold))
-                .foregroundStyle(ActivityColor.camera)
-        }
-    }
-}
-
-private struct RecordingDot: View {
-    let size: CGFloat
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let pulse = 0.5 + 0.5 * cos(t * .pi)
-            Circle()
-                .fill(ActivityColor.recording)
-                .frame(width: size, height: size)
-                .opacity(0.45 + 0.55 * pulse)
-                .shadow(color: Color.red.opacity(0.6 * pulse), radius: 4)
-        }
-    }
-}
-
-private struct ElapsedTime: View {
-    let since: Date
-    let color: Color
-    let size: CGFloat
-
-    var body: some View {
-        TimelineView(.periodic(from: since, by: 1)) { timeline in
-            Text(RecordingClock.text(elapsed: timeline.date.timeIntervalSince(since)))
-                .font(.system(size: size, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
+        .animation(NotchView.morph, value: model.lock)
     }
 }
 

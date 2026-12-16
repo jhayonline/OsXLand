@@ -37,6 +37,11 @@ protocol NotchDropHandler: AnyObject {
 
 private final class NotchHostingView: NSHostingView<NotchView> {
     var onPointerMove: () -> Void = {}
+    var onScroll: (NSEvent) -> Bool = { _ in false }
+
+    override func scrollWheel(with event: NSEvent) {
+        if !onScroll(event) { super.scrollWheel(with: event) }
+    }
     weak var dropHandler: NotchDropHandler?
     private var tracking: NSTrackingArea?
 
@@ -133,18 +138,23 @@ final class NotchSurface: NotchDropHandler {
     private var timers: [NotchInteraction.Timer: DispatchWorkItem] = [:]
     private var pointerInside = false
 
-    private let airDropEnabled: () -> Bool
+    private let dropModes: () -> (airDrop: Bool, tray: Bool)
     private let catcher: NotchPanel
+    private var pull = NotchPull()
+    private var sideways: Bool?
+    var onTrayDrop: ([URL]) -> Int = { _ in 0 }
+    var onOnboardingDone: () -> Void = {}
     private var dropWatch: Timer?
     private var releasedAt: Date?
 
     static let dropWatchInterval: TimeInterval = 1.0 / 30
     static let dropReleaseGrace: TimeInterval = 0.5
 
-    init(displayID: CGDirectDisplayID, geometry: NotchGeometry, airDropEnabled: @escaping () -> Bool,
+    init(displayID: CGDirectDisplayID, geometry: NotchGeometry,
+         dropModes: @escaping () -> (airDrop: Bool, tray: Bool),
          onMediaCommand: @escaping (MediaCommand) -> Void) {
         self.displayID = displayID
-        self.airDropEnabled = airDropEnabled
+        self.dropModes = dropModes
         let layout = NotchLayout(geometry: geometry)
         model = NotchViewModel(layout: layout)
         panel = NotchPanel(frame: layout.panelFrame())
@@ -157,6 +167,8 @@ final class NotchSurface: NotchDropHandler {
         let host = NotchHostingView(rootView: NotchView(model: model))
         panel.contentView = host
         host.onPointerMove = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
+        host.onScroll = { [weak self] event in self?.scrolled(event) ?? false }
+        model.onOnboardingCommand = { [weak self] command in self?.onboarding(command) }
         host.dropHandler = self
         host.registerForDraggedTypes([.fileURL])
         let catchView = NotchDropCatcherView()
@@ -189,7 +201,7 @@ final class NotchSurface: NotchDropHandler {
     static let captureStackLimit = 3
 
     func showCapture(_ capture: NotchCapture) {
-        model.showsAirDrop = airDropEnabled()
+        model.showsAirDrop = dropModes().airDrop
         model.captures.insert(capture, at: 0)
         if model.captures.count > Self.captureStackLimit {
             model.captures.removeLast(model.captures.count - Self.captureStackLimit)
@@ -284,8 +296,95 @@ final class NotchSurface: NotchDropHandler {
         if model.agenda != agenda { model.agenda = agenda }
     }
 
-    func update(activity: NotchActivity?) {
-        if model.activity != activity { model.activity = activity }
+    func update(activities: [NotchActivity]) {
+        if model.activities != activities { model.activities = activities }
+    }
+
+    func update(timer: NotchTimerState?) {
+        if model.timer != timer { model.timer = timer }
+    }
+
+    func update(tray: FileTray) {
+        if model.tray != tray { model.tray = tray }
+    }
+
+    func update(lock: NotchLockPhase?) {
+        if model.lock != lock { model.lock = lock }
+    }
+
+    func update(shelf timer: Bool, tray: Bool, onTimer: @escaping (NotchTimerCommand) -> Void,
+                onTray: @escaping (FileTrayCommand) -> Void) {
+        if model.showsTimer != timer { model.showsTimer = timer }
+        if model.showsTray != tray { model.showsTray = tray }
+        model.onTimerCommand = onTimer
+        model.onTrayCommand = onTray
+        var layout = model.layout
+        layout.shelf = timer || tray
+        let modes = dropModes()
+        layout.dropTargets = modes.airDrop && modes.tray ? 2 : 1
+        if layout != model.layout { model.layout = layout }
+    }
+
+    var isOnboarding: Bool { interaction.phase == .onboarding }
+
+    func showOnboarding() {
+        model.onboarding = NotchOnboarding()
+        apply(interaction.handle(.onboardingShown))
+        guard interaction.phase == .onboarding else { return }
+        panel.ignoresMouseEvents = false
+        refreshPresentation()
+        NotchHaptics.play(.open)
+    }
+
+    private func onboarding(_ command: NotchOnboardingCommand) {
+        guard interaction.phase == .onboarding else { return }
+        if command == .next, model.onboarding.next() {
+            NotchHaptics.play(.snap)
+            return
+        }
+        apply(interaction.handle(.onboardingFinished))
+        refreshPresentation()
+        pointerMoved(to: NSEvent.mouseLocation)
+        NotchHaptics.play(.done)
+        onOnboardingDone()
+    }
+
+    private func scrolled(_ event: NSEvent) -> Bool {
+        guard isLive, interaction.phase == .resting || interaction.phase == .peeking
+                || interaction.phase == .expanded || interaction.phase == .showingLevel else { return false }
+        guard event.momentumPhase.isEmpty else { return pull.active }
+        if event.phase.contains(.began) {
+            pull.begin(expanded: interaction.phase == .expanded)
+            sideways = nil
+        }
+        guard pull.active else { return false }
+        if sideways == nil, event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 {
+            sideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+        }
+        if sideways == true {
+            if event.phase.contains(.ended) || event.phase.contains(.cancelled) { pull = NotchPull() }
+            return false
+        }
+        if event.phase.contains(.changed) {
+            let delta = event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY
+            if pull.move(fingersDown: delta) { NotchHaptics.play(.snap) }
+            if model.stretch != pull.stretch { model.stretch = pull.stretch }
+        }
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            let outcome = pull.end()
+            model.stretch = 0
+            switch outcome {
+            case .open where canOpen:
+                apply(interaction.handle(.toggled))
+                refreshPresentation()
+            case .close:
+                apply(interaction.handle(.toggled))
+                refreshPresentation()
+            case .open, .none:
+                break
+            }
+        }
+        return true
     }
 
     func update(media: NowPlaying?, artwork: NSImage?) {
@@ -323,15 +422,26 @@ final class NotchSurface: NotchDropHandler {
     }
 
     private var isLive: Bool {
-        model.content != nil || [.capture, .drop, .hud, .notice].contains(model.presentation)
+        model.content != nil || [.capture, .drop, .hud, .notice, .onboarding].contains(model.presentation)
     }
 
     func dragOver(_ info: NSDraggingInfo) -> NSDragOperation {
-        guard airDropEnabled(), info.draggingSource == nil else { return [] }
+        let modes = dropModes()
+        guard modes.airDrop || modes.tray, info.draggingSource == nil,
+              interaction.phase != .onboarding else { return [] }
         let urls = NotchAirDrop.fileURLs(on: info.draggingPasteboard)
         guard !urls.isEmpty else { return [] }
         if interaction.phase != .dropping {
+            model.dropAirDrop = modes.airDrop
+            model.dropTray = modes.tray
             beginFileDrop(count: urls.count)
+        }
+        if let zone = NotchDropZone.zone(pointerX: NSEvent.mouseLocation.x,
+                                         midX: model.layout.shapeFrame(.drop).midX,
+                                         airDrop: modes.airDrop, tray: modes.tray),
+           zone != model.dropZone {
+            model.dropZone = zone
+            NotchHaptics.play(.snap)
         }
         if !model.dropTargeted { model.dropTargeted = true }
         return .copy
@@ -348,10 +458,12 @@ final class NotchSurface: NotchDropHandler {
     func takeDrop(_ info: NSDraggingInfo) -> Bool {
         let urls = NotchAirDrop.fileURLs(on: info.draggingPasteboard)
         guard interaction.phase == .dropping, !urls.isEmpty else { return false }
-        hyprLog(.notice, .notch, "\(urls.count) file(s) dropped on the notch on display \(displayID)")
-        let sent = NotchAirDrop.shared.send(urls)
+        let zone = model.dropTray && !model.dropAirDrop ? .tray : model.dropZone
+        hyprLog(.notice, .notch, "\(urls.count) file(s) dropped on the notch's \(zone == .tray ? "tray" : "AirDrop") side on display \(displayID)")
+        let taken = zone == .tray ? onTrayDrop(urls) > 0 : NotchAirDrop.shared.send(urls)
         endFileDrop(reason: "dropped")
-        return sent
+        if taken { NotchHaptics.play(.done) }
+        return taken
     }
 
     private func beginFileDrop(count: Int) {
@@ -434,7 +546,10 @@ final class NotchSurface: NotchDropHandler {
         if model.presentation != next {
             let opened = next == .expanded
             model.presentation = next
-            if opened { onOpened() }
+            if opened {
+                onOpened()
+                NotchHaptics.play(.open)
+            }
         }
         if next != .capture, next != .drop, !model.captures.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -443,18 +558,19 @@ final class NotchSurface: NotchDropHandler {
                 self.model.captureCountdown = nil
             }
         }
-        if [.expanded, .capture, .drop, .notice].contains(next) {
+        if [.expanded, .capture, .drop, .notice, .onboarding].contains(next) {
             OwnPanelTracker.shared.track(panel)
         } else {
             OwnPanelTracker.shared.untrack(panel)
         }
-        if geometry.kind == .pill, model.content == nil, ![.capture, .drop, .hud, .notice].contains(next) {
+        if geometry.kind == .pill, model.content == nil, ![.capture, .drop, .hud, .notice, .onboarding].contains(next) {
             panel.orderOut(nil)
         } else if !panel.isVisible {
             panel.orderFrontRegardless()
             LockScreenSpace.adopt(panel)
         }
-        let catches = airDropEnabled() && (geometry.kind == .hardware || model.content != nil)
+        let modes = dropModes()
+        let catches = (modes.airDrop || modes.tray) && (geometry.kind == .hardware || model.content != nil)
         if catches, panel.isVisible {
             if !catcher.isVisible {
                 catcher.order(.below, relativeTo: panel.windowNumber)

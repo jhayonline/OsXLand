@@ -1,12 +1,31 @@
 import SwiftUI
 
 struct NotchNotice: Equatable {
+    enum Style: Equatable {
+        case timer
+        case download
+        case tray
+    }
+
     let kind: ConfigNoticeController.Kind
     let text: String
+    var style: Style? = nil
 
-    var lifetime: TimeInterval { ConfigNoticeController.lifetime(kind) }
+    var lifetime: TimeInterval {
+        switch style {
+        case .timer: return 8
+        case .download, .tray: return 2.5
+        case nil: return ConfigNoticeController.lifetime(kind)
+        }
+    }
 
     var symbol: String {
+        switch style {
+        case .timer: return "timer"
+        case .download: return "arrow.down.circle.fill"
+        case .tray: return "tray.and.arrow.down.fill"
+        case nil: break
+        }
         switch kind {
         case .info: return "checkmark.circle.fill"
         case .warning: return "exclamationmark.triangle.fill"
@@ -15,6 +34,11 @@ struct NotchNotice: Equatable {
     }
 
     var tint: Color {
+        switch style {
+        case .timer: return ActivityColor.timer
+        case .download: return ActivityColor.download
+        case .tray, nil: break
+        }
         switch kind {
         case .info: return Color(red: 0.2, green: 0.86, blue: 0.4)
         case .warning: return Color(red: 1, green: 0.85, blue: 0.04)
@@ -23,6 +47,12 @@ struct NotchNotice: Equatable {
     }
 
     var title: String {
+        switch style {
+        case .timer: return "Timer done"
+        case .download: return "Downloaded"
+        case .tray: return "In the tray"
+        case nil: break
+        }
         switch kind {
         case .info: return "Done"
         case .warning: return "Warning"
@@ -59,7 +89,7 @@ struct NotchNoticeRow: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
-            guard notice.kind != .info else { return }
+            guard notice.kind != .info || notice.style == .timer else { return }
             withAnimation(.easeInOut(duration: 0.45).repeatCount(3, autoreverses: true)) { pulse = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
                 withAnimation(.easeOut(duration: 0.3)) { pulse = false }

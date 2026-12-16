@@ -74,26 +74,43 @@ struct NotchActivityFeatures: Equatable {
     var calls = true
     var camera = true
     var microphone = true
+    var timer = true
+    var downloads = true
 }
 
 enum NotchActivity: Equatable {
     case recording(since: Date)
     case call(app: String, since: Date, camera: Bool)
     case devices(camera: Bool, microphone: Bool, app: String?)
+    case timer(NotchTimerState)
+    case download(DownloadSummary)
 
-    static func resolve(recordingSince: Date?, devices: DeviceUseTracker,
-                        features: NotchActivityFeatures) -> NotchActivity? {
-        if features.recording, let since = recordingSince { return .recording(since: since) }
+    static func stack(recordingSince: Date?, devices: DeviceUseTracker, timer: NotchTimerState? = nil,
+                      downloads: DownloadSummary? = nil, features: NotchActivityFeatures) -> [NotchActivity] {
+        var stack: [NotchActivity] = []
+        if features.recording, let since = recordingSince { stack.append(.recording(since: since)) }
         let use = devices.state
-        if features.calls,
-           let call = devices.micSince.filter({ CallApps.isCall($0.key) })
-               .min(by: { ($0.value, $0.key) < ($1.value, $1.key) }) {
-            return .call(app: call.key, since: call.value, camera: use.camera)
+        let call = features.calls
+            ? devices.micSince.filter({ CallApps.isCall($0.key) }).min(by: { ($0.value, $0.key) < ($1.value, $1.key) })
+            : nil
+        if let call {
+            stack.append(.call(app: call.key, since: call.value, camera: use.camera))
+        } else {
+            let camera = features.camera && use.camera
+            let microphone = features.microphone && !use.micApps.isEmpty
+            if camera || microphone {
+                stack.append(.devices(camera: camera, microphone: microphone,
+                                      app: microphone ? use.micApps.sorted().first : nil))
+            }
         }
-        let camera = features.camera && use.camera
-        let microphone = features.microphone && !use.micApps.isEmpty
-        guard camera || microphone else { return nil }
-        let app = microphone ? use.micApps.sorted().first : nil
-        return .devices(camera: camera, microphone: microphone, app: app)
+        if features.timer, let timer { stack.append(.timer(timer)) }
+        if features.downloads, let downloads { stack.append(.download(downloads)) }
+        return stack
+    }
+
+    static func resolve(recordingSince: Date?, devices: DeviceUseTracker, timer: NotchTimerState? = nil,
+                        downloads: DownloadSummary? = nil, features: NotchActivityFeatures) -> NotchActivity? {
+        stack(recordingSince: recordingSince, devices: devices, timer: timer, downloads: downloads,
+              features: features).first
     }
 }

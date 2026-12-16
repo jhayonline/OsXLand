@@ -56,10 +56,13 @@ enum NotchPresentation: Equatable {
     case drop
     case hud
     case notice
+    case onboarding
 }
 
 struct NotchLayout: Equatable {
     let geometry: NotchGeometry
+    var shelf = true
+    var dropTargets = 1
 
     var earWidth: CGFloat { geometry.kind == .hardware ? 38 : 26 }
     var topFlare: CGFloat { geometry.kind == .hardware ? 6 : 0 }
@@ -72,6 +75,9 @@ struct NotchLayout: Equatable {
     static let dropMinWidth: CGFloat = 400
     static let noticeExtraHeight: CGFloat = 84
     static let noticeMinWidth: CGFloat = 660
+    static let shelfHeight: CGFloat = 58
+    static let onboardingExtraHeight: CGFloat = 150
+    static let onboardingMinWidth: CGFloat = 600
 
     var hudEarWidth: CGFloat { geometry.kind == .hardware ? 112 : 84 }
 
@@ -87,18 +93,21 @@ struct NotchLayout: Equatable {
             return CGSize(width: max(compactWidth, 280), height: rest.height + Self.peekStripHeight)
         case .expanded:
             return CGSize(width: max(rest.width + 240, Self.expandedMinWidth),
-                          height: rest.height + Self.expandedExtraHeight)
+                          height: rest.height + Self.expandedExtraHeight + (shelf ? Self.shelfHeight : 0))
         case .capture:
             return CGSize(width: max(rest.width + 300, Self.captureMinWidth),
                           height: rest.height + Self.captureExtraHeight)
         case .drop:
-            return CGSize(width: max(rest.width + 220, Self.dropMinWidth),
+            return CGSize(width: max(rest.width + 220, dropTargets > 1 ? Self.dropMinWidth * 1.6 : Self.dropMinWidth),
                           height: rest.height + Self.dropExtraHeight)
         case .hud:
             return CGSize(width: rest.width + 2 * hudEarWidth, height: rest.height)
         case .notice:
             return CGSize(width: max(rest.width + 260, Self.noticeMinWidth),
                           height: rest.height + Self.noticeExtraHeight)
+        case .onboarding:
+            return CGSize(width: max(rest.width + 300, Self.onboardingMinWidth),
+                          height: rest.height + Self.onboardingExtraHeight)
         }
     }
 
@@ -122,7 +131,11 @@ struct NotchLayout: Equatable {
     }
 
     func panelFrame() -> CGRect {
-        let open = [shapeFrame(.expanded), shapeFrame(.capture), shapeFrame(.drop), shapeFrame(.notice)]
+        var full = self
+        full.shelf = true
+        full.dropTargets = 2
+        let open = [full.shapeFrame(.expanded), shapeFrame(.capture), full.shapeFrame(.drop), shapeFrame(.notice),
+                    shapeFrame(.onboarding)]
         let margin: CGFloat = 24
         let width = open.map(\.width).max()! + 2 * margin
         let height = open.map(\.height).max()! + margin

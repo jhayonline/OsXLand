@@ -60,3 +60,83 @@ struct NotchAirDropTarget: View {
         }
     }
 }
+
+enum NotchDropZone: Equatable {
+    case airDrop
+    case tray
+
+    static func zone(pointerX: CGFloat, midX: CGFloat, airDrop: Bool, tray: Bool) -> NotchDropZone? {
+        switch (airDrop, tray) {
+        case (true, true): return pointerX < midX ? .airDrop : .tray
+        case (true, false): return .airDrop
+        case (false, true): return .tray
+        case (false, false): return nil
+        }
+    }
+}
+
+struct NotchDropTargets: View {
+    let count: Int
+    let targeted: Bool
+    let zone: NotchDropZone
+    let airDrop: Bool
+    let tray: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if airDrop {
+                NotchAirDropTarget(count: count, targeted: targeted && zone == .airDrop)
+                    .opacity(!tray || zone == .airDrop ? 1 : 0.55)
+            }
+            if tray {
+                NotchTrayTarget(count: count, targeted: targeted && zone == .tray)
+                    .opacity(!airDrop || zone == .tray ? 1 : 0.55)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: zone)
+    }
+}
+
+struct NotchTrayTarget: View {
+    let count: Int
+    let targeted: Bool
+
+    @State private var shown = false
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().fill(targeted ? ActivityColor.timer : Color.white.opacity(0.12))
+                Image(systemName: targeted ? "tray.and.arrow.down.fill" : "tray.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .scaleEffect(targeted ? 1.12 : 1)
+            }
+            .frame(width: 52, height: 52)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: targeted)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(targeted ? "Release to keep" : "Keep in tray")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .contentTransition(.opacity)
+                Text(count == 1 ? "1 file" : "\(count) files")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(targeted ? 0.4 : 0.14),
+                              style: StrokeStyle(lineWidth: 1.5, dash: targeted ? [] : [5, 4]))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        )
+        .scaleEffect(shown ? 1 : 0.94)
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { shown = true } }
+    }
+}

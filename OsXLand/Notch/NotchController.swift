@@ -21,6 +21,14 @@ final class NotchController {
     private let nowPlaying = NowPlayingService()
     private let recording = ScreenRecordingWatcher()
     private let devices = DeviceUseWatcher()
+    private let downloads = DownloadWatcher()
+    private let trayStore = FileTrayStore()
+    private var timer: NotchTimerState?
+    private var timerEnd: DispatchWorkItem?
+    private var lock: NotchLockPhase?
+    private var lockClear: DispatchWorkItem?
+    private var unlockObserver: NSObjectProtocol?
+    static let onboardingDelay: TimeInterval = 1.5
     private let calendar = NotchCalendar()
     private let volume = VolumeControl()
     private let battery = BatteryMonitor()
@@ -55,6 +63,17 @@ final class NotchController {
         recording.ownCapture = { [weak self] in self?.ownCapture() ?? false }
         recording.onChange = { [weak self] _ in self?.pushActivity() }
         devices.onChange = { [weak self] _ in self?.pushActivity() }
+        downloads.onChange = { [weak self] _ in self?.pushActivity() }
+        downloads.onFinished = { [weak self] name in
+            self?.showAlert(NotchNotice(kind: .info, text: name, style: .download))
+        }
+        trayStore.onChange = { [weak self] tray in
+            guard let self else { return }
+            for surface in self.surfaces.values { surface.update(tray: tray) }
+        }
+        unlockObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in self?.screenUnlocked() }
         calendar.onChange = { [weak self] agenda in
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(agenda: agenda) }
@@ -71,6 +90,100 @@ final class NotchController {
             forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
         ) { [weak self] _ in self?.screenLocked() }
         hyprLog(.notice, .notch, "notch started on \(surfaces.count) screen(s)")
+        if NotchOnboarding.shouldShow() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.onboardingDelay) { [weak self] in
+                guard let self, self.isRunning, NotchOnboarding.shouldShow() else { return }
+                self.showOnboarding()
+            }
+        }
+    }
+
+    func showOnboarding() {
+        guard isRunning, let surface = surfaceUnderPointer() else { return }
+        hyprLog(.notice, .notch, "onboarding shown")
+        surface.showOnboarding()
+    }
+
+    var timerState: NotchTimerState? { timer }
+    var trayItems: [URL] { trayStore.tray.items }
+
+    func timer(_ command: NotchTimerCommand) {
+        switch command {
+        case .start(let seconds):
+            setTimer(NotchTimerState(start: Date(), duration: seconds))
+        case .add(let seconds):
+            guard let timer else { return }
+            setTimer(timer.adding(seconds))
+        case .cancel:
+            setTimer(nil)
+        }
+    }
+
+    @discardableResult
+    func addToTray(_ urls: [URL]) -> Int {
+        let added = trayStore.add(urls)
+        if added > 0 {
+            showAlert(NotchNotice(kind: .info, text: added == 1 ? urls[0].lastPathComponent : "\(added) files",
+                                  style: .tray))
+        }
+        return added
+    }
+
+    func tray(_ command: FileTrayCommand) {
+        trayStore.perform(command)
+    }
+
+    func previewLock() {
+        guard isRunning else { return }
+        setLock(.locked)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.screenUnlocked(force: true) }
+    }
+
+    private func setTimer(_ next: NotchTimerState?) {
+        timerEnd?.cancel()
+        timerEnd = nil
+        timer = next
+        if let next {
+            hyprLog(.notice, .notch, "timer: \(TimerDuration.describe(next.duration)), ends \(next.end)")
+            let work = DispatchWorkItem { [weak self] in self?.timerFinished(next) }
+            timerEnd = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + next.remaining(at: Date()), execute: work)
+        } else {
+            hyprLog(.notice, .notch, "timer: off")
+        }
+        for surface in surfaces.values { surface.update(timer: next) }
+        pushActivity()
+    }
+
+    private func timerFinished(_ finished: NotchTimerState) {
+        guard timer == finished else { return }
+        setTimer(nil)
+        NSSound(named: "Glass")?.play()
+        NotchHaptics.play(.done)
+        showAlert(NotchNotice(kind: .info, text: TimerDuration.describe(finished.duration) + " is up", style: .timer))
+    }
+
+    private func showAlert(_ notice: NotchNotice) {
+        guard isRunning, let surface = surfaceUnderPointer() else { return }
+        let shown = surface.showNotice(notice)
+        hyprLog(.notice, .notch, "\(notice.title) \(shown ? "shown" : "not shown"): \(notice.text)")
+    }
+
+    private func setLock(_ phase: NotchLockPhase?) {
+        lockClear?.cancel()
+        lockClear = nil
+        lock = phase
+        for surface in surfaces.values { surface.update(lock: phase) }
+        guard phase == .unlocked else { return }
+        let work = DispatchWorkItem { [weak self] in self?.setLock(nil) }
+        lockClear = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + NotchLockPhase.unlockedShowsFor, execute: work)
+    }
+
+    private func screenUnlocked(force: Bool = false) {
+        guard isRunning, lock == .locked || force else { return }
+        setLock(.unlocked)
+        NotchHaptics.play(.done)
     }
 
     func stop() {
@@ -82,6 +195,11 @@ final class NotchController {
         nowPlaying.stop()
         recording.stop()
         devices.stop()
+        downloads.stop()
+        setTimer(nil)
+        setLock(nil)
+        if let unlockObserver { DistributedNotificationCenter.default().removeObserver(unlockObserver) }
+        unlockObserver = nil
         calendar.stop()
         volume.stop()
         battery.stop()
@@ -112,14 +230,24 @@ final class NotchController {
         }
     }
 
-    private var activity: NotchActivity? {
-        NotchActivity.resolve(recordingSince: recording.since, devices: devices.tracker,
-                              features: (features ?? NotchFeatures()).activity)
+    private var activities: [NotchActivity] {
+        NotchActivity.stack(recordingSince: recording.since, devices: devices.tracker, timer: timer,
+                            downloads: downloads.summary, features: (features ?? NotchFeatures()).activity)
     }
 
     private func pushActivity() {
-        let activity = activity
-        for surface in surfaces.values { surface.update(activity: activity) }
+        let activities = activities
+        for surface in surfaces.values { surface.update(activities: activities) }
+    }
+
+    private func configureShelf(_ surface: NotchSurface, _ features: NotchFeatures) {
+        surface.update(shelf: features.timer, tray: features.tray,
+                       onTimer: { [weak self] command in self?.timer(command) },
+                       onTray: { [weak self] command in self?.tray(command) })
+    }
+
+    private var dropModes: (airDrop: Bool, tray: Bool) {
+        (airDrop: airDropEnabled(), tray: (features ?? NotchFeatures()).tray)
     }
 
     private func updateScreenshotWatcher() {
@@ -138,6 +266,11 @@ final class NotchController {
         if next.calendar { calendar.start() } else { calendar.stop() }
         if next.recording { recording.start() } else { recording.stop() }
         if next.watchesDevices { devices.start() } else { devices.stop() }
+        if next.downloads { downloads.start() } else { downloads.stop() }
+        if !next.timer, timer != nil { setTimer(nil) }
+        if !next.lock { setLock(nil) }
+        NotchHaptics.enabled = next.haptics
+        for surface in surfaces.values { configureShelf(surface, next) }
         pushActivity()
         if next.battery { battery.start() } else { battery.stop() }
         if next.volume { volume.start() } else { volume.stop() }
@@ -189,6 +322,7 @@ final class NotchController {
     }
 
     private func screenLocked() {
+        if (features ?? NotchFeatures()).lock { setLock(.locked) }
         for surface in surfaces.values {
             for window in surface.lockScreenWindows where window.isVisible { LockScreenSpace.adopt(window) }
         }
@@ -256,14 +390,26 @@ final class NotchController {
                 surface.update(geometry: geometry)
             } else {
                 let surface = NotchSurface(displayID: id, geometry: geometry,
-                                           airDropEnabled: { [weak self] in self?.airDropEnabled() ?? false }) { [weak self] command in
+                                           dropModes: { [weak self] in self?.dropModes ?? (false, false) }) { [weak self] command in
                     self?.nowPlaying.send(command)
                 }
+                surface.onTrayDrop = { [weak self] urls in self?.addToTray(urls) ?? 0 }
+                surface.onOnboardingDone = {
+                    NotchOnboarding.markDone()
+                    hyprLog(.notice, .notch, "onboarding finished")
+                }
+                surface.update(timer: timer)
+                surface.update(tray: trayStore.tray)
+                surface.update(lock: lock)
+                configureShelf(surface, features ?? NotchFeatures())
                 surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
                 surface.update(agenda: calendar.agenda)
-                surface.update(activity: activity)
+                surface.update(activities: activities)
                 if let features { surface.update(panels: features.media, calendar: features.calendar) }
-                surface.onOpened = { [weak self] in self?.calendar.noteOpened() }
+                surface.onOpened = { [weak self] in
+                    self?.calendar.noteOpened()
+                    self?.trayStore.refresh()
+                }
                 surface.opensOnHover = opensOnHover
                 surfaces[id] = surface
                 hyprLog(.notice, .notch, "notch surface for display \(id): \(geometry.kind) at \(geometry.rest)")

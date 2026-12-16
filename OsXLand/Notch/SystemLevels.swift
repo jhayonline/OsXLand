@@ -13,16 +13,23 @@ struct NotchFeatures: Equatable {
     var calls = true
     var camera = true
     var microphone = true
+    var timer = true
+    var downloads = true
+    var tray = true
+    var lock = true
+    var haptics = true
 
     var activity: NotchActivityFeatures {
-        NotchActivityFeatures(recording: recording, calls: calls, camera: camera, microphone: microphone)
+        NotchActivityFeatures(recording: recording, calls: calls, camera: camera, microphone: microphone,
+                              timer: timer, downloads: downloads)
     }
 
     var watchesDevices: Bool { calls || camera || microphone }
 
     var summary: String {
         [("media", media), ("calendar", calendar), ("volume", volume), ("brightness", brightness), ("battery", battery),
-         ("recording", recording), ("calls", calls), ("camera", camera), ("microphone", microphone)]
+         ("recording", recording), ("calls", calls), ("camera", camera), ("microphone", microphone),
+         ("timer", timer), ("downloads", downloads), ("tray", tray), ("lock", lock), ("haptics", haptics)]
             .map { "\($0.0) \($0.1 ? "on" : "off")" }.joined(separator: ", ")
     }
 }
