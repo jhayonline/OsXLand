@@ -7,6 +7,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var diagnosticOnly = false
     private var terminateSignalSource: DispatchSourceSignal?
     private let accessNotice = ConfigNoticeController()
+    private var controlServer: ControlServer?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
@@ -85,6 +86,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
 
         quitCleanlyOnSIGTERM()
+        startControlServer()
 
         statusToggle = StatusToggle(config: UserConfig.shared)
 
@@ -104,6 +106,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         source.resume()
         terminateSignalSource = source
+    }
+
+    private func startControlServer() {
+        guard !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("XCTest") }) else { return }
+        let server = ControlServer { [weak self] request, reply in
+            guard let self else { return reply(.failure("OsXLand is quitting")) }
+            self.handleControl(request, reply: reply)
+        }
+        server.start()
+        controlServer = server
+    }
+
+    private func handleControl(_ request: ControlRequest, reply: @escaping (ControlReply) -> Void) {
+        let command: ControlCommand
+        switch ControlCommand.parse(request.args, scratchpads: UserConfig.shared.scratchpads) {
+        case .success(let parsed): command = parsed
+        case .failure(let error): return reply(.failure(error.message))
+        }
+        let coordinator = XenithConfigCoordinator.shared
+        let directory = (coordinator.configDirectory.path as NSString).abbreviatingWithTildeInPath
+        switch command {
+        case .help:
+            reply(.success(ControlProtocol.usage))
+        case .version:
+            reply(.success(ControlReports.version(Bundle.main.infoDictionary ?? [:],
+                                                  bundleID: Bundle.main.bundleIdentifier ?? "?")))
+        case .status:
+            reply(ControlReports.status(.init(
+                tiling: UserConfig.shared.enabled, accessibility: AXIsProcessTrusted(),
+                config: coordinator.lastOutcome, configDirectory: directory,
+                xenith: XenithConfigLoader.xenithExecutable()?.path,
+                commandLineTools: FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/cc")
+                    || FileManager.default.isExecutableFile(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/cc"))))
+        case .reload:
+            guard AXIsProcessTrusted() else { return reply(.failure(Self.accessMessage)) }
+            coordinator.reload { reply(ControlReports.reload($0, directory: directory)) }
+        case .restart:
+            reply(.success("restarting OsXLand"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.reopen() }
+        case .dispatch(let action):
+            guard let windowManager else { return reply(.failure(Self.accessMessage)) }
+            reply(windowManager.handleControlAction(action))
+        case .query(let query):
+            guard let windowManager else { return reply(.failure(Self.accessMessage)) }
+            reply(ControlQueries.reply(query, snapshot: windowManager.controlSnapshot(), json: request.json))
+        }
     }
 
     private func startAfterPermissionGranted() {
@@ -168,6 +216,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         guard !diagnosticOnly else { return }
+        controlServer?.stop()
         windowManager?.stop(keepPauseShortcut: false)
         KeyRemapper.restoreCapsLock()
     }

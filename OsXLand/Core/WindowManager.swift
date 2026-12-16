@@ -2738,6 +2738,19 @@ class WindowManager {
         action == .toggleTiling || action == .showKeybinds || action == .showWorkspaceOverview
     }
 
+    func handleControlAction(_ action: Action) -> ControlReply {
+        guard action == .toggleTiling || Self.runsWhilePaused(action) || config.enabled else {
+            return .failure("tiling is paused; osxlandctl dispatch toggleTiling resumes it")
+        }
+        hyprLog(.debug, .lifecycle, "osxlandctl dispatch \(ActionDispatcher.discriminator(for: action))")
+        performUserAction(action)
+        return .success("ok")
+    }
+
+    func controlSnapshot() -> StatusSnapshot {
+        statusPresenter.statusSnapshot()
+    }
+
     func handleExternalURL(_ command: ExternalCommand) {
         guard ExternalCommand.isAllowed(command, externalControl: config.externalControlEnabled,
                                         statusExport: config.statusExportEnabled) else {
