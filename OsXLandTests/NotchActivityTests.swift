@@ -74,4 +74,12 @@ final class NotchActivityTests: XCTestCase {
         features.microphone = false
         XCTAssertNil(NotchActivity.resolve(recordingSince: nil, devices: call, features: features))
     }
+
+    func testSystemDaemonsDoNotCountAsMicrophoneUsers() {
+        XCTAssertFalse(CallApps.countsAsMicUser("pid 506", isApp: false))
+        XCTAssertFalse(CallApps.countsAsMicUser("com.apple.CoreSpeech", isApp: false))
+        XCTAssertTrue(CallApps.countsAsMicUser("avconferenced", isApp: false))
+        XCTAssertTrue(CallApps.countsAsMicUser("us.zoom.xos", isApp: false))
+        XCTAssertTrue(CallApps.countsAsMicUser("com.apple.VoiceMemos", isApp: true))
+    }
 }

@@ -32,6 +32,10 @@ enum CallApps {
     static func isCall(_ app: String) -> Bool {
         calling.contains(app) || browsers.contains(app)
     }
+
+    static func countsAsMicUser(_ identifier: String, isApp: Bool) -> Bool {
+        isApp || processAliases[identifier] != nil || isCall(app(for: identifier))
+    }
 }
 
 struct DeviceUse: Equatable {

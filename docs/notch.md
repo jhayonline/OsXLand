@@ -227,6 +227,13 @@ workspace badge and the media artwork, on every screen:
   else its name. `avconferenced`, where FaceTime's audio runs, counts as
   FaceTime. OsXLand itself is left out. Every change is logged with the
   pid and the name found, so a new calling app can be added from the log.
+- Only apps count (`CallApps.countsAsMicUser`): the process or its
+  responsible process must be a registered app that isn't `prohibited`, or
+  be a known call process. System daemons with no app, such as
+  `historicalaudiod` and `corespeechd` (Siri and dictation listening), keep
+  the mic flagged on and off all day; they are logged with ", ignored" and
+  don't light the ear. A command-line recorder counts, since its terminal
+  is responsible for it.
 - A call is the mic used by an app in `CallApps.calling` (FaceTime, Zoom,
   Teams, Slack, Discord, WhatsApp, Telegram, Signal, Skype, Webex,
   Messenger) or by a browser (Meet and other web calls). Dictation in a

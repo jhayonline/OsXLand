@@ -34,7 +34,7 @@ final class DeviceUseWatcher {
     }
 
     private func poll() {
-        let raw = DeviceUse(camera: Self.cameraInUse(), micApps: Set(Self.micUsers().map(\.app)))
+        let raw = DeviceUse(camera: Self.cameraInUse(), micApps: Set(Self.micUsers().filter(\.counts).map(\.app)))
         guard tracker.sample(raw, at: Date()) else { return }
         log(tracker.state)
         onChange(tracker)
@@ -45,7 +45,7 @@ final class DeviceUseWatcher {
             hyprLog(.notice, .notch, "camera \(use.camera ? "in use" : "off")")
         }
         if use.micApps != lastLogged.micApps {
-            let users = Self.micUsers().map { "\($0.app) (pid \($0.pid), \($0.raw))" }
+            let users = Self.micUsers().map { "\($0.app) (pid \($0.pid), \($0.raw)\($0.counts ? "" : ", ignored"))" }
             hyprLog(.notice, .notch, use.micApps.isEmpty ? "microphone off" : "microphone in use by \(users.joined(separator: ", "))")
         }
         lastLogged = use
@@ -55,6 +55,7 @@ final class DeviceUseWatcher {
         let pid: pid_t
         let raw: String
         let app: String
+        let counts: Bool
     }
 
     private static func micUsers() -> [MicUser] {
@@ -64,8 +65,17 @@ final class DeviceUseWatcher {
             .compactMap { process -> MicUser? in
                 guard let pid = processID(process), pid != own else { return nil }
                 let raw = identifier(pid: pid, process: process)
-                return MicUser(pid: pid, raw: raw, app: CallApps.app(for: raw))
+                return MicUser(pid: pid, raw: raw, app: CallApps.app(for: raw),
+                               counts: CallApps.countsAsMicUser(raw, isApp: isApp(pid)))
             }
+    }
+
+    private static func isApp(_ pid: pid_t) -> Bool {
+        let responsible = responsiblePID?(pid) ?? pid
+        return [pid, responsible].contains { candidate in
+            guard candidate > 0, let app = NSRunningApplication(processIdentifier: candidate) else { return false }
+            return app.activationPolicy != .prohibited
+        }
     }
 
     private static func identifier(pid: pid_t, process: AudioObjectID) -> String {
