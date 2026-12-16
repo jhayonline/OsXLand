@@ -89,6 +89,12 @@ case nil, "help", "-h", "--help":
 case "install":
     install(Array(args.dropFirst()))
 default:
+    if args.count > 2, args[0].lowercased() == "tray", args[1].lowercased() == "add" {
+        let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+        args = Array(args.prefix(2)) + args.dropFirst(2).map {
+            URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, relativeTo: here).standardizedFileURL.path
+        }
+    }
     let reply = send(ControlRequest(args: args, json: json))
     if reply.ok {
         if !reply.output.isEmpty { print(reply.output) }

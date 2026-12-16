@@ -153,6 +153,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             #else
             UpdateController.shared.update(reply: reply)
             #endif
+        case .timer(let request):
+            reply(handleTimer(request))
+        case .tray(let request):
+            reply(handleTray(request))
+        case .preview(let preview):
+            guard let notch = windowManager?.notch, notch.isRunning else { return reply(.failure("the notch is off")) }
+            switch preview {
+            case .lock: notch.previewLock()
+            case .onboarding: notch.showOnboarding()
+            }
+            reply(.success("showing \(preview.rawValue) in the notch"))
         case .restart:
             reply(.success("restarting OsXLand"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.reopen() }
@@ -178,6 +189,45 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     #else
     static var updatesOnSchedule: Bool { UpdateController.checksOnSchedule }
     #endif
+
+    private func handleTimer(_ request: ControlCommand.TimerRequest) -> ControlReply {
+        guard let notch = windowManager?.notch, notch.isRunning else { return .failure("the notch is off") }
+        let time = DateFormatter()
+        time.timeStyle = .short
+        switch request {
+        case .start(let seconds):
+            notch.timer(.start(seconds))
+        case .add(let seconds):
+            guard notch.timerState != nil else { return .failure("no timer is running") }
+            notch.timer(.add(seconds))
+        case .cancel:
+            guard notch.timerState != nil else { return .failure("no timer is running") }
+            notch.timer(.cancel)
+            return .success("timer stopped")
+        case .status:
+            break
+        }
+        guard let timer = notch.timerState else { return .success("no timer") }
+        return .success("timer: \(timer.clockText(at: Date())) left of \(TimerDuration.describe(timer.duration)), "
+                        + "ends at \(time.string(from: timer.end))")
+    }
+
+    private func handleTray(_ request: ControlCommand.TrayRequest) -> ControlReply {
+        guard let notch = windowManager?.notch, notch.isRunning else { return .failure("the notch is off") }
+        switch request {
+        case .list:
+            let items = notch.trayItems
+            return .success(items.isEmpty ? "the tray is empty" : items.map(\.path).joined(separator: "\n"))
+        case .clear:
+            notch.tray(.clear)
+            return .success("tray cleared")
+        case .add(let paths):
+            let missing = paths.filter { !FileManager.default.fileExists(atPath: $0) }
+            guard missing.isEmpty else { return .failure("no such file: " + missing.joined(separator: ", ")) }
+            let added = notch.addToTray(paths.map { URL(fileURLWithPath: $0) })
+            return .success(added == 1 ? "added 1 file to the tray" : "added \(added) files to the tray")
+        }
+    }
 
     private func announceInstalledUpdate() {
         guard let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,

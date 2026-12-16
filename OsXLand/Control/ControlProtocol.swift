@@ -33,6 +33,9 @@ enum ControlProtocol {
       version                    the running OsXLand
       restart                    quit and reopen OsXLand
       update                     check for an update now and install it
+      timer [25m|add 5m|cancel]  start, extend or stop the notch timer; no argument shows it
+      tray [list|add <files>|clear]  the notch's file tray
+      notch preview lock|onboarding  play the lock animation or the welcome tour
       install [--system]         link osxlandctl into ~/.local/bin (/usr/local/bin with --system)
 
     -j prints JSON (workspaces, clients, activewindow, monitors).

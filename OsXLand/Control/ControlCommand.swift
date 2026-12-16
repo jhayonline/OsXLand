@@ -13,6 +13,26 @@ enum ControlCommand: Equatable {
     case restart
     case update
     case help
+    case timer(TimerRequest)
+    case tray(TrayRequest)
+    case preview(Preview)
+
+    enum TimerRequest: Equatable {
+        case start(TimeInterval)
+        case add(TimeInterval)
+        case cancel
+        case status
+    }
+
+    enum TrayRequest: Equatable {
+        case add([String])
+        case list
+        case clear
+    }
+
+    enum Preview: String, Equatable, CaseIterable {
+        case lock, onboarding
+    }
 
     struct ParseError: Error, Equatable {
         let message: String
@@ -42,8 +62,47 @@ enum ControlCommand: Equatable {
             case "update": return .success(.update)
             default: return .success(.help)
             }
+        case "timer":
+            return parseTimer(rest).map(ControlCommand.timer)
+        case "tray":
+            return parseTray(rest).map(ControlCommand.tray)
+        case "notch":
+            let names = Preview.allCases.map(\.rawValue).joined(separator: "|")
+            guard rest.count == 2, rest[0].lowercased() == "preview",
+                  let preview = Preview(rawValue: rest[1].lowercased()) else {
+                return .failure(ParseError("notch: use osxlandctl notch preview \(names)"))
+            }
+            return .success(.preview(preview))
         default:
             return .failure(ParseError("unknown command \(first). Run osxlandctl help"))
+        }
+    }
+
+    static func parseTimer(_ args: [String]) -> Result<TimerRequest, ParseError> {
+        let usage = ParseError("timer: use osxlandctl timer <duration> (25m, 90s, 1h30m, 5), timer add <duration> or timer cancel")
+        switch args.map({ $0.lowercased() }) {
+        case []:
+            return .success(.status)
+        case ["cancel"], ["stop"], ["off"]:
+            return .success(.cancel)
+        case let words where words.count == 2 && words[0] == "add":
+            guard let seconds = TimerDuration.parse(words[1]) else { return .failure(usage) }
+            return .success(.add(seconds))
+        case let words where words.count == 1:
+            guard let seconds = TimerDuration.parse(words[0]) else { return .failure(usage) }
+            return .success(.start(seconds))
+        default:
+            return .failure(usage)
+        }
+    }
+
+    static func parseTray(_ args: [String]) -> Result<TrayRequest, ParseError> {
+        guard let first = args.first?.lowercased() else { return .success(.list) }
+        switch first {
+        case "list" where args.count == 1: return .success(.list)
+        case "clear" where args.count == 1: return .success(.clear)
+        case "add" where args.count > 1: return .success(.add(Array(args.dropFirst())))
+        default: return .failure(ParseError("tray: use osxlandctl tray [list], tray add <files> or tray clear"))
         }
     }
 
