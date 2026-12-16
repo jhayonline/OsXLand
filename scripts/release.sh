@@ -238,12 +238,14 @@ if ! xcodebuild \
     exit 1
 fi
 test -d "$APP_PATH"
-APP_ARCHS=$(lipo -archs "$APP_PATH/Contents/MacOS/$APP_NAME")
-for required_arch in arm64 x86_64; do
-    if [[ " $APP_ARCHS " != *" $required_arch "* ]]; then
-        echo "ERROR: Release executable is missing $required_arch (found: $APP_ARCHS)." >&2
-        exit 1
-    fi
+for executable in "$APP_NAME" osxlandctl; do
+    APP_ARCHS=$(lipo -archs "$APP_PATH/Contents/MacOS/$executable")
+    for required_arch in arm64 x86_64; do
+        if [[ " $APP_ARCHS " != *" $required_arch "* ]]; then
+            echo "ERROR: Release $executable is missing $required_arch (found: $APP_ARCHS)." >&2
+            exit 1
+        fi
+    done
 done
 
 SIGN_ID="$OSXLAND_SIGN_ID"
@@ -257,6 +259,8 @@ done < <(find "$APP_PATH/Contents/Frameworks" \( -name '*.xpc' -o -name '*.app' 
 while IFS= read -r -d '' framework; do
     codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$framework"
 done < <(find "$APP_PATH/Contents/Frameworks" -name '*.framework' -print0)
+codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
+    "$APP_PATH/Contents/MacOS/osxlandctl"
 codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
     --entitlements "$PROJECT_DIR/OsXLand/OsXLand-Release.entitlements" "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"

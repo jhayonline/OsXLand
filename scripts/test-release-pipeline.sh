@@ -22,6 +22,8 @@ grep -q 'Executed\\ 0\\ tests' "$SCRIPT"
 grep -q 'ARCHS="arm64 x86_64"' "$SCRIPT"
 grep -q 'ONLY_ACTIVE_ARCH=NO' "$SCRIPT"
 grep -q 'lipo -archs' "$SCRIPT"
+grep -q 'for executable in "$APP_NAME" osxlandctl; do' "$SCRIPT"
+grep -q '"$APP_PATH/Contents/MacOS/osxlandctl"$' "$SCRIPT"
 grep -q 'git commit -m "Released OsXLand v\$NEW_VERSION"' "$SCRIPT"
 grep -q 'git -C "$TEMP_TAP" commit -m "Updated OsXLand to v\$NEW_VERSION"' "$SCRIPT"
 if grep -Eq 'read .*Keychain password' "$SCRIPT"; then
