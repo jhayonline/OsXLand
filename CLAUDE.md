@@ -73,7 +73,8 @@ other failure is new.
 - `docs/keybinds-and-actions.md`: Action wire format, frozen keys, decoder tolerance.
 - `docs/coordinate-systems.md`: NSScreen vs CG origins. Read it before frame math.
 - `docs/external-control.md`: `osxland://action/…` links for other apps; frozen link names.
-- `docs/osxlandctl.md`: the `osxlandctl` command-line tool, its socket and dispatch names.
+- `OSXLANDCTL.md` (user guide) and `docs/osxlandctl.md` (reference): the `osxlandctl`
+  command-line tool, its socket and dispatch names.
 - `docs/status-bar.md`: `state.json`, the change hook and `osxland://` links for status bars.
 - `docs/settings-polish.md`: hover rates, focus appearance defaults, window radius research.
 - `docs/desktop-switching-notes.md`: why workspaces are virtual.

@@ -2,6 +2,7 @@
 
 `osxlandctl` drives the running OsXLand from a terminal, the way `hyprctl` drives
 Hyprland. It ships inside the app at `OsXLand.app/Contents/MacOS/osxlandctl`.
+This is the maintainer reference; the user guide is [`OSXLANDCTL.md`](../OSXLANDCTL.md).
 
 ```sh
 /Applications/OsXLand.app/Contents/MacOS/osxlandctl install   # links ~/.local/bin/osxlandctl
