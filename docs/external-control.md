@@ -1,5 +1,8 @@
 # Control from other apps
 
+From a terminal or a script, `osxlandctl` (`docs/osxlandctl.md`) runs the same actions
+over a local socket without `accept_links`, and also reports state.
+
 Other apps can run OsXLand actions by opening a `osxland://action/…` link.
 Anything that can run a shell command works: BetterTouchTool, LeaderKey,
 Raycast, Karabiner-Elements, a hotkey daemon, a script.

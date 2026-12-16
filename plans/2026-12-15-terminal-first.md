@@ -19,6 +19,9 @@ made with the owner:
 
 ## Phase 1: `osxlandctl` and the socket
 
+Status: built 2026-12-16 (`docs/osxlandctl.md`). The "Allow other apps" switch below is now
+`general.accept_links`; `restart` from Phase 3 came with it.
+
 A command-line tool, like `hyprctl`, talking to the running app.
 
 - The app listens on a Unix socket,
