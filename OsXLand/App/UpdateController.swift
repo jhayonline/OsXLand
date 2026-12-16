@@ -1,51 +1,42 @@
 #if !OSXLAND_DEBUG_VARIANT
 import Cocoa
 import Sparkle
-import SwiftUI
 
-final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+final class UpdateController: NSObject, SPUUpdaterDelegate {
     static let shared = UpdateController()
 
-    private var controller: SPUStandardUpdaterController!
-    private let state = UpdateState.shared
+    #if DEBUG
+    static let checksOnSchedule = false
+    #else
+    static let checksOnSchedule = true
+    #endif
+
+    private var updater: SPUUpdater!
+    private let driver = SilentUpdateDriver()
     let channel = UpdateChannel.shared
+    private let notice = ConfigNoticeController()
     private var installNow: (() -> Void)?
+    private var readyVersion: String?
     private var idleTimer: Timer?
     private var lastWait: IdleInstallPolicy.Wait?
+    private var pendingReply: ((ControlReply) -> Void)?
+    private var installWhenReady = false
     var windowManager: () -> WindowManager? = { nil }
-    @Published private(set) var canCheckForUpdates = true
-    private var canCheckObservation: NSKeyValueObservation?
-
-    var updater: SPUUpdater { controller.updater }
 
     private override init() {
         super.init()
         channel.adoptBetaBuild()
-        controller = SPUStandardUpdaterController(
-            startingUpdater: !RuntimeVariant.updatesManagedExternally,
-            updaterDelegate: self, userDriverDelegate: self)
+        driver.controller = self
+        updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
         channel.onChange = { [weak self] in self?.channelChanged() }
-        canCheckObservation = updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
-            DispatchQueue.main.async { self?.canCheckForUpdates = updater.canCheckForUpdates }
+        guard !RuntimeVariant.updatesManagedExternally else { return }
+        updater.automaticallyChecksForUpdates = Self.checksOnSchedule
+        updater.automaticallyDownloadsUpdates = Self.checksOnSchedule
+        do {
+            try updater.start()
+        } catch {
+            hyprLog(.notice, .lifecycle, "update: could not start: \(error.localizedDescription)")
         }
-        let center = NotificationCenter.default
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
-            center.addObserver(self, selector: #selector(windowCameForward(_:)), name: name, object: nil)
-        }
-        #if DEBUG
-        DistributedNotificationCenter.default().addObserver(
-            self, selector: #selector(activateFromTest), name: Self.testActivateNotification, object: nil)
-        #endif
-    }
-
-    var checksAutomatically: Bool {
-        get { updater.automaticallyChecksForUpdates }
-        set { objectWillChange.send(); updater.automaticallyChecksForUpdates = newValue }
-    }
-
-    var installsAutomatically: Bool {
-        get { updater.automaticallyDownloadsUpdates }
-        set { objectWillChange.send(); updater.automaticallyDownloadsUpdates = newValue }
     }
 
     private func channelChanged() {
@@ -53,62 +44,70 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         updater.resetUpdateCycle()
     }
 
-    func activate() {
-        if let installNow {
-            hyprLog(.notice, .lifecycle, "update: installing now, asked from the menu or Settings")
-            installNow()
+    func update(reply: @escaping (ControlReply) -> Void) {
+        if RuntimeVariant.updatesManagedExternally { return reply(.failure(UpdateMessages.managedElsewhere)) }
+        if let installNow, let version = readyVersion {
+            hyprLog(.notice, .lifecycle, "update: installing \(version) now, asked by osxlandctl")
+            reply(.success(UpdateMessages.installing(version)))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { installNow() }
             return
         }
-        checkForUpdates()
-    }
-
-    func checkForUpdates() {
+        guard pendingReply == nil, updater.canCheckForUpdates else { return reply(.failure(UpdateMessages.busy)) }
+        hyprLog(.notice, .lifecycle, "update: checking, asked by osxlandctl")
+        pendingReply = reply
         updater.checkForUpdates()
-        bringWindowsForward()
     }
 
-    #if DEBUG
-    static let testActivateNotification = Notification.Name("com.jhayonline.OsXLand.test.activateUpdate")
-    @objc private func activateFromTest() { activate() }
-    #endif
-
-    @objc private func windowCameForward(_ note: Notification) {
-        guard let window = note.object as? NSWindow, UpdateWindows.isUpdateWindow(window) else { return }
-        UpdateWindows.float(window, bringForward: false)
+    private func answer(_ reply: ControlReply) {
+        pendingReply?(reply)
+        pendingReply = nil
     }
 
-    private func bringWindowsForward() {
-        for delay in [0, 0.15, 0.5, 1.5] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                let found = UpdateWindows.floatAll(in: NSApp.windows, bringForward: true)
-                if found > 0, !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
-            }
+    fileprivate func found(_ item: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        let version = item.displayVersionString
+        if item.isInformationOnlyUpdate {
+            hyprLog(.notice, .lifecycle, "update: \(version) is information only")
+            answer(.failure(UpdateMessages.informationOnly(version, item.infoURL)))
+            return reply(.dismiss)
         }
+        hyprLog(.notice, .lifecycle, "update: \(version) found, \(state.userInitiated ? "asked for" : "scheduled"), stage \(state.stage.rawValue)")
+        if state.userInitiated { answer(.success(UpdateMessages.found(version))) }
+        installWhenReady = state.userInitiated
+        readyVersion = version
+        reply(.install)
     }
 
-    var supportsGentleScheduledUpdateReminders: Bool { true }
-
-    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem,
-                                                              andInImmediateFocus immediateFocus: Bool) -> Bool {
-        true
-    }
-
-    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem,
-                                                   state: SPUUserUpdateState) {
-        if handleShowingUpdate {
-            bringWindowsForward()
-        } else {
-            hyprLog(.notice, .lifecycle, "update: \(update.displayVersionString) found by a scheduled check, shown in the menu bar")
-            self.state.notice = .available(version: update.displayVersionString)
+    fileprivate func readyToInstall(_ reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        let version = readyVersion ?? "update"
+        if installWhenReady {
+            installWhenReady = false
+            hyprLog(.notice, .lifecycle, "update: \(version) installing, as asked")
+            return reply(.install)
         }
+        holdForIdle(version: version) { reply(.install) }
     }
 
-    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
-        if case .available = state.notice { state.notice = nil }
+    fileprivate func notFound() {
+        let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        answer(.success(UpdateMessages.upToDate(current)))
     }
 
-    func standardUserDriverWillFinishUpdateSession() {
-        if case .available = state.notice { state.notice = nil }
+    fileprivate func failed(_ error: Error) {
+        hyprLog(.notice, .lifecycle, "update: error: \(error.localizedDescription)")
+        answer(.failure("update failed: \(error.localizedDescription)"))
+    }
+
+    fileprivate func sessionEnded() {
+        installWhenReady = false
+        if pendingReply != nil { answer(.success("no update to install")) }
+    }
+
+    private func holdForIdle(version: String, install: @escaping () -> Void) {
+        hyprLog(.notice, .lifecycle, "update: \(version) downloaded, waiting for an idle Mac, a quit or osxlandctl update")
+        installNow = install
+        readyVersion = version
+        notice.show(.info, UpdateMessages.ready(version))
+        startIdleWatch()
     }
 
     func allowedChannels(for updater: SPUUpdater) -> Set<String> {
@@ -125,10 +124,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
-        hyprLog(.notice, .lifecycle, "update: \(item.displayVersionString) downloaded, waiting for an idle Mac or a quit")
-        installNow = immediateInstallHandler
-        state.notice = .ready(version: item.displayVersionString)
-        startIdleWatch()
+        holdForIdle(version: item.displayVersionString, install: immediateInstallHandler)
         return true
     }
 
@@ -142,8 +138,8 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
         guard installNow != nil else { return }
         hyprLog(.notice, .lifecycle, "update: aborted with the download pending: \(error.localizedDescription)")
         installNow = nil
+        readyVersion = nil
         idleTimer?.invalidate()
-        state.notice = nil
     }
 
     private func startIdleWatch() {
@@ -156,7 +152,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 
     private func checkIdle() {
-        guard let installNow, installsAutomatically else { return }
+        guard let installNow else { return }
         let conditions = IdleInstallConditions.current(
             fullscreenInFront: windowManager()?.isFullscreenAppInFront() ?? false)
         if let wait = IdleInstallPolicy.wait(conditions, threshold: IdleInstallPolicy.threshold()) {
@@ -172,14 +168,59 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate, SP
     }
 }
 
-private struct UpdateControllerKey: EnvironmentKey {
-    static let defaultValue: UpdateController? = nil
-}
+private final class SilentUpdateDriver: NSObject, SPUUserDriver {
+    weak var controller: UpdateController?
 
-extension EnvironmentValues {
-    var updateController: UpdateController? {
-        get { self[UpdateControllerKey.self] }
-        set { self[UpdateControllerKey.self] = newValue }
+    func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
+        reply(SUUpdatePermissionResponse(automaticUpdateChecks: true, sendSystemProfile: false))
+    }
+
+    func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {}
+
+    func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState,
+                         reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        guard let controller else { return reply(.dismiss) }
+        controller.found(appcastItem, state: state, reply: reply)
+    }
+
+    func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
+
+    func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
+
+    func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
+        controller?.notFound()
+        acknowledgement()
+    }
+
+    func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
+        controller?.failed(error)
+        acknowledgement()
+    }
+
+    func showDownloadInitiated(cancellation: @escaping () -> Void) {}
+
+    func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {}
+
+    func showDownloadDidReceiveData(ofLength length: UInt64) {}
+
+    func showDownloadDidStartExtractingUpdate() {}
+
+    func showExtractionReceivedProgress(_ progress: Double) {}
+
+    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        guard let controller else { return reply(.dismiss) }
+        controller.readyToInstall(reply)
+    }
+
+    func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool,
+                              retryTerminatingApplication: @escaping () -> Void) {}
+
+    func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
+        acknowledgement()
+    }
+
+    func dismissUpdateInstallation() {
+        controller?.sessionEnded()
     }
 }
 #endif

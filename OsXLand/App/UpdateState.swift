@@ -1,21 +1,5 @@
 import Cocoa
 
-enum UpdateNotice: Equatable {
-    case available(version: String)
-    case ready(version: String)
-
-    var version: String {
-        switch self {
-        case .available(let version), .ready(let version): return version
-        }
-    }
-}
-
-final class UpdateState: ObservableObject {
-    static let shared = UpdateState()
-    @Published var notice: UpdateNotice?
-}
-
 final class UpdateChannel: ObservableObject {
     static let shared = UpdateChannel()
 
@@ -90,42 +74,6 @@ final class UpdateChannel: ObservableObject {
     }
 }
 
-enum UpdatePresentation {
-    struct SidebarRow: Equatable {
-        let title: String
-        let detail: String?
-        let icon: String
-        let highlighted: Bool
-        let enabled: Bool
-    }
-
-    static func versionLabel(version: String, build: String?) -> String {
-        guard let build, !build.isEmpty, build != version,
-              build != UpdateChannel.buildNumber(for: version).map(String.init) else { return "v\(version)" }
-        return "v\(version) (\(build))"
-    }
-
-    static func sidebarRow(for notice: UpdateNotice?, canCheckForUpdates: Bool) -> SidebarRow {
-        let enabled = canActivate(notice: notice, canCheckForUpdates: canCheckForUpdates)
-        switch notice {
-        case nil:
-            return SidebarRow(title: "Check for Updates", detail: canCheckForUpdates ? nil : "Checking…",
-                              icon: "arrow.down.circle", highlighted: false, enabled: enabled)
-        case .available(let version):
-            return SidebarRow(title: "Show Update", detail: "OsXLand \(version) is available",
-                              icon: "arrow.down.circle.fill", highlighted: true, enabled: enabled)
-        case .ready(let version):
-            return SidebarRow(title: "Restart to Update", detail: "OsXLand \(version) is ready to install",
-                              icon: "arrow.clockwise.circle.fill", highlighted: true, enabled: enabled)
-        }
-    }
-
-    static func canActivate(notice: UpdateNotice?, canCheckForUpdates: Bool) -> Bool {
-        if case .ready = notice { return true }
-        return canCheckForUpdates
-    }
-}
-
 struct IdleInstallConditions: Equatable {
     var idleSeconds: TimeInterval
     var screenLocked: Bool
@@ -174,31 +122,47 @@ extension IdleInstallConditions {
     }
 }
 
-enum UpdateWindows {
-    static let sparkleBundleID = "org.sparkle-project.Sparkle"
-
-    static func isUpdateWindow(_ window: NSWindow,
-                               bundleID: (AnyClass) -> String? = { Bundle(for: $0).bundleIdentifier }) -> Bool {
-        let owners: [AnyObject?] = [window.windowController, window.delegate, window]
-        return owners.contains { owner in
-            owner.map { bundleID(type(of: $0)) == sparkleBundleID } ?? false
-        }
+enum UpdateMessages {
+    static func ready(_ version: String) -> String {
+        "OsXLand \(version) is ready. It installs when the Mac is idle, or now with osxlandctl update"
     }
 
-    static func float(_ window: NSWindow, bringForward: Bool) {
-        if window.level.rawValue < Constants.interfaceWindowLevel.rawValue {
-            window.level = Constants.interfaceWindowLevel
-        }
-        if bringForward && window.isVisible {
-            window.orderFrontRegardless()
-        }
+    static func installing(_ version: String) -> String { "Installing OsXLand \(version); OsXLand restarts" }
+
+    static func found(_ version: String) -> String {
+        "Found OsXLand \(version); downloading and installing it, OsXLand restarts when it is done"
     }
 
-    @discardableResult
-    static func floatAll(in windows: [NSWindow], bringForward: Bool,
-                         bundleID: (AnyClass) -> String? = { Bundle(for: $0).bundleIdentifier }) -> Int {
-        let ours = windows.filter { isUpdateWindow($0, bundleID: bundleID) }
-        ours.forEach { float($0, bringForward: bringForward) }
-        return ours.count
+    static func installed(_ version: String) -> String { "OsXLand updated to \(version)" }
+
+    static func upToDate(_ version: String) -> String { "OsXLand \(version) is up to date" }
+
+    static func informationOnly(_ version: String, _ url: URL?) -> String {
+        "OsXLand \(version) is out but can't install itself" + (url.map { ": \($0.absoluteString)" } ?? "")
+    }
+
+    static let busy = "an update check or download is already running; try again shortly"
+    static let debugBuild = "this is a Debug build, which does not update itself"
+    static let managedElsewhere = "this copy is updated by Nix or a package manager, not by OsXLand"
+
+    static func statusLine(beta: Bool, managedElsewhere: Bool, debugBuild: Bool, onSchedule: Bool = true) -> String {
+        if debugBuild { return "off (Debug build)" }
+        if managedElsewhere { return "from Nix or a package manager" }
+        let channel = "\(beta ? "beta" : "stable") channel"
+        return onSchedule ? "automatic, \(channel)" : "only with osxlandctl update (development build), \(channel)"
+    }
+}
+
+enum UpdateLaunchMemory {
+    static let lastRunVersionKey = "OsXLandLastRunVersion"
+
+    static func updatedVersion(current: String, defaults: UserDefaults = .standard) -> String? {
+        let last = defaults.string(forKey: lastRunVersionKey)
+        defaults.set(current, forKey: lastRunVersionKey)
+        guard let last, last != current else { return nil }
+        if let now = UpdateChannel.buildNumber(for: current), let before = UpdateChannel.buildNumber(for: last) {
+            return now > before ? current : nil
+        }
+        return current
     }
 }
