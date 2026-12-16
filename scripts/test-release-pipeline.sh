@@ -26,6 +26,19 @@ grep -q 'for executable in "$APP_NAME" osxlandctl; do' "$SCRIPT"
 grep -q '"$APP_PATH/Contents/MacOS/osxlandctl"$' "$SCRIPT"
 grep -q 'git commit -m "Released OsXLand v\$NEW_VERSION"' "$SCRIPT"
 grep -q 'git -C "$TEMP_TAP" commit -m "Updated OsXLand to v\$NEW_VERSION"' "$SCRIPT"
+# --self-signed skips only apple's checks and the tap: notarizing, stapling and
+# gatekeeper stay for a developer id release
+grep -q '^        --self-signed) SELF_SIGNED=1 ;;$' "$SCRIPT"
+grep -q 'OSXLAND_SIGN_ID="${OSXLAND_SIGN_ID:-OsXLand Self-Signed}"' "$SCRIPT"
+for apple_step in 'xcrun notarytool submit' 'spctl -a -vv -t exec' 'xcrun stapler validate "$STABLE_DMG_PATH"'; do
+    step_line=$(grep -nF "$apple_step" "$SCRIPT" | head -1 | cut -d: -f1)
+    guard=$(sed -n "$((step_line - 1))p" "$SCRIPT")
+    [[ "$guard" == *'if [[ "$SELF_SIGNED" == 0 ]]; then'* ]] || fail "$apple_step is not skipped only for self-signed"
+done
+grep -q "certificate leaf = H" "$SCRIPT"
+self_line=$(grep -n 'if \[\[ "$SELF_SIGNED" == 1 \]\]; then' "$SCRIPT" | head -1 | cut -d: -f1)
+tap_off_line=$(grep -n '^    TAP_URL=""$' "$SCRIPT" | cut -d: -f1)
+[[ -n "$self_line" && -n "$tap_off_line" && "$self_line" -lt "$tap_off_line" ]] || fail "line $LINENO"
 if grep -Eq 'read .*Keychain password' "$SCRIPT"; then
     echo "release pipeline still requires an interactive secret prompt" >&2
     exit 1
@@ -242,6 +255,8 @@ git -C "$PF/work" commit -q --allow-empty -m "not pushed"
 check_preflight fail "is not at origin/next" origin/next "$PF/tap.git"
 git -C "$PF/work" push -q origin HEAD:next
 check_preflight pass "" origin/next "$PF/tap.git"
+# a self-signed beta has no tap to check
+check_preflight pass "" origin/next ""
 # main from before the beta switch: plain cask, no channel code
 sed -i '' '/conflicts_with/d' "$PF/seed/Casks/osxland.rb"
 git -C "$PF/seed" rm -q OsXLand/App/UpdateState.swift

@@ -19,7 +19,7 @@ base_version_of() {
 
 # a beta tags next, then writes its feed item and beta cask on main and
 # pushes the tap. check all of that before anything is built or pushed:
-# beta_preflight <main ref> <next ref> <head commit> <tap url>
+# beta_preflight <main ref> <next ref> <head commit> <tap url, empty to skip the tap>
 beta_preflight() {
     local main_ref=$1 next_ref=$2 head=$3 tap_url=$4 cask tap problem
     local problems=()
@@ -47,13 +47,15 @@ beta_preflight() {
         fi
     fi
     # a dry-run push asks the tap for push access without changing it
-    tap=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-osxland-check.XXXXXX")
-    if ! git clone -q --depth 1 "$tap_url" "$tap/tap" >/dev/null 2>&1; then
-        problems+=("the Homebrew tap $tap_url can't be cloned.")
-    elif ! git -C "$tap/tap" push -q --dry-run origin HEAD:main >/dev/null 2>&1; then
-        problems+=("the Homebrew tap $tap_url won't take a push from here.")
+    if [[ -n "$tap_url" ]]; then
+        tap=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-osxland-check.XXXXXX")
+        if ! git clone -q --depth 1 "$tap_url" "$tap/tap" >/dev/null 2>&1; then
+            problems+=("the Homebrew tap $tap_url can't be cloned.")
+        elif ! git -C "$tap/tap" push -q --dry-run origin HEAD:main >/dev/null 2>&1; then
+            problems+=("the Homebrew tap $tap_url won't take a push from here.")
+        fi
+        rm -rf "$tap"
     fi
-    rm -rf "$tap"
     if [[ ${#problems[@]} -gt 0 ]]; then
         echo "ERROR: this beta can't be released yet:" >&2
         for problem in "${problems[@]}"; do echo "  - $problem" >&2; done
@@ -67,14 +69,18 @@ beta_preflight() {
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
 
-USAGE="Usage: ./scripts/release.sh [--beta | --hotfix] <version> [release-notes-file]"
+USAGE="Usage: ./scripts/release.sh [--beta | --hotfix] [--self-signed] <version> [release-notes-file]"
 CHANNEL=stable
 HOTFIX=0
+# --self-signed: no Apple Developer ID. signs with a self-made certificate, skips
+# notarization and gatekeeper, and leaves the homebrew tap alone
+SELF_SIGNED=0
 POSITIONAL=()
 for arg in "$@"; do
     case "$arg" in
         --beta) CHANNEL=beta ;;
         --hotfix) HOTFIX=1 ;;
+        --self-signed) SELF_SIGNED=1 ;;
         -*) echo "$USAGE" >&2; exit 2 ;;
         *) POSITIONAL+=("$arg") ;;
     esac
@@ -129,13 +135,27 @@ else
         exit 1
     fi
 fi
-if [[ -z "${DEVELOPMENT_TEAM:-}" ]]; then
-    echo "ERROR: DEVELOPMENT_TEAM not set." >&2
-    exit 1
-fi
-if [[ -z "${OSXLAND_SIGN_ID:-}" ]]; then
-    echo "ERROR: OSXLAND_SIGN_ID not set (your Developer ID Application identity)." >&2
-    exit 1
+KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
+if [[ "$SELF_SIGNED" == 1 ]]; then
+    OSXLAND_SIGN_ID="${OSXLAND_SIGN_ID:-OsXLand Self-Signed}"
+    if ! security find-identity -p codesigning "$KEYCHAIN" | grep -qF "\"$OSXLAND_SIGN_ID\""; then
+        echo "ERROR: no \"$OSXLAND_SIGN_ID\" code signing identity in the login keychain (docs/release.md, Self-signed releases)." >&2
+        exit 1
+    fi
+    TAP_URL=""
+    TIMESTAMP_FLAG="--timestamp=none"
+    SIGN_SETTINGS=(CODE_SIGN_IDENTITY="$OSXLAND_SIGN_ID" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+else
+    if [[ -z "${DEVELOPMENT_TEAM:-}" ]]; then
+        echo "ERROR: DEVELOPMENT_TEAM not set." >&2
+        exit 1
+    fi
+    if [[ -z "${OSXLAND_SIGN_ID:-}" ]]; then
+        echo "ERROR: OSXLAND_SIGN_ID not set (your Developer ID Application identity)." >&2
+        exit 1
+    fi
+    TIMESTAMP_FLAG="--timestamp"
+    SIGN_SETTINGS=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_IDENTITY="Developer ID Application" CODE_SIGN_STYLE=Manual)
 fi
 if [[ -n "$RELEASE_NOTES_FILE" && ! -s "$RELEASE_NOTES_FILE" ]]; then
     echo "ERROR: release notes file is missing or empty: $RELEASE_NOTES_FILE" >&2
@@ -204,7 +224,6 @@ echo "       $SUMMARY"
 
 echo "[4/8] Building, signing, packaging, and notarizing"
 mkdir -p "$DIST_DIR"
-KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 if [[ -n "${KEYCHAIN_PASSWORD:-}" ]]; then
     echo "       Unlocking keychain"
     KC_PASS="$KEYCHAIN_PASSWORD"
@@ -224,13 +243,11 @@ if ! xcodebuild \
     -configuration Release \
     -derivedDataPath "$BUILD_DIR" \
     -clonedSourcePackagesDirPath "$BUILD_DIR/SourcePackages" \
-    DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
-    CODE_SIGN_IDENTITY="Developer ID Application" \
-    CODE_SIGN_STYLE=Manual \
+    "${SIGN_SETTINGS[@]}" \
     ARCHS="arm64 x86_64" \
     ONLY_ACTIVE_ARCH=NO \
     ENABLE_HARDENED_RUNTIME=YES \
-    OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $KEYCHAIN" \
+    OTHER_CODE_SIGN_FLAGS="$TIMESTAMP_FLAG --keychain $KEYCHAIN" \
     CODE_SIGN_ENTITLEMENTS="$PROJECT_DIR/OsXLand/OsXLand-Release.entitlements" \
     build >"$BUILD_OUT" 2>&1; then
     tail -100 "$BUILD_OUT" >&2
@@ -251,17 +268,17 @@ done
 SIGN_ID="$OSXLAND_SIGN_ID"
 echo "       Re-signing nested code"
 while IFS= read -r -d '' bin; do
-    codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$bin"
+    codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" "$TIMESTAMP_FLAG" --options runtime "$bin"
 done < <(find "$APP_PATH/Contents/Frameworks" -type f \( -perm +111 -o -name '*.dylib' \) -print0)
 while IFS= read -r -d '' bundle; do
-    codesign --force --deep --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$bundle"
+    codesign --force --deep --sign "$SIGN_ID" --keychain "$KEYCHAIN" "$TIMESTAMP_FLAG" --options runtime "$bundle"
 done < <(find "$APP_PATH/Contents/Frameworks" \( -name '*.xpc' -o -name '*.app' \) -print0)
 while IFS= read -r -d '' framework; do
-    codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime "$framework"
+    codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" "$TIMESTAMP_FLAG" --options runtime "$framework"
 done < <(find "$APP_PATH/Contents/Frameworks" -name '*.framework' -print0)
-codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
+codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" "$TIMESTAMP_FLAG" --options runtime \
     "$APP_PATH/Contents/MacOS/osxlandctl"
-codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" --timestamp --options runtime \
+codesign --force --sign "$SIGN_ID" --keychain "$KEYCHAIN" "$TIMESTAMP_FLAG" --options runtime \
     --entitlements "$PROJECT_DIR/OsXLand/OsXLand-Release.entitlements" "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
@@ -274,19 +291,30 @@ ln -s /Applications "$STAGING/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
 rm -rf "$STAGING"
 
-xcrun notarytool submit "$DMG_PATH" --keychain-profile OsXLand --wait
-xcrun stapler staple "$DMG_PATH"
-xcrun stapler validate "$DMG_PATH"
+if [[ "$SELF_SIGNED" == 0 ]]; then
+    xcrun notarytool submit "$DMG_PATH" --keychain-profile OsXLand --wait
+    xcrun stapler staple "$DMG_PATH"
+    xcrun stapler validate "$DMG_PATH"
+fi
 VERIFY_MOUNT=$(mktemp -d "${TMPDIR:-/tmp}/osxland-release-verify.XXXXXX")
 hdiutil attach -readonly -nobrowse -mountpoint "$VERIFY_MOUNT" "$DMG_PATH"
 codesign --verify --deep --strict --verbose=2 "$VERIFY_MOUNT/$APP_NAME.app"
-spctl -a -vv -t exec "$VERIFY_MOUNT/$APP_NAME.app"
+if [[ "$SELF_SIGNED" == 0 ]]; then
+    spctl -a -vv -t exec "$VERIFY_MOUNT/$APP_NAME.app"
+else
+    # the designated requirement pins the certificate, so accessibility survives updates
+    codesign -dr - "$VERIFY_MOUNT/$APP_NAME.app" 2>&1 | grep -q 'certificate leaf = H"'
+fi
 hdiutil detach "$VERIFY_MOUNT"
 rm -rf "$APPCAST_DIR"
 mkdir -p "$APPCAST_DIR"
 cp "$DMG_PATH" "$STABLE_DMG_PATH"
-xcrun stapler validate "$STABLE_DMG_PATH"
-echo "       Signed, notarized, and stapled"
+if [[ "$SELF_SIGNED" == 0 ]]; then
+    xcrun stapler validate "$STABLE_DMG_PATH"
+    echo "       Signed, notarized, and stapled"
+else
+    echo "       Signed with \"$OSXLAND_SIGN_ID\"; not notarized (self-signed release)"
+fi
 
 echo "[5/8] Generating and validating Sparkle appcast and cask"
 if [[ ! -x "$SPARKLE_BIN/generate_appcast" ]]; then
@@ -393,12 +421,17 @@ fi
 gh release create "v$NEW_VERSION" "$STABLE_DMG_PATH" --repo "$REPO" "${RELEASE_FLAGS[@]}"
 
 echo "[8/8] Updating the feed on main and the Homebrew tap"
-TEMP_TAP=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-osxland.XXXXXX")
-git clone --depth 1 "$TAP_URL" "$TEMP_TAP"
+TEMP_TAP=""
+if [[ -n "$TAP_URL" ]]; then
+    TEMP_TAP=$(mktemp -d "${TMPDIR:-/tmp}/homebrew-osxland.XXXXXX")
+    git clone --depth 1 "$TAP_URL" "$TEMP_TAP"
+fi
 if [[ "$CHANNEL" == stable ]]; then
-    cp Casks/osxland.rb "$TEMP_TAP/Casks/osxland.rb"
-    git -C "$TEMP_TAP" add Casks/osxland.rb
-    git -C "$TEMP_TAP" commit -m "Updated OsXLand to v$NEW_VERSION"
+    if [[ -n "$TEMP_TAP" ]]; then
+        cp Casks/osxland.rb "$TEMP_TAP/Casks/osxland.rb"
+        git -C "$TEMP_TAP" add Casks/osxland.rb
+        git -C "$TEMP_TAP" commit -m "Updated OsXLand to v$NEW_VERSION"
+    fi
 else
     # the appcast item and the beta cask go to main through a temporary
     # worktree, after the release exists, so the feed never points at a
@@ -428,13 +461,19 @@ else
     git -C "$MAIN_WORKTREE" commit -m "Published OsXLand v$NEW_VERSION to the beta channel"
     git -C "$MAIN_WORKTREE" push origin HEAD:refs/heads/main
     # the stable cask goes too, so the tap has conflicts_with both ways
-    cp "$MAIN_WORKTREE/Casks/osxland.rb" "$BETA_CASK" "$TEMP_TAP/Casks/"
+    if [[ -n "$TEMP_TAP" ]]; then
+        cp "$MAIN_WORKTREE/Casks/osxland.rb" "$BETA_CASK" "$TEMP_TAP/Casks/"
+        git -C "$TEMP_TAP" add Casks/osxland.rb Casks/osxland@beta.rb
+        git -C "$TEMP_TAP" commit -m "Updated OsXLand Beta to v$NEW_VERSION"
+    fi
     git worktree remove "$MAIN_WORKTREE"
-    git -C "$TEMP_TAP" add Casks/osxland.rb Casks/osxland@beta.rb
-    git -C "$TEMP_TAP" commit -m "Updated OsXLand Beta to v$NEW_VERSION"
 fi
-git -C "$TEMP_TAP" push origin HEAD:main
-rm -rf "$TEMP_TAP"
+if [[ -n "$TEMP_TAP" ]]; then
+    git -C "$TEMP_TAP" push origin HEAD:main
+    rm -rf "$TEMP_TAP"
+else
+    echo "       Homebrew tap skipped (self-signed release)"
+fi
 
 echo "=== Release v$NEW_VERSION ($CHANNEL) complete ==="
 echo "DMG SHA-256: $DMG_SHA"

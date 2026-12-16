@@ -5,8 +5,52 @@ builds, signs, notarizes, publishes, updates Sparkle, and updates Homebrew. The
 script stops on the first failed command; it does not offer a bypass for a
 failed test, signature, notarization, or Gatekeeper check.
 
-Releases run on the Mac mini hub, the same machine as all other repository
-work.
+Releases run on the machine that holds the signing identity and the update
+key (see Self-signed releases): today the MacBook in `~/software/personal/swift/OsXLand`.
+
+## Self-signed releases
+
+There is no Apple Developer ID yet, so releases use `--self-signed`:
+
+```sh
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+./scripts/release.sh --self-signed <version> [release-notes-file]
+```
+
+It runs every step below except Apple's: it signs with the "OsXLand
+Self-Signed" certificate (override with `OSXLAND_SIGN_ID`), without a secure
+timestamp, and skips notarizing, stapling, Gatekeeper and the Homebrew tap,
+which doesn't exist yet. It needs no `DEVELOPMENT_TEAM`. It still checks that
+the signature's designated requirement pins the certificate
+(`certificate leaf = H"…"`): that is what lets macOS keep the Accessibility
+grant from one version to the next.
+
+What users see: the DMG downloads from the release page or the website, but
+macOS blocks the first launch. They open it once, then System Settings →
+Privacy & Security → Open Anyway (macOS 15 dropped Control-click → Open), or
+run `xattr -dr com.apple.quarantine /Applications/OsXLand.app`. Updates come
+through the updater, which checks the EdDSA signature and doesn't quarantine,
+so only the first install has that step.
+
+Two secrets live only in this Mac's login keychain. Back both up (a password
+manager or an encrypted disk), never into the repository:
+
+- The "OsXLand Self-Signed" certificate and private key (made 2026-12-16,
+  valid to 2046). Keychain Access → My Certificates → export it as a .p12.
+  Lose it and the next release has another signature: every user grants
+  Accessibility again.
+- The update key, made with Sparkle's `generate_keys` on 2026-12-16; its
+  public half is `SUPublicEDKey` in `OsXLand/Info.plist`. Export it with
+  `build/local/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x <file>`.
+  Lose it and installed copies refuse every later update.
+
+To restore on another Mac: import the .p12 into the login keychain with
+`security import <file>.p12 -T /usr/bin/codesign`, and the update key with
+`generate_keys -f <file>`.
+
+Moving to a Developer ID later: drop `--self-signed` and set
+`DEVELOPMENT_TEAM` and `OSXLAND_SIGN_ID`. The new certificate changes the
+designated requirement, so users grant Accessibility once more.
 
 ## Channels
 
