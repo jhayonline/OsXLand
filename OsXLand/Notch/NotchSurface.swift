@@ -284,6 +284,10 @@ final class NotchSurface: NotchDropHandler {
         if model.agenda != agenda { model.agenda = agenda }
     }
 
+    func update(recordingSince since: Date?) {
+        if model.recordingSince != since { model.recordingSince = since }
+    }
+
     func update(media: NowPlaying?, artwork: NSImage?) {
         if model.media != media { model.media = media }
         if model.artwork !== artwork { model.artwork = artwork }

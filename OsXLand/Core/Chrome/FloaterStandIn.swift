@@ -68,6 +68,7 @@ final class FloaterStandIn {
     private var handOff: (id: CGWindowID, started: CFAbsoluteTime)?
 
     var shownIDs: Set<CGWindowID> { Set(entries.values.filter(\.shown).map(\.floater.id)) }
+    var isStreaming: Bool { entries.values.contains { $0.stream != nil } }
     var isEnabled: Bool { currentMode() != .off }
 
     @discardableResult

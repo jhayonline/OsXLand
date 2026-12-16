@@ -6,6 +6,7 @@ final class NotchViewModel: ObservableObject {
     @Published var presentation: NotchPresentation = .rest
     @Published var content: NotchContent?
     @Published var media: NowPlaying?
+    @Published var recordingSince: Date?
     @Published var artwork: NSImage?
     @Published var agenda: NotchAgenda?
     @Published var hud: NotchHUD?
@@ -202,11 +203,15 @@ struct NotchView: View {
     }
 
     private var mediaPlaying: Bool { model.showsMedia && model.media?.isPlaying == true }
+    private var recording: Bool { model.recordingSince != nil }
 
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {
             Group {
-                if mediaPlaying {
+                if recording {
+                    RecordingDot(size: isPill ? 7 : 9)
+                        .transition(.scale.combined(with: .opacity))
+                } else if mediaPlaying {
                     ArtworkTile(artwork: model.artwork, appBundleID: nil, size: 18)
                         .transition(.scale.combined(with: .opacity))
                 } else {
@@ -225,7 +230,10 @@ struct NotchView: View {
                 Spacer(minLength: layout.geometry.rest.width)
             }
             Group {
-                if mediaPlaying {
+                if let since = model.recordingSince {
+                    RecordingTime(since: since, size: isPill ? 9.5 : 11)
+                        .transition(.scale.combined(with: .opacity))
+                } else if mediaPlaying {
                     MediaWave(playing: true, tint: NotchArtworkTint.color(for: model.artwork))
                         .frame(width: 16, height: 12)
                         .transition(.scale.combined(with: .opacity))
@@ -236,6 +244,39 @@ struct NotchView: View {
             .frame(width: layout.earWidth)
         }
         .animation(NotchView.morph, value: mediaPlaying)
+        .animation(NotchView.morph, value: recording)
+    }
+}
+
+private struct RecordingDot: View {
+    let size: CGFloat
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let pulse = 0.5 + 0.5 * cos(t * .pi)
+            Circle()
+                .fill(Color(red: 1, green: 0.23, blue: 0.19))
+                .frame(width: size, height: size)
+                .opacity(0.45 + 0.55 * pulse)
+                .shadow(color: Color.red.opacity(0.6 * pulse), radius: 4)
+        }
+    }
+}
+
+private struct RecordingTime: View {
+    let since: Date
+    let size: CGFloat
+
+    var body: some View {
+        TimelineView(.periodic(from: since, by: 1)) { timeline in
+            Text(RecordingClock.text(elapsed: timeline.date.timeIntervalSince(since)))
+                .font(.system(size: size, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color(red: 1, green: 0.38, blue: 0.34))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 }
 

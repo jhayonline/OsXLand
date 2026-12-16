@@ -12,12 +12,14 @@ final class NotchController {
 
     var airDropEnabled: () -> Bool = { true }
     var featureSource: () -> NotchFeatures = { NotchFeatures() }
+    var ownCapture: () -> Bool = { false }
 
     static let coalesceDelay: TimeInterval = 0.03
 
     private let screenshots = ScreenshotWatcher()
     private let received = AirDropReceiveWatcher()
     private let nowPlaying = NowPlayingService()
+    private let recording = ScreenRecordingWatcher()
     private let calendar = NotchCalendar()
     private let volume = VolumeControl()
     private let battery = BatteryMonitor()
@@ -49,6 +51,11 @@ final class NotchController {
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(media: track, artwork: artwork) }
         }
+        recording.ownCapture = { [weak self] in self?.ownCapture() ?? false }
+        recording.onChange = { [weak self] since in
+            guard let self else { return }
+            for surface in self.surfaces.values { surface.update(recordingSince: since) }
+        }
         calendar.onChange = { [weak self] agenda in
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(agenda: agenda) }
@@ -74,6 +81,7 @@ final class NotchController {
         screenshots.stop()
         received.stop()
         nowPlaying.stop()
+        recording.stop()
         calendar.stop()
         volume.stop()
         battery.stop()
@@ -118,6 +126,7 @@ final class NotchController {
         features = next
         if next.media { nowPlaying.start() } else { nowPlaying.stop() }
         if next.calendar { calendar.start() } else { calendar.stop() }
+        if next.recording { recording.start() } else { recording.stop() }
         if next.battery { battery.start() } else { battery.stop() }
         if next.volume { volume.start() } else { volume.stop() }
         if next.volume || next.brightness { keys.start() } else { keys.stop() }
@@ -240,6 +249,7 @@ final class NotchController {
                 }
                 surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
                 surface.update(agenda: calendar.agenda)
+                surface.update(recordingSince: recording.since)
                 if let features { surface.update(panels: features.media, calendar: features.calendar) }
                 surface.onOpened = { [weak self] in self?.calendar.noteOpened() }
                 surface.opensOnHover = opensOnHover

@@ -753,6 +753,7 @@ class WindowManager {
         notch.showsScreenshots = config.notchShowsScreenshots
         notch.airDropEnabled = { [weak self] in self?.config.xenithSettings?.notchAirDrop ?? true }
         notch.featureSource = { [weak self] in self?.config.xenithSettings?.notchFeatures ?? NotchFeatures() }
+        notch.ownCapture = { [weak self] in self?.floaterStandIn.isStreaming ?? false }
         notchConfigObservations = [
             config.$showNotch.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] on in
                 guard let self, self.isRunning else { return }
