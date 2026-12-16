@@ -48,6 +48,10 @@ All in `OsXLand/Notch/`.
   strip. The strip and event choice are pure, tested.
 - `ScreenRecording.swift`: the recording watcher, and the detector and ear
   clock it uses. The last two are pure, tested.
+- `DeviceUseWatcher.swift`: reads the camera and which processes use the
+  microphone.
+- `NotchActivity.swift`: what the ears show for recording, calls, camera
+  and mic, the app lookup and the two-reading tracker. Pure, tested.
 - `SystemLevels.swift`: volume (CoreAudio), brightness (DisplayServices),
   battery (IOKit power sources), the level steps and battery events. The last
   two are pure, tested.
@@ -182,7 +186,39 @@ All in `OsXLand/Notch/`.
   charge shows "Charged", and on battery crossing 20, 10 or 5 % shows "Low
   battery", each for 3.5 s. Unplugging is quiet.
 
-## Screen recording
+## Recording, calls, camera and microphone
+
+The resting ears show the first of these that is going on, in place of the
+workspace badge and the media artwork, on every screen:
+
+1. The screen is recorded: a pulsing red dot and the elapsed time.
+2. A call: the calling app's icon and the call's length in green, with a
+   green dot before it while the camera is on.
+3. The camera or the microphone is in use outside a call: a green camera
+   and an orange mic glyph (the colours of macOS's own dots), and the icon
+   of the app using the mic.
+
+`notch: { recording, calls, camera, microphone }` turn each off.
+
+- Camera: CoreMediaIO's `kCMIODevicePropertyDeviceIsRunningSomewhere` on
+  every video device. It doesn't say which app, so the camera never makes
+  a call on its own.
+- Microphone: CoreAudio's process objects (macOS 14) with
+  `kAudioProcessPropertyIsRunningInput`. Each process is named by its
+  responsible process (`responsibility_get_pid_responsible_for_pid`, which
+  maps a WebKit or Chrome helper to the browser), else its own bundle id,
+  else its name. `avconferenced`, where FaceTime's audio runs, counts as
+  FaceTime. OsXLand itself is left out. Every change is logged with the
+  pid and the name found, so a new calling app can be added from the log.
+- A call is the mic used by an app in `CallApps.calling` (FaceTime, Zoom,
+  Teams, Slack, Discord, WhatsApp, Telegram, Signal, Skype, Webex,
+  Messenger) or by a browser (Meet and other web calls). Dictation in a
+  browser counts too. The call's length runs from when that app took the
+  mic.
+- Both are read once a second and, like recording, need two readings in a
+  row to change.
+
+### Screen recording
 
 - While anything records or shares the screen (⌘⇧5, QuickTime, OBS,
   CleanShot, a video call sharing a screen), the left ear shows a pulsing
