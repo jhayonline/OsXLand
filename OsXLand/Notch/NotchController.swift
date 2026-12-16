@@ -20,6 +20,7 @@ final class NotchController {
     private let received = AirDropReceiveWatcher()
     private let nowPlaying = NowPlayingService()
     private let recording = ScreenRecordingWatcher()
+    private let devices = DeviceUseWatcher()
     private let calendar = NotchCalendar()
     private let volume = VolumeControl()
     private let battery = BatteryMonitor()
@@ -52,10 +53,8 @@ final class NotchController {
             for surface in self.surfaces.values { surface.update(media: track, artwork: artwork) }
         }
         recording.ownCapture = { [weak self] in self?.ownCapture() ?? false }
-        recording.onChange = { [weak self] since in
-            guard let self else { return }
-            for surface in self.surfaces.values { surface.update(recordingSince: since) }
-        }
+        recording.onChange = { [weak self] _ in self?.pushActivity() }
+        devices.onChange = { [weak self] _ in self?.pushActivity() }
         calendar.onChange = { [weak self] agenda in
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(agenda: agenda) }
@@ -82,6 +81,7 @@ final class NotchController {
         received.stop()
         nowPlaying.stop()
         recording.stop()
+        devices.stop()
         calendar.stop()
         volume.stop()
         battery.stop()
@@ -112,6 +112,16 @@ final class NotchController {
         }
     }
 
+    private var activity: NotchActivity? {
+        NotchActivity.resolve(recordingSince: recording.since, devices: devices.tracker,
+                              features: (features ?? NotchFeatures()).activity)
+    }
+
+    private func pushActivity() {
+        let activity = activity
+        for surface in surfaces.values { surface.update(activity: activity) }
+    }
+
     private func updateScreenshotWatcher() {
         if isRunning && showsScreenshots {
             screenshots.start()
@@ -127,6 +137,8 @@ final class NotchController {
         if next.media { nowPlaying.start() } else { nowPlaying.stop() }
         if next.calendar { calendar.start() } else { calendar.stop() }
         if next.recording { recording.start() } else { recording.stop() }
+        if next.watchesDevices { devices.start() } else { devices.stop() }
+        pushActivity()
         if next.battery { battery.start() } else { battery.stop() }
         if next.volume { volume.start() } else { volume.stop() }
         if next.volume || next.brightness { keys.start() } else { keys.stop() }
@@ -249,7 +261,7 @@ final class NotchController {
                 }
                 surface.update(media: nowPlaying.track, artwork: nowPlaying.artwork)
                 surface.update(agenda: calendar.agenda)
-                surface.update(recordingSince: recording.since)
+                surface.update(activity: activity)
                 if let features { surface.update(panels: features.media, calendar: features.calendar) }
                 surface.onOpened = { [weak self] in self?.calendar.noteOpened() }
                 surface.opensOnHover = opensOnHover

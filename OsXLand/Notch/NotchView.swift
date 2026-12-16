@@ -6,7 +6,7 @@ final class NotchViewModel: ObservableObject {
     @Published var presentation: NotchPresentation = .rest
     @Published var content: NotchContent?
     @Published var media: NowPlaying?
-    @Published var recordingSince: Date?
+    @Published var activity: NotchActivity?
     @Published var artwork: NSImage?
     @Published var agenda: NotchAgenda?
     @Published var hud: NotchHUD?
@@ -203,13 +203,12 @@ struct NotchView: View {
     }
 
     private var mediaPlaying: Bool { model.showsMedia && model.media?.isPlaying == true }
-    private var recording: Bool { model.recordingSince != nil }
 
     private func topRow(_ content: NotchContent) -> some View {
         HStack(spacing: 0) {
             Group {
-                if recording {
-                    RecordingDot(size: isPill ? 7 : 9)
+                if let activity = model.activity {
+                    ActivityLeadingEar(activity: activity, compact: isPill)
                         .transition(.scale.combined(with: .opacity))
                 } else if mediaPlaying {
                     ArtworkTile(artwork: model.artwork, appBundleID: nil, size: 18)
@@ -230,8 +229,8 @@ struct NotchView: View {
                 Spacer(minLength: layout.geometry.rest.width)
             }
             Group {
-                if let since = model.recordingSince {
-                    RecordingTime(since: since, size: isPill ? 9.5 : 11)
+                if let activity = model.activity {
+                    ActivityTrailingEar(activity: activity, compact: isPill)
                         .transition(.scale.combined(with: .opacity))
                 } else if mediaPlaying {
                     MediaWave(playing: true, tint: NotchArtworkTint.color(for: model.artwork))
@@ -244,7 +243,86 @@ struct NotchView: View {
             .frame(width: layout.earWidth)
         }
         .animation(NotchView.morph, value: mediaPlaying)
-        .animation(NotchView.morph, value: recording)
+        .animation(NotchView.morph, value: model.activity)
+    }
+}
+
+private enum ActivityColor {
+    static let recording = Color(red: 1, green: 0.23, blue: 0.19)
+    static let recordingText = Color(red: 1, green: 0.38, blue: 0.34)
+    static let camera = Color(red: 0.2, green: 0.84, blue: 0.29)
+    static let microphone = Color(red: 1, green: 0.62, blue: 0.04)
+}
+
+private struct ActivityLeadingEar: View {
+    let activity: NotchActivity
+    let compact: Bool
+
+    var body: some View {
+        switch activity {
+        case .recording:
+            RecordingDot(size: compact ? 7 : 9)
+        case .call(let app, _, _):
+            ActivityAppIcon(bundleID: app, size: compact ? 14 : 18)
+        case .devices(let camera, let microphone, _):
+            HStack(spacing: 4) {
+                if camera { DeviceGlyph(symbol: "video.fill", color: ActivityColor.camera, compact: compact) }
+                if microphone { DeviceGlyph(symbol: "mic.fill", color: ActivityColor.microphone, compact: compact) }
+            }
+        }
+    }
+}
+
+private struct ActivityTrailingEar: View {
+    let activity: NotchActivity
+    let compact: Bool
+
+    var body: some View {
+        switch activity {
+        case .recording(let since):
+            ElapsedTime(since: since, color: ActivityColor.recordingText, size: compact ? 9.5 : 11)
+        case .call(_, let since, let camera):
+            HStack(spacing: 3) {
+                if camera && !compact {
+                    Circle().fill(ActivityColor.camera).frame(width: 4, height: 4)
+                }
+                ElapsedTime(since: since, color: ActivityColor.camera, size: compact ? 9.5 : 11)
+            }
+        case .devices(_, _, let app):
+            if let app {
+                ActivityAppIcon(bundleID: app, size: compact ? 14 : 18)
+            }
+        }
+    }
+}
+
+private struct DeviceGlyph: View {
+    let symbol: String
+    let color: Color
+    let compact: Bool
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: compact ? 8 : 10, weight: .semibold))
+            .foregroundStyle(color)
+    }
+}
+
+private struct ActivityAppIcon: View {
+    let bundleID: String
+    let size: CGFloat
+
+    var body: some View {
+        if let icon = NotchAppIcons.icon(for: bundleID) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: "phone.fill")
+                .font(.system(size: size * 0.6, weight: .semibold))
+                .foregroundStyle(ActivityColor.camera)
+        }
     }
 }
 
@@ -256,7 +334,7 @@ private struct RecordingDot: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             let pulse = 0.5 + 0.5 * cos(t * .pi)
             Circle()
-                .fill(Color(red: 1, green: 0.23, blue: 0.19))
+                .fill(ActivityColor.recording)
                 .frame(width: size, height: size)
                 .opacity(0.45 + 0.55 * pulse)
                 .shadow(color: Color.red.opacity(0.6 * pulse), radius: 4)
@@ -264,8 +342,9 @@ private struct RecordingDot: View {
     }
 }
 
-private struct RecordingTime: View {
+private struct ElapsedTime: View {
     let since: Date
+    let color: Color
     let size: CGFloat
 
     var body: some View {
@@ -273,7 +352,7 @@ private struct RecordingTime: View {
             Text(RecordingClock.text(elapsed: timeline.date.timeIntervalSince(since)))
                 .font(.system(size: size, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(Color(red: 1, green: 0.38, blue: 0.34))
+                .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

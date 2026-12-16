@@ -10,10 +10,19 @@ struct NotchFeatures: Equatable {
     var brightness = true
     var battery = true
     var recording = true
+    var calls = true
+    var camera = true
+    var microphone = true
+
+    var activity: NotchActivityFeatures {
+        NotchActivityFeatures(recording: recording, calls: calls, camera: camera, microphone: microphone)
+    }
+
+    var watchesDevices: Bool { calls || camera || microphone }
 
     var summary: String {
         [("media", media), ("calendar", calendar), ("volume", volume), ("brightness", brightness), ("battery", battery),
-         ("recording", recording)]
+         ("recording", recording), ("calls", calls), ("camera", camera), ("microphone", microphone)]
             .map { "\($0.0) \($0.1 ? "on" : "off")" }.joined(separator: ", ")
     }
 }
