@@ -49,7 +49,7 @@ struct ActivityTrailingEar: View {
                 ElapsedTime(since: since, color: ActivityColor.camera, size: compact ? 9.5 : 11)
             }
         case .devices(_, _, let app):
-            if let app {
+            if let app, NotchAppIcons.icon(for: app) != nil {
                 ActivityAppIcon(bundleID: app, size: compact ? 14 : 18)
             }
         case .timer(let timer):
