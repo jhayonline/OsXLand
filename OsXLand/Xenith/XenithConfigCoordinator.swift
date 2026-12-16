@@ -65,6 +65,9 @@ final class XenithConfigCoordinator {
             config?.applyXenith(settings)
             var problems = problems
             if let wanted = settings.launchAtLogin, let login = LaunchAtLogin.apply(wanted) { problems.append(login) }
+            if let beta = settings.betaUpdates, UpdateChannel.shared.getsBetaUpdates != beta {
+                UpdateChannel.shared.getsBetaUpdates = beta
+            }
             if let slide = Self.slideProblem(settings, macOS14: ProcessInfo.processInfo.isOperatingSystemAtLeast(
                 OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0)),
                                             screenRecording: CGPreflightScreenCaptureAccess()) {

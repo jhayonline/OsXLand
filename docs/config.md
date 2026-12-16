@@ -51,6 +51,11 @@ function main() -> i32 {
 `launch_at_login` is left alone unless the config sets it: `general: { launch_at_login:
 Some(true) }` turns it on, `Some(false)` turns it off, and leaving it out keeps whatever macOS has.
 
+`beta_updates` works the same way: `general: { beta_updates: Some(true) }` gets beta releases,
+`Some(false)` only stable ones, and leaving it out keeps the last choice (a beta build starts on
+betas). OsXLand updates itself in the background; `osxlandctl update` checks now
+(`OSXLANDCTL.md`).
+
 Save it and OsXLand reloads within a second. With no config there are no keybinds, and a banner
 under the notch says where to write one. SUPER + / lists the binds the config set.
 

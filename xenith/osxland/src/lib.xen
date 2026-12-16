@@ -77,7 +77,8 @@ export struct General {
     keep_floating_in_front: bool = false,
     restore_layout_on_launch: bool = false,
     launch_at_login: Option<bool> = None,
-    accept_links: bool = false
+    accept_links: bool = false,
+    beta_updates: Option<bool> = None
 }
 
 export enum FocusStyle { Lens, Corners, Off }

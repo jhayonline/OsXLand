@@ -18,6 +18,7 @@ struct XenithConfigDocument: Decodable, Equatable {
         var restoreLayoutOnLaunch: Bool
         var launchAtLogin: Bool?
         var acceptLinks: Bool
+        var betaUpdates: Bool?
     }
 
     struct Decoration: Decodable, Equatable {

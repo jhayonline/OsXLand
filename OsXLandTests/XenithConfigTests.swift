@@ -57,6 +57,16 @@ final class XenithConfigTests: XCTestCase {
         XCTAssertEqual(try translate(off).0.launchAtLogin, false)
     }
 
+    func testBetaUpdatesAreLeftAloneUnlessTheConfigSetsThem() throws {
+        XCTAssertNil(try translate(document()).0.betaUpdates)
+        let on = document().replacingOccurrences(of: #""accept_links":false"#,
+                                                 with: #""accept_links":false,"beta_updates":true"#)
+        XCTAssertEqual(try translate(on).0.betaUpdates, true)
+        let off = document().replacingOccurrences(of: #""accept_links":false"#,
+                                                  with: #""accept_links":false,"beta_updates":false"#)
+        XCTAssertEqual(try translate(off).0.betaUpdates, false)
+    }
+
     func testWorkspaceSwitchCutsUnlessTheConfigAsksForASlide() throws {
         XCTAssertNil(try translate(document()).0.workspaceSlideSeconds)
         let cut = document(extra: #","animations":{"workspace_switch":"Cut","workspace_switch_ms":300}"#)

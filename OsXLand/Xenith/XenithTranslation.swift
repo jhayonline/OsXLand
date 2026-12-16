@@ -35,6 +35,7 @@ struct XenithSettings: Equatable {
     var excludedBundleIDs: Set<String>
     var workspaceNames: [String: String]
     var launchAtLogin: Bool?
+    var betaUpdates: Bool? = nil
     var externalControlEnabled: Bool
     var focusBracketRadius: CGFloat?
     var focusBracketThickness: CGFloat?
@@ -181,6 +182,7 @@ enum XenithTranslation {
             excludedBundleIDs: neverTile,
             workspaceNames: doc.workspaceNames.filter { Int($0.key).map(Constants.workspaceRange.contains) == true },
             launchAtLogin: doc.general.launchAtLogin,
+            betaUpdates: doc.general.betaUpdates,
             externalControlEnabled: doc.general.acceptLinks,
             focusBracketRadius: d.cornerRadius.map { CGFloat(max(0, $0)) },
             focusBracketThickness: d.cornerThickness.map { CGFloat(max(0.5, $0)) },
