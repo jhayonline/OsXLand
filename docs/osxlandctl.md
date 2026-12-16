@@ -28,6 +28,9 @@ link points into the app, so an update brings a matching `osxlandctl` with it.
 | `version` | the running app's version, build, bundle id and source revision |
 | `restart` | quit and reopen OsXLand |
 | `update` | check for an update now and install it (`docs/architecture.md`, "Updates") |
+| `timer [<duration>\|add <duration>\|cancel]` | start, extend or stop the notch timer; with no argument, show it. A bare number is minutes; `90s`, `25m`, `1h30m`, `2:30` and `1:00:00` work too, from 1 s to 24 h |
+| `tray [list\|add <files>\|clear]` | list, fill or empty the notch's file tray. The client makes relative paths absolute before sending them |
+| `notch preview lock\|onboarding` | play the lock and unlock animation, or the first-run tour |
 | `help` | the usage text |
 
 `-j` (or `--json`) before the command prints JSON for the four queries. Text output

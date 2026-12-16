@@ -359,6 +359,49 @@ says so. A build made from source with `scripts/build-local.sh` only updates whe
 you run `update`, so it never replaces itself behind your back. `status` shows which
 of these applies on its `updates:` line.
 
+### timer
+
+A countdown in the notch's ears, with a ring that empties as it runs. When it ends the
+notch opens with "Timer done" and plays the Glass sound.
+
+```
+$ osxlandctl timer 25m
+timer: 25:00 left of 25 min, ends at 14:05
+$ osxlandctl timer add 5m
+timer: 29:48 left of 30 min, ends at 14:10
+$ osxlandctl timer
+timer: 29:40 left of 30 min, ends at 14:10
+$ osxlandctl timer cancel
+timer stopped
+```
+
+A bare number is minutes (`timer 5`). `90s`, `1h30m`, `2:30` and `1:00:00` work too,
+from 1 second to 24 hours. Starting a timer replaces the one running. The open notch
+has the same controls: 1, 5, 10 and 25 minute presets, "+ 1 min" and stop.
+
+### tray
+
+The notch keeps files you drop on the right half of it (the left half is AirDrop), up to
+12, newest first. The open notch shows them: drag one out to use it, double-click to
+open it.
+
+```
+$ osxlandctl tray add ~/Desktop/report.pdf notes.txt
+added 2 files to the tray
+$ osxlandctl tray
+/Users/you/Desktop/report.pdf
+/Users/you/Projects/notes.txt
+$ osxlandctl tray clear
+tray cleared
+```
+
+The tray holds paths, not copies: a file you move or delete drops out of it.
+
+### notch preview
+
+`osxlandctl notch preview lock` plays the lock and unlock animation, and
+`osxlandctl notch preview onboarding` replays the welcome tour shown on first run.
+
 ### restart
 
 Quits OsXLand and opens the same app again. Like an update, it first saves where
