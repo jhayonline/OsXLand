@@ -118,6 +118,9 @@ final class XenithConfigTests: XCTestCase {
                                                   with: #""screenshots":true,"calendar":false,"volume":false}"#)
         XCTAssertEqual(try translate(off).0.notchFeatures,
                        NotchFeatures(media: true, calendar: false, volume: false, brightness: true, battery: true))
+        let noRecording = document().replacingOccurrences(of: #""screenshots":true}"#,
+                                                          with: #""screenshots":true,"recording":false}"#)
+        XCTAssertFalse(try translate(noRecording).0.notchFeatures.recording)
     }
 
     func testFinderIsFoundByName() {

@@ -109,7 +109,8 @@ export struct Notch {
     calendar: bool = true,
     volume: bool = true,
     brightness: bool = true,
-    battery: bool = true
+    battery: bool = true,
+    recording: bool = true
 }
 
 export struct Home { app: string, workspace: i32 = 0, scratchpad: Option<i32> = None }
