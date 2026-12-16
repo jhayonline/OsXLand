@@ -50,6 +50,15 @@ All in `OsXLand/Notch/`.
   clock it uses. The last two are pure, tested.
 - `DeviceUseWatcher.swift`: reads the camera and which processes use the
   microphone.
+- `NotchTimer.swift`: the timer's state and the duration parser.
+- `NotchDownloads.swift`: the download watcher and its summary.
+- `FileTray.swift`: the tray, its store (`tray.json`) and file commands.
+- `NotchFeel.swift`: rubber band, pull gesture, haptics, lock phases and the
+  onboarding pages.
+- `NotchEarsView.swift`: every ear: activities, rings, lock and fingerprint.
+- `NotchBubbleView.swift`: the gooey second-activity bubble beside the pill.
+- `NotchShelfView.swift`: the timer controls and the tray in the open notch.
+- `NotchOnboardingView.swift`: the first-run tour.
 - `NotchActivity.swift`: what the ears show for recording, calls, camera
   and mic, the app lookup and the two-reading tracker. Pure, tested.
 - `SystemLevels.swift`: volume (CoreAudio), brightness (DisplayServices),
@@ -239,6 +248,71 @@ workspace badge and the media artwork, on every screen:
   are ignored and the state stays as it was
   (`FloaterStandIn.isStreaming`). A recording that starts while a stand-in
   streams shows once the stand-in stops; one that ends then clears then.
+
+## Timer, downloads and the tray
+
+- Timer: `osxlandctl timer 25m` or the presets in the open notch. The ears
+  show an orange ring and the time left; at zero the notch opens with "Timer
+  done" for 8 s and plays Glass. Timer state lives in the controller, not on
+  disk, so a restart drops it.
+- Downloads: `DownloadWatcher` subscribes with
+  `Progress.addSubscriber(forFileURL:)` to `~/Downloads`. Safari, and other
+  apps that publish file progress, show a blue ring with the percentage (or a
+  spinning ring and a count when sizes are unknown). Browsers that don't
+  publish a `Progress` (Chrome, Firefox) don't show. A finished file opens a
+  short "Downloaded" notice. Partial-file extensions (`.download`,
+  `.crdownload`, `.part`, `.partial`) are stripped from the name.
+- Tray: dropping files on the right half of the notch keeps them; the left
+  half is AirDrop. With `notch.airdrop` off the whole target is the tray, and
+  the other way round. The open notch shows the tray below the switcher with
+  the timer: drag a file out, double-click to open, x removes. It stores
+  paths in `~/Library/Application Support/OsXLand/tray.json`, keeps 12, and
+  drops files that no longer exist each time the notch opens.
+- Activities stack in this order: recording, call or devices, timer,
+  download. The first is in the ears.
+
+## Second activity bubble
+
+- On a display without a housing, the second activity in the stack (or the
+  playing track's artwork, when the first is an activity) sits in a round
+  bubble to the left of the pill. It grows out of the pill's edge and
+  separates with a gooey neck: a `Canvas` with `alphaThreshold` over `blur`
+  draws the pill and circle as one metaball. Retracting runs it backwards.
+- Under a hardware notch there is no room beside the housing, so the bubble
+  doesn't show; only the first activity does.
+- `GooeyBubbleRenderTests` renders the shapes and checks the neck is there
+  part-way out and gone once apart. Set `OSXLAND_RENDER_DIR` to keep the PNGs.
+
+## Lock and unlock
+
+- Locking the screen shows a lock and a sweeping Touch ID glyph in the ears
+  (on the lock-screen space, see `LockScreenSpace.swift`). On
+  `com.apple.screenIsUnlocked` the lock opens, the glyph turns green with a
+  check, and it clears after 1.8 s. This follows the session unlock; it is
+  not tied to Touch ID itself, so a password unlock animates the same way.
+- `osxlandctl notch preview lock` plays it without locking.
+
+## Feel
+
+- Two-finger swipe down on the notch opens it, swipe up closes the open
+  notch. The shape stretches with a rubber band (`RubberBand.stretch`, at
+  most 30 pt) and snaps back with a bouncy spring; past 28 pt of travel it
+  commits. Sideways swipes and momentum pass through, so the tray scrolls.
+- Haptics (`NSHapticFeedbackManager`): opening, crossing the pull threshold,
+  moving between the AirDrop and tray halves, a drop, the timer ending, an
+  unlock and each onboarding step. Force Touch trackpads only, and only
+  while a finger is on the trackpad.
+- Opening springs with more overshoot than other morphs.
+
+## Onboarding
+
+- On first run, 1.5 s after the notch starts, it opens on the pointer's
+  screen with a five-page tour: what the notch is, opening it, drops,
+  timers, and where the config lives. Skip or Done stores
+  `OsXLandNotchOnboardingDone` in user defaults, so it shows once.
+- While it shows, hovering, clicks outside, workspace changes, screenshots,
+  HUDs and notices leave it alone (`NotchInteraction`, phase `.onboarding`).
+- `osxlandctl notch preview onboarding` shows it again.
 
 ## Notices
 

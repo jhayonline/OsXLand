@@ -98,7 +98,7 @@ gives every field a default.
  "decoration":{"focus":"Lens","focus_color":"#000000","floating_color":"#888888","rounding":12,
                "border":false,"border_color":"#ffffff","flash_on_focus":true,"animate":true,
                "dim_inactive":true,"dim_strength":0.135,"fade_seconds":0.13},
- "notch":{"enabled":true,"open_on_hover":true,"screenshots":true,"airdrop":true,"media":true,"calendar":true,"volume":true,"brightness":true,"battery":true,"recording":true,"calls":true,"camera":true,"microphone":true},
+ "notch":{"enabled":true,"open_on_hover":true,"screenshots":true,"airdrop":true,"media":true,"calendar":true,"volume":true,"brightness":true,"battery":true,"recording":true,"calls":true,"camera":true,"microphone":true,"timer":true,"downloads":true,"tray":true,"lock":true,"haptics":true},
  "binds":[{"mods":["Super","Shift"],"key":"H","action":{"SwapWindow":"Left"}},
           {"mods":["Super"],"key":"Return","action":{"App":"Ghostty"}},
           {"mods":["Super"],"key":"F","action":"Maximize"},
@@ -126,8 +126,11 @@ gives every field a default.
   in place of macOS's HUD. `notch.battery` shows charging, charged and low battery.
   `notch.recording` shows a red dot and the elapsed time while the screen is recorded,
   `notch.calls` the calling app and the call's length, and `notch.camera` and
-  `notch.microphone` a glyph while either is in use. All default
-  to `true`, and an older config without them gets them. `docs/notch.md` has the details.
+  `notch.microphone` a glyph while either is in use. `notch.timer` and `notch.tray` show the
+  timer and the file tray in the open notch, `notch.downloads` shows downloads in progress,
+  `notch.lock` animates locking and unlocking, and `notch.haptics` plays trackpad feedback.
+  All default to `true`, and an older config without them gets them. `docs/notch.md` has
+  the details.
 - A schema newer than `XenithConfigDocument.supportedSchema` is refused, and the last good config stays.
 
 ### Actions
