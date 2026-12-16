@@ -220,8 +220,8 @@ live for the entire app lifetime. The process-wide singletons are
 | `ExternalCommand` | Parses `osxland://` links (`docs/external-control.md`). `WindowManager.handleExternalURL` runs them. |
 | `LaunchAtLogin` | Launch at login through `SMAppService.mainApp`, from `general.launch_at_login`. |
 | `SingleInstance` | Lets one copy run per user, release or Debug. A second copy quits in `OsXLandApp.init` (see "Single instance"). |
-| `UpdateController` | Owns the Sparkle updater and is its delegate (see "Updates"). Not in the debug variant. |
-| `UpdateState` | The pending-update notice the menu bar shows, plus `IdleInstallPolicy` and `UpdateWindows`. No Sparkle, so every variant builds it. |
+| `UpdateController` | Owns the Sparkle updater, its delegate and `SilentUpdateDriver`, a user driver with no windows (see "Updates"). Not in the debug variant. |
+| `UpdateState` | `UpdateChannel`, `IdleInstallPolicy`, `UpdateMessages` (notch and `osxlandctl` text) and `UpdateLaunchMemory`. No Sparkle, so every variant builds it. |
 | `ExperimentalFeature`, `ExperimentalSettings` | The switches in Settings → Advanced → Experimental. `ExperimentalFeature.all` is the one list the card, its search entries and the checks read; the card hides while it's empty. A check calls `ExperimentalSettings.shared.isOn(_:)`. See "Experimental switches" in `docs/release.md`. |
 | `RelaunchHandoffStore` | Owns `relaunch-handoff.json`: where every window was when an update quit OsXLand. Read once at the next launch. |
 | `FrameReadbackPoller` | Runs candidate, adjusted and restoration passes over `FrameSizingAttempt` and classifies the readback into conflicts and min-size evidence. |
@@ -595,45 +595,37 @@ workspace.
 
 ## Updates
 
-Sparkle does the checking, downloading and installing. `UpdateController`
-(`App/UpdateController.swift`) adds four things a menu bar window manager
-needs. `Info.plist` turns automatic checks and automatic installs on for
-a new install; a choice already stored in the user's defaults wins.
+Sparkle does the checking, downloading and installing, and shows nothing.
+`UpdateController` (`App/UpdateController.swift`) runs a plain `SPUUpdater`
+with `SilentUpdateDriver`, a user driver that opens no window: OsXLand has no
+GUI beyond the menu bar toggle, so updates speak through the notch and
+`osxlandctl`. User-facing text never names Sparkle (`UpdateMessages`, tested).
 
-- **The updater's windows float.** Sparkle opens its windows at the
-  normal level, and a scheduled check opens them without making OsXLand
-  active. Among tiles that put the window behind the focused tile, and
-  every later raise buried it further. `UpdateWindows` lifts each one to
-  `Constants.interfaceWindowLevel`, the level Settings and the overlays
-  use, and orders it front. That level is above every tile and floater
-  and outside the two layers discovery reads.
-- **Discovery never walks OsXLand itself**
-  (`AccessibilityManager.isWalked`). With Show in Dock on OsXLand is a
-  regular app, and a normal-level updater window would otherwise be
-  tiled like any other.
-- **A scheduled find is a notice, not a window.** OsXLand implements
-  Sparkle's gentle reminders: `UpdateState.shared.notice` becomes
-  `.available`, the menu bar item shows `MenuBarUpdateDot` (a bullet;
-  a menu bar label takes one image and one line of text, nothing
-  else), and the menu's update row opens the window. Sparkle still shows the window
-  itself right after launch.
-- **A downloaded update installs while the Mac is idle.** Sparkle
-  normally waits for a quit, and a window manager is rarely quit.
-  `updater(_:willInstallUpdateOnQuit:immediateInstallationBlock:)` keeps
-  Sparkle's install block and sets the notice to `.ready`. A 30-second
-  timer asks `IdleInstallPolicy`, and the menu row calls the same block.
-  Quitting still installs, as before.
-- **The Settings sidebar mirrors the menu's update row.** At the
-  bottom of the sidebar, `SidebarUpdateRow` shows "Check for Updates", or "Show Update" /
-  "Restart to Update" while a notice is set, and calls `activate()` like
-  the menu row. The version (and build) is under the logo. A check is
-  disabled while Sparkle's `canCheckForUpdates` is false. That is a
-  background download, and also the whole time Sparkle holds a
-  downloaded update, so the row says "Checking…" only with no notice. A
-  `.ready` install stays enabled. `UpdatePresentation` holds the text.
-  This is how someone with the menu bar item hidden and no Dock icon
-  checks or installs. Settings → General → Updates keeps only the two
-  switches. Nix installs show neither.
+- **Scheduled checks download on their own.** The controller turns automatic
+  checks and downloads on at start. A found update downloads silently, and
+  `updater(_:willInstallUpdateOnQuit:immediateInstallationBlock:)` keeps the
+  install block and shows "OsXLand X is ready" in the notch. A 30-second timer
+  asks `IdleInstallPolicy` and installs once the Mac is idle. Quitting still
+  installs, as before. If Sparkle routes an update through the driver instead
+  (`showReadyToInstallAndRelaunch`), the reply is held the same way.
+- **`osxlandctl update` checks now.** With an update held, it installs at once.
+  Otherwise it runs a user-initiated check: the driver answers "up to date", or
+  replies `.install` to the found update and to `showReadyToInstallAndRelaunch`,
+  so it downloads, installs and relaunches. The socket reply goes out when the
+  update is found, before the download. An information-only item is dismissed
+  and its link reported.
+- **The new version announces itself.** At launch `UpdateLaunchMemory` compares
+  `CFBundleShortVersionString` with the last one run (UserDefaults
+  `OsXLandLastRunVersion`) and shows "OsXLand updated to X" in the notch when
+  it went up.
+- **Development builds don't update on a schedule.** A Debug-configuration
+  build (`scripts/build-local.sh`) would otherwise replace itself with the next
+  release once the Mac went idle; it checks only on `osxlandctl update`. The
+  Debug variant has no updater, and Nix installs
+  (`RuntimeVariant.updatesManagedExternally`) never start it.
+- **The channel comes from the config.** `general.beta_updates` sets
+  `UpdateChannel.getsBetaUpdates` when the config sets it (`docs/config.md`);
+  left out, the stored choice stays, and a beta build starts on betas.
 
 `IdleInstallPolicy` installs after five minutes with no keyboard or
 pointer input, and only when the screen is unlocked, the display is

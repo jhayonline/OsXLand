@@ -99,6 +99,7 @@ osxlandctl [-j] <command> [args]
 | `status` | Check tiling, Accessibility, the config, Xenith and the Command Line Tools. |
 | `version` | Show the running OsXLand's version, build, bundle id and source revision. |
 | `restart` | Quit OsXLand and open it again. |
+| `update` | Check for an update now, and install it. |
 | `install [--system]` | Link `osxlandctl` onto your `PATH`. |
 | `help` | Print the usage text. |
 
@@ -316,6 +317,7 @@ accessibility: granted
 config: applied, 84 binds
 xenith: /opt/homebrew/bin/xenith
 command line tools: installed
+updates: automatic, stable channel
 ```
 
 Each line that has a problem says how to fix it, for example
@@ -333,6 +335,29 @@ OsXLand 0.30.1 (build 300199) com.jhayonline.OsXLand
 The bundle id tells a release build (`com.jhayonline.OsXLand`) from a Debug build
 (`com.jhayonline.OsXLand.debug`). Builds made with `scripts/build-debug.sh` also show
 their source revision.
+
+### update
+
+OsXLand keeps itself up to date: it checks in the background, downloads a new
+version on its own, and installs it once the Mac has been idle for a few minutes
+(never while the screen is locked or a fullscreen app is in front). The notch says
+when a version is ready and, after the restart, that OsXLand was updated.
+
+`update` skips the wait:
+
+```
+$ osxlandctl update
+OsXLand 0.30.1 is up to date
+$ osxlandctl update
+Found OsXLand 0.31.0; downloading and installing it, OsXLand restarts when it is done
+```
+
+When a version has already downloaded, `update` installs it straight away. Betas come
+only with `general: { beta_updates: Some(true) }` in the config (`docs/config.md`).
+A Nix install is updated by Nix, and a Debug build never updates itself; `update`
+says so. A build made from source with `scripts/build-local.sh` only updates when
+you run `update`, so it never replaces itself behind your back. `status` shows which
+of these applies on its `updates:` line.
 
 ### restart
 

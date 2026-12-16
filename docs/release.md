@@ -14,15 +14,14 @@ OsXLand has two update channels in one feed, `docs/appcast.xml` on `main`:
 
 - **Stable**, the default. Released from `main`. Its appcast items have no
   channel, and each one rolls out over about 3.5 days.
-- **Beta**, opt-in through Settings → General → Updates → "Get beta updates".
+- **Beta**, opt-in with `general: { beta_updates: Some(true) }` in the config.
   Released from `next` with `--beta`. Its items carry
   `<sparkle:channel>beta</sparkle:channel>`, and only an app whose
   `allowedChannels(for:)` returns `["beta"]` sees them. Its GitHub release is a
   prerelease, so `/releases/latest/download/OsXLand.dmg` always gives stable.
 
 A beta version reads `0.30.0-beta.1` everywhere, the app included. Its final
-is `0.30.0`. What's New shows once per base version, so all of 0.30.0's betas
-and its final share one entry and one test name.
+is `0.30.0`.
 
 The build number (`CFBundleVersion`, what Sparkle compares) is worked out from
 the version, never counted:
@@ -68,24 +67,10 @@ time; once a switch has been on for everyone for a cycle, drop it and keep
 the behavior. A dropped switch's stored key is left alone and never read;
 there is no cleanup step. Don't reuse its id.
 
-## Before you release: What's New
+## Before you release
 
-Update `WhatsNewFeatures.current` in `OsXLand/Welcome/WelcomeContent.swift`
-from `git log v<previous>..HEAD --oneline`. List user-facing changes only.
-Each entry needs an SF Symbol, a short title, a one-line description, and a
-tint (`.cyan` by default, `.magenta` for floating or scratchpad). Add
-`credit:` with the GitHub handle of an outside contributor. A new setting
-that's off by default can get a button on its row with `action:` (a
-`WhatsNewAction`: title, done title, `isDone`, `perform`, and an optional
-detail under the row once it's done), since upgraders never see onboarding.
-A button can also open Settings at a place with
-`SettingsWindow.show(_:at:)` and a `SettingsAnchor`, like Set One Up.
-Update
-`WelcomeContentTests.testWhatsNewDescribesOnlyThe<version>Changes` to match,
-with the dots removed from the base version (`0201` for 0.20.1, `0300` for
-0.30.0-beta.2, since a test name can't hold a dash). The script refuses to
-start if that test is missing, and the test gate fails if it does not match. Commit and push this before starting the
-script, which refuses a dirty checkout.
+Commit and push everything first: the script refuses a dirty checkout. There is
+no What's New panel; after an update the notch says "OsXLand updated to X" once.
 
 ## Usage
 
@@ -274,4 +259,5 @@ As a separate acceptance gate before running this publishing script, install a
 signed candidate built from the same commit on the target macOS version. Check
 normal drag insertion, SUPER-held drag swapping,
 directional focus and swap, workspace switching and moves, SUPER+T float
-toggling, app quit/reopen, and the post-update What's New panel.
+toggling, app quit/reopen, `osxlandctl update`, and the notch's
+"OsXLand updated to X" after an update.

@@ -83,6 +83,10 @@ Haskell one.
 
 ## Phase 3: remove the UI
 
+Status: done 2026-12-16. The menu bar logo toggle stays, by the owner's choice. Updates
+have no windows: they install when idle, the notch reports them, `osxlandctl update`
+checks now, and `general.beta_updates` picks the channel (`docs/architecture.md`).
+
 - Delete the menu bar item, the Settings window, the onboarding and tutorial
   screens, the practice helper app and Sparkle's update UI.
 - OsXLand runs as a background agent with no Dock icon or menu bar item.

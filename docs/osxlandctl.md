@@ -24,9 +24,10 @@ link points into the app, so an update brings a matching `osxlandctl` with it.
 | `activewindow` | the focused window, or `no focused window` (`{}` with `-j`) |
 | `monitors` | displays and the workspace each shows |
 | `reload` | rebuild and apply the config; prints the result or the Xenith error |
-| `status` | tiling on or paused, Accessibility, config, Xenith, Command Line Tools |
+| `status` | tiling on or paused, Accessibility, config, Xenith, Command Line Tools, how updates arrive |
 | `version` | the running app's version, build, bundle id and source revision |
 | `restart` | quit and reopen OsXLand |
+| `update` | check for an update now and install it (`docs/architecture.md`, "Updates") |
 | `help` | the usage text |
 
 `-j` (or `--json`) before the command prints JSON for the four queries. Text output
