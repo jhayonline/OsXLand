@@ -50,6 +50,11 @@ targets:
       - target: OsXLandMedia
         embed: true
         link: false
+      - target: osxlandctl
+        embed: true
+        link: false
+        copy:
+          destination: executables
     settings:
       base:
         INFOPLIST_FILE: OsXLand/Info.plist
@@ -78,6 +83,11 @@ targets:
       - target: OsXLandMedia
         embed: true
         link: false
+      - target: osxlandctl
+        embed: true
+        link: false
+        copy:
+          destination: executables
     settings:
       base:
         INFOPLIST_FILE: OsXLand/Info.plist
@@ -97,6 +107,20 @@ targets:
           - "-F/System/Library/PrivateFrameworks"
           - "-framework"
           - "SkyLight"
+
+  osxlandctl:
+    type: tool
+    platform: macOS
+    sources:
+      - osxlandctl
+      - OsXLand/Control/ControlProtocol.swift
+    settings:
+      base:
+        PRODUCT_NAME: osxlandctl
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.OsXLand.osxlandctl
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: true
+        SKIP_INSTALL: YES
 
   OsXLandMedia:
     type: library.dynamic
