@@ -16,6 +16,7 @@ final class XenithConfigCoordinator {
     private static let log = Logger(subsystem: "com.jhayonline.OsXLand", category: "xenith")
 
     private(set) var lastOutcome: XenithConfigOutcome?
+    private var waiters: [(XenithConfigOutcome) -> Void] = []
 
     init(loader: XenithConfigLoader = XenithConfigLoader()) {
         self.loader = loader
@@ -25,6 +26,14 @@ final class XenithConfigCoordinator {
         mainThreadOnly()
         self.config = config
         watch()
+        reload()
+    }
+
+    var configDirectory: URL { loader.configDirectory }
+
+    func reload(then completion: @escaping (XenithConfigOutcome) -> Void) {
+        mainThreadOnly()
+        waiters.append(completion)
         reload()
     }
 
@@ -71,7 +80,11 @@ final class XenithConfigCoordinator {
         if pending {
             pending = false
             reload()
+            return
         }
+        let finished = waiters
+        waiters = []
+        finished.forEach { $0(outcome) }
     }
 
     private func watch() {
