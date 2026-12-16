@@ -58,6 +58,27 @@ enum LockScreenSpace {
 
     static var isAvailable: Bool { space != nil }
 
+    private(set) static var engaged = false
+
+    static let ordinaryBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary,
+                                                               .fullScreenAuxiliary, .ignoresCycle]
+    static let lockedBehavior: NSWindow.CollectionBehavior = [.stationary, .ignoresCycle]
+
+    static func engage(_ windows: [NSWindow]) {
+        mainThreadOnly()
+        guard isAvailable else { return }
+        engaged = true
+        for window in windows {
+            window.collectionBehavior = lockedBehavior
+            if window.isVisible { adopt(window) }
+        }
+    }
+
+    static func disengage() {
+        mainThreadOnly()
+        engaged = false
+    }
+
     static func describe(_ window: NSWindow) -> String {
         let number = window.windowNumber
         var spaces = "?"
@@ -77,7 +98,7 @@ enum LockScreenSpace {
 
     static func adopt(_ window: NSWindow) {
         mainThreadOnly()
-        guard let calls, let space, window.windowNumber > 0 else { return }
+        guard engaged, let calls, let space, window.windowNumber > 0 else { return }
         let result = calls.add(calls.main(), space, [NSNumber(value: window.windowNumber)] as CFArray, moveAndRemove)
         if result != 0 || !reported.contains(window.windowNumber) {
             reported.insert(window.windowNumber)

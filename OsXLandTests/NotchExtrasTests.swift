@@ -282,3 +282,31 @@ final class GooeyBubbleRenderTests: XCTestCase {
         XCTAssertGreaterThan(alpha(close, x: gapX, y: midY), 200, "bridge while close")
     }
 }
+
+final class NotchDropApproachTests: XCTestCase {
+    func testOnlyANewDragWithFilesCounts() {
+        var watch = FileDragWatch()
+        XCTAssertEqual(watch.files(change: 5) { 2 }, 0, "nothing settled yet")
+        watch.mouseUp(change: 5)
+        XCTAssertEqual(watch.files(change: 5) { 2 }, 0, "an old drag's pasteboard")
+        var reads = 0
+        XCTAssertEqual(watch.files(change: 6) { reads += 1; return 2 }, 2)
+        XCTAssertEqual(watch.files(change: 6) { reads += 1; return 2 }, 2)
+        XCTAssertEqual(reads, 1, "the pasteboard is read once per drag")
+        watch.mouseUp(change: 6)
+        XCTAssertEqual(watch.files(change: 6) { 2 }, 0, "after the drop the same pasteboard is old")
+        XCTAssertEqual(watch.files(change: 7) { 0 }, 0, "a drag without files")
+    }
+
+    func testTheApproachZoneReachesBelowTheNotch() {
+        let notched = NotchGeometry.measure(.init(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                                  visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 949),
+                                                  safeAreaTop: 32, auxiliaryLeftWidth: 663, auxiliaryRightWidth: 663))
+        var layout = NotchLayout(geometry: notched)
+        layout.dropTargets = 2
+        let zone = FileDragWatch.approachZone(layout)
+        XCTAssertTrue(zone.contains(layout.geometry.rest.origin))
+        XCTAssertLessThan(zone.minY, layout.geometry.rest.minY - 60)
+        XCTAssertGreaterThan(zone.width, layout.geometry.rest.width * 2)
+    }
+}

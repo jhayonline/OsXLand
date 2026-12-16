@@ -9,9 +9,8 @@ final class NotchPanel: NSPanel {
                    backing: .buffered, defer: false)
         isFloatingPanel = true
         level = Self.level
-        collectionBehavior = LockScreenSpace.isAvailable
-            ? [.stationary, .ignoresCycle]
-            : [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        collectionBehavior = LockScreenSpace.engaged ? LockScreenSpace.lockedBehavior
+            : LockScreenSpace.ordinaryBehavior
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -464,6 +463,16 @@ final class NotchSurface: NotchDropHandler {
         endFileDrop(reason: "dropped")
         if taken { NotchHaptics.play(.done) }
         return taken
+    }
+
+    func fileDragMoved(to point: CGPoint, count: Int) {
+        let modes = dropModes()
+        guard modes.airDrop || modes.tray, panel.isVisible,
+              interaction.phase != .dropping, interaction.phase != .onboarding,
+              FileDragWatch.approachZone(model.layout).contains(point) else { return }
+        model.dropAirDrop = modes.airDrop
+        model.dropTray = modes.tray
+        beginFileDrop(count: count)
     }
 
     private func beginFileDrop(count: Int) {

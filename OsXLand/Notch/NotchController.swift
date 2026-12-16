@@ -24,6 +24,7 @@ final class NotchController {
     private let downloads = DownloadWatcher()
     private let trayStore = FileTrayStore()
     private var timer: NotchTimerState?
+    private var fileDrag = FileDragWatch()
     private var timerEnd: DispatchWorkItem?
     private var lock: NotchLockPhase?
     private var lockClear: DispatchWorkItem?
@@ -73,7 +74,10 @@ final class NotchController {
         }
         unlockObserver = DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
-        ) { [weak self] _ in self?.screenUnlocked() }
+        ) { [weak self] _ in
+            self?.leaveLockScreenSpace()
+            self?.screenUnlocked()
+        }
         calendar.onChange = { [weak self] agenda in
             guard let self else { return }
             for surface in self.surfaces.values { surface.update(agenda: agenda) }
@@ -198,6 +202,7 @@ final class NotchController {
         downloads.stop()
         setTimer(nil)
         setLock(nil)
+        LockScreenSpace.disengage()
         if let unlockObserver { DistributedNotificationCenter.default().removeObserver(unlockObserver) }
         unlockObserver = nil
         calendar.stop()
@@ -321,11 +326,19 @@ final class NotchController {
         return shown
     }
 
+    private func leaveLockScreenSpace() {
+        guard LockScreenSpace.engaged else { return }
+        LockScreenSpace.disengage()
+        guard isRunning else { return }
+        for surface in surfaces.values { surface.close() }
+        surfaces.removeAll()
+        rebuildSurfaces()
+        hyprLog(.notice, .notch, "unlocked: notch panels rebuilt on the ordinary Spaces")
+    }
+
     private func screenLocked() {
         if (features ?? NotchFeatures()).lock { setLock(.locked) }
-        for surface in surfaces.values {
-            for window in surface.lockScreenWindows where window.isVisible { LockScreenSpace.adopt(window) }
-        }
+        LockScreenSpace.engage(surfaces.values.flatMap(\.lockScreenWindows))
         for delay in [0.5, 2.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.isRunning else { return }
@@ -440,12 +453,21 @@ final class NotchController {
     }
 
     private func installMonitors() {
+        fileDrag.mouseUp(change: NSPasteboard(name: .drag).changeCount)
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
         let downs: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in self?.pointerMoved() }) {
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] event in
+            self?.pointerMoved()
+            if event.type == .leftMouseDragged { self?.fileDragMoved() }
+        }) {
             monitors.append(m)
         }
         if let m = NSEvent.addGlobalMonitorForEvents(matching: downs, handler: { [weak self] _ in self?.mouseDown() }) {
+            monitors.append(m)
+        }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] _ in
+            self?.fileDrag.mouseUp(change: NSPasteboard(name: .drag).changeCount)
+        }) {
             monitors.append(m)
         }
         if let m = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
@@ -465,6 +487,14 @@ final class NotchController {
     private func pointerMoved() {
         let point = NSEvent.mouseLocation
         for surface in surfaces.values { surface.pointerMoved(to: point) }
+    }
+
+    private func fileDragMoved() {
+        let board = NSPasteboard(name: .drag)
+        let count = fileDrag.files(change: board.changeCount) { NotchAirDrop.fileURLs(on: board).count }
+        guard count > 0 else { return }
+        let point = NSEvent.mouseLocation
+        for surface in surfaces.values { surface.fileDragMoved(to: point, count: count) }
     }
 
     private func mouseDown() {

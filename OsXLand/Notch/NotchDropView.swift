@@ -61,6 +61,33 @@ struct NotchAirDropTarget: View {
     }
 }
 
+struct FileDragWatch: Equatable {
+    private(set) var settled: Int?
+    private var cached: (change: Int, count: Int)?
+
+    static func == (lhs: FileDragWatch, rhs: FileDragWatch) -> Bool {
+        lhs.settled == rhs.settled && lhs.cached?.change == rhs.cached?.change
+            && lhs.cached?.count == rhs.cached?.count
+    }
+
+    mutating func mouseUp(change: Int) {
+        settled = change
+        cached = nil
+    }
+
+    mutating func files(change: Int, count: () -> Int) -> Int {
+        guard let settled, change != settled else { return 0 }
+        if let cached, cached.change == change { return cached.count }
+        let counted = count()
+        cached = (change, counted)
+        return counted
+    }
+
+    static func approachZone(_ layout: NotchLayout) -> CGRect {
+        layout.shapeFrame(.drop).union(layout.hitFrame(.rest))
+    }
+}
+
 enum NotchDropZone: Equatable {
     case airDrop
     case tray

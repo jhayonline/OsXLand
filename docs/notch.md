@@ -89,12 +89,20 @@ All in `OsXLand/Notch/`.
   `SLSSpaceAddWindowsAndRemoveFromSpaces`), since macOS has no public way to
   draw over the lock screen. Level 100 is below macOS 26's lock screen and
   400 is above it (a probe with one window per variant settled it on
-  2026-12-15); the panels then drop `canJoinAllSpaces` and
-  `fullScreenAuxiliary`, since the shown space already spans every Space.
-  Space ids are 64-bit. A panel is moved again
-  each time it is ordered in, since ordering in can return it to the normal
-  Spaces; the first move and any failure are logged. If a call is missing
-  the panels keep their ordinary space and hide with the desktop.
+  2026-12-15). Space ids are 64-bit.
+- The move happens only on `com.apple.screenIsLocked`
+  (`LockScreenSpace.engage`): the panels drop `canJoinAllSpaces` and
+  `fullScreenAuxiliary`, since the shown space already spans every Space,
+  and while engaged a panel is moved again each time it is ordered in,
+  since ordering in can return it to the normal Spaces. On
+  `com.apple.screenIsUnlocked` the controller closes the panels and builds
+  new ones on the ordinary Spaces.
+- Why only while locked: drags never reach a window in that space, so a
+  notch kept there all the time took no file drops (AirDrop or the tray).
+  Found 2026-12-16 with a synthetic drag; the same drag landed once the
+  panels stayed on the ordinary Spaces.
+- The first move and any failure are logged. If a call is missing the
+  panels keep their ordinary space and hide with the desktop.
 
 ## Screenshots
 
@@ -262,6 +270,10 @@ workspace badge and the media artwork, on every screen:
   publish a `Progress` (Chrome, Firefox) don't show. A finished file opens a
   short "Downloaded" notice. Partial-file extensions (`.download`,
   `.crdownload`, `.part`, `.partial`) are stripped from the name.
+- A file drag opens the drop target as soon as it comes near the notch,
+  not only over the housing: the global drag monitor checks the drag
+  pasteboard, and a pasteboard that changed since the last mouse-up and
+  holds files counts (`FileDragWatch`). The area is the open drop shape.
 - Tray: dropping files on the right half of the notch keeps them; the left
   half is AirDrop. With `notch.airdrop` off the whole target is the tray, and
   the other way round. The open notch shows the tray below the switcher with
