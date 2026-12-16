@@ -126,6 +126,12 @@ final class XenithConfigTests: XCTestCase {
         let features = try translate(quiet).0.notchFeatures
         XCTAssertFalse(features.calls || features.camera || features.microphone)
         XCTAssertTrue(features.recording)
+        let more = document().replacingOccurrences(of: #""screenshots":true}"#,
+                                                   with: #""screenshots":true,"timer":false,"downloads":false,"tray":false,"lock":false,"haptics":false}"#)
+        let extras = try translate(more).0.notchFeatures
+        XCTAssertFalse(extras.timer || extras.downloads || extras.tray || extras.lock || extras.haptics)
+        let defaults = try translate(document()).0.notchFeatures
+        XCTAssertTrue(defaults.timer && defaults.downloads && defaults.tray && defaults.lock && defaults.haptics)
     }
 
     func testFinderIsFoundByName() {

@@ -47,6 +47,7 @@ struct XenithConfigDocument: Decodable, Equatable {
 
         private enum Keys: String, CodingKey {
             case enabled, openOnHover, screenshots, airdrop, media, calendar, volume, brightness, battery, recording, calls, camera, microphone
+            case timer, downloads, tray, lock, haptics
         }
 
         init(from decoder: Decoder) throws {
@@ -64,7 +65,12 @@ struct XenithConfigDocument: Decodable, Equatable {
                 recording: try c.decodeIfPresent(Bool.self, forKey: .recording) ?? true,
                 calls: try c.decodeIfPresent(Bool.self, forKey: .calls) ?? true,
                 camera: try c.decodeIfPresent(Bool.self, forKey: .camera) ?? true,
-                microphone: try c.decodeIfPresent(Bool.self, forKey: .microphone) ?? true)
+                microphone: try c.decodeIfPresent(Bool.self, forKey: .microphone) ?? true,
+                timer: try c.decodeIfPresent(Bool.self, forKey: .timer) ?? true,
+                downloads: try c.decodeIfPresent(Bool.self, forKey: .downloads) ?? true,
+                tray: try c.decodeIfPresent(Bool.self, forKey: .tray) ?? true,
+                lock: try c.decodeIfPresent(Bool.self, forKey: .lock) ?? true,
+                haptics: try c.decodeIfPresent(Bool.self, forKey: .haptics) ?? true)
         }
     }
 
