@@ -8,6 +8,7 @@ enum ControlReports {
         var configDirectory: String
         var xenith: String?
         var commandLineTools: Bool
+        var updates: String
     }
 
     static func version(_ info: [String: Any], bundleID: String) -> String {
@@ -28,6 +29,7 @@ enum ControlReports {
             "config: " + configLine(status.config, directory: status.configDirectory),
             "xenith: " + (status.xenith ?? "missing: brew install jhayonline/xenith/xenith"),
             "command line tools: " + (status.commandLineTools ? "installed" : "missing: xcode-select --install"),
+            "updates: \(status.updates)",
         ]
         let healthy = status.accessibility && status.xenith != nil && status.commandLineTools
             && { if case .loaded = status.config { return true } else { return false } }()

@@ -83,6 +83,8 @@ final class ControlCommandTests: XCTestCase {
         XCTAssertEqual(try ControlCommand.parse(["status"]).get(), .status)
         XCTAssertEqual(try ControlCommand.parse(["version"]).get(), .version)
         XCTAssertEqual(try ControlCommand.parse(["restart"]).get(), .restart)
+        XCTAssertEqual(try ControlCommand.parse(["update"]).get(), .update)
+        XCTAssertNotNil(error("update", "now"))
         XCTAssertEqual(try ControlCommand.parse([]).get(), .help)
     }
 }
@@ -158,13 +160,15 @@ final class ControlReportsTests: XCTestCase {
         let reply = ControlReports.status(.init(tiling: false, accessibility: false,
                                                 config: .failed("main.xen:3: expected }"),
                                                 configDirectory: "~/.config/osxland",
-                                                xenith: nil, commandLineTools: false))
+                                                xenith: nil, commandLineTools: false,
+                                                updates: "automatic, beta channel"))
         XCTAssertFalse(reply.ok)
         XCTAssertTrue(reply.output.contains("tiling: paused"))
         XCTAssertTrue(reply.output.contains("accessibility: missing"))
         XCTAssertTrue(reply.output.contains("the last good config stays: main.xen:3: expected }"))
         XCTAssertTrue(reply.output.contains("xenith: missing"))
         XCTAssertTrue(reply.output.contains("command line tools: missing"))
+        XCTAssertTrue(reply.output.hasSuffix("updates: automatic, beta channel"))
     }
 
     func testReloadFailureIsAFailedReply() {

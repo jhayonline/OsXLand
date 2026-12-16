@@ -11,6 +11,7 @@ enum ControlCommand: Equatable {
     case version
     case status
     case restart
+    case update
     case help
 
     struct ParseError: Error, Equatable {
@@ -31,13 +32,14 @@ enum ControlCommand: Equatable {
                 return .failure(ParseError("dispatch needs an action: osxlandctl dispatch <action> [args]"))
             }
             return dispatch(action, Array(rest.dropFirst()), scratchpads: scratchpads).map(ControlCommand.dispatch)
-        case "reload", "version", "status", "restart", "help":
+        case "reload", "version", "status", "restart", "update", "help":
             guard rest.isEmpty else { return .failure(ParseError("\(name) takes no arguments")) }
             switch name {
             case "reload": return .success(.reload)
             case "version": return .success(.version)
             case "status": return .success(.status)
             case "restart": return .success(.restart)
+            case "update": return .success(.update)
             default: return .success(.help)
             }
         default:

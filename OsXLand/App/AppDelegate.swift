@@ -8,6 +8,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminateSignalSource: DispatchSourceSignal?
     private let accessNotice = ConfigNoticeController()
     private var controlServer: ControlServer?
+    private let updateNotice = ConfigNoticeController()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSAppleEventManager.shared().setEventHandler(
@@ -138,10 +139,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 config: coordinator.lastOutcome, configDirectory: directory,
                 xenith: XenithConfigLoader.xenithExecutable()?.path,
                 commandLineTools: FileManager.default.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/cc")
-                    || FileManager.default.isExecutableFile(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/cc"))))
+                    || FileManager.default.isExecutableFile(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/cc"),
+                updates: UpdateMessages.statusLine(beta: UpdateChannel.shared.getsBetaUpdates,
+                                                   managedElsewhere: RuntimeVariant.updatesManagedExternally,
+                                                   debugBuild: RuntimeVariant.isDebugApp,
+                                                   onSchedule: Self.updatesOnSchedule))))
         case .reload:
             guard AXIsProcessTrusted() else { return reply(.failure(Self.accessMessage)) }
             coordinator.reload { reply(ControlReports.reload($0, directory: directory)) }
+        case .update:
+            #if OSXLAND_DEBUG_VARIANT
+            reply(.failure(UpdateMessages.debugBuild))
+            #else
+            UpdateController.shared.update(reply: reply)
+            #endif
         case .restart:
             reply(.success("restarting OsXLand"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.reopen() }
@@ -156,9 +167,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startAfterPermissionGranted() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
+        announceInstalledUpdate()
         XenithConfigCoordinator.shared.start(config: UserConfig.shared)
         KeyRemapper.applySuperKey(UserConfig.shared.superKey, enabled: UserConfig.shared.enabled)
         startWindowManager()
+    }
+
+    #if OSXLAND_DEBUG_VARIANT
+    static let updatesOnSchedule = false
+    #else
+    static var updatesOnSchedule: Bool { UpdateController.checksOnSchedule }
+    #endif
+
+    private func announceInstalledUpdate() {
+        guard let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              let updated = UpdateLaunchMemory.updatedVersion(current: current) else { return }
+        hyprLog(.notice, .lifecycle, "update: now running \(updated)")
+        updateNotice.show(.info, UpdateMessages.installed(updated))
     }
 
     static let accessMessage = "OsXLand needs Accessibility: System Settings → Privacy & Security → Accessibility"

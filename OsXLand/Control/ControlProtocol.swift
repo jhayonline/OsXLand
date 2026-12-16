@@ -32,6 +32,7 @@ enum ControlProtocol {
       status                     tiling, Accessibility, config, Xenith
       version                    the running OsXLand
       restart                    quit and reopen OsXLand
+      update                     check for an update now and install it
       install [--system]         link osxlandctl into ~/.local/bin (/usr/local/bin with --system)
 
     -j prints JSON (workspaces, clients, activewindow, monitors).
