@@ -46,6 +46,8 @@ All in `OsXLand/Notch/`.
 - `NotchMediaView.swift`: the player: artwork, wave bars, scrubber, controls.
 - `NotchCalendar.swift` and `NotchCalendarView.swift`: EventKit and the week
   strip. The strip and event choice are pure, tested.
+- `ScreenRecording.swift`: the recording watcher, and the detector and ear
+  clock it uses. The last two are pure, tested.
 - `SystemLevels.swift`: volume (CoreAudio), brightness (DisplayServices),
   battery (IOKit power sources), the level steps and battery events. The last
   two are pure, tested.
@@ -179,6 +181,28 @@ All in `OsXLand/Notch/`.
 - Battery: plugging in shows "Charging" with the percentage, reaching full
   charge shows "Charged", and on battery crossing 20, 10 or 5 % shows "Low
   battery", each for 3.5 s. Unplugging is quiet.
+
+## Screen recording
+
+- While anything records or shares the screen (⌘⇧5, QuickTime, OBS,
+  CleanShot, a video call sharing a screen), the left ear shows a pulsing
+  red dot and the right ear the elapsed time (`m:ss`, then `1h05`). It
+  takes the ears over from the workspace badge and the media artwork, on
+  every screen. `notch: { recording: false }` turns it off.
+- macOS has no public "is the screen being recorded" call. The private
+  `SLSIsScreenWatcherPresent()` (SkyLight, loaded with `dlsym`) is true
+  while any capture stream runs and false otherwise; a one-shot screenshot
+  never sets it (checked on macOS 26.6, 2026-12-16). The Control Center
+  menu bar item also says "Screen Recording is in use", but that text is
+  localised. Without the symbol the notch logs one line and shows nothing.
+- It is read once a second, and two readings in a row are needed to start
+  or end a recording, so a brief capture doesn't flash the dot. The clock
+  counts from the first of the two.
+- OsXLand's own floater stand-ins stream windows through ScreenCaptureKit,
+  and any stream sets the flag. While one runs, and for 2 s after, readings
+  are ignored and the state stays as it was
+  (`FloaterStandIn.isStreaming`). A recording that starts while a stand-in
+  streams shows once the stand-in stops; one that ends then clears then.
 
 ## Notices
 
