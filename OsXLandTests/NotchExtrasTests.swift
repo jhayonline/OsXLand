@@ -245,6 +245,74 @@ final class NotchLayoutExtrasTests: XCTestCase {
 }
 
 @MainActor
+final class NotchOpenPanelFitTests: XCTestCase {
+    private let geometry = NotchGeometry.measure(.init(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                                       visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 949),
+                                                       safeAreaTop: 32, auxiliaryLeftWidth: 663.5,
+                                                       auxiliaryRightWidth: 663.5))
+
+    private var track: NowPlaying {
+        NowPlaying(title: "GPUI Rust Tutorial: Build a Native Pomodoro", artist: "Codynn", album: "",
+                   duration: 11461, elapsed: 6370, stamp: Date(), rate: 1, isPlaying: true,
+                   appBundleID: "com.apple.Safari")
+    }
+
+    private func agenda(events: Int) -> NotchAgenda {
+        let now = Date()
+        let calendar = Calendar.current
+        let days = NotchAgenda.days(around: now, calendar: calendar, busy: [calendar.startOfDay(for: now)])
+        let list = (0..<events).map {
+            NotchAgenda.Event(id: "\($0)", title: "Design review with the whole team", start: now,
+                              end: now.addingTimeInterval(3600), allDay: false, color: .systemBlue)
+        }
+        return NotchAgenda(access: .granted, month: "Dec", days: days, events: list)
+    }
+
+    private func fitting<V: View>(_ view: V) -> CGSize { NSHostingView(rootView: view).fittingSize }
+
+    func testThePlayerTheCalendarAndTheShelfFitTheOpenPanel() {
+        let room = NotchLayout.expandedExtraHeight
+        XCTAssertLessThanOrEqual(fitting(NotchMediaPanel(track: track, artwork: nil, onCommand: { _ in })).height, room)
+        XCTAssertLessThanOrEqual(
+            fitting(NotchCalendarPanel(agenda: agenda(events: NotchAgenda.shownEvents))).height, room)
+
+        var tray = FileTray()
+        _ = tray.add([URL(fileURLWithPath: "/etc/hosts")])
+        for tray in [FileTray(), tray] {
+            let shelf = NotchShelf(timer: nil, showsTimer: true, tray: tray, showsTray: true,
+                                   onTimer: { _ in }, onTray: { _ in })
+            XCTAssertLessThanOrEqual(fitting(shelf.fixedSize(horizontal: false, vertical: true)).height,
+                                     NotchLayout.shelfHeight)
+        }
+    }
+
+    func testRenderTheNotchForReview() throws {
+        guard let folder = ProcessInfo.processInfo.environment["OSXLAND_RENDER_DIR"] else {
+            throw XCTSkip("set OSXLAND_RENDER_DIR to write the images")
+        }
+        for (name, presentation, events) in [("open", NotchPresentation.expanded, 0), ("open-events", .expanded, 2),
+                                             ("closed", .compact, 0)] {
+            let model = NotchViewModel(layout: NotchLayout(geometry: geometry))
+            model.media = presentation == .expanded ? track : nil
+            model.agenda = agenda(events: events)
+            model.content = NotchContent(workspace: 1, workspaceName: nil, windowCount: 1,
+                                         focusedApp: .init(name: "Safari", bundleID: "com.apple.Safari"),
+                                         isFocusedScreen: true, slots: [], scratchpadUp: false)
+            model.presentation = presentation
+            let host = NSHostingView(rootView: NotchView(model: model).background(Color.gray))
+            host.frame = CGRect(origin: .zero, size: model.layout.panelFrame().size)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: folder).appendingPathComponent("notch-\(name).png"))
+        }
+    }
+}
+
+@MainActor
 final class GooeyBubbleRenderTests: XCTestCase {
     private func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8 {
         var pixel = [UInt8](repeating: 0, count: 4)

@@ -68,15 +68,15 @@ struct NotchLayout: Equatable {
     var earWidth: CGFloat { geometry.kind == .hardware && wideEars ? 38 : 26 }
     var topFlare: CGFloat { geometry.kind == .hardware ? 6 : 0 }
     static let peekStripHeight: CGFloat = 26
-    static let expandedExtraHeight: CGFloat = 136
-    static let expandedMinWidth: CGFloat = 680
+    static let expandedExtraHeight: CGFloat = 110
+    static let expandedMinWidth: CGFloat = 520
     static let captureExtraHeight: CGFloat = 132
     static let captureMinWidth: CGFloat = 480
     static let dropExtraHeight: CGFloat = 104
     static let dropMinWidth: CGFloat = 400
     static let noticeExtraHeight: CGFloat = 84
     static let noticeMinWidth: CGFloat = 660
-    static let shelfHeight: CGFloat = 58
+    static let shelfHeight: CGFloat = 44
     static let onboardingExtraHeight: CGFloat = 150
     static let onboardingMinWidth: CGFloat = 600
 

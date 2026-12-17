@@ -356,6 +356,9 @@ workspace badge and the media artwork, on every screen:
 - On a notched screen the ears are 26 pt each, enough for an icon or a
   workspace number. They widen to 38 pt while the first activity shows a
   clock, a percentage or two glyphs (`NotchActivity.needsWideEars`).
+- The open notch is 520 pt wide. `NotchOpenPanelFitTests` measures the player,
+  the calendar and the shelf against its fixed heights; set
+  `OSXLAND_RENDER_DIR` to a folder to have it write pictures of the notch.
 - The panel is fixed-size, large enough for the expanded switcher, and never
   resized while the shape animates.
 - It ignores mouse events until the pointer is over the shape (plus 4 pt), so

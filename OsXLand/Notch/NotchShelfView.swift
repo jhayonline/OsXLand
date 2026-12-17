@@ -16,19 +16,19 @@ struct NotchShelf: View {
     let onTray: (FileTrayCommand) -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if showsTimer {
                 TimerShelf(timer: timer, onCommand: onTimer)
             }
             if showsTimer && showsTray {
-                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1).padding(.vertical, 10)
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1).padding(.vertical, 8)
             }
             if showsTray {
                 TrayShelf(tray: tray, onCommand: onTray)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -48,8 +48,8 @@ private struct ShelfButton: View {
                 if !title.isEmpty { Text(title).font(.system(size: 11, weight: .semibold, design: .rounded)) }
             }
             .foregroundStyle(tint)
-            .padding(.horizontal, 9)
-            .frame(height: 22)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
             .background(Capsule().fill(Color.white.opacity(hovering ? 0.2 : 0.1)))
         }
         .buttonStyle(.plain)
@@ -62,17 +62,17 @@ private struct TimerShelf: View {
     let onCommand: (NotchTimerCommand) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if let timer {
-                TimerRing(timer: timer, size: 22)
+                TimerRing(timer: timer, size: 20)
                 TimelineView(.periodic(from: timer.start, by: 1)) { timeline in
                     Text(timer.clockText(at: timeline.date))
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(ActivityColor.timer)
                         .contentTransition(.numericText(countsDown: true))
                 }
-                .frame(minWidth: 52, alignment: .leading)
+                .frame(minWidth: 46, alignment: .leading)
                 ShelfButton(title: "1 min", symbol: "plus") { onCommand(.add(60)) }
                 ShelfButton(title: "", symbol: "xmark", tint: ActivityColor.recordingText) { onCommand(.cancel) }
             } else {
@@ -97,7 +97,7 @@ private struct TrayShelf: View {
             HStack(spacing: 7) {
                 Image(systemName: "tray")
                     .font(.system(size: 13, weight: .semibold))
-                Text("Drop files on the notch's right half to keep them here")
+                Text("Drop files here to keep them")
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -126,11 +126,11 @@ private struct TrayTile: View {
     @State private var hovering = false
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 1) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 26, height: 26)
+                .frame(width: 21, height: 21)
             Text(url.lastPathComponent)
                 .font(.system(size: 8.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.75))
@@ -138,7 +138,7 @@ private struct TrayTile: View {
                 .truncationMode(.middle)
                 .frame(width: 54)
         }
-        .padding(3)
+        .padding(2)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
             .fill(Color.white.opacity(hovering ? 0.12 : 0)))
         .overlay(alignment: .topTrailing) {

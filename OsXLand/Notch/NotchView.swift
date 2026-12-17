@@ -229,12 +229,12 @@ struct NotchView: View {
                             Rectangle()
                                 .fill(Color.white.opacity(0.08))
                                 .frame(width: 1)
-                                .padding(.vertical, 16)
-                                .padding(.trailing, 18)
+                                .padding(.vertical, 12)
+                                .padding(.trailing, 14)
                         }
                         if model.showsCalendar {
                             NotchCalendarPanel(agenda: model.agenda)
-                                .padding(.leading, model.showsMedia ? 0 : 22)
+                                .padding(.leading, model.showsMedia ? 0 : 16)
                         }
                     }
                     .frame(height: NotchLayout.expandedExtraHeight)

@@ -7,26 +7,26 @@ struct NotchMediaPanel: View {
     let artwork: NSImage?
     let onCommand: (MediaCommand) -> Void
 
-    static let artSize: CGFloat = 76
+    static let artSize: CGFloat = 62
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 12) {
             ArtworkTile(artwork: artwork, appBundleID: track?.appBundleID, size: Self.artSize)
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(track?.title ?? "Nothing playing")
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(subtitle)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.55))
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     MediaWave(playing: track?.isPlaying == true, tint: NotchArtworkTint.color(for: artwork))
-                        .frame(width: 22, height: 16)
+                        .frame(width: 18, height: 13)
                         .padding(.top, 2)
                 }
                 if let track {
@@ -35,8 +35,8 @@ struct NotchMediaPanel: View {
                 MediaControls(track: track, onCommand: onCommand)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 
     private var subtitle: String {
@@ -132,7 +132,7 @@ struct MediaScrubber: View {
             TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
                 let live = track.position(at: timeline.date) / duration
                 let fraction = min(1, max(0, dragFraction ?? live))
-                VStack(spacing: 3) {
+                VStack(spacing: 1) {
                     bar(fraction: fraction, duration: duration)
                     HStack {
                         Text(NowPlaying.clock(fraction * duration))
@@ -195,21 +195,21 @@ struct MediaControls: View {
     let onCommand: (MediaCommand) -> Void
 
     var body: some View {
-        HStack(spacing: 16) {
-            MediaButton(symbol: "gobackward.10", size: 14, help: "Back 10 seconds", enabled: canSeek) {
+        HStack(spacing: 12) {
+            MediaButton(symbol: "gobackward.10", size: 12, help: "Back 10 seconds", enabled: canSeek) {
                 if let track { onCommand(.seek(track.skipTarget(by: -10, at: Date()))) }
             }
-            MediaButton(symbol: "backward.fill", size: 15, help: "Previous", enabled: track != nil) {
+            MediaButton(symbol: "backward.fill", size: 13, help: "Previous", enabled: track != nil) {
                 onCommand(.previous)
             }
-            MediaButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", size: 22,
+            MediaButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", size: 18,
                         help: track?.isPlaying == true ? "Pause" : "Play", enabled: true) {
                 onCommand(.toggle)
             }
-            MediaButton(symbol: "forward.fill", size: 15, help: "Next", enabled: track != nil) {
+            MediaButton(symbol: "forward.fill", size: 13, help: "Next", enabled: track != nil) {
                 onCommand(.next)
             }
-            MediaButton(symbol: "goforward.10", size: 14, help: "Forward 10 seconds", enabled: canSeek) {
+            MediaButton(symbol: "goforward.10", size: 12, help: "Forward 10 seconds", enabled: canSeek) {
                 if let track { onCommand(.seek(track.skipTarget(by: 10, at: Date()))) }
             }
         }
@@ -234,7 +234,7 @@ private struct MediaButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(enabled ? (hovering ? 1 : 0.85) : 0.25))
-                .frame(width: size + 16, height: size + 12)
+                .frame(width: size + 12, height: size + 8)
                 .background(Circle().fill(Color.white.opacity(hovering && enabled ? 0.12 : 0)))
                 .scaleEffect(pressed ? 0.86 : 1)
                 .contentShape(Circle())
