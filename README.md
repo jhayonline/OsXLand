@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="112" alt="OsXLand logo: three tiled windows">
+
 # OsXLand
 
 A desktop environment for macOS, configured in code.
