@@ -132,6 +132,7 @@ struct NotchView: View {
         .animation(presentationAnimation, value: model.presentation)
         .animation(Self.snapBack, value: model.stretch)
         .animation(Self.morph, value: model.content)
+        .animation(Self.morph, value: model.layout.wideEars)
         .environment(\.colorScheme, .dark)
         .onChange(of: model.flash) { _ in
             shutter = 0.85
@@ -355,8 +356,8 @@ private struct AppBadge: View {
             Image(nsImage: icon)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 16, height: 16)
-                .padding(2)
+                .frame(width: 15, height: 15)
+                .padding(1.5)
                 .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.16)))
                 .transition(.scale.combined(with: .opacity))
         } else if windowCount > 0 {

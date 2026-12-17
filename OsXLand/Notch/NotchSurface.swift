@@ -252,7 +252,7 @@ final class NotchSurface: NotchDropHandler {
 
     func update(geometry: NotchGeometry) {
         guard geometry != model.layout.geometry else { return }
-        model.layout = NotchLayout(geometry: geometry)
+        model.layout.geometry = geometry
         panel.setFrame(model.layout.panelFrame(), display: true)
         catcher.setFrame(Self.catcherFrame(model.layout), display: true)
         catcher.backgroundColor = Self.catcherColor(geometry.kind)
@@ -296,7 +296,10 @@ final class NotchSurface: NotchDropHandler {
     }
 
     func update(activities: [NotchActivity]) {
-        if model.activities != activities { model.activities = activities }
+        guard model.activities != activities else { return }
+        model.activities = activities
+        let wide = activities.first?.needsWideEars ?? false
+        if model.layout.wideEars != wide { model.layout.wideEars = wide }
     }
 
     func update(timer: NotchTimerState?) {

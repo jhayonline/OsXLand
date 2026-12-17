@@ -353,6 +353,9 @@ workspace badge and the media artwork, on every screen:
 
 ## Window rules
 
+- On a notched screen the ears are 26 pt each, enough for an icon or a
+  workspace number. They widen to 38 pt while the first activity shows a
+  clock, a percentage or two glyphs (`NotchActivity.needsWideEars`).
 - The panel is fixed-size, large enough for the expanded switcher, and never
   resized while the shape animates.
 - It ignores mouse events until the pointer is over the shape (plus 4 pt), so

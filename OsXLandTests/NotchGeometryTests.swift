@@ -63,6 +63,17 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(sizes[0], CGSize(width: 185, height: 32))
     }
 
+    func testEarsOnlyWidenForAnActivityThatNeedsTheRoom() {
+        var layout = NotchLayout(geometry: .measure(macBook))
+        XCTAssertEqual(layout.bodySize(.compact).width, 185 + 2 * 26)
+        layout.wideEars = true
+        XCTAssertEqual(layout.bodySize(.compact).width, 185 + 2 * 38)
+
+        XCTAssertTrue(NotchActivity.recording(since: Date()).needsWideEars)
+        XCTAssertTrue(NotchActivity.devices(camera: true, microphone: true, app: nil).needsWideEars)
+        XCTAssertFalse(NotchActivity.devices(camera: false, microphone: true, app: nil).needsWideEars)
+    }
+
     func testTheShapeHangsFromTheTopCentredOnTheHousing() {
         let layout = NotchLayout(geometry: .measure(macBook))
         for presentation in [NotchPresentation.rest, .compact, .peek, .expanded, .capture, .drop] {

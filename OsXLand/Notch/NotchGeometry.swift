@@ -60,11 +60,12 @@ enum NotchPresentation: Equatable {
 }
 
 struct NotchLayout: Equatable {
-    let geometry: NotchGeometry
+    var geometry: NotchGeometry
     var shelf = true
     var dropTargets = 1
+    var wideEars = false
 
-    var earWidth: CGFloat { geometry.kind == .hardware ? 38 : 26 }
+    var earWidth: CGFloat { geometry.kind == .hardware && wideEars ? 38 : 26 }
     var topFlare: CGFloat { geometry.kind == .hardware ? 6 : 0 }
     static let peekStripHeight: CGFloat = 26
     static let expandedExtraHeight: CGFloat = 136

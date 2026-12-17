@@ -89,6 +89,11 @@ enum NotchActivity: Equatable {
     case timer(NotchTimerState)
     case download(DownloadSummary)
 
+    var needsWideEars: Bool {
+        if case .devices(let camera, let microphone, _) = self { return camera && microphone }
+        return true
+    }
+
     static func stack(recordingSince: Date?, devices: DeviceUseTracker, timer: NotchTimerState? = nil,
                       downloads: DownloadSummary? = nil, features: NotchActivityFeatures) -> [NotchActivity] {
         var stack: [NotchActivity] = []
