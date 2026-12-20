@@ -49,4 +49,17 @@ import XCTest
         }
         XCTAssertEqual(LevelSlider.value(at: 0.5, in: 0...1, middle: nil, step: 0.05), SoundEffects.slowedAndReverb.reverb)
     }
+
+    func testEffectsCarryOverToTheNextSong() async throws {
+        let folder = Bundle(for: SoundTests.self).resourceURL!.appending(path: "Clips"), player = Player()
+        defer { player.close() }
+        player.isMuted = true
+        player.set(.slowedAndReverb)
+        player.open([folder.appending(path: "song.mp3")])
+        for _ in 0..<300 where player.phase == .loading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(player.engine?.pitchAlgorithm, .varispeed)
+        player.changeRate(1)
+        XCTAssertEqual(player.effects.speed, 1)
+        XCTAssertEqual(player.effects.reverb, 0.5)
+    }
 }
