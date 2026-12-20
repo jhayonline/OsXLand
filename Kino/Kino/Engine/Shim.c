@@ -113,3 +113,27 @@ void kino_draw_subtitles(const ASS_Image *image, uint8_t *pixels, int stride, in
         }
     }
 }
+
+static void blur_line(uint8_t *line, int step, int count, int radius, uint8_t *copy) {
+    for (int i = 0; i < count; i++) memcpy(copy + i * 4, line + i * step, 4);
+    int size = radius * 2 + 1;
+    for (int c = 0; c < 4; c++) {
+        int sum = 0;
+        for (int i = -radius; i <= radius; i++) sum += copy[(i < 0 ? 0 : i >= count ? count - 1 : i) * 4 + c];
+        for (int i = 0; i < count; i++) {
+            line[i * step + c] = sum / size;
+            int out = i - radius, in = i + radius + 1;
+            sum += copy[(in >= count ? count - 1 : in) * 4 + c] - copy[(out < 0 ? 0 : out) * 4 + c];
+        }
+    }
+}
+
+void kino_blur(uint8_t *pixels, int stride, int width, int height, int radius, int passes) {
+    uint8_t *copy = malloc((size_t)(width > height ? width : height) * 4);
+    if (!copy) return;
+    for (int pass = 0; pass < passes; pass++) {
+        for (int y = 0; y < height; y++) blur_line(pixels + y * stride, 4, width, radius, copy);
+        for (int x = 0; x < width; x++) blur_line(pixels + x * 4, stride, height, radius, copy);
+    }
+    free(copy);
+}
