@@ -33,4 +33,11 @@ import XCTest
             }
         }
     }
+
+    func testLoudSoundStaysWithinFullScale() {
+        let processor = SoundProcessor()
+        processor.amount = 1
+        let loud = tone(seconds: 2).map { $0 * 1.96 }
+        XCTAssertLessThanOrEqual(processor.process(AudioChunk(samples: loud, rate: rate, start: 0)).map(abs).max()!, 1)
+    }
 }
