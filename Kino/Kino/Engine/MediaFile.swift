@@ -46,3 +46,19 @@ struct MediaInfo {
     var subtitleTracks: [Track] { tracks.filter { $0.kind == .subtitle } }
     var hasVideo: Bool { videoSize != nil }
 }
+
+struct MediaError: LocalizedError {
+    let errorDescription: String?
+
+    init(_ text: String) { errorDescription = text }
+}
+
+func metadata(_ dictionary: OpaquePointer?, _ key: String) -> String? {
+    guard let entry = av_dict_get(dictionary, key, nil, 0), let value = entry.pointee.value else { return nil }
+    let text = String(cString: value).trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : text
+}
+
+func seconds(_ rational: AVRational) -> Double {
+    rational.den == 0 ? 0 : Double(rational.num) / Double(rational.den)
+}
