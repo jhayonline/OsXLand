@@ -221,6 +221,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate {
             case "p": player.previous()
             case "e": player.showsSound.toggle()
             case "q": player.showsQueue.toggle()
+            case "r": player.cyclePlayMode()
+            case "x": player.toggleShuffle()
             case ",": player.step(-1)
             case ".": player.step(1)
             case "[": player.changeRate(-1)
