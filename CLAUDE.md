@@ -91,5 +91,5 @@ other failure is new.
 - Other `plans/`: dated plans. Their facts go stale.
 
 Top-level layout: `OsXLand/` app source, `OsXLandTests/` unit tests, `scripts/` build, test and
-release scripts, `Casks/` Homebrew cask, `osxlandctl/` the command-line client, `tools/` standalone SkyLight probe, `examples/config/` an example Xenith
+release scripts, `Casks/` Homebrew cask, `osxlandctl/` the command-line client, `Kino/` the video and audio player (its own app), `tools/` standalone SkyLight probe, `examples/config/` an example Xenith
 config.
