@@ -170,4 +170,10 @@ final class EngineTests: XCTestCase {
         try await wait("failure") { failure != nil }
         XCTAssertTrue(failure!.contains("moved"))
     }
+
+    func testThumbnailsForEveryCodec() {
+        for name in ["hevc10.mkv", "av1.mkv", "vp9.webm", "h264.mp4", "hi10.mkv"] {
+            XCTAssertEqual(FrameGrabber(url: clip(name)).grab(at: 2, width: 160)?.width, 160, name)
+        }
+    }
 }
