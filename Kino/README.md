@@ -87,3 +87,8 @@ Window rules worth keeping: no minimum size from SwiftUI (`sizingOptions = []`),
 aspect ratio, no window that resizes itself, and no popovers, which a tiling window
 manager may treat as windows. The window buttons fade to 0.02, never 0: at 0 macOS
 calls them disabled and a window manager can no longer close the window.
+
+## License note
+
+Homebrew's FFmpeg is built with GPL parts. Building Kino for yourself is fine; an
+app you hand to others has to follow the GPL.
