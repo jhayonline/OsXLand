@@ -124,4 +124,18 @@ final class EngineTests: XCTestCase {
         try await wait("end") { hasEnded }
         XCTAssertGreaterThan(engine.time, 3.8)
     }
+
+    func testSlowedAndReverbRunsSlowerWithThePitchFollowing() async throws {
+        let engine = play("h264.mp4")
+        try await wait("ready") { !readyTimes.isEmpty }
+        engine.setEffects(.slowedAndReverb)
+        try await wait("switch") { readyTimes.count == 2 }
+        XCTAssertEqual(engine.pitchAlgorithm, .varispeed)
+        let start = engine.time, began = Date()
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertEqual((engine.time - start) / Date().timeIntervalSince(began), 0.85, accuracy: 0.05)
+        engine.setEffects(.normal)
+        try await wait("back") { readyTimes.count == 3 }
+        XCTAssertEqual(engine.pitchAlgorithm, .spectral)
+    }
 }
