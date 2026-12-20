@@ -62,7 +62,7 @@ enum XenithConfigOutcome: Equatable {
 }
 
 final class XenithConfigLoader {
-    static let minimumVersion = [0, 4, 0]
+    static let minimumVersion = [0, 5, 0]
     static let runTimeout: TimeInterval = 5
     static let buildTimeout: TimeInterval = 60
     private static let log = Logger(subsystem: "com.jhayonline.OsXLand", category: "xenith")
@@ -103,7 +103,7 @@ final class XenithConfigLoader {
         if let version = Self.run(xenith, ["--version"], in: configDirectory, timeout: 5).flatMap({ Self.version(in: $0.stdout) }),
            version.lexicographicallyPrecedes(Self.minimumVersion) {
             let have = version.map(String.init).joined(separator: ".")
-            return .failed("OsXLand needs xenith 0.4.0 or newer and found \(have). Run: brew upgrade xenith")
+            return .failed("OsXLand needs xenith 0.5.0 or newer and found \(have). Run: brew upgrade xenith")
         }
         installLibrary()
         let build = Self.run(xenith, ["build", "--message-format", "json"], in: configDirectory,

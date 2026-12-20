@@ -273,9 +273,9 @@ final class XenithConfigTests: XCTestCase {
     }
 
     func testVersionCheck() {
-        XCTAssertEqual(XenithConfigLoader.version(in: "xenith 0.4.0 (edition 2027)"), [0, 4, 0])
+        XCTAssertEqual(XenithConfigLoader.version(in: "xenith 0.5.0 (edition 2028)"), [0, 5, 0])
         XCTAssertTrue([0, 3, 9].lexicographicallyPrecedes(XenithConfigLoader.minimumVersion))
-        XCTAssertFalse([0, 4, 0].lexicographicallyPrecedes(XenithConfigLoader.minimumVersion))
+        XCTAssertFalse([0, 5, 0].lexicographicallyPrecedes(XenithConfigLoader.minimumVersion))
         XCTAssertNil(XenithConfigLoader.version(in: "garbage"))
     }
 
