@@ -1,0 +1,66 @@
+@testable import Kino
+import XCTest
+
+@MainActor
+final class EngineTests: XCTestCase {
+    private var events: [PlaybackEngine.Event] = []
+    private var engine: PlaybackEngine?
+
+    override func tearDown() async throws {
+        engine?.stop()
+        events = []
+    }
+
+    private func clip(_ name: String) -> URL {
+        Bundle(for: EngineTests.self).resourceURL!.appending(path: "Clips/\(name)")
+    }
+
+    private func play(_ name: String, start: Double = 0, isPlaying: Bool = true) -> PlaybackEngine {
+        var options = PlaybackEngine.Options()
+        options.start = start
+        options.isPlaying = isPlaying
+        let engine = PlaybackEngine(url: clip(name), options: options) { [weak self] in self?.events.append($0) }
+        engine.isMuted = true
+        self.engine = engine
+        engine.start()
+        return engine
+    }
+
+    private func wait(_ what: String, seconds: Double = 8, until done: () -> Bool) async throws {
+        let limit = Date(timeIntervalSinceNow: seconds)
+        while !done() {
+            if Date() > limit { return XCTFail("timed out: \(what)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private var readyTimes: [Double] { events.compactMap { if case .ready(_, let time) = $0 { time } else { nil } } }
+    private var hasEnded: Bool { events.contains { if case .ended = $0 { true } else { false } } }
+    private var failure: String? { events.compactMap { if case .failed(let text) = $0 { text } else { nil } }.first }
+    private var ambients: Int { events.filter { if case .ambient = $0 { true } else { false } }.count }
+    private var info: MediaInfo? { events.compactMap { if case .opened(let info) = $0 { info } else { nil } }.first }
+
+    private func checkPlaysThrough(_ name: String, hasVideo: Bool = true) async throws {
+        let engine = play(name)
+        try await wait("\(name) ready") { !readyTimes.isEmpty || failure != nil }
+        XCTAssertNil(failure)
+        XCTAssertEqual(info?.hasVideo, hasVideo)
+        let began = Date()
+        try await wait("\(name) end") { hasEnded }
+        XCTAssertEqual(Date().timeIntervalSince(began), 4, accuracy: 0.6)
+        XCTAssertGreaterThan(engine.time, 3.8)
+        if hasVideo { XCTAssertGreaterThan(ambients, 10) }
+    }
+
+    func testHEVC10PlaysThrough() async throws { try await checkPlaysThrough("hevc10.mkv") }
+    func testAV1PlaysThrough() async throws { try await checkPlaysThrough("av1.mkv") }
+    func testVP9PlaysThrough() async throws { try await checkPlaysThrough("vp9.webm") }
+    func testH264PlaysThrough() async throws { try await checkPlaysThrough("h264.mp4") }
+    func testTenBitH264PlaysThroughWithoutSound() async throws { try await checkPlaysThrough("hi10.mkv") }
+    func testSongPlaysThroughWithArtwork() async throws {
+        try await checkPlaysThrough("song.mp3", hasVideo: false)
+        XCTAssertNotNil(info?.artwork)
+        XCTAssertEqual(info?.title, "Harbour Lights")
+        XCTAssertEqual(info?.artist, "Test Tones")
+    }
+}
