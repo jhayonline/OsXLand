@@ -404,3 +404,68 @@ final class Player {
         pendingAmbient.removeFirst(last + 1)
     }
 }
+
+@MainActor
+final class NowPlaying {
+    static let shared = NowPlaying()
+
+    private weak var player: Player?
+
+    private init() {
+        let center = MPRemoteCommandCenter.shared()
+        on(center.togglePlayPauseCommand) { $0.togglePlay() }
+        on(center.playCommand) { $0.setPlaying(true) }
+        on(center.pauseCommand) { $0.setPlaying(false) }
+        on(center.nextTrackCommand) { $0.next() }
+        on(center.previousTrackCommand) { $0.previous() }
+        center.changePlaybackPositionCommand.addTarget { event in
+            let position = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
+            return MainActor.assumeIsolated {
+                guard let position, let player = NowPlaying.shared.player else { return .noSuchContent }
+                player.seek(to: position)
+                return .success
+            }
+        }
+    }
+
+    private func on(_ command: MPRemoteCommand, _ action: @escaping @MainActor (Player) -> Void) {
+        command.addTarget { _ in
+            MainActor.assumeIsolated {
+                guard let player = NowPlaying.shared.player else { return .noSuchContent }
+                action(player)
+                return .success
+            }
+        }
+    }
+
+    func update(_ player: Player) {
+        if self.player !== player, !player.isPlaying, self.player != nil { return }
+        self.player = player
+        var details: [String: Any] = [
+            MPMediaItemPropertyTitle: player.title,
+            MPMediaItemPropertyPlaybackDuration: player.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.time,
+            MPNowPlayingInfoPropertyPlaybackRate: player.isPlaying ? Double(player.effects.speed) : 0,
+            MPNowPlayingInfoPropertyMediaType: player.info.hasVideo ? MPNowPlayingInfoMediaType.video.rawValue : MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        details[MPMediaItemPropertyArtist] = player.info.artist
+        details[MPMediaItemPropertyAlbumTitle] = player.info.album
+        if let image = player.artwork ?? player.still {
+            details[MPMediaItemPropertyArtwork] = Self.artwork(image)
+        }
+        let center = MPNowPlayingInfoCenter.default()
+        center.nowPlayingInfo = details
+        center.playbackState = player.isPlaying ? .playing : .paused
+    }
+
+    private nonisolated static func artwork(_ image: NSImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }
+
+    func clear(_ player: Player) {
+        guard self.player === player else { return }
+        self.player = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+    }
+}
