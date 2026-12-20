@@ -177,3 +177,13 @@ struct FailureView: View {
         .background(Color(white: 0.07))
     }
 }
+
+struct QueueView: View {
+    let player: Player
+
+    var body: some View {
+        QueueList(player: player)
+            .glassEffect(.regular.tint(.black.opacity(0.4)), in: .rect(cornerRadius: 20))
+            .clipShape(.rect(cornerRadius: 20))
+    }
+}
