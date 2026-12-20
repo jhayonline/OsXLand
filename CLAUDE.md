@@ -83,6 +83,7 @@ other failure is new.
 - `docs/settings-polish.md`: hover rates, focus appearance defaults, window radius research.
 - `docs/desktop-switching-notes.md`: why workspaces are virtual.
 - `docs/notch.md`: the dynamic notch, its files, how it hooks into `WindowManager`.
+- `Kino/README.md`: the Kino player: build, keys, how it works with OsXLand, window rules.
 - `docs/config.md`: the Xenith config: writing one, how it loads, the JSON schema and actions.
   `examples/config/` is a whole working config.
 - `plans/2026-11-01-architecture-assessment.md`: known problems, likely bugs, the refactor
