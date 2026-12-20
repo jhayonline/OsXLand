@@ -79,4 +79,17 @@ import XCTest
         player.remove([1])
         XCTAssertEqual(player.url?.lastPathComponent, "h264.mp4")
     }
+
+    func testSelectingAndRemovingSeveral() async throws {
+        try await open(["h264.mp4", "av1.mkv", "vp9.webm", "hi10.mkv", "phone.mp4"])
+        player.showsQueue = true
+        player.toggleSelection(1)
+        player.extendSelection(to: 3)
+        XCTAssertEqual(player.selection, [1, 2, 3])
+        player.toggleSelection(2)
+        player.removeSelection()
+        XCTAssertEqual(names, ["h264.mp4", "vp9.webm", "phone.mp4"])
+        XCTAssertFalse(player.isSelecting)
+        XCTAssertTrue(player.selection.isEmpty)
+    }
 }
