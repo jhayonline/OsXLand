@@ -142,3 +142,14 @@ struct NoticeView: View {
         .allowsHitTesting(false)
     }
 }
+
+struct DropOverlay: View {
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.5)
+            RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.85), lineWidth: 2).padding(10)
+            Label("Drop to play", systemImage: "play.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+        }
+        .allowsHitTesting(false)
+    }
+}
