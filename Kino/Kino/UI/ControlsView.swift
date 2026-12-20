@@ -130,3 +130,32 @@ struct ControlsView: View {
         Text(MediaName.clock(value)).font(.system(size: 12, weight: .medium)).monospacedDigit().fixedSize()
     }
 }
+
+struct VolumeControl: View {
+    let player: Player
+
+    var body: some View {
+        HStack(spacing: 2) {
+            IconButton(symbol: player.volumeSymbol, help: "Mute (M)") { player.toggleMute() }
+            GeometryReader { space in
+                let level = player.isMuted ? 0 : CGFloat(player.volume)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.24)).frame(height: 4)
+                    Capsule().fill(.white).frame(width: max(4, space.size.width * level), height: 4)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged {
+                    player.isMuted = false
+                    player.volume = Float(min(1, max(0, $0.location.x / space.size.width)))
+                })
+            }
+            .frame(width: 64, height: 22)
+            .accessibilityElement()
+            .accessibilityLabel("Volume")
+            .accessibilityValue("\(Int(player.volume * 100)) percent")
+            .accessibilityAdjustableAction { player.changeVolume(by: $0 == .increment ? 0.05 : -0.05) }
+        }
+        .padding(.trailing, 6)
+    }
+}
