@@ -260,3 +260,63 @@ struct TextButton: View {
         .onHover { isHovered = $0 }
     }
 }
+
+struct QueueRow: View {
+    let player: Player
+    let index: Int
+    let title: String
+    @State private var isHovered = false
+
+    private var isCurrent: Bool { index == player.queue.index }
+    private var isSelected: Bool { player.selection.contains(index) }
+
+    var body: some View {
+        Button(action: click) {
+            HStack(spacing: 10) {
+                if player.isSelecting {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 15)).opacity(isSelected ? 1 : 0.5)
+                }
+                Text(title).lineLimit(2).multilineTextAlignment(.leading).fontWeight(isCurrent ? .semibold : .regular)
+                Spacer(minLength: 24)
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.white.opacity(isSelected ? 0.2 : isCurrent ? 0.14 : isHovered ? 0.08 : 0), in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if isHovered, !player.isSelecting {
+                Button { player.remove([index]) } label: {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .frame(width: 24, height: 24)
+                        .background(.white.opacity(0.14), in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .help("Remove from the queue. The file stays on your Mac.")
+                .padding(.trailing, 6)
+            } else if isCurrent {
+                Image(systemName: "play.fill").font(.system(size: 9)).padding(.trailing, 13).allowsHitTesting(false)
+            }
+        }
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Play") { player.play(at: index) }
+            Button("Select") { player.toggleSelection(index) }
+            Divider()
+            Button("Remove from queue") { player.remove(isSelected ? player.selection : [index]) }
+            Button("Remove all") { player.remove(Set(player.queue.items.indices)) }
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Remove from queue") { player.remove([index]) }
+    }
+
+    private func click() {
+        let keys = NSEvent.modifierFlags
+        if keys.contains(.shift) { player.extendSelection(to: index) }
+        else if player.isSelecting || keys.contains(.command) { player.toggleSelection(index) }
+        else { player.play(at: index) }
+    }
+}
