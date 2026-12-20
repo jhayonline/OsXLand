@@ -161,4 +161,13 @@ final class EngineTests: XCTestCase {
         let still = FrameGrabber(url: clip("phone.mp4")).grab(at: 1, width: 160)
         XCTAssertGreaterThan(still!.height, still!.width)
     }
+
+    func testBrokenAndMissingFilesSaySo() async throws {
+        _ = play("broken.mkv")
+        try await wait("failure") { failure != nil }
+        events = []
+        _ = play("missing.mkv")
+        try await wait("failure") { failure != nil }
+        XCTAssertTrue(failure!.contains("moved"))
+    }
 }
