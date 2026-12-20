@@ -30,6 +30,9 @@ and multi-monitor support.
   default keybinds, and OsXLand never writes the user's config.
 - No comments in Swift code: no `//`, `///`, `/* */` or `// MARK:`. Put a reason the code can't
   show in `docs/` or the commit body.
+- `Kino/` is a separate app with its own `project.yml`, macOS 26 and FFmpeg. Never link it into
+  OsXLand or ship it in an OsXLand release: Homebrew's FFmpeg is GPL. It must also run without
+  OsXLand, so it only talks to it through `osxlandctl`.
 - Never launch through the Xcode debugger. Accessibility is not granted there.
 - Intermittent bugs: no repro, no guess fix. Add `.notice` logs and confirm the cause first.
 - Debug and release share `~/Library/Application Support/OsXLand/`. Back it up before any
