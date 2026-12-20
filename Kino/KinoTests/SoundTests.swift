@@ -40,4 +40,13 @@ import XCTest
         let loud = tone(seconds: 2).map { $0 * 1.96 }
         XCTAssertLessThanOrEqual(processor.process(AudioChunk(samples: loud, rate: rate, start: 0)).map(abs).max()!, 1)
     }
+
+    func testSpeedSliderPutsNormalInTheMiddle() {
+        let range: ClosedRange<Float> = 0.5...2
+        XCTAssertEqual(LevelSlider.position(of: 1, in: range, middle: 1), 0.5)
+        for (place, speed) in [(0, 0.5), (0.5, 1), (1, 2), (0.35, 0.85)] as [(Float, Float)] {
+            XCTAssertEqual(LevelSlider.value(at: place, in: range, middle: 1, step: 0.05), speed)
+        }
+        XCTAssertEqual(LevelSlider.value(at: 0.5, in: 0...1, middle: nil, step: 0.05), SoundEffects.slowedAndReverb.reverb)
+    }
 }
