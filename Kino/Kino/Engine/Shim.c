@@ -21,3 +21,13 @@ int kino_use_hardware(AVCodecContext *codec) {
     if (result >= 0) codec->get_format = pick_format;
     return result;
 }
+
+void kino_guess_color(AVFrame *frame) {
+    int hd = frame->height >= 720 || frame->width >= 1280;
+    if (frame->colorspace == AVCOL_SPC_UNSPECIFIED)
+        frame->colorspace = hd ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
+    if (frame->color_primaries == AVCOL_PRI_UNSPECIFIED)
+        frame->color_primaries = hd ? AVCOL_PRI_BT709 : AVCOL_PRI_SMPTE170M;
+    if (frame->color_trc == AVCOL_TRC_UNSPECIFIED)
+        frame->color_trc = AVCOL_TRC_BT709;
+}
