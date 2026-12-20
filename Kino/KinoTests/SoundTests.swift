@@ -62,4 +62,13 @@ import XCTest
         XCTAssertEqual(player.effects.speed, 1)
         XCTAssertEqual(player.effects.reverb, 0.5)
     }
+
+    func testOnlyOnePanelIsOpen() {
+        let player = Player()
+        player.showsQueue = true
+        player.showsSound = true
+        XCTAssertFalse(player.showsQueue)
+        player.showsQueue = true
+        XCTAssertFalse(player.showsSound)
+    }
 }
