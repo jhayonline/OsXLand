@@ -31,6 +31,20 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
+  KinoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: KinoTests
+        excludes: [Clips]
+      - path: KinoTests/Clips
+        type: folder
+        buildPhase: resources
+    dependencies: [{target: Kino}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Kino:
-    build: {targets: {Kino: all}}
+    build: {targets: {Kino: all, KinoTests: [test]}}
+    test: {targets: [KinoTests]}
