@@ -268,3 +268,10 @@ final class SubtitleDecoder: Decoder {
                                                  width: Double(width) / size.width, height: Double(height) / size.height))
     }
 }
+
+func makeImage(_ pixels: UnsafeMutableRawPointer, width: Int, height: Int, stride: Int) -> CGImage? {
+    CGContext(data: pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: stride,
+              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)?
+        .makeImage()
+}
