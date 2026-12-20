@@ -104,4 +104,25 @@ import XCTest
         XCTAssertFalse(player.showsQueue)
         XCTAssertTrue(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
     }
+
+    func testPictures() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["KINO_PICTURES"] else { throw XCTSkip("KINO_PICTURES is not set") }
+        try await open(["h264.mp4", "av1.mkv", "vp9.webm", "hi10.mkv", "phone.mp4"])
+        func draw(_ name: String, _ content: some View) async throws {
+            let view = NSHostingView(rootView: content.frame(width: 320, height: 330).padding(12).background(Color(white: 0.16)).environment(\.colorScheme, .dark))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 344, height: 354), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            try await Task.sleep(for: .milliseconds(300))
+            let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: image)
+            try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+        }
+        try await draw("1-queue", QueueList(player: player))
+        player.startSelecting(); try await draw("2-selecting", QueueList(player: player))
+        player.toggleSelection(1); player.extendSelection(to: 2); try await draw("3-two", QueueList(player: player))
+        player.selectAll(); try await draw("4-all", QueueList(player: player))
+        try await draw("5-sound", SoundControls(player: player))
+        player.set(.slowedAndReverb); try await draw("6-slowed", SoundControls(player: player))
+    }
 }
