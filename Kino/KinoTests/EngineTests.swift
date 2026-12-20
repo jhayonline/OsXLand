@@ -153,4 +153,12 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThan(line.frame.minY, 250)
         XCTAssertLessThanOrEqual(line.frame.maxY, 400)
     }
+
+    func testPhoneVideoIsUpright() async throws {
+        _ = play("phone.mp4", isPlaying: false)
+        try await wait("ready") { !readyTimes.isEmpty }
+        XCTAssertEqual(info?.videoSize, CGSize(width: 180, height: 320))
+        let still = FrameGrabber(url: clip("phone.mp4")).grab(at: 1, width: 160)
+        XCTAssertGreaterThan(still!.height, still!.width)
+    }
 }
