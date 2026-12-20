@@ -34,9 +34,33 @@ enum MediaName {
     }
 }
 
+enum PlayMode: String, CaseIterable {
+    case queue, repeatQueue, repeatOne, one
+
+    var name: String {
+        switch self {
+        case .queue: "Play the queue, then stop"
+        case .repeatQueue: "Repeat the queue"
+        case .repeatOne: "Repeat this one"
+        case .one: "Play this one, then stop"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .queue: "arrow.right.to.line"
+        case .repeatQueue: "repeat"
+        case .repeatOne: "repeat.1"
+        case .one: "1.circle"
+        }
+    }
+}
+
 struct PlayQueue: Equatable {
     private(set) var items: [URL] = []
     private(set) var index = 0
+    private(set) var isShuffled = false
+    private var unshuffled: [URL] = []
 
     var current: URL? { items.indices.contains(index) ? items[index] : nil }
     var hasNext: Bool { index + 1 < items.count }
@@ -44,7 +68,12 @@ struct PlayQueue: Equatable {
 
     init() {}
 
-    init(_ urls: [URL]) { items = urls }
+    init(isShuffled: Bool) { self.isShuffled = isShuffled }
+
+    init(_ urls: [URL]) {
+        items = urls
+        unshuffled = urls
+    }
 
     mutating func move(to index: Int) {
         if items.indices.contains(index) { self.index = index }
@@ -54,16 +83,47 @@ struct PlayQueue: Equatable {
         guard let first = urls.first else { return }
         let playing = current
         let added = urls.filter { $0.path != playing?.path }
-        let paths = Set(added.map(\.path))
-        items.removeAll { paths.contains($0.path) }
-        let place = items.firstIndex { $0.path == playing?.path }.map { $0 + 1 } ?? 0
-        items.insert(contentsOf: added, at: place)
+        Self.insert(added, after: playing, into: &items)
+        Self.insert(added, after: playing, into: &unshuffled)
         index = items.firstIndex { $0.path == first.path } ?? 0
+        if isShuffled { items[(index + 1)...].shuffle() }
+    }
+
+    private static func insert(_ added: [URL], after playing: URL?, into list: inout [URL]) {
+        let paths = Set(added.map(\.path))
+        list.removeAll { paths.contains($0.path) }
+        let place = list.firstIndex { $0.path == playing?.path }.map { $0 + 1 } ?? 0
+        list.insert(contentsOf: added, at: place)
+    }
+
+    mutating func setShuffled(_ shuffled: Bool) {
+        guard shuffled != isShuffled else { return }
+        isShuffled = shuffled
+        guard let playing = current else { return }
+        if shuffled {
+            items.remove(at: index)
+            items = [playing] + items.shuffled()
+            index = 0
+        } else {
+            items = unshuffled
+            index = items.firstIndex(of: playing) ?? 0
+        }
+    }
+
+    mutating func startOver() {
+        let last = current
+        index = 0
+        guard isShuffled, items.count > 1 else { return }
+        items.shuffle()
+        if items[0] == last { items.swapAt(0, Int.random(in: 1..<items.count)) }
     }
 
     mutating func remove(_ gone: Set<Int>) {
         let kept = items.indices.filter { !gone.contains($0) }
         let next = kept.firstIndex { $0 >= index } ?? max(0, kept.count - 1)
+        for place in gone where items.indices.contains(place) {
+            if let match = unshuffled.firstIndex(of: items[place]) { unshuffled.remove(at: match) }
+        }
         items = kept.map { items[$0] }
         index = next
     }

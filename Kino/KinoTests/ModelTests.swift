@@ -26,6 +26,22 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(PlayQueue.expand([folder]).map(\.lastPathComponent), ["Ep 1.mkv", "Ep 2.mkv", "Ep 10.mkv"])
     }
 
+    func testShuffledQueueNeverRepeatsAFileWhenItStartsOver() {
+        let files = (1...4).map { URL(fileURLWithPath: "/x/\($0).mp3") }
+        var queue = PlayQueue(isShuffled: true)
+        queue.playNow(files)
+        XCTAssertEqual(queue.current, files[0])
+        for _ in 0..<50 {
+            queue.move(to: 3)
+            let last = queue.current
+            queue.startOver()
+            XCTAssertNotEqual(queue.current, last)
+            XCTAssertEqual(Set(queue.items), Set(files))
+        }
+        queue.setShuffled(false)
+        XCTAssertEqual(queue.items, files)
+    }
+
     @MainActor func testHistoryKeepsOnlyUnfinishedFiles() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
