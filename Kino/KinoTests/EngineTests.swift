@@ -108,4 +108,20 @@ final class EngineTests: XCTestCase {
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual((engine.time - start) / Date().timeIntervalSince(began), 2, accuracy: 0.1)
     }
+
+    func testReverbChangesWithoutStoppingTheSong() async throws {
+        let engine = play("song.mp3")
+        try await wait("ready") { !readyTimes.isEmpty }
+        try await Task.sleep(for: .milliseconds(400))
+        let start = engine.time, began = Date()
+        for amount in 1...20 {
+            engine.setEffects(SoundEffects(reverb: Float(amount) / 20))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(engine.time - start, Date().timeIntervalSince(began), accuracy: 0.06)
+        XCTAssertEqual(readyTimes.count, 1)
+        try await wait("end") { hasEnded }
+        XCTAssertGreaterThan(engine.time, 3.8)
+    }
 }
