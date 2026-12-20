@@ -148,3 +148,59 @@ final class VideoDecoder: Decoder {
         return buffer
     }
 }
+
+final class AudioDecoder: Decoder {
+    private var resampler: OpaquePointer?
+    private var rate: Int32 = 0
+    private var channels: Int32 = 0
+    private var layout: Int32 = -1
+    private var nextTime: Double?
+
+    init(file: MediaFile, stream: Int) throws {
+        try super.init(file: file, stream: stream)
+    }
+
+    deinit { swr_free(&resampler) }
+
+    override func flush() {
+        super.flush()
+        nextTime = nil
+    }
+
+    func decode(_ packet: UnsafeMutablePointer<AVPacket>?, from cut: Double?,
+                into output: (AudioChunk) -> Void) {
+        _ = decode(packet) {
+            guard let samples = samples(), samples.count > 0 else { return }
+            let count = samples.count / 2
+            let stated = time(frame.pointee.best_effort_timestamp)
+            var start = nextTime ?? stated ?? 0
+            if let stated, abs(stated - start) > 0.05 { start = stated }
+            let end = start + Double(count) / Double(rate)
+            nextTime = end
+            var skip = 0
+            if let cut, start < cut { skip = min(count, Int(((cut - start) * Double(rate)).rounded())) }
+            guard skip < count else { return }
+            let begin = start + Double(skip) / Double(rate)
+            output(AudioChunk(samples: skip == 0 ? samples : Array(samples[(skip * 2)...]), rate: rate, start: begin))
+        }
+    }
+
+    private func samples() -> [Float]? {
+        let source = frame.pointee
+        if resampler == nil || source.sample_rate != rate || source.ch_layout.nb_channels != channels || source.format != layout {
+            swr_free(&resampler)
+            resampler = kino_stereo(frame)
+            rate = source.sample_rate
+            channels = source.ch_layout.nb_channels
+            layout = source.format
+        }
+        guard let resampler else { return nil }
+        let room = Int(source.nb_samples) + 256
+        return [Float](unsafeUninitializedCapacity: room * 2) { buffer, used in
+            var output: UnsafeMutablePointer<UInt8>? = UnsafeMutableRawPointer(buffer.baseAddress!).assumingMemoryBound(to: UInt8.self)
+            let input = UnsafeMutableRawPointer(source.extended_data)?
+                .assumingMemoryBound(to: UnsafePointer<UInt8>?.self)
+            used = 2 * Int(max(0, swr_convert(resampler, &output, Int32(room), input, source.nb_samples)))
+        }
+    }
+}
