@@ -13,9 +13,16 @@ final class Player {
 
     static let rates: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
+    private static let settings: UserDefaults = {
+        guard NSClassFromString("XCTestCase") != nil, let tests = UserDefaults(suiteName: "KinoTests") else { return .standard }
+        tests.removePersistentDomain(forName: "KinoTests")
+        return tests
+    }()
+
     private(set) var phase = Phase.idle
     private(set) var info = MediaInfo()
-    private(set) var queue = PlayQueue()
+    private(set) var queue = PlayQueue(isShuffled: Player.settings.bool(forKey: "shuffle"))
+    private(set) var playMode = Player.settings.string(forKey: "playMode").flatMap(PlayMode.init) ?? .queue
     private(set) var title = ""
     private(set) var isPlaying = false
     private(set) var time = 0.0
@@ -88,7 +95,36 @@ final class Player {
         load()
     }
 
-    func next() { if queue.hasNext { play(at: queue.index + 1) } }
+    var canGoNext: Bool { queue.hasNext || playMode == .repeatQueue && queue.items.count > 1 }
+
+    func next() {
+        if queue.hasNext {
+            play(at: queue.index + 1)
+        } else if canGoNext {
+            save()
+            stopSelecting()
+            queue.startOver()
+            load()
+        }
+    }
+
+    func setPlayMode(_ mode: PlayMode) {
+        playMode = mode
+        Self.settings.set(mode.rawValue, forKey: "playMode")
+        show(mode.symbol, mode.name)
+    }
+
+    func cyclePlayMode() {
+        let modes = PlayMode.allCases
+        setPlayMode(modes[(modes.firstIndex(of: playMode)! + 1) % modes.count])
+    }
+
+    func toggleShuffle() {
+        stopSelecting()
+        queue.setShuffled(!queue.isShuffled)
+        Self.settings.set(queue.isShuffled, forKey: "shuffle")
+        show("shuffle", queue.isShuffled ? "Shuffle on" : "Shuffle off")
+    }
 
     func previous() {
         if time > 5 || !queue.hasPrevious { seek(to: 0) } else { play(at: queue.index - 1) }
@@ -136,7 +172,7 @@ final class Player {
     func close() {
         save()
         unload()
-        queue = PlayQueue()
+        queue = PlayQueue(isShuffled: queue.isShuffled)
         showsQueue = false
         showsSound = false
         phase = .idle
@@ -145,12 +181,21 @@ final class Player {
 
     func togglePlay() {
         guard phase == .ready else { return }
-        if hasEnded {
-            isPlaying = true
-            engine?.setPlaying(true)
-            seek(to: 0)
-        } else {
-            setPlaying(!isPlaying)
+        if hasEnded { replay() } else { setPlaying(!isPlaying) }
+    }
+
+    private func replay() {
+        isPlaying = true
+        engine?.setPlaying(true)
+        seek(to: 0)
+    }
+
+    private func finish() {
+        switch playMode {
+        case .repeatOne: replay()
+        case .repeatQueue where !canGoNext: replay()
+        case .queue where canGoNext, .repeatQueue: next()
+        case .queue, .one: NowPlaying.shared.update(self)
         }
     }
 
@@ -371,7 +416,7 @@ final class Player {
             isPlaying = false
             time = duration
             save()
-            if queue.hasNext { next() } else { NowPlaying.shared.update(self) }
+            finish()
         case .failed(let reason):
             isPlaying = false
             phase = .failed(reason)

@@ -18,7 +18,93 @@ import XCTest
         XCTAssertEqual(player.phase, .ready)
     }
 
-    override func tearDown() async throws { player.close() }
+    private func playToTheEnd() {
+        player.seek(to: player.duration - 0.3)
+    }
+
+    private func wait(_ what: String, until isDone: () -> Bool) async throws {
+        for _ in 0..<1000 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(isDone(), what)
+    }
+
+    override func tearDown() async throws {
+        player.setPlayMode(.queue)
+        if player.queue.isShuffled { player.toggleShuffle() }
+        player.close()
+    }
+
+    func testPlayingTheQueueGoesOnThenStops() async throws {
+        try await open(["h264.mp4", "av1.mkv"])
+        playToTheEnd()
+        try await wait("next file") { player.url?.lastPathComponent == "av1.mkv" && player.phase == .ready }
+        playToTheEnd()
+        try await wait("end") { player.hasEnded }
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertFalse(player.canGoNext)
+    }
+
+    func testRepeatingTheQueueStartsItOver() async throws {
+        try await open(["h264.mp4", "av1.mkv"])
+        player.setPlayMode(.repeatQueue)
+        player.play(at: 1)
+        try await settle()
+        playToTheEnd()
+        try await wait("first file") { player.url?.lastPathComponent == "h264.mp4" && player.phase == .ready }
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testRepeatingOneFilePlaysItAgain() async throws {
+        for (mode, files) in [(PlayMode.repeatOne, ["song.mp3", "av1.mkv"]), (.repeatQueue, ["song.mp3"])] {
+            player.close()
+            try await open(files)
+            player.setPlayMode(mode)
+            let engine = player.engine
+            for _ in 0..<2 {
+                playToTheEnd()
+                XCTAssertGreaterThan(player.time, player.duration / 2)
+                try await wait("start again") { player.time < player.duration / 2 }
+                let start = player.time
+                try await wait("keeps playing") { player.time > start + 0.1 }
+            }
+            XCTAssertTrue(player.isPlaying)
+            XCTAssertTrue(player.engine === engine)
+        }
+    }
+
+    func testPlayingOneFileStopsAfterIt() async throws {
+        try await open(["h264.mp4", "av1.mkv"])
+        player.setPlayMode(.one)
+        playToTheEnd()
+        try await wait("end") { player.hasEnded }
+        XCTAssertEqual(player.url?.lastPathComponent, "h264.mp4")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertTrue(player.canGoNext)
+    }
+
+    func testShuffleKeepsPlayingAndComesBackInOrder() async throws {
+        let files = ["h264.mp4", "av1.mkv", "vp9.webm", "hi10.mkv", "phone.mp4"]
+        try await open(files)
+        player.play(at: 2)
+        try await settle()
+        let engine = player.engine
+        player.toggleShuffle()
+        XCTAssertEqual(names.first, "vp9.webm")
+        XCTAssertEqual(player.queue.index, 0)
+        XCTAssertEqual(Set(names), Set(files))
+        player.remove([names.firstIndex(of: "av1.mkv")!])
+        player.toggleShuffle()
+        XCTAssertEqual(names, ["h264.mp4", "vp9.webm", "hi10.mkv", "phone.mp4"])
+        XCTAssertEqual(player.url?.lastPathComponent, "vp9.webm")
+        XCTAssertTrue(player.engine === engine)
+    }
+
+    func testANewWindowRemembersTheChoices() {
+        player.setPlayMode(.repeatOne)
+        player.toggleShuffle()
+        let other = Player()
+        XCTAssertEqual(other.playMode, .repeatOne)
+        XCTAssertTrue(other.queue.isShuffled)
+    }
 
     func testOpeningOneFileQueuesOnlyThatFile() async throws {
         try await open(["av1.mkv"])
