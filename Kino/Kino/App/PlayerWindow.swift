@@ -8,3 +8,8 @@ final class PlayerWindow: NSWindow {
         if onKey?(event) != true { super.keyDown(with: event) }
     }
 }
+
+final class OverlayView: NSHostingView<RootView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+}
