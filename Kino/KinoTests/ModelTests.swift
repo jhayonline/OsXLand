@@ -70,3 +70,25 @@ final class LayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(SubtitleRenderer.textScale(videoHeight: 60), 2)
     }
 }
+
+@MainActor final class WindowTests: XCTestCase {
+    func testTheWindowTakesAnyTile() {
+        let controller = PlayerWindowController(), window = controller.window!
+        for size in [CGSize(width: 226, height: 933), CGSize(width: 1496, height: 140), CGSize(width: 744, height: 462)] {
+            window.setFrame(CGRect(origin: .zero, size: size), display: false)
+            window.layoutIfNeeded()
+            XCTAssertEqual(window.frame.size, size)
+        }
+        XCTAssertEqual(window.contentAspectRatio, .zero)
+        XCTAssertTrue(window.styleMask.contains(.resizable))
+        controller.player.close()
+    }
+
+    func testFadedCloseButtonStillWorksForAWindowManager() {
+        let controller = PlayerWindowController(), button = controller.window!.standardWindowButton(.closeButton)!
+        button.alphaValue = PlayerWindowController.fadedButtonAlpha
+        XCTAssertTrue(button.isAccessibilityEnabled())
+        XCTAssertLessThan(PlayerWindowController.fadedButtonAlpha, 0.05)
+        XCTAssertGreaterThan(PlayerWindowController.fadedButtonAlpha, 0)
+    }
+}
