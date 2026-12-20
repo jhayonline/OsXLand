@@ -68,3 +68,17 @@ int kino_copy_to_bgra(const AVFrame *frame, uint8_t *pixels, int stride, int wid
     sws_freeContext(scaler);
     return rows > 0 ? 0 : -1;
 }
+
+struct SwrContext *kino_stereo(const AVFrame *frame) {
+    struct SwrContext *resampler = NULL;
+    AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO, source;
+    if (frame->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
+        av_channel_layout_default(&source, frame->ch_layout.nb_channels);
+    else if (av_channel_layout_copy(&source, &frame->ch_layout) < 0)
+        return NULL;
+    int result = swr_alloc_set_opts2(&resampler, &stereo, AV_SAMPLE_FMT_FLT, frame->sample_rate,
+                                     &source, frame->format, frame->sample_rate, 0, NULL);
+    av_channel_layout_uninit(&source);
+    if (result < 0 || swr_init(resampler) < 0) swr_free(&resampler);
+    return resampler;
+}
