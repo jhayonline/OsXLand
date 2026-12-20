@@ -81,3 +81,16 @@ final class FrameGrabber: @unchecked Sendable {
     }
 
 }
+
+func turned(_ image: CGImage, by degrees: Int) -> CGImage? {
+    guard degrees != 0 else { return image }
+    let isSideways = degrees % 180 != 0
+    let width = isSideways ? image.height : image.width, height = isSideways ? image.width : image.height
+    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
+    context.translateBy(x: Double(width) / 2, y: Double(height) / 2)
+    context.rotate(by: -Double(degrees) * .pi / 180)
+    context.draw(image, in: CGRect(x: -image.width / 2, y: -image.height / 2, width: image.width, height: image.height))
+    return context.makeImage()
+}
