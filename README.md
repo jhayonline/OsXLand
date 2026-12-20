@@ -146,4 +146,5 @@ To [Hyprland](https://hyprland.org), which OsXLand is modelled on.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Kino links to FFmpeg, and Homebrew's build of it is GPL: a built Kino you give to
+others has to follow the GPL. OsXLand itself doesn't use it.
