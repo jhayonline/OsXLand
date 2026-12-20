@@ -103,3 +103,62 @@ struct Beam: View {
             .contentShape(.rect)
     }
 }
+
+struct StillCard: View {
+    let entry: History.Entry
+    let isLarge: Bool
+    let height: CGFloat?
+    let action: () -> Void
+    @State private var still: NSImage?
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                picture
+                if !isLarge {
+                    Text(entry.title).font(.system(size: 13, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+            Button("Remove from this list") { History.shared.forget(entry) }
+        }
+        .task(id: entry.date) { still = History.shared.still(for: entry) }
+        .accessibilityLabel("\(entry.title), \(MediaName.clock(entry.remaining)) left")
+    }
+
+    private var picture: some View {
+        Color(white: 0.15)
+            .overlay {
+                if let still {
+                    Image(nsImage: still).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "waveform").font(.system(size: 26)).opacity(0.4)
+                }
+            }
+            .overlay { Color.white.opacity(isHovered ? 0.08 : 0) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if isLarge {
+                        Text(entry.title).font(.system(size: 19, weight: .semibold)).lineLimit(2)
+                        Text("\(MediaName.clock(entry.remaining)) left").font(.system(size: 13)).monospacedDigit().opacity(0.8)
+                    }
+                    GeometryReader { space in
+                        Capsule().fill(.white.opacity(0.3))
+                        Capsule().fill(.white).frame(width: max(4, space.size.width * entry.progress))
+                    }
+                    .frame(height: 3)
+                }
+                .padding(isLarge ? 16 : 8)
+                .background { LinearGradient(colors: [.clear, .black.opacity(isLarge ? 0.75 : 0.5)], startPoint: .top, endPoint: .bottom) }
+            }
+            .frame(height: height)
+            .aspectRatio(height == nil ? 16 / 9 : nil, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: isLarge ? 16 : 10))
+    }
+}
