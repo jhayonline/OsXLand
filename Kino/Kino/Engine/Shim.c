@@ -93,3 +93,23 @@ int kino_rotation(const AVStream *stream) {
     int turn = ((int)lround(degrees / 90) % 4 + 4) % 4;
     return turn * 90;
 }
+
+void kino_draw_subtitles(const ASS_Image *image, uint8_t *pixels, int stride, int left, int top) {
+    for (; image; image = image->next) {
+        uint32_t r = image->color >> 24, g = image->color >> 16 & 255, b = image->color >> 8 & 255;
+        uint32_t opacity = 255 - (image->color & 255);
+        for (int y = 0; y < image->h; y++) {
+            const uint8_t *mask = image->bitmap + y * image->stride;
+            uint8_t *out = pixels + (image->dst_y - top + y) * stride + (image->dst_x - left) * 4;
+            for (int x = 0; x < image->w; x++, out += 4) {
+                uint32_t a = mask[x] * opacity / 255;
+                if (!a) continue;
+                uint32_t keep = 255 - a;
+                out[0] = (b * a + out[0] * keep) / 255;
+                out[1] = (g * a + out[1] * keep) / 255;
+                out[2] = (r * a + out[2] * keep) / 255;
+                out[3] = a + out[3] * keep / 255;
+            }
+        }
+    }
+}
