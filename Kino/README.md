@@ -50,3 +50,23 @@ while a file plays switches to it and keeps the old one as the previous. Removin
 something from the queue never touches the file. Files of five minutes or more
 resume where you left them. Subtitle files with the video's name load by
 themselves; drop any other one on the window.
+
+## With OsXLand
+
+Nothing to set up. Kino looks for a running OsXLand each time it matters.
+
+- **F fills the screen through OsXLand** when Kino shares it with other tiles, and F or
+  Esc puts the tile back. macOS full screen would move the window to a Space of its own.
+  When Kino already fills the screen, F is macOS full screen. Control-Command-F always is.
+- **The notch** shows the song's cover, or a picture from the video, and its controls
+  work on Kino.
+- **A key for it**, in your OsXLand config. The bundle id works wherever the app is;
+  the name `"Kino"` works once it is in an Applications folder:
+
+  ```xen
+  { mods: [Super], key: M, action: App("com.jhayonline.Kino") },
+  ```
+
+Kino asks OsXLand by running the `osxlandctl` inside the running app
+(`Kino/App/OsXLandLink.swift`), so `accept_links` can stay off. If OsXLand refuses, for
+example while tiling is paused, F falls back to macOS full screen.
