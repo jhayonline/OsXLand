@@ -164,7 +164,7 @@ struct FailureView: View {
             Text(player.url?.lastPathComponent ?? "").font(.system(size: 13, weight: .semibold)).lineLimit(2)
             Text(reason).font(.system(size: 13)).opacity(0.75)
             HStack {
-                if player.queue.hasNext { Button("Play next") { player.next() } }
+                if player.canGoNext { Button("Play next") { player.next() } }
                 Button("Open another file…", action: openFiles)
             }
             .buttonStyle(.glass)
@@ -219,6 +219,8 @@ struct QueueList: View {
                 TextButton(title: player.selection.count == player.queue.items.count ? "Select none" : "Select all") { player.selectAll() }
                 TextButton(title: "Done") { player.stopSelecting() }
             } else {
+                IconButton(symbol: "shuffle", help: "Shuffle (X)", size: 12, isOn: player.queue.isShuffled) { player.toggleShuffle() }
+                    .opacity(player.queue.isShuffled ? 1 : 0.6)
                 TextButton(title: "Select") { player.startSelecting() }
             }
         }

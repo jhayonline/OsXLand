@@ -54,6 +54,7 @@ struct ControlsView: View {
                             tracksMenu
                             soundButton
                             Spacer(minLength: 0)
+                            PlayModeMenu(player: player)
                             queueButton
                             fillButton
                         }
@@ -70,6 +71,7 @@ struct ControlsView: View {
                     VolumeControl(player: player)
                     tracksMenu
                     soundButton
+                    PlayModeMenu(player: player)
                     queueButton
                     fillButton
                     if player.info.hasVideo {
@@ -97,8 +99,8 @@ struct ControlsView: View {
             playButton
             if player.queue.items.count > 1 {
                 IconButton(symbol: "forward.end.fill", help: "Next (N)", size: 12) { player.next() }
-                    .disabled(!player.queue.hasNext)
-                    .opacity(player.queue.hasNext ? 1 : 0.35)
+                    .disabled(!player.canGoNext)
+                    .opacity(player.canGoNext ? 1 : 0.35)
             }
         }
     }
@@ -204,5 +206,39 @@ struct TracksMenu: View {
 
     private func choice(_ name: String, _ isOn: Bool, _ action: @escaping () -> Void) -> some View {
         Toggle(name, isOn: Binding(get: { isOn }, set: { _ in action() }))
+    }
+}
+
+struct PlayModeMenu: View {
+    let player: Player
+    @State private var isHovered = false
+
+    private var isShuffled: Bool { player.queue.isShuffled }
+    private var isOn: Bool { isShuffled || player.playMode != .queue }
+
+    var body: some View {
+        Menu {
+            Picker("When this ends", selection: Binding(get: { player.playMode }, set: { player.setPlayMode($0) })) {
+                ForEach(PlayMode.allCases, id: \.self) { Label($0.name, systemImage: $0.symbol) }
+            }
+            .pickerStyle(.inline)
+            Toggle(isOn: Binding(get: { isShuffled }, set: { _ in player.toggleShuffle() })) {
+                Label("Shuffle", systemImage: "shuffle")
+            }
+        } label: {
+            Image(systemName: isShuffled && player.playMode == .queue ? "shuffle" : player.playMode.symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(.white.opacity(isHovered ? 0.16 : isOn ? 0.1 : 0), in: .circle)
+                .contentShape(.circle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+        .help("Repeat (R) and shuffle (X)")
+        .accessibilityLabel("Repeat and shuffle")
+        .accessibilityValue(player.playMode.name + (isShuffled ? ", shuffled" : ""))
     }
 }
