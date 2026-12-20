@@ -11,3 +11,11 @@ struct SoundEffects: Equatable {
 
     var pitchAlgorithm: AVAudioTimePitchAlgorithm { pitchFollowsSpeed ? .varispeed : .spectral }
 }
+
+struct AudioChunk {
+    let samples: [Float]
+    let rate: Int32
+    let start: Double
+
+    var end: Double { start + Double(samples.count / 2) / Double(rate) }
+}
