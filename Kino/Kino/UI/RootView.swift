@@ -242,3 +242,21 @@ struct QueueList: View {
         .padding(8)
     }
 }
+
+struct TextButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 10).frame(height: 26)
+                .background(.white.opacity(isHovered ? 0.16 : 0), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+}
