@@ -32,10 +32,10 @@ cp -R examples/config/. ~/.config/osxland/
 osxland = { path = "~/Library/Application Support/OsXLand/xenith/osxland" }
 ```
 
-`src/main.xen` returns `emit(Config { ... })`. Leave out any field to keep its default:
+`src/main.xen` returns `emit(Config { ... });`. Leave out any field to keep its default:
 
 ```xen
-grab { Config, Bind, emit } from "osxland"
+grab { Config, Bind, emit } from "osxland";
 
 function main() -> i32 {
     return emit(Config {
@@ -44,7 +44,7 @@ function main() -> i32 {
             { mods: [Super], key: Return, action: App("Terminal") },
             { mods: [Super], key: H, action: MoveFocus(Left) },
         ],
-    })
+    });
 }
 ```
 
@@ -67,7 +67,7 @@ under the config changes. It ignores `target/` and dotfiles (editor swap files).
 
 1. No `xenith.toml`: the config is absent. OsXLand binds no keys and shows a banner.
 2. `xenith` not on the search path: a banner says to install it.
-3. `xenith --version` below 0.4.0: a banner says to run `brew upgrade xenith`.
+3. `xenith --version` below 0.5.0: a banner says to run `brew upgrade xenith`.
 4. `xenith build --message-format json` in the config folder, with a 60 s limit. A compile error
    becomes a banner such as `main.xen:7:20: unknown field ... (did you mean gaps_out?)`.
 5. The built program runs with `XENITH_MESSAGE_FORMAT=json` and a 5 s limit. Its stdout is the

@@ -37,9 +37,9 @@ System Integrity Protection stays on. macOS 13 or later.
 Your config lives in `~/.config/osxland`. It's a short program:
 
 ```xen
-grab { Config, Bind, emit } from "osxland"
+grab { Config, Bind, emit } from "osxland";
 
-const TERMINAL: string = "Ghostty"
+const TERMINAL: string = "Ghostty";
 
 function main() -> i32 {
     return emit(Config {
@@ -50,7 +50,7 @@ function main() -> i32 {
             { mods: [Super], key: H, action: MoveFocus(Left) },
             { mods: [Super, Shift], key: H, action: SwapWindow(Left) },
         ],
-    })
+    });
 }
 ```
 
