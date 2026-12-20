@@ -134,6 +134,7 @@ separate Space and breaks the layout, so SUPER + F fills the screen instead.
 - [Tiling algorithm](docs/tiling-algorithm.md): dwindle, smart insertion, layout passes
 - [Status bars](docs/status-bar.md): `state.json` and a change hook for bars like sketchybar
 - [Control from other apps](docs/external-control.md): `osxland://action/…` links
+- [Kino](Kino/README.md): the video and audio player, how to build it and its keys
 - [Architecture](docs/architecture.md): how the pieces fit together
 - [Debugging](docs/debugging.md): logs and recipes
 
