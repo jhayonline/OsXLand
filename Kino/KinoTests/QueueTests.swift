@@ -92,4 +92,16 @@ import XCTest
         XCTAssertFalse(player.isSelecting)
         XCTAssertTrue(player.selection.isEmpty)
     }
+
+    func testRemovingAllGoesBackToTheStartScreenAndKeepsTheFiles() async throws {
+        try await open(["h264.mp4", "av1.mkv"])
+        let files = player.queue.items
+        player.showsQueue = true
+        player.selectAll()
+        player.removeSelection()
+        XCTAssertEqual(player.phase, .idle)
+        XCTAssertTrue(names.isEmpty)
+        XCTAssertFalse(player.showsQueue)
+        XCTAssertTrue(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    }
 }
