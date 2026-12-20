@@ -48,4 +48,35 @@ import XCTest
         XCTAssertEqual(names.count, 4)
         XCTAssertEqual(player.url?.lastPathComponent, "phone.mp4")
     }
+
+    func testRemovingAnotherFileLeavesPlaybackAlone() async throws {
+        try await open(["h264.mp4", "av1.mkv", "vp9.webm"])
+        player.play(at: 1)
+        try await settle()
+        let engine = player.engine
+        player.remove([0])
+        XCTAssertEqual(names, ["av1.mkv", "vp9.webm"])
+        XCTAssertEqual(player.url?.lastPathComponent, "av1.mkv")
+        XCTAssertTrue(player.engine === engine)
+    }
+
+    func testRemovingThePlayingFileMovesToTheNext() async throws {
+        try await open(["h264.mp4", "av1.mkv", "vp9.webm"])
+        player.remove([0])
+        XCTAssertEqual(player.url?.lastPathComponent, "av1.mkv")
+        XCTAssertTrue(player.isPlaying)
+        try await settle()
+        player.setPlaying(false)
+        player.remove([0])
+        try await settle()
+        XCTAssertEqual(player.url?.lastPathComponent, "vp9.webm")
+        XCTAssertFalse(player.isPlaying)
+    }
+
+    func testRemovingTheLastFileWhilePlayingItGoesToTheOneBefore() async throws {
+        try await open(["h264.mp4", "av1.mkv"])
+        player.play(at: 1)
+        player.remove([1])
+        XCTAssertEqual(player.url?.lastPathComponent, "h264.mp4")
+    }
 }
