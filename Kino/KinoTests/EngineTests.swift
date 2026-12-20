@@ -95,4 +95,17 @@ final class EngineTests: XCTestCase {
         try await wait("back") { readyTimes.count == 3 }
         XCTAssertEqual(engine.time, 1, accuracy: 0.03)
     }
+
+    func testSpeedAndAudioTrackChangeKeepTheTime() async throws {
+        let engine = play("hevc10.mkv")
+        try await wait("ready") { !readyTimes.isEmpty }
+        engine.selectAudio(info!.audioTracks[1].id)
+        try await wait("switch") { readyTimes.count == 2 }
+        XCTAssertLessThan(engine.time, 1)
+        engine.setEffects(SoundEffects(speed: 2))
+        try await Task.sleep(for: .milliseconds(200))
+        let start = engine.time, began = Date()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual((engine.time - start) / Date().timeIntervalSince(began), 2, accuracy: 0.1)
+    }
 }
