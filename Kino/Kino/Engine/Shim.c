@@ -82,3 +82,14 @@ struct SwrContext *kino_stereo(const AVFrame *frame) {
     if (result < 0 || swr_init(resampler) < 0) swr_free(&resampler);
     return resampler;
 }
+
+int kino_rotation(const AVStream *stream) {
+    const AVPacketSideData *side = av_packet_side_data_get(stream->codecpar->coded_side_data,
+                                                           stream->codecpar->nb_coded_side_data,
+                                                           AV_PKT_DATA_DISPLAYMATRIX);
+    if (!side) return 0;
+    double degrees = -av_display_rotation_get((const int32_t *)side->data);
+    if (isnan(degrees)) return 0;
+    int turn = ((int)lround(degrees / 90) % 4 + 4) % 4;
+    return turn * 90;
+}
