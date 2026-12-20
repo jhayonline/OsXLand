@@ -55,3 +55,16 @@ int kino_copy_to_pixel_buffer(struct SwsContext **scaler, const AVFrame *frame, 
     CVPixelBufferUnlockBaseAddress(buffer, 0);
     return rows > 0 ? 0 : -1;
 }
+
+int kino_copy_to_bgra(const AVFrame *frame, uint8_t *pixels, int stride, int width, int height) {
+    struct SwsContext *scaler = sws_getContext(frame->width, frame->height, frame->format, width, height,
+                                               AV_PIX_FMT_BGRA, SWS_AREA, NULL, NULL, NULL);
+    if (!scaler) return -1;
+    sws_setColorspaceDetails(scaler, sws_getCoefficients(frame->colorspace), is_full_range(frame),
+                             sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+    uint8_t *planes[4] = {pixels};
+    int strides[4] = {stride};
+    int rows = sws_scale(scaler, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, planes, strides);
+    sws_freeContext(scaler);
+    return rows > 0 ? 0 : -1;
+}
