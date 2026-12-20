@@ -153,3 +153,27 @@ struct DropOverlay: View {
         .allowsHitTesting(false)
     }
 }
+
+struct FailureView: View {
+    let player: Player
+    let reason: String
+    let openFiles: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(player.url?.lastPathComponent ?? "").font(.system(size: 13, weight: .semibold)).lineLimit(2)
+            Text(reason).font(.system(size: 13)).opacity(0.75)
+            HStack {
+                if player.queue.hasNext { Button("Play next") { player.next() } }
+                Button("Open another file…", action: openFiles)
+            }
+            .buttonStyle(.glass)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .frame(maxWidth: 360)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(white: 0.07))
+    }
+}
