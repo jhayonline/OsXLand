@@ -24,4 +24,28 @@ import XCTest
         try await open(["av1.mkv"])
         XCTAssertEqual(names, ["av1.mkv"])
     }
+
+    func testOpeningAnotherFileSwitchesToItAndKeepsTheOldOneBefore() async throws {
+        try await open(["h264.mp4"])
+        try await open(["av1.mkv"])
+        XCTAssertEqual(names, ["h264.mp4", "av1.mkv"])
+        XCTAssertEqual(player.url?.lastPathComponent, "av1.mkv")
+        XCTAssertTrue(player.isPlaying)
+        player.previous()
+        try await settle()
+        XCTAssertEqual(player.url?.lastPathComponent, "h264.mp4")
+        XCTAssertTrue(player.queue.hasNext)
+    }
+
+    func testOpeningInTheMiddleKeepsWhatComesNextAndAddsNoCopies() async throws {
+        try await open(["h264.mp4", "vp9.webm", "phone.mp4"])
+        try await open(["av1.mkv"])
+        XCTAssertEqual(names, ["h264.mp4", "av1.mkv", "vp9.webm", "phone.mp4"])
+        try await open(["phone.mp4"])
+        XCTAssertEqual(names, ["h264.mp4", "av1.mkv", "phone.mp4", "vp9.webm"])
+        XCTAssertEqual(player.url?.lastPathComponent, "phone.mp4")
+        try await open(["phone.mp4"])
+        XCTAssertEqual(names.count, 4)
+        XCTAssertEqual(player.url?.lastPathComponent, "phone.mp4")
+    }
 }
