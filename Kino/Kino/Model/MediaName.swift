@@ -33,3 +33,54 @@ enum MediaName {
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
 }
+
+struct PlayQueue: Equatable {
+    private(set) var items: [URL] = []
+    private(set) var index = 0
+
+    var current: URL? { items.indices.contains(index) ? items[index] : nil }
+    var hasNext: Bool { index + 1 < items.count }
+    var hasPrevious: Bool { index > 0 && !items.isEmpty }
+
+    init() {}
+
+    init(_ urls: [URL]) { items = urls }
+
+    mutating func move(to index: Int) {
+        if items.indices.contains(index) { self.index = index }
+    }
+
+    mutating func playNow(_ urls: [URL]) {
+        guard let first = urls.first else { return }
+        let playing = current
+        let added = urls.filter { $0.path != playing?.path }
+        let paths = Set(added.map(\.path))
+        items.removeAll { paths.contains($0.path) }
+        let place = items.firstIndex { $0.path == playing?.path }.map { $0 + 1 } ?? 0
+        items.insert(contentsOf: added, at: place)
+        index = items.firstIndex { $0.path == first.path } ?? 0
+    }
+
+    mutating func remove(_ gone: Set<Int>) {
+        let kept = items.indices.filter { !gone.contains($0) }
+        let next = kept.firstIndex { $0 >= index } ?? max(0, kept.count - 1)
+        items = kept.map { items[$0] }
+        index = next
+    }
+
+    static func sorted(_ urls: [URL]) -> [URL] {
+        urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    static func expand(_ urls: [URL]) -> [URL] {
+        urls.flatMap { url -> [URL] in
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
+                return MediaName.isSubtitle(url) ? [] : [url]
+            }
+            let inside = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+            let videos = inside.filter(MediaName.isVideo)
+            return sorted(videos.isEmpty ? inside.filter(MediaName.isAudio) : videos)
+        }
+    }
+}
