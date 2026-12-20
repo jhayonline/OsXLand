@@ -49,6 +49,7 @@ for s in scripts/*.sh; do bash -n "$s"; done
 bash scripts/test-release-pipeline.sh
 ./scripts/test-isolated.sh --debug-variant                # full suite, ~2 min
 ./scripts/test-isolated.sh --debug-variant BSPTreeTests   # one class
+Kino/scripts/test.sh                                      # only after a Kino change
 ```
 
 The class argument must be a bare class name. A `OsXLandTests/` prefix runs 0 tests and exits
