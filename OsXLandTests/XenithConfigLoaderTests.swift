@@ -28,7 +28,7 @@ final class XenithConfigLoaderTests: XCTestCase {
         [package]
         name = "osxland-config"
         version = "0.1.0"
-        edition = "2027"
+        edition = "2028"
 
         [dependencies]
         osxland = { path = "\(library.path)" }
@@ -41,22 +41,22 @@ final class XenithConfigLoaderTests: XCTestCase {
 
     func testARealConfigBuildsRunsAndTranslates() throws {
         let loader = try makeLoader(main: """
-        grab { Config, Bind, Key, Direction, digit, emit } from "osxland"
+        grab { Config, Bind, Key, Direction, digit, emit } from "osxland";
 
-        const TERMINAL: string = "com.mitchellh.ghostty"
+        const TERMINAL: string = "com.mitchellh.ghostty";
 
         function main() -> i32 {
             return emit(Config {
                 general: { gaps_in: 4 },
                 binds: movement() + [{ mods: [Super], key: Return, action: App(TERMINAL) }],
-            })
+            });
         }
 
         function movement() -> list<Bind> {
-            let keys: list<tuple<Key, Direction>> = [(H, Left), (L, Right)]
+            let keys: list<tuple<Key, Direction>> = [(H, Left), (L, Right)];
             return keys.flat_map(fn(pair: tuple<Key, Direction>) -> list<Bind> => [
                 { mods: [Super], key: pair[0], action: MoveFocus(pair[1]) },
-            ])
+            ]);
         }
         """)
         guard case let .loaded(settings, problems) = loader.load() else {
@@ -72,10 +72,10 @@ final class XenithConfigLoaderTests: XCTestCase {
 
     func testACompileErrorIsReportedWithItsPlace() throws {
         let loader = try makeLoader(main: """
-        grab { Config, emit } from "osxland"
+        grab { Config, emit } from "osxland";
 
         function main() -> i32 {
-            return emit(Config { general: { gaps_ot: 4 } })
+            return emit(Config { general: { gaps_ot: 4 } });
         }
         """)
         guard case let .failed(message) = loader.load() else { return XCTFail("expected a failure") }
