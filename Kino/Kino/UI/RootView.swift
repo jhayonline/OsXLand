@@ -187,3 +187,58 @@ struct QueueView: View {
             .clipShape(.rect(cornerRadius: 20))
     }
 }
+
+struct QueueList: View {
+    let player: Player
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(Array(player.queue.items.enumerated()), id: \.offset) { index, url in
+                            QueueRow(player: player, index: index, title: MediaName.title(of: url)).id(index)
+                        }
+                    }
+                    .padding(8)
+                }
+                .onAppear { scroll.scrollTo(player.queue.index, anchor: .center) }
+            }
+            if player.isSelecting { footer }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            Text(player.isSelecting ? "\(player.selection.count) selected" : "Queue")
+                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+            Spacer(minLength: 0)
+            if player.isSelecting {
+                TextButton(title: player.selection.count == player.queue.items.count ? "Select none" : "Select all") { player.selectAll() }
+                TextButton(title: "Done") { player.stopSelecting() }
+            } else {
+                TextButton(title: "Select") { player.startSelecting() }
+            }
+        }
+        .lineLimit(1)
+        .padding(.leading, 20).padding(.trailing, 10).padding(.top, 10)
+    }
+
+    private var footer: some View {
+        let count = player.selection.count
+        return Button { player.removeSelection() } label: {
+            Text(count == 0 ? "Remove from queue" : count == player.queue.items.count ? "Remove all" : "Remove \(count)")
+                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .frame(maxWidth: .infinity).frame(height: 36)
+                .background(count == 0 ? Color.white.opacity(0.1) : Color(red: 0.80, green: 0.22, blue: 0.22), in: .rect(cornerRadius: 12))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(count == 0)
+        .opacity(count == 0 ? 0.5 : 1)
+        .help("Remove from the queue. Your files stay on your Mac. (Delete)")
+        .padding(8)
+    }
+}
