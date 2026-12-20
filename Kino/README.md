@@ -10,3 +10,16 @@ Kino lives in the OsXLand repo but is its own app: it runs the same with or with
 OsXLand, and neither one is built into the other.
 
 Kino needs macOS 26 on Apple silicon.
+
+## Build
+
+From this folder:
+
+```sh
+brew install xcodegen ffmpeg libass
+scripts/build.sh        # → build/Kino.app
+scripts/test.sh         # every test; add a folder to try your own files too
+```
+
+The app carries its own copies of the libraries it uses, so a later
+`brew upgrade` can't break it.
