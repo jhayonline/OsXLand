@@ -138,4 +138,19 @@ final class EngineTests: XCTestCase {
         try await wait("back") { readyTimes.count == 3 }
         XCTAssertEqual(engine.pitchAlgorithm, .spectral)
     }
+
+    func testStyledAndPlainSubtitlesAreDrawn() async throws {
+        let engine = play("hevc10.mkv", start: 2, isPlaying: false)
+        try await wait("ready") { !readyTimes.isEmpty }
+        engine.seek(to: 0, exact: true, serial: 1)
+        try await wait("start") { readyTimes.count == 2 }
+        let canvas = SubtitleRenderer.Canvas(video: CGSize(width: 640, height: 360), below: 40, scale: 2)
+        guard case .changed(let styled) = engine.subtitles.render(at: 0.5, on: canvas) else { return XCTFail("nothing drawn") }
+        XCTAssertFalse(styled.isEmpty)
+        engine.loadSubtitles(clip("plain.srt"))
+        try await Task.sleep(for: .milliseconds(300))
+        guard case .changed(let plain) = engine.subtitles.render(at: 1, on: canvas), let line = plain.first else { return XCTFail("no plain text") }
+        XCTAssertGreaterThan(line.frame.minY, 250)
+        XCTAssertLessThanOrEqual(line.frame.maxY, 400)
+    }
 }
