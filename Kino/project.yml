@@ -1,0 +1,36 @@
+name: Kino
+options:
+  bundleIdPrefix: com.jhayonline
+  deploymentTarget:
+    macOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    HEADER_SEARCH_PATHS: /opt/homebrew/include
+    LIBRARY_SEARCH_PATHS: /opt/homebrew/lib
+    OTHER_LDFLAGS: [-lavformat, -lavcodec, -lavutil, -lswresample, -lswscale, -lass, -headerpad_max_install_names]
+    LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: false
+    ENABLE_USER_SCRIPT_SANDBOXING: false
+    CLANG_WARN_DOCUMENTATION_COMMENTS: false
+    GCC_OPTIMIZATION_LEVEL: "3"
+targets:
+  Kino:
+    type: application
+    platform: macOS
+    sources: [Kino]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jhayonline.Kino
+        INFOPLIST_FILE: Kino/App/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Kino/Engine/Shim.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+schemes:
+  Kino:
+    build: {targets: {Kino: all}}
