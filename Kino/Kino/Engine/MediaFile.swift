@@ -24,3 +24,25 @@ struct Track: Identifiable, Equatable {
         }
     }
 }
+
+struct Chapter: Equatable {
+    let start: Double
+    let title: String?
+}
+
+struct MediaInfo {
+    var duration = 0.0
+    var videoSize: CGSize?
+    var rotation = 0
+    var frameDuration = 1.0 / 24
+    var tracks: [Track] = []
+    var chapters: [Chapter] = []
+    var artwork: Data?
+    var title: String?
+    var artist: String?
+    var album: String?
+
+    var audioTracks: [Track] { tracks.filter { $0.kind == .audio } }
+    var subtitleTracks: [Track] { tracks.filter { $0.kind == .subtitle } }
+    var hasVideo: Bool { videoSize != nil }
+}
