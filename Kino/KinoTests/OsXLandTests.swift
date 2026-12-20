@@ -26,4 +26,13 @@ import XCTest
         XCTAssertTrue(FullScreenStep.fills(CGRect(x: 8, y: 8, width: 1496, height: 928), area))
         XCTAssertFalse(FullScreenStep.fills(CGRect(x: 8, y: 8, width: 744, height: 928), area))
     }
+
+    func testDispatchReportsWhetherOsXLandAcceptedIt() async throws {
+        XCTAssertNil(OsXLandLink.tool(in: nil))
+        XCTAssertNil(OsXLandLink.tool(in: URL(filePath: "/System/Applications/Calculator.app")))
+        let accepted = await OsXLandLink.dispatch("fullscreen", with: URL(filePath: "/usr/bin/true"))
+        let refused = await OsXLandLink.dispatch("fullscreen", with: URL(filePath: "/usr/bin/false"))
+        let missing = await OsXLandLink.dispatch("fullscreen", with: URL(filePath: "/nothing/here"))
+        XCTAssertEqual([accepted, refused, missing], [true, false, false])
+    }
 }
