@@ -31,3 +31,27 @@ void kino_guess_color(AVFrame *frame) {
     if (frame->color_trc == AVCOL_TRC_UNSPECIFIED)
         frame->color_trc = AVCOL_TRC_BT709;
 }
+
+static int is_full_range(const AVFrame *frame) {
+    return frame->color_range == AVCOL_RANGE_JPEG || frame->format == AV_PIX_FMT_YUVJ420P ||
+           frame->format == AV_PIX_FMT_YUVJ422P || frame->format == AV_PIX_FMT_YUVJ444P;
+}
+
+int kino_copy_to_pixel_buffer(struct SwsContext **scaler, const AVFrame *frame, CVPixelBufferRef buffer) {
+    OSType type = CVPixelBufferGetPixelFormatType(buffer);
+    int deep = type == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange ||
+               type == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange;
+    *scaler = sws_getCachedContext(*scaler, frame->width, frame->height, frame->format,
+                                   frame->width, frame->height, deep ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12,
+                                   SWS_BILINEAR, NULL, NULL, NULL);
+    if (!*scaler) return -1;
+    const int *matrix = sws_getCoefficients(frame->colorspace);
+    int range = is_full_range(frame);
+    sws_setColorspaceDetails(*scaler, matrix, range, matrix, range, 0, 1 << 16, 1 << 16);
+    CVPixelBufferLockBaseAddress(buffer, 0);
+    uint8_t *planes[4] = {CVPixelBufferGetBaseAddressOfPlane(buffer, 0), CVPixelBufferGetBaseAddressOfPlane(buffer, 1)};
+    int strides[4] = {(int)CVPixelBufferGetBytesPerRowOfPlane(buffer, 0), (int)CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)};
+    int rows = sws_scale(*scaler, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, planes, strides);
+    CVPixelBufferUnlockBaseAddress(buffer, 0);
+    return rows > 0 ? 0 : -1;
+}
