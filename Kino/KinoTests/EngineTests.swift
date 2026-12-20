@@ -63,4 +63,36 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(info?.title, "Harbour Lights")
         XCTAssertEqual(info?.artist, "Test Tones")
     }
+
+    func testPausedSeekLandsExactly() async throws {
+        let engine = play("hevc10.mkv", isPlaying: false)
+        try await wait("ready") { !readyTimes.isEmpty }
+        for (serial, target) in [(1, 3.1), (2, 0.4), (3, 2.0)] {
+            engine.seek(to: target, exact: true, serial: serial)
+            try await wait("seek \(serial)") { readyTimes.count == serial + 1 }
+            XCTAssertEqual(engine.time, target, accuracy: 0.01)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(engine.time, 2.0, accuracy: 0.01)
+    }
+
+    func testManySeeksSettleOnTheLast() async throws {
+        let engine = play("h264.mp4", isPlaying: false)
+        try await wait("ready") { !readyTimes.isEmpty }
+        for step in 1...40 { engine.seek(to: Double(step) * 0.09, exact: step == 40, serial: step) }
+        try await wait("last seek") { events.contains { if case .ready(40, _) = $0 { true } else { false } } }
+        XCTAssertEqual(engine.time, 3.6, accuracy: 0.01)
+    }
+
+    func testStepsOneFrameEachWay() async throws {
+        let engine = play("h264.mp4", start: 1, isPlaying: false)
+        try await wait("ready") { !readyTimes.isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+        engine.step(1)
+        try await wait("forward") { readyTimes.count == 2 }
+        XCTAssertEqual(engine.time, 1 + 1.0 / 24, accuracy: 0.005)
+        engine.step(-1)
+        try await wait("back") { readyTimes.count == 3 }
+        XCTAssertEqual(engine.time, 1, accuracy: 0.03)
+    }
 }
