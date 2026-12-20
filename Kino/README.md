@@ -70,3 +70,20 @@ Nothing to set up. Kino looks for a running OsXLand each time it matters.
 Kino asks OsXLand by running the `osxlandctl` inside the running app
 (`Kino/App/OsXLandLink.swift`), so `accept_links` can stay off. If OsXLand refuses, for
 example while tiling is paused, F falls back to macOS full screen.
+
+## How it works
+
+- FFmpeg reads and decodes the file, in hardware where the Mac can.
+- `AVSampleBufferDisplayLayer` and `AVSampleBufferAudioRenderer` show and play it,
+  kept in time by one `AVSampleBufferRenderSynchronizer`. Core Animation scales the
+  picture, so resizing a tile never waits for a frame.
+- Speed is the clock's rate, with the pitch kept or left to fall with it. Reverb is
+  Apple's effect, mixed in just before the sound is queued; a change replaces only
+  the sound still to come, so nothing stops while you adjust it.
+- libass draws subtitles. They grow in small tiles and move above the controls.
+- `PlaybackEngine` runs on one thread per file. `Player` is the state the UI reads.
+
+Window rules worth keeping: no minimum size from SwiftUI (`sizingOptions = []`), no
+aspect ratio, no window that resizes itself, and no popovers, which a tiling window
+manager may treat as windows. The window buttons fade to 0.02, never 0: at 0 macOS
+calls them disabled and a window manager can no longer close the window.
