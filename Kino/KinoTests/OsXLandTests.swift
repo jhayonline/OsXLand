@@ -35,4 +35,14 @@ import XCTest
         let missing = await OsXLandLink.dispatch("fullscreen", with: URL(filePath: "/nothing/here"))
         XCTAssertEqual([accepted, refused, missing], [true, false, false])
     }
+
+    func testAVideoHasAPictureForTheNotch() async throws {
+        let folder = Bundle(for: OsXLandTests.self).resourceURL!.appending(path: "Clips"), player = Player()
+        defer { player.close() }
+        player.isMuted = true
+        player.open([folder.appending(path: "h264.mp4")])
+        for _ in 0..<300 where player.still == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNotNil(player.still)
+        XCTAssertNil(player.artwork)
+    }
 }
