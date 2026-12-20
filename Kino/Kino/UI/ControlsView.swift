@@ -23,3 +23,110 @@ struct IconButton: View {
         .accessibilityLabel(help)
     }
 }
+
+struct ControlsView: View {
+    let player: Player
+    let size: ControlSize
+    let toggleFullScreen: () -> Void
+    let chooseSubtitles: () -> Void
+
+    var body: some View {
+        Group {
+            switch size {
+            case .line:
+                HStack(spacing: 6) {
+                    playButton
+                    Scrubber(player: player)
+                    time(player.time).padding(.trailing, 8)
+                }
+                .padding(5)
+            case .stacked:
+                VStack(spacing: 2) {
+                    HStack(spacing: 10) {
+                        time(player.time)
+                        Scrubber(player: player)
+                        time(player.duration)
+                    }
+                    .padding(.horizontal, 8)
+                    ZStack {
+                        HStack(spacing: 2) {
+                            IconButton(symbol: player.volumeSymbol, help: "Mute (M)") { player.toggleMute() }
+                            tracksMenu
+                            soundButton
+                            Spacer(minLength: 0)
+                            queueButton
+                            fillButton
+                        }
+                        transport
+                    }
+                }
+                .padding(8)
+            case .full:
+                HStack(spacing: 4) {
+                    transport
+                    time(player.time).padding(.leading, 8)
+                    Scrubber(player: player).padding(.horizontal, 8)
+                    time(player.duration).padding(.trailing, 8)
+                    VolumeControl(player: player)
+                    tracksMenu
+                    soundButton
+                    queueButton
+                    fillButton
+                    if player.info.hasVideo {
+                        IconButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Full screen (F)", size: 12, action: toggleFullScreen)
+                    }
+                }
+                .padding(8)
+            }
+        }
+        .foregroundStyle(.white)
+        .glassEffect(.regular.tint(.black.opacity(0.28)), in: .rect(cornerRadius: size == .stacked ? 20 : 24))
+        .frame(maxWidth: 980)
+    }
+
+    private var playButton: some View {
+        IconButton(symbol: player.hasEnded ? "arrow.counterclockwise" : player.isPlaying ? "pause.fill" : "play.fill",
+                   help: player.hasEnded ? "Play again (Space)" : player.isPlaying ? "Pause (Space)" : "Play (Space)", size: 17) { player.togglePlay() }
+    }
+
+    private var transport: some View {
+        HStack(spacing: 0) {
+            if player.queue.items.count > 1 {
+                IconButton(symbol: "backward.end.fill", help: "Previous (P)", size: 12) { player.previous() }
+            }
+            playButton
+            if player.queue.items.count > 1 {
+                IconButton(symbol: "forward.end.fill", help: "Next (N)", size: 12) { player.next() }
+                    .disabled(!player.queue.hasNext)
+                    .opacity(player.queue.hasNext ? 1 : 0.35)
+            }
+        }
+    }
+
+    @ViewBuilder private var tracksMenu: some View {
+        if player.info.hasVideo || player.info.audioTracks.count > 1 {
+            TracksMenu(player: player, chooseSubtitles: chooseSubtitles)
+        }
+    }
+
+    private var soundButton: some View {
+        IconButton(symbol: "slider.horizontal.3", help: "Speed and reverb (E)", isOn: player.showsSound || player.effects != .normal) {
+            player.showsSound.toggle()
+        }
+    }
+
+    private var queueButton: some View {
+        IconButton(symbol: "list.bullet", help: "Queue (Q)", isOn: player.showsQueue) { player.showsQueue.toggle() }
+    }
+
+    @ViewBuilder private var fillButton: some View {
+        if player.info.hasVideo {
+            IconButton(symbol: player.fills ? "rectangle.center.inset.filled" : "rectangle.inset.filled",
+                       help: player.fills ? "Show the whole picture (Z)" : "Fill the window (Z)", isOn: player.fills) { player.toggleFill() }
+        }
+    }
+
+    private func time(_ value: Double) -> some View {
+        Text(MediaName.clock(value)).font(.system(size: 12, weight: .medium)).monospacedDigit().fixedSize()
+    }
+}
