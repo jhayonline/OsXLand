@@ -159,3 +159,50 @@ struct VolumeControl: View {
         .padding(.trailing, 6)
     }
 }
+
+struct TracksMenu: View {
+    let player: Player
+    let chooseSubtitles: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Menu {
+            if player.info.hasVideo {
+                Section("Subtitles") {
+                    choice("Off", player.subtitleTrack == nil && player.subtitleFile == nil) { player.selectSubtitle(nil) }
+                    ForEach(player.info.subtitleTracks) { track in
+                        choice(track.label, player.subtitleTrack == track.id) { player.selectSubtitle(track) }
+                    }
+                    ForEach(player.subtitleFiles, id: \.self) { file in
+                        choice(file.lastPathComponent, player.subtitleFile == file) { player.loadSubtitles(file) }
+                    }
+                    Button("Add a subtitle file…", action: chooseSubtitles)
+                }
+            }
+            if player.info.audioTracks.count > 1 {
+                Section("Audio") {
+                    ForEach(player.info.audioTracks) { track in
+                        choice(track.label, player.audioTrack == track.id) { player.selectAudio(track) }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: player.info.hasVideo ? "captions.bubble.fill" : "waveform")
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(.white.opacity(isHovered ? 0.16 : 0), in: .circle)
+                .contentShape(.circle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+        .help("Subtitles and audio")
+        .accessibilityLabel("Subtitles and audio")
+    }
+
+    private func choice(_ name: String, _ isOn: Bool, _ action: @escaping () -> Void) -> some View {
+        Toggle(name, isOn: Binding(get: { isOn }, set: { _ in action() }))
+    }
+}
