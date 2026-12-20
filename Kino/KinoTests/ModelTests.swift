@@ -36,3 +36,37 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(History(folder: folder).resumePoint(for: file))
     }
 }
+
+final class LayoutTests: XCTestCase {
+    private let wide = CGSize(width: 1920, height: 1080)
+
+    func testPictureAndBarsCoverEveryTileExactly() {
+        for stage in [CGSize(width: 744, height: 933), CGSize(width: 1496, height: 933), CGSize(width: 744, height: 462),
+                      CGSize(width: 368, height: 462), CGSize(width: 226, height: 933), CGSize(width: 1496, height: 150)] {
+            let plan = StageLayout(stage: stage, video: wide, fills: false)
+            let area = [plan.picture, plan.before, plan.after].reduce(0) { $0 + $1.width * $1.height }
+            XCTAssertEqual(area, stage.width * stage.height, accuracy: 0.01, "\(stage)")
+            XCTAssertTrue(CGRect(origin: .zero, size: stage).contains(plan.picture))
+            XCTAssertEqual(plan.picture.width / plan.picture.height, 16 / 9, accuracy: 0.03)
+        }
+    }
+
+    func testFillLeavesNoBars() {
+        let plan = StageLayout(stage: CGSize(width: 744, height: 933), video: wide, fills: true)
+        XCTAssertFalse(plan.hasBars)
+        XCTAssertTrue(plan.picture.contains(CGRect(x: 0, y: 0, width: 744, height: 933)))
+    }
+
+    func testControlsShrinkWithTheTile() {
+        XCTAssertEqual(ControlSize(CGSize(width: 1496, height: 933)), .full)
+        XCTAssertEqual(ControlSize(CGSize(width: 500, height: 900)), .stacked)
+        XCTAssertEqual(ControlSize(CGSize(width: 226, height: 900)), .line)
+        XCTAssertEqual(ControlSize(CGSize(width: 1496, height: 150)), .line)
+    }
+
+    func testSubtitlesGrowInSmallTilesOnly() {
+        XCTAssertEqual(SubtitleRenderer.textScale(videoHeight: 900), 1)
+        XCTAssertGreaterThan(SubtitleRenderer.textScale(videoHeight: 280), 1.5)
+        XCTAssertLessThanOrEqual(SubtitleRenderer.textScale(videoHeight: 60), 2)
+    }
+}
