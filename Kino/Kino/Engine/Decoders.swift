@@ -204,3 +204,67 @@ final class AudioDecoder: Decoder {
         }
     }
 }
+
+final class SubtitleDecoder: Decoder {
+    let isPicture: Bool
+    private let videoSize: CGSize
+
+    init(file: MediaFile, stream: Int, videoSize: CGSize) throws {
+        let id = file.stream(stream).pointee.codecpar.pointee.codec_id
+        isPicture = (avcodec_descriptor_get(id)?.pointee.props ?? 0) & AV_CODEC_PROP_BITMAP_SUB != 0
+        self.videoSize = videoSize
+        try super.init(file: file, stream: stream)
+    }
+
+    var styles: Data? {
+        guard let header = codec.pointee.subtitle_header, codec.pointee.subtitle_header_size > 0 else { return nil }
+        return Data(bytes: header, count: Int(codec.pointee.subtitle_header_size))
+    }
+
+    var isStyled: Bool { codec.pointee.codec_id == AV_CODEC_ID_ASS || codec.pointee.codec_id == AV_CODEC_ID_SSA }
+
+    func decode(_ packet: UnsafeMutablePointer<AVPacket>, into renderer: SubtitleRenderer) {
+        var subtitle = AVSubtitle()
+        var got: Int32 = 0
+        guard avcodec_decode_subtitle2(codec, &subtitle, &got, packet) >= 0, got != 0 else { return }
+        defer { avsubtitle_free(&subtitle) }
+        guard let base = time(packet.pointee.pts) else { return }
+        let start = base + Double(subtitle.start_display_time) / 1000
+        var length = Double(packet.pointee.duration) * timeBase
+        if subtitle.end_display_time > subtitle.start_display_time, subtitle.end_display_time < UInt32.max {
+            length = Double(subtitle.end_display_time - subtitle.start_display_time) / 1000
+        }
+        if isPicture {
+            let size = codec.pointee.width > 0
+                ? CGSize(width: Int(codec.pointee.width), height: Int(codec.pointee.height)) : videoSize
+            var pictures: [SubtitleRenderer.Picture.Part] = []
+            for index in 0..<Int(subtitle.num_rects) {
+                if let rect = subtitle.rects[index]?.pointee, let part = picture(rect, in: size) { pictures.append(part) }
+            }
+            renderer.add(picture: .init(start: start, end: length > 0 ? start + length : .infinity, parts: pictures))
+        } else {
+            for index in 0..<Int(subtitle.num_rects) {
+                if let line = subtitle.rects[index]?.pointee.ass { renderer.add(line: line, start: start, length: length) }
+            }
+        }
+    }
+
+    private func picture(_ rect: AVSubtitleRect, in size: CGSize) -> SubtitleRenderer.Picture.Part? {
+        let width = Int(rect.w), height = Int(rect.h), stride = Int(rect.linesize.0)
+        guard width > 0, height > 0, let indices = rect.data.0, let table = rect.data.1 else { return nil }
+        let palette = UnsafeRawPointer(table).assumingMemoryBound(to: UInt32.self)
+        var pixels = [UInt32](repeating: 0, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let color = palette[Int(indices[y * stride + x])]
+                let alpha = color >> 24
+                let red = (color >> 16 & 255) * alpha / 255, green = (color >> 8 & 255) * alpha / 255
+                pixels[y * width + x] = alpha << 24 | red << 16 | green << 8 | (color & 255) * alpha / 255
+            }
+        }
+        guard let image = pixels.withUnsafeMutableBytes({ makeImage($0.baseAddress!, width: width, height: height, stride: width * 4) })
+        else { return nil }
+        return .init(image: image, frame: CGRect(x: Double(rect.x) / size.width, y: Double(rect.y) / size.height,
+                                                 width: Double(width) / size.width, height: Double(height) / size.height))
+    }
+}
