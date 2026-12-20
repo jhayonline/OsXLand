@@ -28,6 +28,8 @@ System Integrity Protection stays on. macOS 13 or later.
   your latest screenshots.
 - **A focus ring.** A soft lens hugs the focused window while SUPER is held and glides when
   focus moves.
+- **A player that fits.** [Kino](Kino/) is a small video and audio player made for tiles. It is
+  a separate app, and works without OsXLand too.
 - **Many monitors.** Move windows between screens and pin workspaces to the screen you want.
 
 ## Your desktop, as code
