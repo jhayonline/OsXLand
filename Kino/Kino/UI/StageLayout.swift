@@ -30,3 +30,21 @@ struct StageLayout: Equatable {
 
     var hasBars: Bool { before.width * before.height + after.width * after.height > 0 }
 }
+
+enum ControlSize: Equatable {
+    case line, stacked, full
+
+    var height: CGFloat {
+        switch self {
+        case .line: 56
+        case .stacked: 100
+        case .full: 68
+        }
+    }
+
+    init(_ size: CGSize) {
+        if size.width < 340 || size.height < 190 { self = .line }
+        else if size.width < 660 { self = .stacked }
+        else { self = .full }
+    }
+}
