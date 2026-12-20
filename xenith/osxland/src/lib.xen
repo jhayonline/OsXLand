@@ -1,6 +1,6 @@
-grab { encode } from "std::json"
+grab { encode } from "std::json";
 
-export const SCHEMA: i32 = 1
+export const SCHEMA: i32 = 1;
 
 export enum Direction { Left, Right, Up, Down }
 
@@ -16,11 +16,14 @@ export enum Key {
 }
 
 export function digit(n: i32) -> Key {
-    let digits: list<Key> = [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9]
-    return digits[n - (n / 10) * 10]
+    let digits: list<Key> = [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9];
+    return digits[n - (n / 10) * 10];
 }
 
-export struct Command { run: string, label: string = "" }
+export struct Command {
+    run: string,
+    label: string = ""
+}
 
 export enum Action {
     MoveFocus(Direction),
@@ -53,7 +56,11 @@ export enum Action {
     Exec(Command)
 }
 
-export struct Bind { mods: list<Mod>, key: Key, action: Action }
+export struct Bind {
+    mods: list<Mod>,
+    key: Key,
+    action: Action
+}
 
 export enum SuperKey {
     CapsLock, Tab, Grave, Backslash,
@@ -121,7 +128,11 @@ export struct Notch {
     haptics: bool = true
 }
 
-export struct Home { app: string, workspace: i32 = 0, scratchpad: Option<i32> = None }
+export struct Home {
+    app: string,
+    workspace: i32 = 0,
+    scratchpad: Option<i32> = None
+}
 
 export struct Floating {
     app: string,
@@ -138,7 +149,10 @@ export struct Rules {
 
 export enum Appearance { System, Light, Dark }
 
-export struct Overlay { appearance: Appearance = System, accent: Option<string> = None }
+export struct Overlay {
+    appearance: Appearance = System,
+    accent: Option<string> = None
+}
 
 export struct Scratchpads {
     tile: bool = true,
@@ -154,11 +168,17 @@ export struct Monitor {
     tile: bool = true
 }
 
-export struct Status { export_state: bool = false, on_change: Option<string> = None }
+export struct Status {
+    export_state: bool = false,
+    on_change: Option<string> = None
+}
 
 export enum Transition { Cut, Slide }
 
-export struct Animations { workspace_switch: Transition = Cut, workspace_switch_ms: i32 = 220 }
+export struct Animations {
+    workspace_switch: Transition = Cut,
+    workspace_switch_ms: i32 = 220
+}
 
 export struct Config {
     schema: i32 = 1,
@@ -177,6 +197,6 @@ export struct Config {
 }
 
 export function emit(config: Config) -> i32 {
-    echo(encode(config))
-    return 0
+    echo(encode(config));
+    return 0;
 }
