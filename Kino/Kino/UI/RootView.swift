@@ -104,3 +104,24 @@ struct RootView: View {
         }
     }
 }
+
+struct TitleView: View {
+    let player: Player
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(player.title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+            if let detail = player.detail { Text(detail).opacity(0.7).lineLimit(1).fixedSize() }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+        .padding(.leading, 84).padding(.trailing, 16)
+        .frame(height: 38)
+        .padding(.bottom, 40)
+        .background {
+            LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
