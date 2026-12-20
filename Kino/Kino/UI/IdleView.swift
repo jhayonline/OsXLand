@@ -73,3 +73,33 @@ struct IdleView: View {
         .scrollIndicators(.never)
     }
 }
+
+struct Beam: View {
+    let width: CGFloat
+
+    private var light: some View {
+        MeshGradient(width: 3, height: 3,
+                     points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.62, 0.42], [1, 0.5], [0, 1], [0.4, 1], [1, 1]],
+                     colors: [Self.night, Self.sea, Self.dusk, Self.sea, Self.rose, Self.amber, Self.night, Self.dusk, Self.amber])
+    }
+
+    private static let night = Color(red: 0.07, green: 0.12, blue: 0.30)
+    private static let sea = Color(red: 0.10, green: 0.42, blue: 0.62)
+    private static let dusk = Color(red: 0.47, green: 0.27, blue: 0.58)
+    private static let rose = Color(red: 0.93, green: 0.45, blue: 0.45)
+    private static let amber = Color(red: 0.99, green: 0.74, blue: 0.38)
+
+    var body: some View {
+        light
+            .overlay {
+                Image(systemName: "play.fill")
+                    .font(.system(size: width * 0.15))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+            }
+            .frame(width: width, height: width * 9 / 16)
+            .clipShape(.rect(cornerRadius: width * 0.05))
+            .background { light.blur(radius: width * 0.2).scaleEffect(x: 1.25, y: 1.7).opacity(0.5) }
+            .contentShape(.rect)
+    }
+}
