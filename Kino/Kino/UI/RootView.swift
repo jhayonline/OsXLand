@@ -125,3 +125,20 @@ struct TitleView: View {
         }
     }
 }
+
+struct NoticeView: View {
+    let notice: Player.Notice
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: notice.symbol)
+            Text(notice.text).monospacedDigit().lineLimit(1)
+        }
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+        .padding(.horizontal, 16)
+        .allowsHitTesting(false)
+    }
+}
